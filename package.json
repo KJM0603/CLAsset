@@ -1,0 +1,22 @@
+{
+  "name": "s15p21a607",
+  "private": true,
+  "description": "Classet monorepo root tooling for git hooks and lint",
+  "scripts": {
+    "prepare": "husky",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "@eslint/js": "^9.24.0",
+    "eslint": "^9.24.0",
+    "globals": "^16.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "typescript-eslint": "^8.29.0"
+  },
+  "lint-staged": {
+    "Front/**/*.{js,jsx,ts,tsx}": "eslint --fix"
+  }
+}

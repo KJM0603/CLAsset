@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build outputs
+dist/
+build/
+.wrangler/
+
+# env
+.env
+.env.*
+!.env.example
+
+# editor and os
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
