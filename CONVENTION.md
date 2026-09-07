@@ -15,9 +15,9 @@
 ```text
 master                         배포 전용 브랜치
 └── dev                        개발 통합 브랜치
-    ├── feat/A607-123-login-api
-    ├── fix/A607-124-token-refresh
-    └── refactor/A607-125-user-service
+    ├── feat/S15P21A607-123-login-api
+    ├── fix/S15P21A607-124-token-refresh
+    └── refactor/S15P21A607-125-user-service
 ```
 
 
@@ -47,14 +47,20 @@ master                         배포 전용 브랜치
 ### 형식
 
 ```text
-<type>:[Jira-티켓번호] 간단한-설명
+<type>/<Jira-티켓번호>-<간단한-설명>
+```
+
+```text
+feat/S15P21A607-123-social-login
+fix/S15P21A607-124-token-refresh
 ```
 
 ### 규칙
 
-- `type`과 설명은 영문 소문자를 사용합니다.
+- `type`과 설명은 영문 소문자를 사용하고, 단어 사이는 `-`로 잇습니다.
 - 설명은 작업 목적을 알아볼 수 있게 짧게 작성합니다.
 - Jira 티켓 번호는 생략하지 않습니다.
+- `:`, `[`, `]`, 공백은 git 브랜치 이름에 쓸 수 없습니다.
 
 
 ### 브랜치 타입
@@ -83,11 +89,11 @@ master                         배포 전용 브랜치
 ### 예시
 
 ```text
-feat(A607-123): 카카오 로그인 API 구현
-fix(A607-124): 만료된 토큰 재발급 오류 수정
-docs(A607-126): 로컬 실행 방법 추가
-refactor(A607-125): 사용자 조회 로직 분리
-test(A607-123): 소셜 로그인 서비스 테스트 추가
+feat(S15P21A607-123): 카카오 로그인 API 구현
+fix(S15P21A607-124): 만료된 토큰 재발급 오류 수정
+docs(S15P21A607-126): 로컬 실행 방법 추가
+refactor(S15P21A607-125): 사용자 조회 로직 분리
+test(S15P21A607-123): 소셜 로그인 서비스 테스트 추가
 ```
 
 ### 커밋 타입
@@ -106,6 +112,14 @@ test(A607-123): 소셜 로그인 서비스 테스트 추가
 | `chore` | 위 타입에 포함되지 않는 유지보수 작업 |
 | `revert` | 이전 변경 사항 되돌리기 |
 
+### 자동 검사
+
+commit-msg 훅의 commitlint가 다음을 검사하며, 어긋나면 커밋이 거부됩니다.
+
+- `type`은 위 표의 값 중 하나
+- 괄호 안 scope는 Jira 티켓 번호 형식 `프로젝트키-숫자` (예: `S15P21A607-123`). 키만 쓰거나 번호가 없으면 거부. 검사는 형식만 보므로 Jira 프로젝트 키가 바뀌어도 설정을 고칠 필요 없음
+- 제목 72자 이내, 본문 한 줄 100자 이내
+
 ### 작성 원칙
 
 - 한 커밋에는 하나의 논리적인 변경만 담습니다.
@@ -116,7 +130,7 @@ test(A607-123): 소셜 로그인 서비스 테스트 추가
 - 아직 정리되지 않은 `WIP`, `temp`, `수정` 등의 메시지는 PR 병합 전에 정리합니다.
 
 ```text
-feat(A607-123): 카카오 로그인 API 구현
+feat(S15P21A607-123): 카카오 로그인 API 구현
 
 - 카카오 인가 코드를 액세스 토큰으로 교환
 - 신규 사용자일 경우 회원 정보를 생성
@@ -129,14 +143,14 @@ feat(A607-123): 카카오 로그인 API 구현
 ```bash
 git switch dev
 git pull origin dev
-git switch -c feat/A607-123-social-login
+git switch -c feat/S15P21A607-123-social-login
 ```
 
 ### 2) 작업 및 커밋
 
 ```bash
 git add <변경한-파일>
-git commit -m "feat(A607-123): 카카오 로그인 API 구현"
+git commit -m "feat(S15P21A607-123): 카카오 로그인 API 구현"
 ```
 
 ### 3) PR 생성 전 최신 `dev` 반영
@@ -151,7 +165,7 @@ git merge origin/dev
 ### 4) 원격 브랜치 push 및 PR 생성
 
 ```bash
-git push -u origin feat/A607-123-social-login
+git push -u origin feat/S15P21A607-123-social-login
 ```
 
 - PR의 대상(base) 브랜치는 `dev`로 설정합니다.
@@ -162,7 +176,7 @@ git push -u origin feat/A607-123-social-login
 
 - 최소 1명의 승인을 받은 뒤 병합합니다.
 - CI의 빌드와 테스트가 모두 통과해야 합니다.
-- 작업 브랜치에서 `dev`로 병합할 때는 기본적으로 **Squash and merge**를 사용합니다.
+- 작업 브랜치에서 `dev`로 병합할 때는 기본적으로 **Squash and merge**를 사용합니다. GitLab 프로젝트 설정(Squash commits when merging: Encourage)으로 MR의 Squash 체크박스가 기본으로 켜져 있으므로 그대로 병합하면 됩니다. `dev` → `master` Release MR에서만 체크를 해제합니다(7절).
 - 병합 후 작업 브랜치를 삭제하고, Jira 티켓 상태를 갱신합니다.
 
 ## 6. Pull Request 규칙
@@ -174,8 +188,8 @@ git push -u origin feat/A607-123-social-login
 ```
 
 ```text
-[A607-123] feat: 카카오 로그인 구현
-[A607-124] fix: 토큰 재발급 오류 수정
+[S15P21A607-123] feat: 카카오 로그인 구현
+[S15P21A607-124] fix: 토큰 재발급 오류 수정
 ```
 
 ### PR 본문 템플릿
@@ -183,7 +197,7 @@ git push -u origin feat/A607-123-social-login
 ```markdown
 ## 관련 Jira
 
-- A607-123
+- S15P21A607-123
 
 ## 작업 내용
 
@@ -213,7 +227,7 @@ git push -u origin feat/A607-123-social-login
 3. 리뷰와 최종 테스트가 끝나면 PR을 병합합니다.
 4. `master` 기준으로 배포하고 버전 태그를 생성합니다.
 
-`dev`에서 `master`로 병합할 때는 배포 단위의 이력을 남기기 위해 **Merge commit** 사용을 권장합니다.
+`dev`에서 `master`로 병합할 때는 배포 단위의 이력을 남기기 위해 **Merge commit** 사용을 권장합니다. GitLab의 Squash 체크박스가 기본으로 켜져 있으므로 Release MR에서는 **반드시 해제**합니다. Squash하면 `dev`의 커밋들이 하나로 뭉개져 배포 단위 이력이 사라집니다.
 
 ## 8. 긴급 수정(Hotfix)
 
@@ -222,7 +236,7 @@ git push -u origin feat/A607-123-social-login
 ```bash
 git switch master
 git pull origin master
-git switch -c hotfix/A607-999-login-failure
+git switch -c hotfix/S15P21A607-999-login-failure
 ```
 
 1. `hotfix` 브랜치에서 수정 및 검증합니다.

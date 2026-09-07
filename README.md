@@ -64,7 +64,7 @@ S15P21A607
 
 **공통**
 
-- 루트에서 `npm install` 1회 → 커밋 검사 훅 활성화. 커밋 메시지는 `type(A607-티켓): 내용`.
+- 루트에서 `npm install` 1회 → 커밋 검사 훅 활성화. 커밋 메시지는 `type(S15P21A607-티켓): 내용`.
 - 새 환경변수를 코드에 추가하면 같은 커밋에서 `Infra/.env.example`에도 추가합니다. 빠지면 배포가 실패합니다(환경변수 검사 스크립트 도입 후. 그 전까지는 PR 리뷰에서 확인).
 - `.env`, `*.pem`, `.htpasswd`, 데이터 파일(`*.csv`, `*.parquet`)은 커밋하지 않습니다.
 - 로컬 DB는 `docker compose -f Infra/docker-compose.yml -f Infra/docker-compose.dev.yml up -d` (PostgreSQL이 `127.0.0.1:15432`).
