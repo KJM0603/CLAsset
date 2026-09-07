@@ -1,0 +1,63 @@
+# 공통 정의. 로컬은 dev 오버라이드, 서버는 prod 오버라이드와 함께 쓴다.
+# 로컬:  docker compose -f Infra/docker-compose.yml -f Infra/docker-compose.dev.yml up -d
+# 서버:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# container_name 을 두지 않는다. compose 가 <프로젝트>-db-1 로 이름 짓게 두어야
+# -p 로 프로젝트를 바꿔 검증용 인스턴스를 따로 띄울 수 있다. 조작은 docker compose logs db / exec db 로 한다.
+
+# 로그 상한. 컨테이너 생성 시점에 확정되므로 이미 도는 컨테이너에는 재생성해야 반영된다
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      # 관리자(슈퍼유저). 초기화와 healthcheck 에만 쓴다. 앱은 이 계정으로 접속하지 않는다
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      # 앱 전용 계정. db/init/01-app-role.sh 가 빈 볼륨 첫 기동 시 생성한다
+      APP_DB_USER: ${APP_DB_USER:?APP_DB_USER is required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+      TZ: Asia/Seoul
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      # 빈 볼륨 첫 기동에만 실행된다. 이미 초기화된 볼륨에는 적용되지 않는다
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # TCP로 검사한다. 유닉스 소켓만 보면 초기화 중 임시 서버를 healthy로 오판한다
+    # 첫 기동의 실패는 start_period 동안 retries에 세지 않는다
+    # 앱 롤 존재도 검사한다. init 스크립트가 실패해도 restart 정책으로 재기동되면 "앱 계정 없는 DB"가
+    # 정상처럼 뜨기 때문이다. 롤이 없으면 unhealthy 로 남아 문제가 드러난다 (복구: 데이터 없으면 down -v, 있으면 수동 생성)
+    # 앱 롤이 존재하고, 슈퍼유저가 아니고, 현재 DB 의 owner 일 때만 healthy.
+    #   NOT rolsuper 가 없으면 APP_DB_USER=관리자 이름인 상태를, owner 조건이 없으면 롤만 생기고 owner 변경이 안 된 상태를 못 잡는다
+    # 127.0.0.1 접속은 이미지 기본 pg_hba 가 trust 라 비밀번호가 필요 없다 (비밀값을 healthcheck 에 넣지 않는다)
+    # psql 은 -c 로 준 SQL 에 :'var' 치환을 하지 않으므로 SQL 을 stdin 으로 넘긴다
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -h 127.0.0.1
+          && echo "SELECT 1 FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba
+          WHERE d.datname = current_database() AND r.rolname = :'u' AND NOT r.rolsuper"
+          | psql -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -h 127.0.0.1 -v u="$${APP_DB_USER}" -tA
+          | grep -q 1
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging: *default-logging
+    networks:
+      - classet-net
+
+volumes:
+  db_data:
+
+networks:
+  classet-net:
+    # prod·모니터링 compose 가 external 로 참조할 고정 이름. 검증 시에는 오버라이드 파일로 바꾼다
+    name: classet-net
