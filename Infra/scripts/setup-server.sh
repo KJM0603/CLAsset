@@ -1,0 +1,495 @@
+#!/bin/bash
+# Infra/scripts/setup-server.sh — EC2 초기 셋업 (01-인프라-아키텍처.md §9 단계 3·4·5·7 중 비대화·비위험 부분)
+#
+# 사용: ./setup-server.sh service | data      (ubuntu 사용자로 실행. 내부에서 sudo)
+#
+# 재실행 안전: 각 단계는 목표 상태를 검사해 "unchanged / changed / FAILED(<이유>)" 로그를 남긴다.
+#   - 파일 존재만으로 완료 처리하지 않는다 (버전·필수 파일·설정 내용으로 판정)
+#   - 불완전한 설치는 자동 삭제하지 않고 명확히 실패한다 (폐기 절차는 05 런북)
+#   - 설정 파일은 내용이 다를 때만 .bak.<시각> 백업 후 교체. 같으면 손대지 않는다
+#   - NameNode 포맷은 name/data 디렉터리가 모두 비어 있을 때만 1회
+# 다루지 않는 것 (05 런북에서 수동): UFW, .env, .htpasswd, deploy key, 레포 클론, Hadoop 기동
+set -euo pipefail
+
+ROLE="${1:-}"
+
+HADOOP_VERSION=3.5.0
+HADOOP_TGZ_URL="https://dlcdn.apache.org/hadoop/common/hadoop-${HADOOP_VERSION}/hadoop-${HADOOP_VERSION}.tar.gz"
+HADOOP_SHA_URL="https://downloads.apache.org/hadoop/common/hadoop-${HADOOP_VERSION}/hadoop-${HADOOP_VERSION}.tar.gz.sha512"
+HADOOP_PREFIX="/opt/hadoop-${HADOOP_VERSION}"
+HADOOP_LINK=/opt/hadoop
+HADOOP_EXTRACT_TMP=/opt/.hadoop-extract.tmp
+HADOOP_DATA=/home/ubuntu/hadoop-data
+PYSPARK_VERSION=4.1.3
+VENV=/home/ubuntu/venv
+SWAP_FILE=/swapfile
+SWAP_SIZE=4G
+DL_DIR=/home/ubuntu/downloads
+JAVA_HOME_DETECTED=""
+
+log() { printf '[setup %s] %s\n' "$(date +%H:%M:%S)" "$*"; }
+die() { printf '[setup %s] FAILED: %s\n' "$(date +%H:%M:%S)" "$*" >&2; exit 1; }
+
+APT_LOCK_WAIT_MAX=900
+
+# unattended-upgrades 가 dpkg 락을 잡고 있으면 기다린다 (실측: apt-get update 직후 데일리 잡이 뜨며 lock-frontend 를 잡아 exit 100)
+wait_for_apt_lock() {
+  local waited=0
+  command -v fuser >/dev/null 2>&1 || return 0
+  while sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; do
+    if [ "$waited" -eq 0 ]; then log "apt: lock held by another process (unattended-upgrades?) — waiting up to ${APT_LOCK_WAIT_MAX}s"; fi
+    sleep 10; waited=$((waited + 10))
+    [ "$waited" -lt "$APT_LOCK_WAIT_MAX" ] || die "apt lock still held after ${APT_LOCK_WAIT_MAX}s (sudo fuser -v /var/lib/dpkg/lock-frontend 로 확인)"
+  done
+  if [ "$waited" -gt 0 ]; then log "apt: lock released after ${waited}s"; fi
+}
+
+# sudo 는 환경변수를 넘기지 않으므로 env 로 명시한다 (24.04 needrestart 대화상자 방지)
+# DPkg::Lock::Timeout 은 wait_for_apt_lock 과 별개로 apt 자체가 락을 기다리게 하는 2차 안전장치
+aptget() {
+  wait_for_apt_lock
+  sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o DPkg::Lock::Timeout="$APT_LOCK_WAIT_MAX" "$@"
+}
+APT_UPDATED=0
+apt_update_once() { if [ "$APT_UPDATED" -eq 0 ]; then aptget update -qq; APT_UPDATED=1; fi; }
+pkg_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+
+# install_if_differs <src> <dst> <mode> <owner> <label>
+#   dst 가 src 와 같으면 unchanged. 다르면 dst 를 .bak.<시각> 으로 백업하고 교체.
+install_if_differs() {
+  local src=$1 dst=$2 mode=$3 owner=$4 label=$5
+  if [ -f "$dst" ] && sudo cmp -s "$src" "$dst"; then
+    log "$label: unchanged"; rm -f "$src"; return
+  fi
+  if [ -f "$dst" ]; then sudo cp -a "$dst" "$dst.bak.$(date +%F-%H%M%S)"; fi
+  sudo install -m "$mode" -o "$owner" -g "$owner" "$src" "$dst"
+  rm -f "$src"
+  log "$label: changed"
+}
+
+# ---------------------------------------------------------------- 공통
+
+validate_role() {
+  case "$ROLE" in service|data) ;; *) die "usage: $0 service|data" ;; esac
+  [ "$(id -un)" = ubuntu ] || die "run as ubuntu (current: $(id -un))"
+  [ "$EUID" -ne 0 ] || die "do not run as root"
+  sudo -n true 2>/dev/null || die "passwordless sudo required"
+  log "role=$ROLE host=$(hostname) script_sha256=$(sha256sum "$0" | cut -c1-12)"
+}
+
+apt_install_if_missing() {
+  local missing=() p
+  for p in "$@"; do
+    if ! pkg_installed "$p"; then missing+=("$p"); fi
+  done
+  if [ ${#missing[@]} -eq 0 ]; then log "packages ($*): unchanged"; return; fi
+  apt_update_once
+  aptget install -y -qq "${missing[@]}"
+  log "packages (${missing[*]}): changed (installed)"
+}
+
+ensure_base_packages() {
+  local pkgs=(ca-certificates curl gnupg git tmux)
+  if [ "$ROLE" = service ]; then pkgs+=(apache2-utils); fi
+  if [ "$ROLE" = data ]; then pkgs+=(python3-venv); fi
+  apt_install_if_missing "${pkgs[@]}"
+}
+
+set_timezone() {
+  local cur; cur=$(timedatectl show -p Timezone --value)
+  if [ "$cur" = Asia/Seoul ]; then log "timezone: unchanged (Asia/Seoul)"; return; fi
+  sudo timedatectl set-timezone Asia/Seoul
+  log "timezone: changed ($cur -> Asia/Seoul)"
+}
+
+audit_services() {
+  log "audit: listening sockets (04-운영기록에 요약)"
+  sudo ss -tlnpu | awk 'NR>1{print "    " $1, $5, $7}'
+  log "audit: running services"
+  systemctl list-units --type=service --state=running --no-pager --no-legend | awk '{print "    " $1}'
+}
+
+check_unattended_upgrades() {
+  log "audit: unattended-upgrades (변경 없음)"
+  if [ -f /etc/apt/apt.conf.d/20auto-upgrades ]; then sed 's/^/    /' /etc/apt/apt.conf.d/20auto-upgrades; else log "    20auto-upgrades absent"; fi
+  if grep -qE '^\s*Unattended-Upgrade::Automatic-Reboot\s+"true"' /etc/apt/apt.conf.d/50unattended-upgrades 2>/dev/null; then
+    log "    Automatic-Reboot: true (주의: 자동 재부팅 켜져 있음)"
+  else
+    log "    Automatic-Reboot: default (false)"
+  fi
+}
+
+# ---------------------------------------------------------------- Docker
+
+docker_ok() {
+  command -v docker >/dev/null 2>&1 && docker --version >/dev/null 2>&1 && docker compose version >/dev/null 2>&1
+}
+
+remove_conflicting_docker() {
+  local found=() p
+  for p in docker.io docker-compose docker-compose-v2 docker-doc podman-docker containerd runc; do
+    if pkg_installed "$p"; then found+=("$p"); fi
+  done
+  if [ ${#found[@]} -eq 0 ]; then log "conflicting docker packages: unchanged (none)"; return; fi
+  aptget purge -y -qq "${found[@]}"
+  log "conflicting docker packages: changed (purged ${found[*]})"
+}
+
+install_docker() {
+  if docker_ok; then
+    log "docker: unchanged ($(docker --version | cut -d, -f1), compose $(docker compose version --short))"; return
+  fi
+  # https://docs.docker.com/engine/install/ubuntu/ 절차 그대로
+  sudo install -m 0755 -d /etc/apt/keyrings
+  if [ ! -f /etc/apt/keyrings/docker.asc ]; then
+    sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    sudo chmod a+r /etc/apt/keyrings/docker.asc
+  fi
+  local codename arch
+  codename=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+  arch=$(dpkg --print-architecture)
+  sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $codename
+Components: stable
+Architectures: $arch
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+  aptget update -qq
+  APT_UPDATED=1
+  aptget install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  docker_ok || die "docker install did not converge (docker --version / docker compose version failed)"
+  log "docker: changed (installed $(docker --version | cut -d, -f1), compose $(docker compose version --short))"
+}
+
+configure_docker_daemon() {
+  local want; want=$(mktemp)
+  cat > "$want" <<'EOF'
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "live-restore": true
+}
+EOF
+  if [ -f /etc/docker/daemon.json ] && sudo cmp -s "$want" /etc/docker/daemon.json; then
+    log "daemon.json: unchanged"; rm -f "$want"; return
+  fi
+  if [ -f /etc/docker/daemon.json ]; then sudo cp -a /etc/docker/daemon.json "/etc/docker/daemon.json.bak.$(date +%F-%H%M%S)"; fi
+  sudo install -m 644 -o root -g root "$want" /etc/docker/daemon.json
+  rm -f "$want"
+  sudo systemctl restart docker
+  log "daemon.json: changed (json-file 10m x3, live-restore; docker restarted)"
+}
+
+enable_docker_boot() {
+  local changed=0 u
+  for u in docker containerd; do
+    if [ "$(systemctl is-enabled "$u" 2>/dev/null || true)" != enabled ]; then
+      sudo systemctl enable "$u" >/dev/null 2>&1; changed=1
+    fi
+  done
+  if ! sudo systemctl is-active --quiet docker; then sudo systemctl start docker; changed=1; fi
+  if [ $changed -eq 0 ]; then log "docker boot enable: unchanged"; else log "docker boot enable: changed"; fi
+}
+
+add_docker_group() {
+  if id -nG ubuntu | tr ' ' '\n' | grep -qx docker; then log "docker group: unchanged (ubuntu in docker)"; return; fi
+  sudo usermod -aG docker ubuntu
+  log "docker group: changed (ubuntu added to docker — 재로그인 후 docker 명령 사용 가능)"
+}
+
+# ---------------------------------------------------------------- data: Java 17
+
+java_ok() { pkg_installed openjdk-17-jdk-headless && java -version >/dev/null 2>&1; }
+
+install_java17() {
+  if java_ok; then
+    log "java17: unchanged ($(java -version 2>&1 | head -1))"
+  else
+    apt_update_once
+    aptget install -y -qq openjdk-17-jdk-headless
+    java_ok || die "java install did not converge"
+    log "java17: changed (installed $(java -version 2>&1 | head -1))"
+  fi
+  JAVA_HOME_DETECTED="/usr/lib/jvm/java-17-openjdk-$(dpkg --print-architecture)"
+  [ -x "$JAVA_HOME_DETECTED/bin/java" ] || die "JAVA_HOME not found at $JAVA_HOME_DETECTED"
+}
+
+# ---------------------------------------------------------------- data: Hadoop
+
+hadoop_ok() {
+  [ -x "$HADOOP_PREFIX/bin/hadoop" ] || return 1
+  local d
+  for d in common hdfs yarn; do [ -d "$HADOOP_PREFIX/share/hadoop/$d" ] || return 1; done
+  JAVA_HOME="$JAVA_HOME_DETECTED" "$HADOOP_PREFIX/bin/hadoop" version 2>/dev/null | head -1 | grep -q "^Hadoop $HADOOP_VERSION$"
+}
+
+ensure_hadoop_link() {
+  if [ "$(readlink -f "$HADOOP_LINK" 2>/dev/null || true)" = "$HADOOP_PREFIX" ]; then return; fi
+  sudo ln -sfn "$HADOOP_PREFIX" "$HADOOP_LINK"
+  log "hadoop symlink: changed ($HADOOP_LINK -> $HADOOP_PREFIX)"
+}
+
+sha512_of_file() { sha512sum "$1" | cut -d' ' -f1; }
+sha512_expected() {
+  # Apache .sha512 는 "file: AB CD ..." 또는 "SHA512 (file) = ab..." 형식. 둘 다 처리
+  sed 's/^[^:=]*[:=]//' "$1" | tr -d ' \n\r' | tr 'A-F' 'a-f'
+}
+
+install_hadoop() {
+  if [ -e "$HADOOP_PREFIX" ]; then
+    if hadoop_ok; then ensure_hadoop_link; log "hadoop: unchanged ($HADOOP_PREFIX)"; return; fi
+    die "$HADOOP_PREFIX exists but is incomplete (hadoop version check failed). 자동 삭제하지 않음. 05 런북 '폐기·초기화'를 따라 수동 제거 후 재실행"
+  fi
+  mkdir -p "$DL_DIR"
+  local tgz="$DL_DIR/hadoop-${HADOOP_VERSION}.tar.gz" sha="$DL_DIR/hadoop-${HADOOP_VERSION}.tar.gz.sha512" expected
+  curl -fsSL --retry 3 -o "$sha" "$HADOOP_SHA_URL"
+  expected=$(sha512_expected "$sha")
+  [ ${#expected} -eq 128 ] || die "unexpected sha512 file format: $sha"
+  if [ -f "$tgz" ] && [ "$(sha512_of_file "$tgz")" = "$expected" ]; then
+    log "hadoop tarball: already downloaded, sha512 OK"
+  else
+    if [ -f "$tgz" ]; then log "hadoop tarball: partial/mismatched file found, resuming download"; fi
+    curl -fL --retry 3 --continue-at - -o "$tgz" "$HADOOP_TGZ_URL"
+    if [ "$(sha512_of_file "$tgz")" != "$expected" ]; then
+      rm -f "$tgz"; die "hadoop tarball sha512 mismatch (tarball deleted; 재실행하면 다시 받는다)"
+    fi
+    log "hadoop tarball sha512 OK"
+  fi
+  sudo rm -rf "$HADOOP_EXTRACT_TMP"
+  sudo mkdir -p "$HADOOP_EXTRACT_TMP"
+  sudo tar -xzf "$tgz" -C "$HADOOP_EXTRACT_TMP"
+  [ -d "$HADOOP_EXTRACT_TMP/hadoop-${HADOOP_VERSION}" ] || die "unexpected tarball layout under $HADOOP_EXTRACT_TMP"
+  sudo chown -R ubuntu:ubuntu "$HADOOP_EXTRACT_TMP/hadoop-${HADOOP_VERSION}"
+  sudo mv "$HADOOP_EXTRACT_TMP/hadoop-${HADOOP_VERSION}" "$HADOOP_PREFIX"
+  sudo rmdir "$HADOOP_EXTRACT_TMP"
+  hadoop_ok || die "hadoop extracted to $HADOOP_PREFIX but version check failed"
+  ensure_hadoop_link
+  rm -f "$tgz"
+  log "hadoop: changed (installed $HADOOP_VERSION at $HADOOP_PREFIX)"
+}
+
+write_hadoop_env() {
+  local want; want=$(mktemp)
+  cat > "$want" <<EOF
+# classet setup-server.sh 가 관리하는 파일. 손으로 고치지 말 것 (재실행 시 덮어씀)
+export JAVA_HOME=$JAVA_HOME_DETECTED
+export HADOOP_HOME=$HADOOP_LINK
+export HADOOP_CONF_DIR=$HADOOP_LINK/etc/hadoop
+export PYSPARK_PYTHON=$VENV/bin/python
+export PATH=\$PATH:$HADOOP_LINK/bin:$HADOOP_LINK/sbin
+EOF
+  install_if_differs "$want" /etc/profile.d/hadoop.sh 644 root "hadoop env (/etc/profile.d/hadoop.sh)"
+}
+
+write_hadoop_env_sh_block() {
+  local f="$HADOOP_LINK/etc/hadoop/hadoop-env.sh" want
+  want=$(mktemp)
+  sed '/^# >>> classet setup >>>/,/^# <<< classet setup <<</d' "$f" > "$want"
+  cat >> "$want" <<EOF
+# >>> classet setup >>>  (setup-server.sh 가 관리. 이 블록은 재실행 시 교체됨)
+export JAVA_HOME=$JAVA_HOME_DETECTED
+export HADOOP_HEAPSIZE_MAX=1024
+export HADOOP_LOG_DIR=$HADOOP_DATA/logs
+export HADOOP_PID_DIR=$HADOOP_DATA/pid
+# <<< classet setup <<<
+EOF
+  install_if_differs "$want" "$f" 644 ubuntu "hadoop-env.sh classet block"
+}
+
+xml_header() {
+  cat <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!-- classet setup-server.sh 가 관리하는 파일. 손으로 고치지 말 것 (재실행 시 덮어씀). 변경은 스크립트에서 -->
+EOF
+}
+
+write_hadoop_config() {
+  local conf="$HADOOP_LINK/etc/hadoop" want d
+  for d in namenode datanode tmp nm-local nm-logs logs pid; do mkdir -p "$HADOOP_DATA/$d"; done
+
+  write_hadoop_env_sh_block
+
+  want=$(mktemp); { xml_header; cat <<EOF
+<configuration>
+  <property><name>fs.defaultFS</name><value>hdfs://localhost:9000</value></property>
+  <property><name>hadoop.tmp.dir</name><value>$HADOOP_DATA/tmp</value></property>
+</configuration>
+EOF
+  } > "$want"; install_if_differs "$want" "$conf/core-site.xml" 644 ubuntu "core-site.xml"
+
+  # 기본값이 0.0.0.0 인 주소는 전부 127.0.0.1 로 명시. UFW(22만)가 2차 방어
+  want=$(mktemp); { xml_header; cat <<EOF
+<configuration>
+  <property><name>dfs.replication</name><value>1</value></property>
+  <property><name>dfs.namenode.name.dir</name><value>file://$HADOOP_DATA/namenode</value></property>
+  <property><name>dfs.datanode.data.dir</name><value>file://$HADOOP_DATA/datanode</value></property>
+  <property><name>dfs.namenode.http-address</name><value>127.0.0.1:9870</value></property>
+  <property><name>dfs.namenode.secondary.http-address</name><value>127.0.0.1:9868</value></property>
+  <property><name>dfs.datanode.address</name><value>127.0.0.1:9866</value></property>
+  <property><name>dfs.datanode.http.address</name><value>127.0.0.1:9864</value></property>
+  <property><name>dfs.datanode.ipc.address</name><value>127.0.0.1:9867</value></property>
+</configuration>
+EOF
+  } > "$want"; install_if_differs "$want" "$conf/hdfs-site.xml" 644 ubuntu "hdfs-site.xml"
+
+  # MapReduce 잡은 실행하지 않는다 (PySpark 전용). shuffle aux-service 도 두지 않는다 (13562 가 0.0.0.0 바인딩)
+  want=$(mktemp); { xml_header; cat <<EOF
+<configuration>
+  <property><name>mapreduce.framework.name</name><value>yarn</value></property>
+</configuration>
+EOF
+  } > "$want"; install_if_differs "$want" "$conf/mapred-site.xml" 644 ubuntu "mapred-site.xml"
+
+  want=$(mktemp); { xml_header; cat <<EOF
+<configuration>
+  <property><name>yarn.resourcemanager.hostname</name><value>localhost</value></property>
+  <property><name>yarn.resourcemanager.bind-host</name><value>127.0.0.1</value></property>
+  <property><name>yarn.nodemanager.hostname</name><value>localhost</value></property>
+  <property><name>yarn.nodemanager.bind-host</name><value>127.0.0.1</value></property>
+  <property><name>yarn.nodemanager.resource.memory-mb</name><value>8192</value></property>
+  <property><name>yarn.nodemanager.resource.cpu-vcores</name><value>3</value></property>
+  <property><name>yarn.scheduler.minimum-allocation-mb</name><value>512</value></property>
+  <property><name>yarn.scheduler.maximum-allocation-mb</name><value>6144</value></property>
+  <property><name>yarn.nodemanager.vmem-check-enabled</name><value>false</value></property>
+  <property><name>yarn.nodemanager.local-dirs</name><value>$HADOOP_DATA/nm-local</value></property>
+  <property><name>yarn.nodemanager.log-dirs</name><value>$HADOOP_DATA/nm-logs</value></property>
+  <property><name>yarn.nodemanager.env-whitelist</name><value>JAVA_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,CLASSPATH_PREPEND_DISTCACHE,HADOOP_YARN_HOME,HADOOP_HOME,PATH,LANG,TZ</value></property>
+</configuration>
+EOF
+  } > "$want"; install_if_differs "$want" "$conf/yarn-site.xml" 644 ubuntu "yarn-site.xml"
+}
+
+format_namenode_if_fresh() {
+  local nn="$HADOOP_DATA/namenode" dn="$HADOOP_DATA/datanode"
+  if [ -f "$nn/current/VERSION" ]; then log "namenode format: unchanged (already formatted)"; return; fi
+  local nn_empty=1 dn_empty=1
+  if [ -d "$nn" ] && [ -n "$(ls -A "$nn")" ]; then nn_empty=0; fi
+  if [ -d "$dn" ] && [ -n "$(ls -A "$dn")" ]; then dn_empty=0; fi
+  if [ $nn_empty -eq 0 ] || [ $dn_empty -eq 0 ]; then
+    log "namenode dir:"; ls -la "$nn" 2>/dev/null | sed 's/^/    /' || true
+    log "datanode dir:"; ls -la "$dn" 2>/dev/null | sed 's/^/    /' || true
+    die "namenode has no current/VERSION but namenode or datanode dir is not empty. 데이터가 있을 수 있어 포맷하지 않음. 05 런북 '폐기·초기화' 참고"
+  fi
+  local flog="$HADOOP_DATA/logs/namenode-format-$(date +%F-%H%M%S).log"
+  if ! ( . /etc/profile.d/hadoop.sh && hdfs namenode -format -nonInteractive -clusterId classet ) >"$flog" 2>&1; then
+    die "namenode format failed (log: $flog)"
+  fi
+  [ -f "$nn/current/VERSION" ] || die "format ran but $nn/current/VERSION missing (log: $flog)"
+  log "namenode format: changed (formatted fresh, log: $flog)"
+}
+
+# ---------------------------------------------------------------- data: Python venv, swap
+
+setup_python_venv() {
+  if [ ! -x "$VENV/bin/python" ]; then
+    python3 -m venv "$VENV"
+    log "venv: changed (created $VENV)"
+  else
+    log "venv: unchanged ($VENV)"
+  fi
+  local have
+  have=$("$VENV/bin/python" -c 'import pyspark; print(pyspark.__version__)' 2>/dev/null || true)
+  if [ "$have" = "$PYSPARK_VERSION" ]; then log "pyspark: unchanged ($have)"; return; fi
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q "pyspark==$PYSPARK_VERSION"
+  have=$("$VENV/bin/python" -c 'import pyspark; print(pyspark.__version__)')
+  [ "$have" = "$PYSPARK_VERSION" ] || die "pyspark version after install is '$have', expected $PYSPARK_VERSION"
+  log "pyspark: changed (installed $have)"
+}
+
+setup_swap() {
+  local changed=0
+  if ! swapon --show=NAME --noheadings | grep -qx "$SWAP_FILE"; then
+    if [ ! -f "$SWAP_FILE" ]; then
+      sudo fallocate -l "$SWAP_SIZE" "$SWAP_FILE"
+      sudo chmod 600 "$SWAP_FILE"
+      sudo mkswap "$SWAP_FILE" >/dev/null
+    fi
+    sudo swapon "$SWAP_FILE" || die "swapon $SWAP_FILE failed (파일이 불완전할 수 있음. 05 런북 '폐기·초기화'의 swap 절 참고)"
+    changed=1
+  fi
+  if ! grep -qE "^$SWAP_FILE[[:space:]]" /etc/fstab; then
+    echo "$SWAP_FILE none swap sw 0 0" | sudo tee -a /etc/fstab >/dev/null
+    sudo swapon -a
+    changed=1
+  fi
+  local want; want=$(mktemp); echo 'vm.swappiness = 10' > "$want"
+  if [ -f /etc/sysctl.d/99-classet.conf ] && sudo cmp -s "$want" /etc/sysctl.d/99-classet.conf; then
+    rm -f "$want"
+  else
+    sudo install -m 644 -o root -g root "$want" /etc/sysctl.d/99-classet.conf; rm -f "$want"
+    sudo sysctl -q --system >/dev/null
+    changed=1
+  fi
+  if [ $changed -eq 0 ]; then log "swap: unchanged ($SWAP_FILE, swappiness $(sysctl -n vm.swappiness))"; else log "swap: changed ($SWAP_FILE $SWAP_SIZE, swappiness $(sysctl -n vm.swappiness))"; fi
+}
+
+# ---------------------------------------------------------------- service: 디렉터리
+
+setup_service_dirs() {
+  local changed=0 d
+  for d in /home/ubuntu/classet-www/releases /home/ubuntu/nginx-auth; do
+    if [ ! -d "$d" ]; then mkdir -p "$d"; changed=1; fi
+  done
+  # /home/ubuntu/classet-www/current 링크는 첫 FE 배포가 만든다 (01 §9 7단계). 여기서 만들지 않는다.
+  # .htpasswd 는 비밀값이라 런북에서 사용자가 직접 만든다.
+  if [ $changed -eq 0 ]; then log "service dirs: unchanged"; else log "service dirs: changed (classet-www/releases, nginx-auth)"; fi
+}
+
+# ---------------------------------------------------------------- 기록용 출력
+
+print_versions() {
+  echo
+  echo "===== 04-운영기록 기록용 ====="
+  echo "host: $(hostname)  role: $ROLE  date: $(date +%F)"
+  echo "script sha256: $(sha256sum "$0" | cut -d' ' -f1)"
+  echo "os: $(. /etc/os-release; echo "$PRETTY_NAME")"
+  echo "docker: $(docker --version 2>/dev/null || echo n/a)"
+  echo "compose: $(docker compose version 2>/dev/null || echo n/a)"
+  echo "timezone: $(timedatectl show -p Timezone --value)"
+  echo "groups(ubuntu): $(id -nG ubuntu)"
+  echo "swap: $(swapon --show --noheadings 2>/dev/null | tr '\n' ' ' || true)"
+  if [ "$ROLE" = data ]; then
+    echo "java: $(java -version 2>&1 | head -1)"
+    echo "hadoop: $(JAVA_HOME="$JAVA_HOME_DETECTED" "$HADOOP_LINK/bin/hadoop" version | head -1)"
+    echo "pyspark: $("$VENV/bin/python" -c 'import pyspark,sys;print(pyspark.__version__, "python", sys.version.split()[0])')"
+    if [ -f "$HADOOP_DATA/namenode/current/VERSION" ]; then echo "namenode formatted: yes"; else echo "namenode formatted: no"; fi
+  fi
+  if command -v ufw >/dev/null 2>&1; then
+    echo "ufw:"; sudo ufw status verbose | sed 's/^/  /'
+  else
+    echo "ufw: not installed"
+  fi
+  echo "=============================="
+}
+
+main() {
+  validate_role
+  ensure_base_packages
+  set_timezone
+  audit_services
+  check_unattended_upgrades
+  remove_conflicting_docker
+  install_docker
+  configure_docker_daemon
+  enable_docker_boot
+  add_docker_group
+  if [ "$ROLE" = data ]; then
+    install_java17
+    install_hadoop
+    write_hadoop_env
+    write_hadoop_config
+    format_namenode_if_fresh
+    setup_python_venv
+    setup_swap
+  else
+    setup_service_dirs
+  fi
+  print_versions
+  log "done (role=$ROLE)"
+}
+
+main "$@"
