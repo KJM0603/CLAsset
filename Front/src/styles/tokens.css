@@ -1,0 +1,79 @@
+/* CLAsset 디자인 시스템 v0.3. 의미가 다른 색은 같은 값이어도 이름을 구분한다. */
+@theme static {
+  --color-primary: #3182f6;
+  --color-primary-hover: #1b64da;
+  --color-progress-sub: #8bbcf7;
+  --color-tint-border: #d3e5fd;
+  --color-tint: #e8f3ff;
+  --color-tint-weak: #f3f8ff;
+  --color-on-tint: #193b6b;
+  --color-text-1: #191f28;
+  --color-text-2: #4e5968;
+  --color-text-3: #6b7684;
+  --color-text-4: #8b95a1;
+  --color-text-disabled: #adb5bd;
+  --color-surface-1: #f7f8fa;
+  --color-surface-2: #f2f4f6;
+  --color-surface-3: #eef1f4;
+  --color-card: #ffffff;
+  --color-border: #e5e8eb;
+  --color-border-strong: #d1d6db;
+  --color-success: #12a15d;
+  --color-success-text: #00875a;
+  --color-success-bg: #f0fbf5;
+  --color-success-border: #c3ecd5;
+  --color-warning: #e8a23d;
+  --color-warning-text: #674d17;
+  --color-warning-bg: #fff8ec;
+  --color-warning-border: #ffe0ac;
+  --color-error: #e5503c;
+  --color-error-text: #a32f22;
+  --color-error-bg: #fdecea;
+  --color-error-border: #f0b4aa;
+  --color-asset-stock: #1b64da;
+  --color-asset-bond: #46b6de;
+  --color-asset-gold: #f2c66d;
+  --color-asset-cash: #12a15d;
+  --color-asset-single-stock: #7fa9f0;
+  --color-accent-coral: #ff9a8b;
+  --color-achievement-gold: #f2c66d;
+  --font-sans:
+    'Pretendard Variable', Pretendard, system-ui, -apple-system,
+    'Malgun Gothic', sans-serif;
+  --text-display: 1.75rem;
+  --text-display--line-height: 1.3;
+  --text-display--font-weight: 800;
+  --text-display--letter-spacing: -0.03125rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.4;
+  --text-title--font-weight: 700;
+  --text-subtitle: 1.0625rem;
+  --text-subtitle--line-height: 1.5;
+  --text-subtitle--font-weight: 700;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.5;
+  --radius-control: 0.75rem;
+  --radius-panel: 0.875rem;
+  --radius-card: 1rem;
+  --radius-modal: 1.5rem;
+  --shadow-control: 0 1px 4px rgb(2 32 71 / 20%);
+  --breakpoint-md: 48rem;
+  --container-content: 75rem;
+  --spacing-touch: 2.75rem;
+  --spacing-control: 3rem;
+}
+:root {
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 2.5rem;
+  --page-gutter: 1.25rem;
+}
+@media (min-width: 48rem) {
+  :root {
+    --page-gutter: 1.5rem;
+  }
+}

@@ -322,7 +322,11 @@ npm install
 | `.husky/pre-commit` | 커밋 전 lint-staged 실행 |
 | `.husky/commit-msg` | 커밋 메시지 commitlint 검사 |
 | `commitlint.config.js` | 커밋 메시지 형식 규칙 |
-| `eslint.config.mjs` | ESLint 공통 규칙 (Front 프로젝트 세팅 시 확장) |
+| `eslint.config.mjs` | 루트 공통 JS 설정 파일의 ESLint 규칙 |
+| `Front/eslint.config.mjs` | 프론트 TypeScript·React ESLint 규칙 |
+| `Front/.prettierrc.json`, `Front/.prettierignore` | 프론트 포맷 규칙과 제외 경로 |
+
+프론트 작업자는 `npm --prefix Front ci`도 실행합니다. lint-staged는 Front의 npm 스크립트로 프론트 ESLint·Prettier를 호출합니다. 설정 이전 검증은 `npm --prefix Front run check:hooks`로 임시 저장소에서 수행합니다.
 
 ---
 

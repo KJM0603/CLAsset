@@ -1,11 +1,11 @@
 # CLAsset 프론트엔드
 
-React·Vite·TypeScript 실행 기반과 코드 품질 설정입니다. UI 스타일 시스템은 S15P21A607-29, API 환경변수·프록시는 S15P21A607-30에서 구성합니다.
+React·Vite·TypeScript 실행 기반과 코드 품질 설정입니다. 디렉터리·스타일 기반은 S15P21A607-29에서 구성했습니다. API 환경변수·프록시는 S15P21A607-30에서 구성합니다.
 
 ## 개발 버전
 
 - Node.js **22.23.2** (`.nvmrc`), 지원 범위 22.12 이상 ~ 23 미만
-- npm **10.9.4**
+- npm **10.9.8**
 - TypeScript **5.9.3**
 - React / React DOM **19.2.8**
 - Vite **7.3.6** / @vitejs/plugin-react **5.2.0**
@@ -24,7 +24,7 @@ npm --prefix Front run dev
 
 개발 서버는 http://localhost:5173 입니다. 포트가 사용 중이면 자동으로 다른 포트를 선택하지 않고 종료합니다.
 
-루트의 `npm ci`는 기존 Husky 훅도 활성화합니다. 루트는 ESLint·Prettier·lint-staged·commitlint를, Front는 React·Vite·TypeScript를 관리합니다. 별도 npm workspace는 사용하지 않습니다.
+루트의 `npm ci`는 기존 Husky 훅도 활성화합니다. 루트는 공통 ESLint·Husky·lint-staged·commitlint를, Front는 React·Vite·TypeScript·Tailwind 및 프론트 ESLint·Prettier를 관리합니다. 별도 npm workspace는 사용하지 않습니다.
 
 ## 명령
 
@@ -48,7 +48,7 @@ npm --prefix Front run dev
 
 기존 루트 pre-commit 훅이 변경된 프론트 JS/TS에 ESLint 자동 수정과 Prettier를 순서대로 적용합니다. CSS·JSON·HTML·Markdown에는 Prettier를 적용합니다. commit-msg의 Jira 커밋 메시지 규칙은 그대로 유지합니다. 전체 검사와 빌드는 커밋 훅에서 실행하지 않습니다.
 
-포맷은 들여쓰기 2칸, 세미콜론, 작은따옴표, LF를 사용합니다. 루트 ESLint·Prettier 설정을 공통으로 참조합니다.
+포맷은 들여쓰기 2칸, 세미콜론, 작은따옴표, LF를 사용합니다. Front의 ESLint·Prettier 설정을 사용합니다. 루트 lint-staged가 Front npm 스크립트를 호출해 같은 설정으로 검사합니다.
 
 ## Git과 로컬 참고 자료
 
@@ -58,3 +58,38 @@ npm --prefix Front run dev
 - 실제 앱에서 사용할 에셋은 후속 디자인 작업에서 선별해 소스 관리 경로로 복사하고 커밋합니다.
 - node_modules, dist, 캐시, 로그, coverage, 실제 .env 파일은 커밋하지 않습니다. 비밀값이 없는 `.env.example`은 예외입니다.
 - 환경변수·API 프록시는 아직 구성하지 않았습니다. 후속 티켓에서 기존 Infra 환경변수 규칙과 맞춥니다.
+
+## 디렉터리와 경로 별칭
+
+- `src/app`: 앱 조립 지점. 현재 App은 스타일 확인용 임시 화면이며 실제 학습 기능이 아닙니다.
+- `src/styles`: tokens.css는 디자인 토큰, globals.css는 Tailwind·폰트·전역 스타일 진입점입니다.
+- `src/assets/fonts`: 배포할 Pretendard Variable WOFF2입니다. 라이선스 원문은 `public/fonts/LICENSE.txt`에 두어 빌드 결과에도 포함합니다.
+- `scripts/check-hooks.mjs`: 임시 Git 저장소에서 커밋 훅 연결을 검증합니다.
+- `pages`는 페이지 조합, `features/<기능>`는 기능 전용 UI·훅·타입, `components/ui`는 여러 기능에서 쓰는 UI, `lib`는 실제 공통 유틸리티에 사용합니다. 첫 파일을 만들 때 폴더도 생성합니다.
+- `@/`는 `src/`입니다. TypeScript와 Vite에 같은 별칭을 설정했습니다.
+- 새 프론트 코드·설정·문서는 Front 안에 둡니다. 기존 공통 설정은 필요한 부분만 수정합니다.
+
+## 스타일 사용
+
+Tailwind 4 Vite 플러그인을 사용합니다. Preflight가 기본 초기화를 담당하므로 별도 reset은 추가하지 않습니다. Tailwind 소스 탐색은 src로 한정하여 local-only 참고 자료를 포함하지 않습니다.
+
+```tsx
+<section className="rounded-card border border-border bg-card p-6">
+  <h2 className="text-title text-text-1">학습 커리큘럼</h2>
+  <p className="text-body text-text-2">본문</p>
+</section>
+```
+
+색은 `bg-primary`, `text-error-text`, `bg-asset-stock`처럼 의미로 선택합니다. 성공 상태와 현금 자산처럼 값이 같아도 토큰은 분리합니다. 색만으로 상태·자산을 구분하지 않고 이름을 함께 표시합니다. 일반 CSS에서는 `var(--color-primary)` 형태로 참조합니다.
+
+간격은 8px 단위(기본 Tailwind `gap-2/4/6/8/10`, CSS `--space-1`부터 `--space-5`)를 우선 사용합니다. 기본 Tailwind spacing 단위를 바꾸지 않아 기존 유틸리티 크기와 충돌하지 않습니다. page-container는 최대 1200px, 좌우 여백은 모바일 20px·768px 이상 24px입니다. 390px·1440px은 디자인 확인 폭이며 중간 폭도 유동적으로 표시합니다.
+
+타입은 display/title/subtitle/body/caption, 모서리는 control/panel/card/modal 토큰을 사용합니다. 버튼 등 조작 요소에는 최소 `min-h-touch`(44px)를 적용하고 키보드 포커스를 숨기지 않습니다. 현재는 라이트 테마이며 다크 테마와 공통 컴포넌트 라이브러리는 후속 작업입니다.
+
+폰트는 Pretendard 1.3.9의 WOFF2 하나(약 2MB)를 로컬에서 불러오고 `font-display: swap`으로 대체 글꼴을 먼저 표시합니다. 라이선스는 `public/fonts/LICENSE.txt`입니다. 글꼴과 토큰은 Git에 포함되며 local-only 없이 동작합니다. 토큰 기준은 CLAsset 디자인 시스템 v0.3의 기본 색·타입·간격입니다. 장식 애니메이션 등 기능별 값은 해당 기능에서 추가합니다.
+
+## 설정 이전 검증
+
+Front만 설치해도 `npm run check`, `npm run build`가 가능합니다. 공통 Git 훅을 사용하거나 `npm run check:hooks`를 실행하려면 루트 의존성도 설치해야 합니다.
+
+`npm run check:hooks`는 임시 저장소에서 실제 Husky 훅을 실행하여 자동 포맷, 부분 스테이징 보존, ESLint 오류 차단, commitlint, local-only 제외를 확인합니다. 실제 작업 트리의 스테이징은 건드리지 않습니다. 조사 가능한 임시 저장소 경로를 출력하고 보존합니다.
