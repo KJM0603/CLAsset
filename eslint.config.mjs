@@ -6,7 +6,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/.wrangler/**']
+    ignores: ['**/node_modules/**', '**/dist/**', '**/build/**']
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
