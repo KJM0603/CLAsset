@@ -4,19 +4,34 @@
   "description": "Classet monorepo root tooling for git hooks and lint",
   "scripts": {
     "prepare": "husky",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "check:front": "npm --prefix Front run check",
+    "build:front": "npm --prefix Front run build"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.0",
     "@commitlint/config-conventional": "^19.8.0",
     "@eslint/js": "^9.24.0",
     "eslint": "^9.24.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.6",
     "globals": "^16.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^15.5.0",
+    "prettier": "3.9.6",
     "typescript-eslint": "^8.29.0"
   },
   "lint-staged": {
-    "Front/**/*.{js,jsx,ts,tsx}": "eslint --fix"
+    "Front/!(local-only)/**/*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "Front/*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "Front/!(local-only)/**/*.{css,json,md,html}": "prettier --write",
+    "Front/*.{css,json,md,html}": "prettier --write"
   }
 }
