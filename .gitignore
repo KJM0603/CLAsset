@@ -4,7 +4,6 @@ node_modules/
 # build outputs
 dist/
 build/
-.wrangler/
 
 # env
 .env
@@ -19,3 +18,37 @@ Thumbs.db
 
 # logs
 *.log
+
+# java / gradle
+.gradle/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+bin/
+out/
+HELP.md
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# data files (버전 태깅된 데이터셋은 레포 밖에서 관리)
+*.csv
+*.parquet
+!**/fixtures/*.csv
+
+# secrets and server-only files
+*.pem
+.htpasswd
+
+# personal AI tool config
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+.codex/
+.cursor/
+.antigravity/

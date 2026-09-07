@@ -27,8 +27,8 @@ master                         배포 전용 브랜치
 - 실제 배포 가능한 안정 버전만 유지합니다.
 - 일반 기능 개발이나 버그 수정 브랜치를 직접 병합하지 않습니다.
 - 배포 시 `dev`에서 `master`로 Release PR을 생성합니다.
-- `dev` → `master` 병합(Release PR 생성과 merge)은 **Infra 담당자만** 수행합니다.
-- `master`에는 **푸시 보호(push protection)가 설정되어 있어** 직접 push할 수 없습니다. 
+- `dev` → `master` 병합(Release PR 생성과 merge)은 **Infra 담당자만** 수행합니다. GitLab에서 강제되는 설정이 아니라 팀 약속입니다(팀원 전원이 Maintainer라 시스템으로 막을 수 없음).
+- `master`에는 **푸시 보호(push protection)가 설정되어 있어** 직접 push할 수 없습니다.
 
 ### `dev`
 
@@ -236,7 +236,7 @@ git switch -c hotfix/A607-999-login-failure
 
 - 푸시 보호가 설정되어 있어 직접 push가 차단됩니다.
 - PR을 통한 병합만 허용합니다.
-- `dev` → `master` 병합은 Infra 담당자만 수행합니다.
+- `dev` → `master` 병합은 Infra 담당자만 수행합니다 (팀 약속, 시스템 강제 아님).
 - 최소 1명 승인 필수
 - CI 통과 필수
 - 강제 push 및 브랜치 삭제 금지
@@ -309,3 +309,26 @@ npm install
 | `.husky/commit-msg` | 커밋 메시지 commitlint 검사 |
 | `commitlint.config.js` | 커밋 메시지 형식 규칙 |
 | `eslint.config.mjs` | ESLint 공통 규칙 (Front 프로젝트 세팅 시 확장) |
+
+---
+
+## 12. 파트별 추가 규칙
+
+### 환경변수
+
+- 코드에 새 환경변수를 추가하면 **같은 커밋에서 `Infra/.env.example`에도 추가**합니다. 빠지면 배포가 실패합니다(check-env.sh 도입 후). pre-commit 검사는 도입 예정이라 지금은 PR 리뷰에서 확인합니다.
+- `.env.example`에는 값을 쓰지 않고, 키마다 주석 첫 토큰(`필수.` / `선택.` / `필수(서버).`)과 용도·값 구하는 곳을 적습니다.
+- `.env`에는 비밀값과 환경마다 달라지는 값(DB 이름, 이미지 태그)만 둡니다. 환경과 무관한 상수는 `application-*.yml`에 커밋합니다. 상세는 `Infra/docs/03-개발환경-가이드.md` §4.
+- `.env`, `*.pem`, `.htpasswd`는 커밋하지 않습니다. 실값은 팀 금고에만 둡니다.
+
+### DB 스키마 (Flyway)
+
+- 스키마 변경은 `Back/src/main/resources/db/migration/V{번호}__{설명}.sql` 파일 추가로만 합니다. JPA `ddl-auto`는 `validate`입니다.
+- **이미 dev에 병합된 마이그레이션 파일은 수정하지 않습니다.** Flyway가 체크섬을 비교해 기동을 거부합니다. 고칠 것이 있으면 새 버전 파일을 추가합니다.
+- 번호는 `V1`, `V2`처럼 순번으로 하고, 같은 번호가 두 PR에서 생기지 않도록 PR 생성 전 최신 dev를 반영해 확인합니다.
+- 새 마이그레이션은 **직전 배포 코드가 그대로 돌아야 합니다.** 컬럼 삭제·이름 변경·NOT NULL 추가는 롤백 대상 버전이 그 컬럼을 쓰지 않게 된 뒤에만 합니다.
+- Undo 마이그레이션은 쓰지 않습니다. 되돌릴 때도 새 V파일로 고칩니다. 롤백 절차는 `Infra/docs/01-인프라-아키텍처.md` §5.
+
+### 데이터 파일
+
+- `*.csv`, `*.parquet` 산출 데이터는 커밋하지 않습니다(테스트용 fixtures 폴더는 예외). 버전 태깅된 데이터셋은 서버와 팀 드라이브에서 관리합니다.

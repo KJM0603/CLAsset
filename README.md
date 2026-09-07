@@ -24,10 +24,11 @@
 
 | 기능 | 설명 |
 | --- | --- |
-| 온보딩·배치고사 | 초기 투자 이해 수준을 확인하고 온보딩 결과를 학습 흐름과 연결 |
+| 성향·지식 테스트 | 상황 제시형 테스트 하나로 현재 투자 성향과 지식 수준을 함께 판별. 결과는 표시로 끝나며 다른 화면에 영향을 주지 않음 |
 | 단계형 학습 | Chapter 1 투자 기초 개념 → Chapter 2 단순화된 시장에서 자산 배분 → Chapter 3 실제 과거 상황에서 전략 확정 |
 | 포트폴리오 리허설 | 기간과 자산별 금액을 설정해 과거 데이터 기반으로 성과·최대 낙폭·가치 변화 확인 |
-| 경제 이슈 해석 | 주요 변동 구간과 겹치는 검수된 경제 이슈, 자산별 영향 정보 제공 |
+| 경제 이슈 해석 | 주요 변동 구간과 겹치는 AI 검수 통과 경제 이슈, 자산별 영향 정보 제공 |
+| 마이 포트폴리오 보관함 | 결과 화면에서 설정·결과·비교를 한 세트로 저장하고 마이페이지에서 비교 |
 
 지원 자산은 **주식 · 채권 · 금 · 현금** 네 가지입니다.
 
@@ -35,28 +36,59 @@
 
 ```
 S15P21A607
-├── Front    프론트엔드
-├── Back     백엔드
-├── Infra    인프라 및 배포
-├── AI       AI 및 데이터
+├── Front    프론트엔드 (React + Vite)
+├── Back     백엔드 (Spring Boot)
+├── Infra    인프라 및 배포 (compose, nginx, Jenkins, docs)
+├── AI       AI 서버(FastAPI) 및 데이터 파이프라인(PySpark)
 └── CONVENTION.md
 ```
 
 ## 기술 스택
 
-| 영역 | 기술 |
-| --- | --- |
-| 언어 | TypeScript |
-| UI | React, Vinext |
-| 빌드 도구 | Vite |
-| 스타일링 | Tailwind CSS |
-| UI 컴포넌트 | shadcn, Base UI |
-| 데이터 시각화 | Recharts |
-| 날짜 처리 | date-fns |
-| 아이콘 | Lucide |
-| 실행 및 배포 | Cloudflare Workers, Wrangler |
+| 영역 | 기술 | 버전 |
+| --- | --- | --- |
+| 프론트엔드 | TypeScript, React, Vite, Tailwind CSS, shadcn, Base UI, Recharts, date-fns, Lucide | Node 22 LTS, React 19, Vite 7 |
+| 백엔드 | Java, Spring Boot, Spring Security(JWT), JPA, Flyway | Java 21, Spring Boot 3.5.x |
+| 데이터베이스 | PostgreSQL | 17 |
+| AI 서버 | Python, FastAPI, SSAFY GMS API (오프라인 파이프라인 안에서만 사용) | Python 3.12 |
+| 데이터 파이프라인 | Hadoop 싱글노드, PySpark | Hadoop 3.5 이상, Spark 3.5.x 이상, Java 17 |
+| 인프라 | AWS EC2 2대(서비스/데이터), Docker Compose, nginx, Jenkins, Let's Encrypt | |
+| 모니터링 | Prometheus, Grafana | |
+| 코드 품질 | Husky, commitlint, ESLint (구현됨) / gitleaks, JUnit + JaCoCo, Trivy (도입 예정) | |
 
-백엔드, 인프라, AI 영역의 기술 구성은 확정 후 추가합니다.
+버전 열은 목표값이며 각 파트 초기 설정 시 호환성을 확인해 확정합니다. 요약 기준은 [Infra/docs/03-개발환경-가이드.md](./Infra/docs/03-개발환경-가이드.md) §1이며, 파트별 설정 파일이 생기면 그 파일이 정본입니다.
+
+## 개발 환경 주의사항 (전원 필독)
+
+처음 clone 했으면 [Infra/docs/03-개발환경-가이드.md](./Infra/docs/03-개발환경-가이드.md)를 먼저 읽습니다. 요약은 아래와 같습니다.
+
+**공통**
+
+- 루트에서 `npm install` 1회 → 커밋 검사 훅 활성화. 커밋 메시지는 `type(A607-티켓): 내용`.
+- 새 환경변수를 코드에 추가하면 같은 커밋에서 `Infra/.env.example`에도 추가합니다. 빠지면 배포가 실패합니다(환경변수 검사 스크립트 도입 후. 그 전까지는 PR 리뷰에서 확인).
+- `.env`, `*.pem`, `.htpasswd`, 데이터 파일(`*.csv`, `*.parquet`)은 커밋하지 않습니다.
+- 로컬 DB는 `docker compose -f Infra/docker-compose.yml -f Infra/docker-compose.dev.yml up -d` (PostgreSQL이 `127.0.0.1:15432`).
+
+**백엔드**
+
+- 스키마는 Flyway 마이그레이션 파일로만 바꿉니다. 이미 병합된 파일은 수정 금지. JPA `ddl-auto=validate`.
+- 설정값은 `@ConfigurationProperties` + `@Validated`로 모으고, 환경변수 누락 시 기동 실패가 정상입니다.
+- `/actuator/health`를 노출합니다(배포 헬스체크). API는 `/api/...`, 인증은 `Authorization: Bearer` 헤더.
+
+**프론트엔드**
+
+- 빌드 산출물은 EC2 nginx가 도메인 루트에서 정적 서빙합니다. API는 상대 경로 `/api/...`로만 호출합니다(로컬은 Vite proxy).
+- 반응형 단일 웹앱. 모바일·데스크톱 기능 동등 (명세서 §7).
+- BE 준비 전에는 [개발환경 가이드 §6](./Infra/docs/03-개발환경-가이드.md)의 합의 포맷으로 mock을 만들어 진행합니다.
+
+**AI / 데이터**
+
+- 데이터 서버에서만 실행합니다. 서비스 서버는 AI 서버를 호출하지 않습니다.
+- 산출 데이터셋은 버전 파일명 + checksum. 서비스 DB에 직접 쓰지 않고 검증 스크립트를 거쳐 적재합니다.
+
+**서버**
+
+- EC2에 접속하는 사람은 [Infra/docs/02-EC2-운영-주의사항.md](./Infra/docs/02-EC2-운영-주의사항.md)를 반드시 읽습니다. 22번 포트 차단·UFW disable·공개키 삭제는 복구 불가입니다.
 
 ## 협업 컨벤션
 
