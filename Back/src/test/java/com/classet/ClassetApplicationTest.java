@@ -99,11 +99,16 @@ class ClassetApplicationTest {
     }
 
     @Test
-    void initialSchemaContainsOnlyTheFiveAgreedBusinessTables() {
+    void schemaContainsExactlyTheAgreedTables() {
+        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5
         assertThat(jdbcTemplate.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
                         + "AND tablename <> 'flyway_schema_history'", String.class))
-                .containsExactlyInAnyOrder("users", "learning_progress", "portfolio", "stock_asset", "result");
+                .containsExactlyInAnyOrder(
+                        "users", "learning_progress", "portfolio", "stock_asset", "result",
+                        "asset_master", "daily_price", "trading_calendar", "cash_rate", "data_version",
+                        "result_interval", "result_interval_type", "result_interval_asset",
+                        "result_asset_ratio", "result_daily_value");
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'learning_progress'", String.class))
@@ -211,6 +216,62 @@ class ClassetApplicationTest {
                 .isEqualTo(parentId);
         assertThatThrownBy(() -> jdbcTemplate.update("DELETE FROM portfolio WHERE id = ?", parentId))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void detailTableKeysLeadWithParentIdForIndexedLookups() {
+        // 조회가 전부 부모 id 기준이라 복합 PK의 선행 컬럼이 부모 id여야 PK 인덱스를 탄다 (V2·V3)
+        assertThat(firstPrimaryKeyColumn("result_daily_value")).isEqualTo("result_id");
+        assertThat(firstPrimaryKeyColumn("result_asset_ratio")).isEqualTo("result_id");
+        assertThat(firstPrimaryKeyColumn("result_interval_asset")).isEqualTo("interval_id");
+        assertThat(firstPrimaryKeyColumn("result_interval_type")).isEqualTo("interval_id");
+        assertThat(firstPrimaryKeyColumn("daily_price")).isEqualTo("asset_id");
+    }
+
+    @Test
+    @Transactional
+    void storesUninvestedAssetGroupAsZeroWithNullReturn() {
+        Long resultId = insertResultReturningId(insertPortfolio(insertUser()));
+        jdbcTemplate.update("""
+                INSERT INTO result_asset_ratio (result_id, asset_type, ratio, return_rate, final_value)
+                VALUES (?, 'GOLD', 0, NULL, 0)
+                """, resultId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT return_rate FROM result_asset_ratio WHERE result_id = ? AND asset_type = 'GOLD'",
+                BigDecimal.class, resultId)).isNull();
+        // 수익률이 NULL(미투자)인데 비중·평가금이 남아 있으면 거부한다 (ck_result_asset_ratio_uninvested)
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO result_asset_ratio (result_id, asset_type, ratio, return_rate, final_value)
+                VALUES (?, 'CASH', 0.1, NULL, 1000)
+                """, resultId)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void rejectsUnknownAssetGroup() {
+        Long resultId = insertResultReturningId(insertPortfolio(insertUser()));
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO result_asset_ratio (result_id, asset_type, ratio, return_rate, final_value)
+                VALUES (?, 'CRYPTO', 0.5, 0.1, 5000000)
+                """, resultId)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private Long insertResultReturningId(Long portfolioId) {
+        insertResult(portfolioId);
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM result WHERE portfolio_id = ?", Long.class, portfolioId);
+    }
+
+    private String firstPrimaryKeyColumn(String table) {
+        return jdbcTemplate.queryForObject("""
+                SELECT kcu.column_name
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+                WHERE tc.table_schema = 'public' AND tc.table_name = ? AND tc.constraint_type = 'PRIMARY KEY'
+                ORDER BY kcu.ordinal_position
+                LIMIT 1
+                """, String.class, table);
     }
 
     private Long insertUser() {
