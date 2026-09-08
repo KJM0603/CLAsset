@@ -5,10 +5,6 @@ node_modules/
 dist/
 build/
 
-# java / gradle
-.gradle/
-*.class
-
 # env
 .env
 .env.*
