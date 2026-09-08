@@ -1,0 +1,7 @@
+# 참고용: Back/src/main/resources/application-prod.yml
+# 서버 Compose가 prod 프로필과 필요한 환경변수만 backend에 전달한다.
+# db는 Compose 서비스 이름. backend와 db는 같은 classet-net에 연결한다.
+# localhost는 backend 컨테이너 자신이므로 DB 주소로 사용하지 않는다.
+spring:
+  datasource:
+    url: jdbc:postgresql://db:5432/${POSTGRES_DB}

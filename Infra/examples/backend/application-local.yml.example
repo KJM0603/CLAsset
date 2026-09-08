@@ -1,0 +1,8 @@
+# 참고용: Back/src/main/resources/application-local.yml
+# IDE 작업 디렉터리는 Back/. 실행 프로필은 local로 명시한다.
+# 실제 .env 값은 복사하거나 커밋하지 않는다.
+spring:
+  config:
+    import: "optional:file:../Infra/.env[.properties]"
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:15432/${POSTGRES_DB}
