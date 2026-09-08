@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
 
+import { buttonClassName } from '@/components/ui/buttonStyles';
+
 export default function LandingPage() {
   return (
     <section aria-labelledby="landing-title" className="space-y-6">
@@ -9,10 +11,7 @@ export default function LandingPage() {
         </h1>
         <p>배우고, 배분하고, 나만의 전략을 연습해요.</p>
       </div>
-      <Link
-        to="/diagnosis"
-        className="inline-flex min-h-touch items-center rounded-control bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-hover"
-      >
+      <Link to="/diagnosis" className={buttonClassName({ variant: 'primary' })}>
         성향·지식 테스트 시작
       </Link>
     </section>
