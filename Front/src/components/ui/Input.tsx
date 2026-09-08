@@ -1,0 +1,85 @@
+import { useId, type ComponentPropsWithRef, type ReactNode } from 'react';
+import InlineFieldError from '@/components/ui/InlineFieldError';
+
+export interface InputProps extends ComponentPropsWithRef<'input'> {
+  label: ReactNode;
+  description?: ReactNode;
+  errorMessage?: ReactNode;
+  containerClassName?: string;
+}
+
+export default function Input({
+  label,
+  description,
+  errorMessage,
+  containerClassName,
+  id,
+  required = false,
+  disabled = false,
+  className,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  ...props
+}: InputProps) {
+  const generatedId = useId();
+  const inputId = id ?? `input-${generatedId}`;
+  const descriptionId = `${inputId}-description`;
+  const errorId = `${inputId}-error`;
+  const hasDescription = description !== undefined && description !== null;
+  const hasErrorMessage = errorMessage !== undefined && errorMessage !== null;
+  const isInvalid =
+    hasErrorMessage ||
+    (ariaInvalid !== undefined &&
+      ariaInvalid !== false &&
+      ariaInvalid !== 'false');
+  const describedBy = [
+    ariaDescribedBy,
+    hasErrorMessage ? errorId : hasDescription ? descriptionId : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className={containerClassName}>
+      <label
+        htmlFor={inputId}
+        className={[
+          'mb-2 block text-caption font-semibold',
+          disabled ? 'text-text-4' : 'text-text-1',
+        ].join(' ')}
+      >
+        {label}
+        {required && (
+          <span aria-hidden="true" className="text-error">
+            {' '}
+            *
+          </span>
+        )}
+      </label>
+      <input
+        {...props}
+        id={inputId}
+        required={required}
+        disabled={disabled}
+        aria-describedby={describedBy || undefined}
+        aria-invalid={hasErrorMessage ? true : ariaInvalid}
+        className={[
+          'h-control w-full rounded-control border bg-card px-4 text-body text-text-1 transition-colors placeholder:text-text-disabled disabled:cursor-not-allowed disabled:border-surface-3 disabled:bg-surface-1 disabled:text-text-disabled disabled:placeholder:text-text-disabled',
+          isInvalid
+            ? 'border-error hover:border-error focus-visible:border-error'
+            : 'border-border hover:border-text-disabled focus-visible:border-primary',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      />
+      {hasErrorMessage ? (
+        <InlineFieldError id={errorId}>{errorMessage}</InlineFieldError>
+      ) : hasDescription ? (
+        <p id={descriptionId} className="mt-1.5 text-caption text-text-3">
+          {description}
+        </p>
+      ) : null}
+    </div>
+  );
+}
