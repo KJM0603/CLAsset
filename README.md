@@ -48,7 +48,7 @@ S15P21A607
 | 영역 | 기술 | 버전 |
 | --- | --- | --- |
 | 프론트엔드 | TypeScript, React, Vite, Tailwind CSS, shadcn, Base UI, Recharts, date-fns, Lucide | Node 22 LTS, React 19, Vite 7 |
-| 백엔드 | Java, Spring Boot, Spring Security(JWT), JPA, Flyway | Java 21, Spring Boot 3.5.x |
+| 백엔드 | Java, Spring Boot, JPA, Actuator (Flyway·JWT 구현 예정) | Temurin Java 21, Spring Boot 3.5.16, Gradle 8.14.4 |
 | 데이터베이스 | PostgreSQL | 17 |
 | AI 서버 | Python, FastAPI, SSAFY GMS API (오프라인 파이프라인 안에서만 사용) | Python 3.12 |
 | 데이터 파이프라인 | Hadoop 싱글노드, PySpark | Hadoop 3.5 이상, Spark 3.5.x 이상, Java 17 |
@@ -71,7 +71,7 @@ S15P21A607
 
 **백엔드**
 
-- 스키마는 Flyway 마이그레이션 파일로만 바꿉니다. 이미 병합된 파일은 수정 금지. JPA `ddl-auto=validate`.
+- 공통 프로젝트와 실행 방법은 [Back/README.md](./Back/README.md)를 확인합니다. Flyway 연결과 최초 SQL은 후속 작업이며 JPA `ddl-auto=validate`를 유지합니다.
 - 설정값은 `@ConfigurationProperties` + `@Validated`로 모으고, 환경변수 누락 시 기동 실패가 정상입니다.
 - `/actuator/health`를 노출합니다(배포 헬스체크). API는 `/api/...`, 인증은 `Authorization: Bearer` 헤더.
 
@@ -79,7 +79,7 @@ S15P21A607
 
 - 빌드 산출물은 EC2 nginx가 도메인 루트에서 정적 서빙합니다. API는 상대 경로 `/api/...`로만 호출합니다(로컬은 Vite proxy).
 - 반응형 단일 웹앱. 모바일·데스크톱 기능 동등 (명세서 §7).
-- BE 준비 전에는 [개발환경 가이드 §6](./Infra/docs/03-개발환경-가이드.md)의 합의 포맷으로 mock을 만들어 진행합니다.
+- API 명세서 v4의 요청·응답으로 mock을 만들어 진행합니다. [개발환경 가이드 §6](./Infra/docs/03-개발환경-가이드.md)은 공통 규칙 요약입니다.
 
 **AI / 데이터**
 

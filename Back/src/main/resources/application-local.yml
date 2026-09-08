@@ -1,0 +1,11 @@
+spring:
+  config:
+    import: optional:file:../Infra/.env[.properties]
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:15432/${app.database.name}
+
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+      - http://127.0.0.1:5173

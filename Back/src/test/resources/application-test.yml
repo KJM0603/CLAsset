@@ -1,0 +1,8 @@
+app:
+  database:
+    name: classet_test
+    username: test_only
+    password: unused-test-only-value
+  cors:
+    allowed-origins:
+      - http://localhost:5173

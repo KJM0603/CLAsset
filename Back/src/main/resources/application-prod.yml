@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://db:5432/${app.database.name}
+
+logging:
+  level:
+    root: INFO
