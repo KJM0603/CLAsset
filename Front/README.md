@@ -1,6 +1,6 @@
 # CLAsset 프론트엔드
 
-React·Vite·TypeScript 실행 기반과 코드 품질 설정입니다. 디렉터리·스타일 기반은 S15P21A607-29에서 구성했습니다. API 환경변수·프록시는 S15P21A607-30에서 구성합니다.
+React·Vite·TypeScript 실행 기반과 코드 품질 설정입니다. 디렉터리·스타일 기반은 S15P21A607-29에서, API 개발 프록시는 S15P21A607-30에서 구성했습니다.
 
 ## 개발 버전
 
@@ -23,6 +23,8 @@ npm --prefix Front run dev
 ```
 
 개발 서버는 http://localhost:5173 입니다. 포트가 사용 중이면 자동으로 다른 포트를 선택하지 않고 종료합니다.
+
+브라우저의 `/api/...` 요청은 Vite가 `http://localhost:8080`에 그대로 전달합니다. 운영에서는 nginx가 같은 경로를 백엔드로 전달하므로 API 주소를 빌드에 넣지 않습니다.
 
 루트의 `npm ci`는 기존 Husky 훅도 활성화합니다. 루트는 공통 ESLint·Husky·lint-staged·commitlint를, Front는 React·Vite·TypeScript·Tailwind 및 프론트 ESLint·Prettier를 관리합니다. 별도 npm workspace는 사용하지 않습니다.
 
@@ -57,7 +59,7 @@ npm --prefix Front run dev
 - `local-only/`는 앱에서 import하거나 빌드 입력으로 사용하지 않습니다. 이 폴더가 없어도 설치·검사·빌드가 가능해야 합니다.
 - 실제 앱에서 사용할 에셋은 후속 디자인 작업에서 선별해 소스 관리 경로로 복사하고 커밋합니다.
 - node_modules, dist, 캐시, 로그, coverage, 실제 .env 파일은 커밋하지 않습니다. 비밀값이 없는 `.env.example`은 예외입니다.
-- 환경변수·API 프록시는 아직 구성하지 않았습니다. 후속 티켓에서 기존 Infra 환경변수 규칙과 맞춥니다.
+- API 호출은 환경과 관계없이 상대 경로 `/api/...`를 사용합니다. 운영에서는 nginx가 같은 경로를 백엔드로 전달하므로 API 주소를 빌드에 넣지 않습니다.
 
 ## 디렉터리와 경로 별칭
 
@@ -88,7 +90,7 @@ Tailwind 4 Vite 플러그인을 사용합니다. Preflight가 기본 초기화�
 
 폰트는 Pretendard 1.3.9의 WOFF2 하나(약 2MB)를 로컬에서 불러오고 `font-display: swap`으로 대체 글꼴을 먼저 표시합니다. 라이선스는 `public/fonts/LICENSE.txt`입니다. 글꼴과 토큰은 Git에 포함되며 local-only 없이 동작합니다. 토큰 기준은 CLAsset 디자인 시스템 v0.3의 기본 색·타입·간격입니다. 장식 애니메이션 등 기능별 값은 해당 기능에서 추가합니다.
 
-## 설정 이전 검증
+## 검증
 
 Front만 설치해도 `npm run check`, `npm run build`가 가능합니다. 공통 Git 훅을 사용하거나 `npm run check:hooks`를 실행하려면 루트 의존성도 설치해야 합니다.
 
