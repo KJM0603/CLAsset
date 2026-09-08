@@ -22,12 +22,9 @@ Spring 공통 프로젝트, PostgreSQL 연결, Flyway와 기본 5개 테이블�
 
 ## 2. 로컬 실행 (Windows PowerShell)
 
-아래 명령은 **저장소 루트**에서 시작한다.
+인프라 담당자의 [개발환경 가이드](../Infra/docs/03-개발환경-가이드.md)에 따라 로컬 DB 계정과 `Infra/.env`를 준비한 뒤 실행한다. 백엔드는 기존 설정을 읽으며 `Infra` 파일을 생성하거나 수정하지 않는다. 아래 명령은 **저장소 루트**에서 시작한다.
 
 ```powershell
-# 최초 1회. 기존 Infra/.env는 수정하지 않는다. 새 파일에는 로컬 전용 임의 비밀번호를 만든다.
-.\Back\scripts\New-LocalEnv.ps1
-
 # Infra의 기존 DB 정의와 앱 계정 초기화 스크립트를 사용한다.
 docker compose --env-file Infra/.env -f Infra/docker-compose.yml -f Infra/docker-compose.dev.yml up -d --wait db
 
@@ -43,13 +40,13 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 
 정상 응답은 `{"status":"UP"}`이다. DB 연결 상태도 포함한 검사이며, 접속 정보와 상세 구성은 응답에 노출하지 않는다. 기능 API는 아직 없어서 `/api/...`는 404가 정상이다.
 
-macOS/Linux에서는 Temurin JDK 21을 준비하고 `Infra/.env.example`을 참고해 로컬 `Infra/.env`를 작성한다. 같은 Compose 명령 이후 `cd Back` → `sh ./gradlew bootRun`으로 실행한다. `gradlew`에 실행 비트를 부여한 환경에서는 `./gradlew`도 가능하다.
+macOS/Linux에서도 인프라 가이드에 따라 DB 접속 환경과 Temurin JDK 21을 준비한다. 같은 Compose 명령 이후 `cd Back` → `sh ./gradlew bootRun`으로 실행한다. `gradlew`에 실행 비트를 부여한 환경에서는 `./gradlew`도 가능하다.
 
 IDE에서 실행할 때는 `ClassetApplication`, 작업 디렉터리 `Back`, 프로필 `local`을 사용한다. `application-local.yml`이 `../Infra/.env`를 properties 형식으로 읽으므로 별도의 비밀번호 복사 설정이 필요 없다. 프로젝트를 저장소 루트에서 실행하면 이 상대 경로가 달라지므로 작업 디렉터리를 확인한다.
 
 ## 3. 환경 설정 계약
 
-실제 값은 `Infra/.env`, 키 설명은 `Infra/.env.example`에 둔다. 기존 파일을 덮어쓰지 않고 필요한 키만 추가한다. 새로운 환경변수를 사용하면 같은 PR에서 `.env.example`을 갱신한다.
+실제 값은 `Infra/.env`, 키 설명은 `Infra/.env.example`에서 읽는다. 이 백엔드 작업은 기존 키만 사용하며 해당 파일을 수정하지 않는다. 새 키가 필요하면 인프라 담당자와 환경변수 계약·예시 반영을 먼저 맞춘다.
 
 | 키 | 사용자 |
 | --- | --- |
@@ -163,13 +160,13 @@ docker build -t classet-backend:local Back
 
 Dockerfile은 Temurin JDK 21로 빌드하고 Temurin JRE 21의 일반 사용자로 실행한다. 기본 프로필은 `prod`다. Docker 빌드는 JAR을 만들며 테스트를 실행하지 않으므로, 앞의 `test bootJar`를 먼저 통과시킨다.
 
-로컬 DB를 실행한 상태에서 배포 프로필을 확인할 때만 다음처럼 연결할 수 있다.
+로컬 DB를 실행한 상태에서 배포 프로필을 확인하려면, 인프라에서 받은 앱 접속값 `POSTGRES_DB`, `APP_DB_USER`, `APP_DB_PASSWORD`를 현재 터미널 환경변수에 준비한 뒤 다음처럼 필요한 값만 전달한다. 전체 `Infra/.env`를 전달하지 않는다.
 
 ```powershell
-docker run --rm --name classet-backend-local --env-file Infra/.env --network classet-net -p 127.0.0.1:18080:8080 classet-backend:local
+docker run --rm --name classet-backend-local --env POSTGRES_DB --env APP_DB_USER --env APP_DB_PASSWORD --network classet-net -p 127.0.0.1:18080:8080 classet-backend:local
 ```
 
-상태 확인: `http://localhost:18080/actuator/health`. 실제 서버의 backend Compose 서비스·nginx·자동 배포 연결은 인프라 담당자의 후속 작업이다.
+상태 확인: `http://localhost:18080/actuator/health`. nginx 정의는 최신 Infra에 있으며, 실제 서버의 backend Compose 서비스·자동 배포 연결은 인프라 담당자의 후속 작업이다.
 
 ## 9. 다음 기능 작업 전 합의
 
@@ -185,7 +182,6 @@ docker run --rm --name classet-backend-local --env-file Infra/.env --network cla
 
 - Windows: Temurin 21.0.12.1, Gradle 8.14.4로 `test bootJar` 성공. HTTP 테스트 9개·PostgreSQL 테스트 3개, 총 12개 통과(실패·생략 없음).
 - 기존 Infra Compose로 PostgreSQL 17.11을 실행하고 `bootRun` 기본 local 프로필에서 health `UP`, v4 형식의 404, Prometheus 지표 응답 확인.
-- `.env` 생성 스크립트의 재실행 전후 파일 해시가 같고, Git ignore 적용됨을 확인. 실제 비밀번호는 기록하지 않음.
 - Dockerfile 이미지 빌드 성공. Temurin JRE 21.0.12 컨테이너의 prod 프로필에서 DB health `UP`, 실행 사용자 `classet` 확인.
 - 실제 서버 배포·nginx·JWT·기능 API는 이 검증 범위에 포함하지 않음.
 
