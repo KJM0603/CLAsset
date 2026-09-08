@@ -1,6 +1,6 @@
 # Classet Backend
 
-Spring 공통 프로젝트와 PostgreSQL 연결 설정을 준비했다. 기능별 API와 Entity, JWT 인증, 계산 엔진, Flyway 연결·최초 테이블 생성 SQL은 후속 작업이다. 외부 API의 요청·응답은 **API 명세서 v4**를 기준으로 구현한다.
+Spring 공통 프로젝트, PostgreSQL 연결, Flyway와 기본 5개 테이블의 V1을 준비했다. 기능별 API와 Entity, JWT 인증, 계산 엔진은 각 담당자가 후속 구현한다. 외부 API의 요청·응답은 **API 명세서 v4**를 기준으로 구현한다.
 
 ## 1. 고정 버전과 실행 조건
 
@@ -124,9 +124,17 @@ Spring Security/JWT는 아직 구현하지 않았다. 인증 필터를 추가할
 
 ## 6. DB 구조와 Flyway
 
-**DB 구조 변경은 Flyway로 관리할 예정이다.** 현재 공통 세팅에는 연결 의존성·마이그레이션 SQL을 포함하지 않았다. JPA의 `ddl-auto: validate`와 일반 SQL 초기화 `never`를 유지한다.
+**DB 구조 변경은 Flyway로 관리한다.** Flyway core와 PostgreSQL 지원 모듈의 버전은 Spring Boot 의존성 관리를 따른다. 기존 앱 전용 DataSource로 접속해 JPA 검증 전에 미적용 SQL을 실행한다. 별도 DB 계정이나 환경변수는 추가하지 않았다.
 
-ERD 합의 후 각 기능 담당자가 Entity와 해당 생성·변경 SQL을 함께 작성한다. 파일은 `V1__init_schema.sql`처럼 `V버전__설명.sql` 형식으로 추가한다. 공유 DB에 적용된 SQL은 수정하지 않고 다음 버전으로 변경을 추가하며, 병합 전에 버전 중복과 의존 순서를 확인한다. Entity만 추가하고 필요한 SQL을 준비하지 않으면 테이블 검증 오류로 기동하지 않는다.
+[V1__init_core_schema.sql](./src/main/resources/db/migration/V1__init_core_schema.sql)은 `users`, `learning_progress`, `portfolio`, `stock_asset`, `result` 5개만 생성한다. `learning_progress_detail`과 결과 상세·그래프용 테이블은 후속 범위다. 이미지·SQL 원본과 차이는 [ERD 초안 및 V1 범위](./docs/erd/README.md)를 참고한다.
+
+- 새 빈 DB에서 Spring을 시작하면 V1과 관리용 `flyway_schema_history`가 생성된다. 개발자가 V1 SQL을 DB 도구에서 따로 실행하지 않는다.
+- 다시 시작하면 적용 이력을 확인하고 이미 실행한 V1은 건너뛴다. 이후에는 팀원이 받은 새 V파일만 순서대로 적용한다.
+- JPA `ddl-auto: validate`, 일반 SQL 초기화 `never`를 유지한다. 파일명 검증은 켜고, 자동 baseline과 Flyway clean은 끈다.
+- 기존 수동 생성 테이블이 있는 DB는 자동 baseline으로 넘기지 않는다. 기존 구조와 데이터를 확인한 뒤 별도 도입 절차를 정한다.
+- 금액은 DB·API에서 원 단위 정수다. 화면에서만 만원으로 변환한다. 수익률·MDD는 `NUMERIC(15,8)` / `BigDecimal`, 시각은 `TIMESTAMP WITH TIME ZONE` / `Instant`를 기준으로 Entity를 작성한다.
+
+각 기능 담당자는 필요한 Entity와 생성·변경 SQL을 함께 작성한다. 기존 V1 테이블에 맞는 Entity만 추가할 때는 새 SQL이 필요 없다. DB 구조를 바꿀 때는 `V2__설명.sql`처럼 새 파일을 추가한다. **dev에 병합됐거나 다른 개발자·공유 DB에서 적용한 V1은 수정하지 않는다.** 버전 번호는 팀 공통 순번이며 PR 생성 전 최신 dev와 진행 중 MR에서 중복·의존 순서를 확인한다. 미적용 SQL 없이 Entity만 변경하면 JPA 검증 오류로 기동하지 않을 수 있다.
 
 PostgreSQL 버전과 우리 테이블 변경 버전은 별개다. 기존 Infra의 앱 계정 생성 스크립트는 DB 계정을 만드는 초기화이며, 서비스 테이블의 마이그레이션을 대신하지 않는다. 또한 빈 Docker 볼륨 첫 기동에만 실행된다. `.env`의 비밀번호를 바꿔도 기존 DB 계정 비밀번호가 자동 변경되지는 않는다.
 
@@ -141,7 +149,7 @@ PostgreSQL 버전과 우리 테이블 변경 버전은 별개다. 기존 Infra�
 ```
 
 - HTTP 테스트: v4 오류 형식, 잘못된 JSON·파라미터, 도메인 오류, 내부 메시지 비노출, CORS, 성공 응답을 검증한다. 테스트용 API는 `src/test`에만 있으며 배포 JAR에는 없다.
-- DB 테스트: Testcontainers가 별도 PostgreSQL 17을 만들고 기존 Infra 계정 초기화 스크립트를 실행한다. 앱 계정 권한과 연결·health를 확인한다. 개발 DB와 볼륨을 사용하지 않는다.
+- DB 테스트: Testcontainers가 별도 PostgreSQL 17을 만들고 기존 Infra 계정 초기화 스크립트를 실행한다. 앱 계정 권한·health, V1 적용·재실행, 기본 5개 테이블 범위, 투자 설정 복원, PK·FK·중복 방지를 확인한다. 개발 DB와 볼륨을 사용하지 않는다.
 - Docker를 사용할 수 없는 상황의 HTTP 테스트만 실행: `.\gradlew.bat test --tests '*GlobalExceptionHandlerTest'`. 이것은 전체 DB 검증을 대신하지 않는다.
 - 산출물: `build/libs/classet-backend.jar`.
 
@@ -165,7 +173,7 @@ docker run --rm --name classet-backend-local --env-file Infra/.env --network cla
 
 ## 9. 다음 기능 작업 전 합의
 
-1. ERD와 최초 Flyway SQL의 테이블·컬럼, 마이그레이션 버전 배정·병합 순서
+1. [V1 포함 범위](./docs/erd/README.md) 확인, 후속 마이그레이션 버전 배정·병합 순서
 2. JWT 인증·사용자 식별과 각 API 접근 권한
 3. 계산 입력·출력, 일별 그래프 보관 방식, 비교 결과 생성 시점
 4. Chapter 3의 학습 시도와 Portfolio·완료 상태 연결
@@ -180,3 +188,12 @@ docker run --rm --name classet-backend-local --env-file Infra/.env --network cla
 - `.env` 생성 스크립트의 재실행 전후 파일 해시가 같고, Git ignore 적용됨을 확인. 실제 비밀번호는 기록하지 않음.
 - Dockerfile 이미지 빌드 성공. Temurin JRE 21.0.12 컨테이너의 prod 프로필에서 DB health `UP`, 실행 사용자 `classet` 확인.
 - 실제 서버 배포·nginx·JWT·기능 API는 이 검증 범위에 포함하지 않음.
+
+## 11. Flyway V1 검증 기록 (2026-09-08, 로컬)
+
+- Docker 엔진 정상화 후 `.\gradlew.bat --no-daemon test bootJar` 성공. HTTP 9개·PostgreSQL 통합 11개, 총 20개 통과(실패·생략 없음).
+- Testcontainers의 별도 PostgreSQL 17에서 기존 Infra 초기화 스크립트로 앱 계정을 생성하고 Spring prod 프로필의 Flyway로 V1을 적용했다.
+- 앱 계정이 비슈퍼유저이며 Flyway 이력 테이블 소유자임을 확인했다. V1 성공 이력 1건, 검증 성공, 재실행 시 추가 적용 0건을 확인했다.
+- 기본 테이블 5개만 생성되고, `learning_progress_detail`·후속 결과 상세 테이블·미확정 학습 상태 컬럼이 없음을 확인했다.
+- 종목 코드의 앞자리 0·긴 표시명·원 단위 평가금액·소수 수익률·미측정 계산 시간 NULL 보존을 확인했다. 이메일·진도·결과 중복과 잘못된 FK 연결도 차단됐다.
+- 배포 JAR에 V1 SQL과 Flyway core·PostgreSQL 모듈 11.7.2가 포함됐다. 개발 DB와 기존 Docker 볼륨은 테스트에 사용하지 않았다.

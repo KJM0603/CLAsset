@@ -48,7 +48,7 @@ S15P21A607
 | 영역 | 기술 | 버전 |
 | --- | --- | --- |
 | 프론트엔드 | TypeScript, React, Vite, Tailwind CSS, shadcn, Base UI, Recharts, date-fns, Lucide | Node 22 LTS, React 19, Vite 7 |
-| 백엔드 | Java, Spring Boot, JPA, Actuator (Flyway·JWT 구현 예정) | Temurin Java 21, Spring Boot 3.5.16, Gradle 8.14.4 |
+| 백엔드 | Java, Spring Boot, JPA, Actuator, Flyway (JWT 구현 예정) | Temurin Java 21, Spring Boot 3.5.16, Gradle 8.14.4 |
 | 데이터베이스 | PostgreSQL | 17 |
 | AI 서버 | Python, FastAPI, SSAFY GMS API (오프라인 파이프라인 안에서만 사용) | Python 3.12 |
 | 데이터 파이프라인 | Hadoop 싱글노드, PySpark | Hadoop 3.5 이상, Spark 3.5.x 이상, Java 17 |
@@ -71,7 +71,7 @@ S15P21A607
 
 **백엔드**
 
-- 공통 프로젝트와 실행 방법은 [Back/README.md](./Back/README.md)를 확인합니다. Flyway 연결과 최초 SQL은 후속 작업이며 JPA `ddl-auto=validate`를 유지합니다.
+- 공통 프로젝트와 실행 방법은 [Back/README.md](./Back/README.md)를 확인합니다. Flyway V1은 기본 테이블 5개를 생성하며 [ERD와 반영 범위](./Back/docs/erd/README.md)를 먼저 확인합니다. JPA `ddl-auto=validate`를 유지하고 적용된 SQL은 새 버전으로만 변경합니다.
 - 설정값은 `@ConfigurationProperties` + `@Validated`로 모으고, 환경변수 누락 시 기동 실패가 정상입니다.
 - `/actuator/health`를 노출합니다(배포 헬스체크). API는 `/api/...`, 인증은 `Authorization: Bearer` 헤더.
 
