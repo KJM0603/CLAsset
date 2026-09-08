@@ -1,0 +1,31 @@
+{
+  "portfolios": [
+    {
+      "portfolioId": 1,
+      "title": "안정형 전략",
+      "startDate": "2020-01-01",
+      "endDate": "2025-01-01",
+      "totalAmount": 10000000,
+      "assetRatios": [
+        {
+          "type": "STOCK",
+          "ratio": 0.4
+        },
+        {
+          "type": "BOND",
+          "ratio": 0.3
+        },
+        {
+          "type": "GOLD",
+          "ratio": 0.2
+        },
+        {
+          "type": "CASH",
+          "ratio": 0.1
+        }
+      ],
+      "returnRate": 0.32,
+      "maxDrawdown": -0.186
+    }
+  ]
+}
