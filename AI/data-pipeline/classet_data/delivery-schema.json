@@ -53,7 +53,7 @@
           "publisher": {"type": "string", "minLength": 1},
           "url": {"type": "string", "format": "uri"},
           "publishedAt": {"type": "string", "format": "date-time"},
-          "sourceType": {"enum": ["PRESS", "OFFICIAL"]}
+          "sourceType": {"enum": ["PRESS", "OFFICIAL", "RESEARCH"]}
         }
       }
     }

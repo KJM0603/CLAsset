@@ -82,7 +82,7 @@ def public_snapshot(snapshot):
         for source in issue['sources']:
             exact(source, 'sourceId publisher title url publishedAt sourceType')
             for key in ('sourceId','publisher','title'): text(source[key])
-            require(source['sourceType'] in {'PRESS','OFFICIAL'}, 'SOURCE_TYPE_INVALID')
+            require(source['sourceType'] in {'PRESS','OFFICIAL','RESEARCH'}, 'SOURCE_TYPE_INVALID')
             safe_url(source['url']); timestamp(source['publishedAt'])
             require(source['sourceId'] not in local_sources, 'DUPLICATE_SOURCE_ID')
             local_sources.add(source['sourceId'])

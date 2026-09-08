@@ -62,6 +62,16 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(DeliveryError,'INVALID_OR_DUPLICATE_ISSUE_ID'):
             validate(self.bundle,allow_fixtures=True)
 
+    def test_research_source_allowed_by_api_contract_is_delivered(self):
+        data=json.loads(FIXTURE.read_bytes())
+        data['issues'][0]['sources'][0]['sourceType']='RESEARCH'
+        draft=self.root/'research.json';draft.write_bytes(encoded(data))
+        result=export_issues(draft,self.root/'research-out',start='2025-09-01',end='2025-09-03',discovery='SYNTHETIC_FIXTURE',synthetic=True)
+        bundle=Path(result['path'])
+        validate(bundle,allow_fixtures=True)
+        snapshot=json.loads((bundle/'issues.json').read_bytes())
+        self.assertEqual('RESEARCH',snapshot['issues'][0]['sources'][0]['sourceType'])
+
     def test_same_version_different_content_cannot_overwrite(self):
         receive(self.bundle,self.root/'receiver',allow_fixtures=True)
         data=json.loads(FIXTURE.read_bytes());data['issues'][0]['title']='다른 합성 제목'

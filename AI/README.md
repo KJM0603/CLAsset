@@ -13,7 +13,7 @@ KRX·ECOS / GDELT·기사 원문
 
 ## 설치
 
-저장소 루트 기준입니다. Python 3.12 이상이 필요하며 이번 검증 환경은 Windows / CPython 3.14.6입니다. Linux·Python 3.12·Hadoop/Spark 환경은 별도 검증해야 합니다. lock은 이번 Windows 환경에서 생성한 의존성 고정 목록입니다.
+저장소 루트 기준입니다. Python 3.12 이상이 필요합니다. lock은 데이터 서버 버전에 맞춘 Python 3.12 의존성 고정 목록이며 Windows / CPython 3.12.14에서 깨끗한 설치와 자동 테스트를 검증했습니다. Linux·Hadoop/Spark 실행은 데이터 서버에서 별도 검증해야 합니다.
 
 ```powershell
 python -m venv AI/.venv
