@@ -24,10 +24,32 @@ repositories {
     mavenCentral()
 }
 
+// 소스는 UTF-8. 지정하지 않으면 Windows 기본 코드페이지(MS949)로 읽혀 한글 리터럴이 깨진다
+// (엔진 오류 메시지가 한글이므로 필수).
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+}
+
+// 수동 확인용 데모 서버 (JDK 내장 HttpServer, 의존성 0).
+// 라이브러리 본체를 오염시키지 않도록 별도 소스셋으로 분리한다.
+sourceSets {
+    create("demo") { // 기본 소스 경로: src/demo/java, src/demo/resources
+        compileClasspath += sourceSets["main"].output
+        runtimeClasspath += sourceSets["main"].output
+    }
+}
+
 dependencies {
     testImplementation(platform("org.junit:junit-bom:5.10.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.register<JavaExec>("demoServer") {
+    group = "application"
+    description = "백필 CSV를 물려 엔진을 실행하는 로컬 데모 서버"
+    mainClass = "com.classet.engine.demo.DemoServer"
+    classpath = sourceSets["demo"].runtimeClasspath
 }
 
 tasks.test {

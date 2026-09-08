@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classet 백테스트 엔진 테스트</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --panel2: #1e242c; --line: #2a323d;
+    --fg: #e6eaf0; --muted: #93a0b1; --accent: #5aa9ff; --up: #4ade80; --down: #f87171;
+    --gold: #fbbf24; --bond: #a78bfa; --cash: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.5 "Pretendard", -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: -0.2px; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  .wrap { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px; align-items: start; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 600;
+              text-transform: uppercase; letter-spacing: 0.4px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, button { font: inherit; color: var(--fg); background: var(--panel2);
+                          border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .holding { display: grid; grid-template-columns: 1.5fr 1fr 28px; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .holding input[list] { width: 100%; }
+  .holding .del { background: transparent; border: 1px solid var(--line); color: var(--muted);
+                  padding: 6px 0; cursor: pointer; border-radius: 6px; }
+  .holding .del:hover { color: var(--down); border-color: var(--down); }
+  .holding.invalid input[list] { border-color: var(--down); }
+  button.add { background: transparent; border: 1px dashed var(--line); color: var(--muted);
+               padding: 7px; cursor: pointer; font-size: 12px; }
+  button.add:hover { color: var(--accent); border-color: var(--accent); }
+  .cnt { color: var(--muted); font-weight: 400; font-size: 11px; }
+  button.run { background: var(--accent); color: #06121f; border: none; font-weight: 700;
+               padding: 11px; margin-top: 14px; cursor: pointer; }
+  button.run:disabled { background: #35414f; color: var(--muted); cursor: not-allowed; }
+  .sum { margin-top: 12px; padding: 10px; background: var(--panel2); border-radius: 8px; font-size: 12px; }
+  .sum div { display: flex; justify-content: space-between; padding: 2px 0; }
+  .sum .bad { color: var(--down); font-weight: 700; }
+  .sum .ok { color: var(--up); font-weight: 700; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--panel2); border-radius: 8px; padding: 12px; }
+  .card .k { font-size: 11px; color: var(--muted); }
+  .card .v { font-size: 20px; font-weight: 700; margin-top: 2px; letter-spacing: -0.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: #212932; }
+  tr.active td { background: #22303f; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px;
+         background: #223042; color: var(--accent); margin-right: 4px; }
+  .issue { padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .issue:last-child { border-bottom: none; }
+  .issue .d { color: var(--muted); font-size: 11px; }
+  .err { background: #3a1d1f; border: 1px solid #7f2b2f; color: #ffd9d9;
+         padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+  .err code { color: #ff9d9d; font-weight: 700; }
+  .muted { color: var(--muted); }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 5px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Classet 백테스트 엔진 테스트</h1>
+  <span class="meta" id="meta">로딩 중…</span>
+</header>
+
+<div class="wrap">
+  <!-- 설정 -->
+  <div class="panel">
+    <h2>리허설 설정</h2>
+    <label>초기 투자금 (원, 만원 단위)</label>
+    <input id="totalAmount" type="number" step="10000" value="10000000">
+    <div class="row">
+      <div><label>시작일</label><input id="startDate" type="date" value="2016-01-04"></div>
+      <div><label>종료일</label><input id="endDate" type="date" value="2020-12-30"></div>
+    </div>
+    <div class="hint" id="rangeHint"></div>
+
+    <label>주식 · ETF <span class="cnt" id="etfCnt"></span></label>
+    <div id="etfRows"></div>
+    <button class="add" data-add="ETF">+ ETF 추가</button>
+
+    <label>주식 · 단일종목 <span class="cnt" id="stockCnt"></span></label>
+    <div id="stockRows"></div>
+    <button class="add" data-add="STOCK">+ 종목 추가</button>
+
+    <div class="row">
+      <div><label>채권 (KTB 지수)</label><input id="bondAmount" type="number" step="10000" value="3000000"></div>
+      <div><label>금 (KRX 금현물)</label><input id="goldAmount" type="number" step="10000" value="2000000"></div>
+    </div>
+    <label>현금 (CD 91일 이자)</label>
+    <input id="cashAmount" type="number" step="10000" value="1000000">
+
+    <div class="sum">
+      <div><span>초기 투자금</span><b id="sTotal">-</b></div>
+      <div><span>현재 배분</span><b id="sAlloc">-</b></div>
+      <div><span>남은 금액</span><b id="sLeft">-</b></div>
+    </div>
+    <button class="run" id="runBtn">리허설 실행</button>
+    <div class="hint">고정 조건: 시작일 일시 투자 · 매수 후 보유 · 리밸런싱 없음</div>
+    <datalist id="etfList"></datalist>
+    <datalist id="stockList"></datalist>
+  </div>
+
+  <!-- 결과 -->
+  <div class="stack" id="results">
+    <div class="panel"><span class="muted">좌측에서 설정 후 <b>리허설 실행</b>을 눌러 보세요.</span></div>
+  </div>
+</div>
+
+<script>
+const won = n => (n == null ? '-' : Math.round(n).toLocaleString('ko-KR') + '원');
+const pct = (n, d = 2) => (n == null ? '-' : (n * 100).toFixed(d) + '%');
+const cls = n => n > 0 ? 'up' : (n < 0 ? 'down' : '');
+const sgn = (n, d = 2) => (n > 0 ? '+' : '') + (n * 100).toFixed(d) + '%';
+const $ = id => document.getElementById(id);
+const FIXED_IDS = ['totalAmount', 'bondAmount', 'goldAmount', 'cashAmount'];
+const CFG = { ETF: { rows: 'etfRows', list: 'etfList', cnt: 'etfCnt' },
+              STOCK: { rows: 'stockRows', list: 'stockList', cnt: 'stockCnt' } };
+let META = null, GRAPHS = {}, OVERLAY = null;
+let ASSETS = { ETF: [], STOCK: [] };   // [{code,name,dataStart}]
+
+async function boot() {
+  META = await (await fetch('/api/meta')).json();
+  $('meta').textContent =
+    `지원 ${META.supportStart} ~ ${META.supportEnd} · 데이터 ${META.dataStart}~${META.dataEnd} · `
+    + `가격 ${META.priceRows.toLocaleString()}행 · CD금리 ${META.cashRateRows.toLocaleString()}행 · 격자 ${META.gridStepPct}%p`;
+  $('rangeHint').textContent = `최소 ${META.minSpanYears}년 · 지원 기간 내에서 선택`;
+  for (const id of ['startDate', 'endDate']) {
+    $(id).min = META.supportStart; $(id).max = META.supportEnd;
+  }
+  await loadAssets();
+  addRow('ETF', '069500', 2000000);
+  addRow('STOCK', '005930', 2000000);
+  FIXED_IDS.forEach(id => $(id).addEventListener('input', updateSum));
+  $('startDate').addEventListener('change', loadAssets);
+  $('runBtn').addEventListener('click', run);
+  document.querySelectorAll('button.add').forEach(b =>
+    b.addEventListener('click', () => addRow(b.dataset.add)));
+  updateSum();
+}
+
+// 분석 시작일에 투자 가능한 종목만 (룩어헤드 방지 — API v4 6.1)
+async function loadAssets() {
+  const start = $('startDate').value;
+  for (const type of ['ETF', 'STOCK']) {
+    ASSETS[type] = await (await fetch(`/api/rehearsal/asset?type=${type}&startDate=${start}`)).json();
+    $(CFG[type].list).innerHTML = ASSETS[type]
+      .map(a => `<option value="${a.code} ${a.name}">${(a.description || '').slice(0, 40)}</option>`).join('');
+    $(CFG[type].cnt).textContent = `(${ASSETS[type].length.toLocaleString()}종 선택 가능)`;
+  }
+  document.querySelectorAll('.holding').forEach(validateRow);
+  updateSum();
+}
+
+function addRow(type, code = '', amount = 0) {
+  const row = document.createElement('div');
+  row.className = 'holding';
+  row.dataset.type = type;
+  const found = ASSETS[type].find(a => a.code === code);
+  row.innerHTML = `
+    <input list="${CFG[type].list}" placeholder="종목명 또는 코드 검색"
+           value="${found ? found.code + ' ' + found.name : code}">
+    <input type="number" step="10000" value="${amount}">
+    <button class="del" title="삭제">×</button>`;
+  row.querySelector('input[list]').addEventListener('input', () => { validateRow(row); updateSum(); });
+  row.querySelector('input[type=number]').addEventListener('input', updateSum);
+  row.querySelector('.del').addEventListener('click', () => { row.remove(); updateSum(); });
+  $(CFG[type].rows).appendChild(row);
+  validateRow(row);
+  updateSum();
+}
+
+/** 입력값에서 종목코드 추출 — "005930 삼성전자" / "005930" / "삼성전자" 모두 허용 */
+function codeOf(row) {
+  const type = row.dataset.type;
+  const raw = row.querySelector('input[list]').value.trim();
+  if (!raw) return null;
+  const head = raw.split(/\s+/)[0];
+  if (ASSETS[type].some(a => a.code === head)) return head;
+  const byName = ASSETS[type].find(a => a.name === raw || (a.code + ' ' + a.name) === raw);
+  return byName ? byName.code : null;
+}
+
+function amountOf(row) { return +row.querySelector('input[type=number]').value || 0; }
+
+function validateRow(row) {
+  const ok = !row.querySelector('input[list]').value.trim() || codeOf(row);
+  row.classList.toggle('invalid', !ok);
+}
+
+function holdings(type) {
+  return [...$(CFG[type].rows).querySelectorAll('.holding')]
+    .map(r => ({ code: codeOf(r), amount: amountOf(r) }))
+    .filter(h => h.code && h.amount > 0);
+}
+
+function updateSum() {
+  const total = +$('totalAmount').value || 0;
+  const stockSum = holdings('ETF').concat(holdings('STOCK')).reduce((s, h) => s + h.amount, 0);
+  const alloc = stockSum + ['bondAmount', 'goldAmount', 'cashAmount']
+    .reduce((s, id) => s + (+$(id).value || 0), 0);
+  const left = total - alloc;
+  $('sTotal').textContent = won(total);
+  $('sAlloc').textContent = won(alloc);
+  $('sLeft').textContent = won(left);
+  $('sLeft').className = left === 0 ? 'ok' : 'bad';
+}
+
+async function run() {
+  $('runBtn').disabled = true; $('runBtn').textContent = '계산 중…';
+  const body = {
+    totalAmount: +$('totalAmount').value,
+    startDate: $('startDate').value,
+    endDate: $('endDate').value,
+    etf: holdings('ETF'),
+    stocks: holdings('STOCK'),
+    bondAmount: +$('bondAmount').value,
+    goldAmount: +$('goldAmount').value,
+    cashAmount: +$('cashAmount').value
+  };
+  try {
+    const res = await fetch('/api/rehearsal/backtest', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) { renderError(data); return; }
+    LAST = data; GRAPHS = {}; OVERLAY = null;
+    const [graph, comparison] = await Promise.all([
+      (await fetch(`/api/result/graph?portfolioId=${data.portfolioId}`)).json(),
+      (await fetch(`/api/result/comparison?portfolioId=${data.portfolioId}`)).json()
+    ]);
+    GRAPHS.user = graph;
+    render(data, graph, comparison);
+  } catch (e) {
+    renderError({ code: 'CLIENT_ERROR', message: String(e) });
+  } finally {
+    $('runBtn').disabled = false; $('runBtn').textContent = '리허설 실행';
+  }
+}
+
+function renderError(err) {
+  $('results').innerHTML =
+    `<div class="err">실행이 차단되었습니다 — <code>${err.code}</code><br>${err.message}</div>
+     <div class="panel muted">엔진이 반환한 오류 코드입니다. 계산 정책의 입력 규칙(만원 단위·합계 일치·최소 1년·지원 기간·데이터 가용성)이 그대로 적용됩니다.</div>`;
+}
+
+function render(data, graph, comparison) {
+  const r = data.result;
+  const html = [];
+
+  html.push(`<div class="panel">
+    <h2>결과 · ${r.actualStartDate} ~ ${r.actualEndDate} (${r.tradingDays.toLocaleString()}거래일, 계산 ${data.elapsedMs}ms)</h2>
+    <div class="cards">
+      <div class="card"><div class="k">최종 평가금액</div><div class="v">${won(r.finalValue)}</div></div>
+      <div class="card"><div class="k">누적 수익률</div><div class="v ${cls(r.returnRate)}">${sgn(r.returnRate)}</div></div>
+      <div class="card"><div class="k">최대 낙폭 (MDD)</div><div class="v down">${pct(r.maxDrawdown)}</div></div>
+      <div class="card"><div class="k">초기 투자금</div><div class="v">${won(data.portfolio.totalAmount)}</div></div>
+    </div>
+  </div>`);
+
+  html.push(`<div class="panel"><h2>일별 평가금액</h2>
+    <div class="legend" id="legend"></div>
+    <div id="chart"></div></div>`);
+
+  // 주요 변동 구간
+  html.push(`<div class="panel"><h2>주요 변동 구간 · 자산별 기여 · 경제 이슈(모의)</h2>`);
+  if (!data.intervals.length) html.push(`<div class="muted">구간이 없습니다.</div>`);
+  for (const iv of data.intervals) {
+    html.push(`<div style="margin-bottom:16px">
+      <div style="margin-bottom:6px">
+        ${iv.types.map(t => `<span class="tag">${t}</span>`).join('')}
+        <b>${iv.startDate} ~ ${iv.endDate}</b>
+        <span class="${cls(iv.returnRate)}" style="margin-left:8px;font-weight:700">${sgn(iv.returnRate)}</span>
+      </div>
+      <table><thead><tr><th>자산</th><th>구간 시작 비중</th><th>구간 수익률</th><th>기여</th></tr></thead><tbody>
+      ${iv.assets.map(a => `<tr><td>${assetKo(a.type)}</td><td>${pct(a.ratio, 1)}</td>
+        <td class="${cls(a.returnRate)}">${sgn(a.returnRate)}</td>
+        <td class="${cls(a.contribution)}">${sgn(a.contribution)}</td></tr>`).join('')}
+      </tbody></table>
+      <div style="margin-top:8px">
+        ${iv.issues.length ? iv.issues.map(s => `<div class="issue">${s.title}
+            <div class="d">${s.eventStartDate}${s.eventEndDate !== s.eventStartDate ? ' ~ ' + s.eventEndDate : ''} · score ${s.score}</div>
+          </div>`).join('') : '<div class="muted" style="font-size:12px">겹치는 이슈 없음 (빈 상태)</div>'}
+      </div>
+    </div>`);
+  }
+  html.push(`</div>`);
+
+  // 같은 조건 비교
+  html.push(`<div class="panel"><h2>같은 조건에서 다르게 나눴다면 (클릭하면 그래프에 겹쳐 표시)</h2>
+    <table><thead><tr><th>비교</th><th>주식</th><th>채권</th><th>금</th><th>현금</th>
+      <th>누적 수익률</th><th>최대 낙폭</th></tr></thead><tbody>
+      <tr class="active" data-pid="user"><td><b>내 배분</b></td>
+        ${weightCells(data.portfolio, data.portfolio.totalAmount)}
+        <td class="${cls(r.returnRate)}"><b>${sgn(r.returnRate)}</b></td><td class="down"><b>${pct(r.maxDrawdown)}</b></td></tr>
+      ${comparison.comparisons.map(c => `<tr class="clickable" data-pid="${c.portfolioId}">
+        <td>${cmpKo(c.comparisonType)}</td>
+        ${c.weightsPct.map(w => `<td>${w}%</td>`).join('')}
+        <td class="${cls(c.result.returnRate)}">${sgn(c.result.returnRate)}</td>
+        <td class="down">${pct(c.result.maxDrawdown)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="hint">이 비교는 결과를 알고 난 뒤의 것이며, 당시에는 어느 배분이 이렇게 될지 알 수 없었습니다.</div>
+  </div>`);
+
+  $('results').innerHTML = html.join('');
+  drawChart();
+  document.querySelectorAll('tr[data-pid]').forEach(tr => {
+    tr.addEventListener('click', async () => {
+      document.querySelectorAll('tr[data-pid]').forEach(x => x.classList.remove('active'));
+      tr.classList.add('active');
+      const pid = tr.dataset.pid;
+      if (pid === 'user') { OVERLAY = null; drawChart(); return; }
+      if (!GRAPHS[pid]) GRAPHS[pid] = await (await fetch(`/api/result/graph?portfolioId=${pid}`)).json();
+      OVERLAY = { label: tr.children[0].textContent, points: GRAPHS[pid].points };
+      drawChart();
+    });
+  });
+}
+
+function weightCells(portfolio, total) {
+  const by = t => portfolio.assets.filter(a => a.type === t).reduce((s, a) => s + a.amount, 0);
+  const stock = by('ETF') + by('STOCK');
+  return [stock, by('BOND'), by('GOLD'), by('CASH')]
+    .map(v => `<td>${Math.round(v / total * 100)}%</td>`).join('');
+}
+
+const assetKo = t => ({ STOCK: '주식', BOND: '채권', GOLD: '금', CASH: '현금' }[t] || t);
+const cmpKo = t => ({ MAX_RETURN: '누적 수익률이 가장 높았던 배분', MIN_MDD: '최대 낙폭이 가장 작았던 배분',
+                      MDD_DEFENSE: '내 낙폭 구간을 가장 잘 버틴 배분' }[t] || t);
+
+function drawChart() {
+  const W = 900, H = 300, P = { l: 64, r: 14, t: 12, b: 26 };
+  const base = GRAPHS.user.points;
+  const series = [{ label: '내 배분', color: '#5aa9ff', points: base }];
+  if (OVERLAY) series.push({ label: OVERLAY.label, color: '#fbbf24', points: OVERLAY.points });
+
+  const all = series.flatMap(s => s.points.map(p => p.value));
+  const min = Math.min(...all), max = Math.max(...all);
+  const pad = (max - min) * 0.08 || 1;
+  const lo = min - pad, hi = max + pad;
+  const n = base.length;
+  const x = i => P.l + (W - P.l - P.r) * (i / (n - 1));
+  const y = v => P.t + (H - P.t - P.b) * (1 - (v - lo) / (hi - lo));
+
+  const step = Math.max(1, Math.ceil(n / 900));
+  const path = pts => {
+    let d = '';
+    for (let i = 0; i < pts.length; i += step) d += (d ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(pts[i].value).toFixed(1);
+    const last = pts.length - 1;
+    d += 'L' + x(last).toFixed(1) + ' ' + y(pts[last].value).toFixed(1);
+    return d;
+  };
+
+  const ticks = 4, gy = [];
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (hi - lo) * i / ticks;
+    gy.push(`<line x1="${P.l}" y1="${y(v)}" x2="${W - P.r}" y2="${y(v)}" stroke="#2a323d" stroke-width="1"/>
+             <text x="${P.l - 8}" y="${y(v) + 4}" fill="#93a0b1" font-size="11" text-anchor="end">${(v / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 0 })}만</text>`);
+  }
+  const gx = [0, Math.floor(n / 3), Math.floor(n * 2 / 3), n - 1].map(i =>
+    `<text x="${x(i)}" y="${H - 8}" fill="#93a0b1" font-size="11" text-anchor="middle">${base[i].date}</text>`);
+
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
+    ${gy.join('')}${gx.join('')}
+    ${series.map(s => `<path d="${path(s.points)}" fill="none" stroke="${s.color}" stroke-width="1.8"/>`).join('')}
+  </svg>`;
+  $('legend').innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('');
+}
+
+boot();
+</script>
+</body>
+</html>
