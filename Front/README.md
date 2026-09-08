@@ -44,6 +44,12 @@ npm --prefix Front run dev
 | `npm run build`        | 타입 검사 후 `dist/`에 빌드       |
 | `npm run preview`      | 빌드 결과 로컬 확인               |
 
+## 공통 UI 데모
+
+개발 서버를 실행한 뒤 http://localhost:5173/dev/ui 에서 공통 UI 컴포넌트의 variant와 상태를 확인할 수 있습니다.
+
+`/dev/ui`는 개발 환경에서만 라우팅되며 프로덕션 빌드에는 노출되지 않습니다.
+
 루트에서는 `npm run check:front`, `npm run build:front`도 사용할 수 있습니다. PR 전에는 두 명령을 실행합니다. `check`는 소스를 자동 수정하지 않습니다. TypeScript 검사 캐시는 node_modules 내부에 생성됩니다. ESLint 오류는 실패하며 기존 `no-console`을 포함한 경고는 실패로 처리하지 않습니다.
 
 ## 커밋과 코드 품질
