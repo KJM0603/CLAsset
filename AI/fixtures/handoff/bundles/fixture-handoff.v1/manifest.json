@@ -1,0 +1,50 @@
+{
+  "coverage": {
+    "complete": false,
+    "discoveryMethod": "SYNTHETIC_FIXTURE",
+    "endDate": "2025-09-03",
+    "startDate": "2025-09-01"
+  },
+  "datasetKind": "ECONOMIC_ISSUES",
+  "datasetVersion": "fixture-handoff.v1",
+  "files": [
+    {
+      "bytes": 4312,
+      "name": "issues.json",
+      "sha256": "d3e0fef98c0bd99819619f84aad9ae6c8b6ab1468d774ae94dc7bce891fca33a"
+    }
+  ],
+  "generatedAt": "2025-09-04T00:00:00Z",
+  "producer": {
+    "inputSha256": "4c1b0a2ecf83c7d0f5061983601f764d1b424ddfc244a03212b8d27f4005764a",
+    "name": "classet-data-pipeline",
+    "policyVersion": "evidence-checked-handoff.v1"
+  },
+  "rowCount": 3,
+  "schemaVersion": "classet-handoff.v1",
+  "sourceReferences": [
+    {
+      "publishedAt": "2025-09-01T00:00:00Z",
+      "publisher": "가상 테스트 기관",
+      "sourceId": "FIXTURE-SOURCE-1",
+      "sourceType": "OFFICIAL",
+      "url": "https://example.org/fixtures/event-1"
+    },
+    {
+      "publishedAt": "2025-09-02T00:00:00Z",
+      "publisher": "가상 테스트 기관",
+      "sourceId": "FIXTURE-SOURCE-2",
+      "sourceType": "OFFICIAL",
+      "url": "https://example.org/fixtures/event-2"
+    },
+    {
+      "publishedAt": "2025-09-03T00:00:00Z",
+      "publisher": "가상 테스트 기관",
+      "sourceId": "FIXTURE-SOURCE-3",
+      "sourceType": "OFFICIAL",
+      "url": "https://example.org/fixtures/event-3"
+    }
+  ],
+  "synthetic": true,
+  "validationStatus": "STRUCTURE_AND_EVIDENCE_VALIDATED"
+}

@@ -34,6 +34,21 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+*.whl
+
+# AI runtime artifacts: only explicit synthetic fixtures are committed
+AI/**/output/
+AI/**/cache/
+AI/**/artifacts/
+AI/**/staging/
+AI/**/dist/
+AI/**/wheelhouse/
+AI/**/.pytest_cache/
+AI/**/.coverage
+AI/**/htmlcov/
+AI/**/*.sqlite3*
+AI/**/*.db
+AI/requirements.lock.tmp
 
 # data files (버전 태깅된 데이터셋은 레포 밖에서 관리)
 *.csv

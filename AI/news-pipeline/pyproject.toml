@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "classet-news-pipeline"
+version = "0.1.0"
+description = "Offline economic-issue publishing pipeline for the Classet API v4.1 contract"
+requires-python = ">=3.12"
+dependencies = [
+  "httpx>=0.27,<1",
+  "pydantic-settings>=2.7,<3",
+]
+
+[project.optional-dependencies]
+distributed = ["pyspark==4.1.3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["classet_news", "classet_news.prompts", "classet_news.schemas"]
+
+[tool.setuptools.package-dir]
+"classet_news.prompts" = "prompts"
+"classet_news.schemas" = "schemas"
+
+[tool.setuptools.package-data]
+"classet_news.prompts" = ["*.md"]
+"classet_news.schemas" = ["*.json"]

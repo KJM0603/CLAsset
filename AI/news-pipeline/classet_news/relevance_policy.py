@@ -1,0 +1,187 @@
+"""Deterministic decisions layered on top of evidence-only model extraction."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import re
+from typing import Any
+
+
+DIRECT_TYPES = {
+    "MONETARY_POLICY",
+    "FINANCIAL_MARKET_ACTION",
+    "MARKET_REGULATION",
+    "CORPORATE_GOVERNANCE",
+    "MARKET_STRESS",
+    "MARKET_CATALYST",
+}
+TRANSMISSION_TYPES = {"FISCAL_POLICY", "TRADE_POLICY", "MACRO_RELEASE", "ECONOMIC_EPISODE"}
+KOREAN_DATE = re.compile(r"(?P<year>\d{4})년\s*(?P<month>\d{1,2})월\s*(?P<day>\d{1,2})일")
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
+    dates: list[str] = []
+    for statement in raw.get("reportedFactDrafts", []):
+        for evidence in statement.get("evidence", []):
+            quote = evidence.get("quote", "")
+            for match in KOREAN_DATE.finditer(quote):
+                value = f"{int(match['year']):04d}-{int(match['month']):02d}-{int(match['day']):02d}"
+                if value not in dates:
+                    dates.append(value)
+            for value in ISO_DATE.findall(quote):
+                if value not in dates:
+                    dates.append(value)
+    return dates
+
+
+def finalize_relevance_output(
+    raw: dict[str, Any],
+    period_context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Derive decision/connection and normalize non-publishable extraction."""
+    output = deepcopy(raw)
+    reasons = list(output.pop("extractionReasons", []))
+    integrity = output.pop("clusterIntegrity", "CONFLICTING_SOURCES")
+    confidence = output.get("confidence") if isinstance(output.get("confidence"), (int, float)) else 0.0
+    event_type = output.get("eventType")
+    event_status = output.get("eventStatus")
+    if event_type == "MARKET_CATALYST":
+        realized_information_shock = bool(
+            output.get("primaryChannel") != "NONE"
+            and output.get("reportedMarketReactions")
+            and output.get("causalEvidence") in {"STRONG", "MODERATE"}
+            and output.get("marketScope") in {"BROAD_MARKET", "SECTOR"}
+        )
+        if realized_information_shock and event_status == "EXPECTED":
+            output["eventStatus"] = "REALIZED"
+            output["sourceTiming"] = "DURING_EVENT"
+            event_status = "REALIZED"
+            reasons.append(
+                "미래 사건 자체가 아니라 이미 공개되어 시장을 움직인 정보 충격을 REALIZED로 정규화했습니다."
+            )
+    if output.get("dateBasis") == "EXPLICIT_SOURCE_DATE":
+        evidence_dates = _explicit_evidence_dates(output)
+        if evidence_dates and output.get("eventStartDate") not in evidence_dates:
+            output["eventStartDate"] = evidence_dates[0]
+    has_core = bool(
+        integrity == "SINGLE_EVENT"
+        and event_type != "NONE"
+        and output.get("eventStartDate")
+        and output.get("primaryChannel") != "NONE"
+        and output.get("economicChannels")
+        and output.get("reportedFactDrafts")
+    )
+
+    if event_status == "EXPECTED" or not has_core or confidence < 0.6:
+        decision = "REJECT"
+    elif confidence < 0.8:
+        decision = "NEEDS_REVIEW"
+    else:
+        decision = "PUBLISH_CANDIDATE"
+
+    if event_type in DIRECT_TYPES:
+        connection = "DIRECT"
+    elif event_type in TRANSMISSION_TYPES:
+        connection = "TRANSMISSION"
+    else:
+        connection = "NONE"
+    if event_type == "MARKET_STRESS" and output.get("primaryChannel") != "RISK_APPETITE":
+        decision = "REJECT"
+        reasons.append("MARKET_STRESS에는 RISK_APPETITE 주 채널이 필요합니다.")
+    if event_type == "MARKET_REGULATION" and output.get("primaryChannel") != "FINANCIAL_STABILITY":
+        decision = "REJECT"
+        reasons.append("MARKET_REGULATION에는 FINANCIAL_STABILITY 주 채널이 필요합니다.")
+    if event_type == "TRADE_POLICY" and output.get("primaryChannel") != "TRADE":
+        decision = "REJECT"
+        reasons.append("TRADE_POLICY에는 TRADE 주 채널이 필요합니다.")
+    if event_type == "CORPORATE_GOVERNANCE" and output.get("primaryChannel") != "CORPORATE_GOVERNANCE":
+        decision = "REJECT"
+        reasons.append("CORPORATE_GOVERNANCE에는 같은 이름의 주 채널이 필요합니다.")
+    if event_type == "MARKET_STRESS" and "marketStressEvidence" in output:
+        stress = output.get("marketStressEvidence") or {}
+        move = stress.get("indexMovePct")
+        large_move = isinstance(move, (int, float)) and not isinstance(move, bool) and abs(move) >= 4.0
+        stabilizer = stress.get("stabilizerTriggered") is True
+        broad_crisis = stress.get("crossMarketStress") is True and stress.get("crisisLanguage") is True
+        if not (large_move or stabilizer or broad_crisis):
+            can_fallback_to_catalyst = bool(
+                output.get("primaryChannel") != "NONE"
+                and output.get("reportedMarketReactions")
+                and output.get("causalEvidence") in {"STRONG", "MODERATE"}
+                and output.get("marketScope") in {"BROAD_MARKET", "SECTOR"}
+            )
+            if can_fallback_to_catalyst:
+                event_type = "MARKET_CATALYST"
+                output["eventType"] = event_type
+                reasons.append(
+                    "MARKET_STRESS 게이트에는 미달했지만 실제 시장 반응과 인과 근거가 있어 MARKET_CATALYST로 정규화했습니다."
+                )
+            else:
+                decision = "REJECT"
+                reasons.append("MARKET_STRESS 정량·시장폭 게이트를 충족하지 못했습니다.")
+    if event_type == "MARKET_CATALYST":
+        valid_catalyst = bool(
+            output.get("primaryChannel") != "NONE"
+            and output.get("reportedMarketReactions")
+            and output.get("causalEvidence") in {"STRONG", "MODERATE"}
+            and output.get("marketScope") in {"BROAD_MARKET", "SECTOR"}
+        )
+        if not valid_catalyst:
+            decision = "REJECT"
+            reasons.append("MARKET_CATALYST에는 명시적 시장 반응·인과 근거·시장 범위가 필요합니다.")
+    if connection == "NONE":
+        decision = "REJECT"
+
+    output["decision"] = decision
+    output["connectionType"] = connection if decision != "REJECT" else "NONE"
+    if decision == "REJECT":
+        market_selection = "EXCLUDE"
+    elif decision == "NEEDS_REVIEW":
+        market_selection = "NEEDS_REVIEW"
+    elif (
+        (
+            output.get("periodImportance") == "HIGH"
+            or (period_context or {}).get("eventDayRank")
+            in {"LARGEST_POSITIVE", "LARGEST_NEGATIVE"}
+        )
+        and output.get("marketScope") == "BROAD_MARKET"
+        and output.get("causalEvidence") in {"STRONG", "MODERATE"}
+    ):
+        market_selection = "PERIOD_CORE_CANDIDATE"
+    else:
+        market_selection = "CONTEXT_ONLY"
+    output["marketSelection"] = market_selection
+    output["decisionReasons"] = reasons or ["자동 판정 정책에 따라 게시 조건을 충족하지 못했습니다."]
+    if decision != "REJECT" and output.get("eventEndDate") is None:
+        output["eventEndDate"] = output["eventStartDate"]
+    if decision == "REJECT":
+        forecast = event_status == "EXPECTED"
+        output.update({
+            "eventType": "NONE",
+            "eventStatus": "EXPECTED" if forecast else "UNKNOWN",
+            "connectionType": "NONE",
+            "eventStartDate": None,
+            "eventEndDate": None,
+            "dateBasis": "UNKNOWN",
+            "eventScope": "UNKNOWN",
+            "sourceTiming": "BEFORE_EVENT" if forecast else "UNKNOWN",
+            "primaryChannel": "NONE",
+            "economicChannels": [],
+            "reportedFactDrafts": [],
+            "reportedMarketReactions": [],
+            "uncertainties": [],
+            "confidence": 0.0,
+            "economicRelevance": "NONE",
+            "marketScope": "NONE",
+            "causalEvidence": "NONE",
+            "periodImportance": "UNKNOWN",
+            "marketStressEvidence": {
+                "indexMovePct": None,
+                "stabilizerTriggered": False,
+                "crossMarketStress": False,
+                "crisisLanguage": False,
+            },
+            "marketSelection": "EXCLUDE",
+        })
+    return output

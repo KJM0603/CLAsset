@@ -1,0 +1,29 @@
+{
+  "articles": [
+    {
+      "articleId": "A-1",
+      "title": "세계 금융시장의 변동성 확대",
+      "url": "https://news.example.com/story/100?utm_source=feed",
+      "publishedAt": "2020-03-11T01:00:00Z",
+      "publisher": "Example News",
+      "wireSource": "ExampleWire",
+      "wireStoryId": "WIRE-100"
+    },
+    {
+      "articleId": "A-2",
+      "title": "세계 금융시장의 변동성 확대",
+      "url": "https://regional.example.org/news/500?ref=home",
+      "publishedAt": "2020-03-11T01:05:00Z",
+      "publisher": "Regional Daily",
+      "wireSource": "ExampleWire",
+      "wireStoryId": "WIRE-100"
+    },
+    {
+      "articleId": "A-3",
+      "title": "중앙은행이 유동성 조치를 발표",
+      "url": "https://official.example.org/releases/liquidity#summary",
+      "publishedAt": "2020-03-12T04:00:00Z",
+      "publisher": "Central Bank"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://classet.local/schemas/relevance-output-v2.schema.json",
+  "title": "Classet relevance v2 output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decision", "connectionType", "confidence", "eventStartDate", "eventEndDate", "eventScope", "sourceTiming", "economicChannels", "relatedAssets", "confirmedFactDrafts", "possibleImpactPathDrafts", "uncertainties", "rejectionReasons"],
+  "properties": {
+    "decision": {"enum": ["PUBLISH_CANDIDATE", "REJECT"]},
+    "connectionType": {"enum": ["DIRECT", "TRANSMISSION", "NONE"]},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "eventStartDate": {"type": ["string", "null"], "format": "date"},
+    "eventEndDate": {"type": ["string", "null"], "format": "date"},
+    "eventScope": {"enum": ["DAILY", "MULTI_DAY", "STRUCTURAL", "UNKNOWN"]},
+    "sourceTiming": {"enum": ["BEFORE_EVENT", "DURING_EVENT", "AFTER_EVENT", "MIXED", "UNKNOWN"]},
+    "economicChannels": {
+      "type": "array",
+      "items": {"enum": ["INTEREST_RATE", "INFLATION", "FX", "TRADE", "SUPPLY_CHAIN", "ENERGY", "EMPLOYMENT", "FINANCIAL_STABILITY", "INDUSTRIAL_PRODUCTION", "RISK_APPETITE"]}
+    },
+    "relatedAssets": {
+      "type": "array",
+      "items": {"enum": ["EQUITY", "BOND", "GOLD", "CASH"]}
+    },
+    "confirmedFactDrafts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "evidence"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1},
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sourceId", "quote"],
+              "properties": {
+                "sourceId": {"type": "string", "minLength": 1},
+                "quote": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    },
+    "possibleImpactPathDrafts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "relatedAssets", "basisSourceIds"],
+        "properties": {
+          "text": {"type": "string", "minLength": 1},
+            "relatedAssets": {"type": "array", "minItems": 1, "items": {"enum": ["EQUITY", "BOND", "GOLD", "CASH"]}},
+            "basisSourceIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+        }
+      }
+    },
+    "uncertainties": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "rejectionReasons": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}
