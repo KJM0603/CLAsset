@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * T3: 구간 기여 = 시작 비중 × 자산군 구간 수익률, 0원 자산 기여 0.
@@ -43,6 +44,7 @@ class T3ContributionTest {
         AssetContribution gold = out.get(2);
         assertEquals(0.0, gold.startWeight(), 0.0);
         assertEquals(0.0, gold.contribution(), 0.0);
+        assertNull(gold.intervalReturn(), "미투자 자산군의 구간 수익률은 0%가 아니라 정의 불가 → null");
 
         double sum = out.stream().mapToDouble(AssetContribution::contribution).sum();
         assertEquals(total[1] / total[0] - 1.0, sum, 1e-12);

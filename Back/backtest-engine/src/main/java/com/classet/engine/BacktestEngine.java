@@ -1,6 +1,7 @@
 package com.classet.engine;
 
 import com.classet.engine.api.AssetClass;
+import com.classet.engine.api.AssetOutcome;
 import com.classet.engine.api.BacktestResult;
 import com.classet.engine.api.BacktestRun;
 import com.classet.engine.api.BacktestSpec;
@@ -17,6 +18,7 @@ import com.classet.engine.core.Metrics;
 import com.classet.engine.core.PeriodResolver;
 import com.classet.engine.core.PortfolioSimulator;
 import com.classet.engine.core.PortfolioSimulator.UnitPaths;
+import com.classet.engine.core.Rounding;
 import com.classet.engine.core.SpecValidator;
 import com.classet.engine.spi.CashRateProvider;
 import com.classet.engine.spi.PriceProvider;
@@ -136,9 +138,27 @@ public final class BacktestEngine {
             ));
         }
 
-        Map<AssetClass, Double> endRatios = new EnumMap<>(AssetClass.class);
+        // 기간 끝 자산군별 성과. 반올림은 Rounding에서 한 번만 하고
+        // 잔차를 흡수해 "비중 합 = 1", "평가금 합 = finalValue"를 보장한다 (계산 정책 §4 규칙 A·B)
+        int classCount = AssetClass.values().length;
+        double[] rawEndValues = new double[classCount];
+        double[] rawEndShares = new double[classCount];
         for (AssetClass c : AssetClass.values()) {
-            endRatios.put(c, classValues.get(c)[last] / total[last]);
+            double endValue = classValues.get(c)[last];
+            rawEndValues[c.ordinal()] = endValue;
+            rawEndShares[c.ordinal()] = endValue / total[last];
+        }
+        long finalValue = Rounding.won(total[last]);
+        long[] endValues = Rounding.allocate(rawEndValues, finalValue);
+        double[] endShares = Rounding.shares(rawEndShares);
+
+        Map<AssetClass, AssetOutcome> endAssets = new EnumMap<>(AssetClass.class);
+        for (AssetClass c : AssetClass.values()) {
+            int i = c.ordinal();
+            double startValue = classValues.get(c)[0];
+            // 미투자 자산군의 수익률은 0%가 아니라 정의 불가 → null
+            Double assetReturn = startValue > 0 ? rawEndValues[i] / startValue - 1.0 : null;
+            endAssets.put(c, new AssetOutcome(endShares[i], assetReturn, endValues[i]));
         }
 
         return new BacktestResult(
@@ -146,11 +166,11 @@ public final class BacktestEngine {
                 axis.get(last),
                 List.copyOf(axis),
                 total,
-                Math.round(total[last]),
+                finalValue,
                 returnRate,
                 dd.mdd(),
                 intervals,
-                endRatios
+                endAssets
         );
     }
 }

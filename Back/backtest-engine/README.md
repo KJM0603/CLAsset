@@ -68,9 +68,11 @@ com.classet.engine
 | §3 | 현금 이자: CD91, act/365, 경과 달력일수, 세전 일복리 | `core.CashSeries` | T2 |
 | §4 | 소수 수량 매수후보유, double 계산, 최종 금액만 원 단위 반올림 | `core.PortfolioSimulator`, 파사드 | T1, T8(T10) |
 | §4 | 금액 규칙: 만원 단위, 10만~10억, 합계=투자금, 0원 이상 | `core.SpecValidator` | T9 |
+| §4 | 반올림 규칙 A·B·C: 자산군 평가금 합=총액, 비중 합=1, 일별 곡선 양 끝단 일치 | `core.Rounding` | T12, T8 |
+| §4 | 기간 끝 자산군별 비중·수익률·평가금 (ERD `result_asset_ratio`) | 파사드 `buildResult` | T1, T2, T8 |
 | §5 | 누적 수익률, MDD(peak~trough), 20거래일 롤링 | `core.Metrics` | T1, T7 |
 | §5 | 구간 병합(겹침 합집합·types·최대 3) | `core.IntervalMerger` | T6 |
-| §5 | 기여 = 시작 비중 × 구간 수익률, 0원 자산 기여 0 | `core.ContributionCalc` | T3 |
+| §5 | 기여 = 시작 비중 × 구간 수익률, 0원 자산 기여 0·수익률 null | `core.ContributionCalc` | T3, T1 |
 | §6 | 격자 5%p(1,771조합), 승자 3종, 동률 = L1 최소→사전순 | `core.GridComparator` | T8 |
 | §6 | **주식 0원이면 격자도 주식 0% 고정(231조합)** — 같은 주식 구성 부재 | `core.GridComparator` | T8 |
 | — | 성능: 2,900거래일 + 격자 + 비교 3종 < 1초 (실측 ~25ms) | 전체 | PerfSmoke |
@@ -78,12 +80,27 @@ com.classet.engine
 미결 파라미터는 `EngineConfig.defaults()`에 기본값으로 들어 있다:
 ffill 한도 5거래일, 격자 5%p, 지원 기간 2015-02-01~2026-07-31. 팀 확정 시 이 값만 바꾼다.
 
+## 반올림은 엔진이 확정한다
+
+DB에 들어가는 값의 반올림은 `core.Rounding` 한 곳에서만 한다. 어댑터가 각자 반올림하면
+자산군 네 개의 합이 총액과 1~3원 어긋나 화면에서 숫자가 맞지 않기 때문이다.
+
+| 값 | 규칙 |
+| --- | --- |
+| 최종·자산군·일별 평가금 | `Rounding.won` (원 단위). 자산군 합 = 총액, 일별 곡선 첫날 = 투자금 / 마지막날 = 최종 평가금 |
+| 자산군 종료 비중 | `Rounding.shares` (소수 8자리). 합 = 1, `BigDecimal.valueOf(v).setScale(8)`이 무손실 |
+| 수익률·MDD | 엔진은 원시 double. 어댑터에서 `BigDecimal.valueOf(d).setScale(8, HALF_UP)` — `new BigDecimal(double)`은 쓰지 않는다 |
+| 표시 반올림(소수 1자리 등) | 프론트 몫 |
+
+미투자 자산군의 수익률(`AssetOutcome.returnRate`, `AssetContribution.intervalReturn`)은 `Double`이고 **null**이다.
+0%가 아니라 정의 불가라는 뜻이며, 계산 실패나 가격 결측을 숨기는 데 쓰지 않는다(결측 초과는 실행 자체가 차단된다).
+
 ## 엔진이 하지 않는 것
 
 - SAVED 비교(같은 기간 저장 전략): DB 조회가 필요 — 서비스 레이어 몫
-- 표시 반올림(소수 1자리 등): 프론트 몫. 엔진은 원시 double을 반환
 - 상장폐지 처리: MVP 미지원(현재 상장 종목만) — 계산 정책 §7
 - 영속화: Portfolio/Result/ResultInterval 저장은 Spring 어댑터 몫
+- 비교 자식의 `calculation_ms`: 격자·비교 3종은 부모 실행 1회에서 나오므로 자식은 NULL
 
 ## Spring 통합 (예정)
 

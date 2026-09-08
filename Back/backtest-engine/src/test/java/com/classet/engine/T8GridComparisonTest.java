@@ -1,6 +1,7 @@
 package com.classet.engine;
 
 import com.classet.engine.api.AssetClass;
+import com.classet.engine.api.AssetOutcome;
 import com.classet.engine.api.BacktestRun;
 import com.classet.engine.api.BacktestSpec;
 import com.classet.engine.api.ComparisonResult;
@@ -76,9 +77,17 @@ class T8GridComparisonTest {
         assertEquals(trough / peak - 1.0, run.user().maxDrawdown(), 1e-9);
 
         // T10: 끝 비중 — 합 1, 주식 = 0.8/1.4493
-        double endSum = run.user().endRatios().values().stream().mapToDouble(Double::doubleValue).sum();
+        double endSum = run.user().endAssets().values().stream()
+                .mapToDouble(AssetOutcome::endRatio).sum();
         assertEquals(1.0, endSum, 1e-12);
-        assertEquals(0.8 / 1.4493, run.user().endRatios().get(AssetClass.STOCK), 1e-9);
+        // 비중은 소수 8자리로 확정되고 잔차를 가장 큰 자산군이 흡수하므로
+        // 원시값과 최대 1.5e-8까지 벌어질 수 있다 (규칙 B, T12에서 별도 검증)
+        assertEquals(0.8 / 1.4493, run.user().endAssets().get(AssetClass.STOCK).endRatio(), 2e-8);
+
+        // 규칙 A: 자산군 평가금 합 = 총 평가금 (반올림 잔차 흡수)
+        long assetSum = run.user().endAssets().values().stream()
+                .mapToLong(AssetOutcome::endValue).sum();
+        assertEquals(run.user().finalValue(), assetSum);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.classet.engine;
 
+import com.classet.engine.api.AssetOutcome;
 import com.classet.engine.api.BacktestRun;
 import com.classet.engine.api.BacktestSpec;
 import com.classet.engine.api.ComparisonResult;
@@ -147,8 +148,10 @@ class RealDataIntegrationSmokeTest {
         assertTrue(user.maxDrawdown() <= 0);
         assertTrue(!user.intervals().isEmpty() && user.intervals().size() <= 3);
         assertEquals(3, run.comparisons().size(), "MDD가 있으므로 비교 3종이 나와야 함");
-        double endSum = user.endRatios().values().stream().mapToDouble(Double::doubleValue).sum();
+        double endSum = user.endAssets().values().stream().mapToDouble(AssetOutcome::endRatio).sum();
         assertEquals(1.0, endSum, 1e-9);
+        long assetSum = user.endAssets().values().stream().mapToLong(AssetOutcome::endValue).sum();
+        assertEquals(user.finalValue(), assetSum, "자산군 평가금 합 = 총 평가금 (규칙 A)");
         assertTrue(ms < 3_000, "실데이터 5년 + 격자: " + ms + "ms");
 
         // ── 변동 구간 → 경제 이슈 연결 (모의 이슈, v3.2 5.5 흐름) ──

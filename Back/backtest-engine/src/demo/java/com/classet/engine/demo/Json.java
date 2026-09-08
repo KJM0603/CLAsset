@@ -82,6 +82,17 @@ final class Json {
         return key(k).num(v);
     }
 
+    /** null 허용 숫자. 미투자 자산군의 수익률처럼 "정의 불가"를 null로 내보낸다 */
+    Json kv(String k, Double v) {
+        key(k);
+        if (v == null) {
+            sb.append("null");
+            needComma = true;
+            return this;
+        }
+        return num(v.doubleValue());
+    }
+
     private void comma() {
         if (needComma) sb.append(',');
     }

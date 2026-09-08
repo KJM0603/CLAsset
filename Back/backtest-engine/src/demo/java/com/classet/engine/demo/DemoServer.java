@@ -2,6 +2,7 @@ package com.classet.engine.demo;
 
 import com.classet.engine.BacktestEngine;
 import com.classet.engine.api.AssetClass;
+import com.classet.engine.api.AssetOutcome;
 import com.classet.engine.api.BacktestResult;
 import com.classet.engine.api.BacktestRun;
 import com.classet.engine.api.BacktestSpec;
@@ -13,6 +14,7 @@ import com.classet.engine.api.IntervalReport;
 import com.classet.engine.api.IssueRef;
 import com.classet.engine.api.AssetContribution;
 import com.classet.engine.core.IssueMatcher;
+import com.classet.engine.core.Rounding;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -244,7 +246,7 @@ public final class DemoServer {
                 .kv("actualEndDate", r.actualEnd().toString())
                 .key("points").arr();
         for (int i = 0; i < r.dates().size(); i++) {
-            j.obj().kv("date", r.dates().get(i).toString()).kv("value", Math.round(r.dailyValues()[i])).endObj();
+            j.obj().kv("date", r.dates().get(i).toString()).kv("value", Rounding.won(r.dailyValues()[i])).endObj();
         }
         sendJson(ex, 200, j.endArr().endObj());
     }
@@ -313,7 +315,12 @@ public final class DemoServer {
                 .kv("maxDrawdown", r.maxDrawdown())
                 .key("endAssetRatios").arr();
         for (AssetClass c : AssetClass.values()) {
-            j.obj().kv("type", c.name()).kv("ratio", r.endRatios().get(c)).endObj();
+            AssetOutcome a = r.endAssets().get(c);
+            j.obj().kv("type", c.name())
+                    .kv("ratio", a.endRatio())
+                    .kv("returnRate", a.returnRate())
+                    .kv("finalValue", a.endValue())
+                    .endObj();
         }
         j.endArr().endObj();
     }

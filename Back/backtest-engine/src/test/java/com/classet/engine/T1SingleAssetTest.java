@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * T1: 단일 자산 전액 매수후보유 — 손계산 검증.
@@ -62,9 +63,17 @@ class T1SingleAssetTest {
         var bond = iv.assets().stream()
                 .filter(a -> a.assetClass() == AssetClass.BOND).findFirst().orElseThrow();
         assertEquals(0.0, bond.contribution(), 0.0);
+        assertNull(bond.intervalReturn(), "미투자 자산군의 구간 수익률은 정의 불가 → null");
 
-        assertEquals(1.0, r.endRatios().get(AssetClass.STOCK), 1e-12);
-        assertEquals(0.0, r.endRatios().get(AssetClass.BOND), 1e-12);
-        assertEquals(0.0, r.endRatios().get(AssetClass.CASH), 1e-12);
+        assertEquals(1.0, r.endAssets().get(AssetClass.STOCK).endRatio(), 1e-12);
+        assertEquals(0.0, r.endAssets().get(AssetClass.BOND).endRatio(), 1e-12);
+        assertEquals(0.0, r.endAssets().get(AssetClass.CASH).endRatio(), 1e-12);
+
+        // 자산군별 성과 (ERD result_asset_ratio)
+        var stockEnd = r.endAssets().get(AssetClass.STOCK);
+        assertEquals(1.0, stockEnd.returnRate(), 1e-12);
+        assertEquals(2_000_000L, stockEnd.endValue());
+        assertNull(r.endAssets().get(AssetClass.BOND).returnRate(), "미투자 자산군의 누적 수익률은 null");
+        assertEquals(0L, r.endAssets().get(AssetClass.BOND).endValue());
     }
 }

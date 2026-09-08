@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -47,6 +48,8 @@ class T2CashInterestTest {
         assertEquals(1_000_400L, r.finalValue());
         assertEquals(0.0, r.maxDrawdown(), 0.0);
         assertTrue(r.intervals().isEmpty(), "낙폭 없음 + 20거래일 미만 → 구간 없음");
-        assertEquals(1.0, r.endRatios().get(AssetClass.CASH), 1e-12);
+        assertEquals(1.0, r.endAssets().get(AssetClass.CASH).endRatio(), 1e-12);
+        assertEquals(1_000_400L, r.endAssets().get(AssetClass.CASH).endValue());
+        assertNull(r.endAssets().get(AssetClass.STOCK).returnRate(), "미투자 자산군의 누적 수익률은 null");
     }
 }
