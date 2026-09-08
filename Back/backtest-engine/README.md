@@ -20,6 +20,34 @@ JDK 21만 있으면 된다 (Gradle은 래퍼가 받아온다).
 > `%TEMP%/classet-backtest-engine-build`로 옮겨 회피한다 (`build.gradle.kts` 상단 주석 참조).
 > 테스트 리포트도 그 위치에 생긴다. ASCII 경로 클론·CI에는 적용되지 않는다.
 
+## 수동 확인용 데모 서버
+
+백필 산출물(`Back/data-backfill/out`)을 물려 **실데이터로 엔진을 돌려보는 로컬 페이지**. JDK 내장 HttpServer만 쓰며 의존성이 없다.
+
+```bash
+./gradlew demoServer          # http://localhost:8899
+```
+
+Gradle 없이 띄우려면 (빌드 후):
+
+```bash
+java -Ddemo.port=8899 -cp "<buildDir>/classes/java/main;<buildDir>/classes/java/demo;<buildDir>/resources/demo" com.classet.engine.demo.DemoServer --data ../data-backfill/out
+```
+
+**API v4 계약을 그대로 흉내 낸다** — 이 서버가 곧 Spring 어댑터의 레퍼런스다.
+
+| 엔드포인트 | 대응 | 하는 일 |
+| --- | --- | --- |
+| `GET /api/rehearsal/asset?type&startDate` | v4 6.1 | `asset_master.data_start ≤ startDate` 필터, 이름순 |
+| `POST /api/rehearsal/backtest` | v4 6.2 | 엔진 실행 → 메모리에 Portfolio/Result 저장(비교는 자식 Portfolio), v4 응답 형태 반환 |
+| `GET /api/result/graph?portfolioId` | v4 7.4 | 일별 평가금액(원 단위 반올림) — 비교 Portfolio도 조회 가능 |
+| `GET /api/result/comparison?portfolioId` | v4 7.2 | 자식 Portfolio 3종 + 비중·결과·구간 |
+| `GET /api/meta` | v3.2 4.0 | 지원 기간·금액 정책·격자 단위 (프론트 하드코딩 방지) |
+
+`EngineException`은 `{status, code, message}`(v4 1.2)로 매핑된다 — 화면에서 `AMOUNT_UNIT_VIOLATION`·`AMOUNT_MISMATCH`·`PERIOD_TOO_SHORT`·`UNSUPPORTED_RANGE` 차단을 직접 확인할 수 있다.
+
+경제 이슈는 `MockIssues`의 모의 데이터로 `IssueMatcher` 동작만 보여준다. 실제 이슈는 데이터 담당의 GDELT 산출물로 교체한다.
+
 ## 구조
 
 ```
