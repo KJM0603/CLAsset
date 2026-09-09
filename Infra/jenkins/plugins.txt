@@ -1,0 +1,10 @@
+# Jenkins 플러그인 정본. 한 줄에 하나. 버전을 비우면 이미지 빌드 시점의 최신 호환 버전 (실제 설치 버전은 04 에 기록)
+# JCasC 로 설정·잡을 코드로 만든다
+configuration-as-code
+job-dsl
+# 선언형 파이프라인 (workflow-aggregator = pipeline 묶음)
+workflow-aggregator
+git
+# GitLab webhook 수신 + Secret token 검증 (/jenkins/project/<job>)
+gitlab-plugin
+timestamper

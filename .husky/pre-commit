@@ -1,1 +1,2 @@
-npx lint-staged
+# 1) lint-staged  2) 환경변수 계약 (1) 코드 ↔ .env.example 일치 (01 §6). 서버 .env 는 보지 않는다. 둘 중 하나라도 실패하면 커밋 거부
+npx lint-staged && bash Infra/scripts/check-env.sh --code-only Infra/.env.example

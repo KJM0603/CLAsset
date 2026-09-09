@@ -1,6 +1,6 @@
 # 서버 전용 오버라이드. base(docker-compose.yml)와 함께 쓴다 (서버의 Infra/ 에서):
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-# nginx(9단계)·backend(10단계)를 정의한다. jenkins 는 11단계에서 이 파일에 추가한다 (01 §9).
+# nginx(9단계)·backend(10단계)·jenkins(11단계)를 정의한다 (01 §9). 절차는 05 §11·§12·§13.
 #
 # 80/443 은 Docker 가 publish 하므로 UFW 를 우회한다 (02). 그래서 이 두 포트 외에는 host publish 를 두지 않는다.
 # backend 는 포트를 publish 하지 않는다. nginx 가 classet-net 안에서 backend:8080 으로 프록시한다 (nginx/conf.d/default.conf).
@@ -57,3 +57,41 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+
+  jenkins:
+    # 이미지는 서버에서 빌드한다: jenkins/jenkins:lts-jdk21 + docker CLI + compose 플러그인 + plugins.txt (jenkins/Dockerfile). 절차는 05 §13
+    #   docker compose -f docker-compose.yml -f docker-compose.prod.yml build jenkins
+    build: ./jenkins
+    image: classet-jenkins:local
+    restart: unless-stopped
+    # DooD. 호스트 docker 그룹의 GID 를 붙여야 /var/run/docker.sock 에 쓸 수 있다. 값은 호스트마다 다르므로 .env (getent group docker)
+    group_add:
+      - "${DOCKER_GID:?DOCKER_GID is required}"
+    environment:
+      # nginx 가 /jenkins/ 를 URI 그대로 넘기므로 (nginx/conf.d/default.conf) Jenkins 가 접두어를 알아야 한다
+      JENKINS_OPTS: --prefix=/jenkins
+      # JCasC (jenkins/casc.yaml) 가 읽는 값. 관리자 계정과 webhook Secret token. .env 전체를 넘기지 않고 키를 선별한다
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:?JENKINS_ADMIN_USER is required}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?JENKINS_ADMIN_PASSWORD is required}
+      GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:?GITLAB_WEBHOOK_SECRET is required}
+      TZ: Asia/Seoul
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # 설정 정본. 바꾸면 Manage Jenkins > Configuration as Code > Reload
+      - ./jenkins/casc.yaml:/var/jenkins_conf/casc.yaml:ro
+      # DooD. 컨테이너 안의 docker CLI 가 호스트 데몬을 쓴다. 이미지 빌드·compose up 이 전부 호스트에서 일어난다
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 서버 클론을 호스트와 같은 경로에 마운트한다. compose 의 상대 경로 bind mount(./nginx/conf.d 등)가 호스트 경로로 그대로 풀리고,
+      # docker run -v 로 넘기는 경로(FE 빌드)도 호스트 경로여야 하기 때문이다 (01 §9 6단계)
+      - /home/ubuntu/S15P21A607:/home/ubuntu/S15P21A607
+      # git fetch 용 deploy token (05 §5). 컨테이너 jenkins 는 uid 1000 = 호스트 ubuntu 라 600 파일을 읽을 수 있다
+      - /home/ubuntu/.git-credentials:/home/ubuntu/.git-credentials:ro
+      # FE 릴리스 보관·current 링크 교체 (01 §5 10단계). nginx 는 같은 디렉터리를 ro 로 본다
+      - /home/ubuntu/classet-www:/home/ubuntu/classet-www
+    # 8080 을 publish 하지 않는다. nginx 가 classet-net 안에서 jenkins:8080 으로 프록시하고 basic auth 를 앞에 둔다
+    logging: *default-logging
+    networks:
+      - classet-net
+
+volumes:
+  jenkins_home:
