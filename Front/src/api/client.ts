@@ -1,4 +1,5 @@
 import type { ApiErrorDetail, ApiErrorResponse } from '@/api/types';
+import { clearAuthSession, loadAuthSession } from '@/features/auth/session';
 
 export interface ApiRequestInit extends Omit<RequestInit, 'body'> {
   body?: unknown;
@@ -53,6 +54,11 @@ export async function apiRequest<T>(
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
 
+  const accessToken = loadAuthSession()?.accessToken;
+  if (accessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+
   if (init.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
@@ -82,7 +88,11 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    throw toApiError(response, body);
+    const apiError = toApiError(response, body);
+    if (apiError.code === 'UNAUTHORIZED') {
+      clearAuthSession();
+    }
+    throw apiError;
   }
 
   if (response.status === 204) {

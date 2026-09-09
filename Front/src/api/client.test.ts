@@ -99,4 +99,44 @@ describe('apiRequest', () => {
       body: JSON.stringify(request),
     });
   });
+
+  it('저장된 토큰을 전송하고 인증 만료 응답에서 세션을 삭제한다', async () => {
+    const values = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    };
+    localStorage.setItem(
+      'classet.auth',
+      JSON.stringify({
+        userId: 1,
+        nickname: '사용자',
+        accessToken: 'access-token',
+      }),
+    );
+    vi.stubGlobal('window', {
+      localStorage,
+      dispatchEvent: vi.fn(),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(
+      Response.json(
+        {
+          status: 401,
+          code: 'UNAUTHORIZED',
+          message: '인증이 필요합니다.',
+        },
+        { status: 401 },
+      ),
+    );
+
+    await expect(apiRequest('/api/protected')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Headers;
+    expect(headers.get('Authorization')).toBe('Bearer access-token');
+    expect(localStorage.getItem('classet.auth')).toBeNull();
+  });
 });

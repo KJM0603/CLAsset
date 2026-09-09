@@ -13,6 +13,7 @@
 @layer base {
   :root {
     color-scheme: light;
+    scroll-behavior: smooth;
   }
   body {
     @apply bg-surface-1 text-body text-text-2 font-sans;
@@ -32,6 +33,13 @@
     cursor: not-allowed;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+}
+
 @utility page-container {
   width: 100%;
   max-width: var(--container-content);
