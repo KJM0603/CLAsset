@@ -14,10 +14,6 @@ jenkins:
   authorizationStrategy:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
-  # nginx 뒤라 클라이언트 IP 가 바뀐다. IP 를 crumb 에 넣으면 CSRF 검증이 깨진다
-  crumbIssuer:
-    standard:
-      excludeClientIPFromCrumb: true
   remotingSecurity:
     enabled: true
 
