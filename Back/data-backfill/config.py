@@ -8,8 +8,16 @@
 COLLECT_START = "2015-01-02"   # 수집 시작 (버퍼 포함)
 SUPPORT_END = "2026-07-31"     # 지원 종료일 (과거 고정 — 증분 배치 없음)
 
-FINANCIAL_DATA_VERSION = "krx-2026-09-07.v1"
+# 데이터 버전은 불변 계약이다 — 산출 내용이 바뀌면 반드시 올린다 (인프라 01 §7, API §1.9).
+# v1(09-07): CD 91일물 → 2026-09-09: 현금 기준을 콜금리 1일물로 교체 (API v6 10.2 팀 합의)
+FINANCIAL_DATA_VERSION = "krx-2026-09-09.v1"
 UNIVERSE_VERSION = "point-in-time-survivors.v1"
+
+# 현금 자산 이자 기준 (API v6 10.2 확정): ECOS 817Y002 시장금리(일별) 中 콜금리(1일, 전체거래).
+# 항목코드를 이름 탐색 없이 고정한다 — ECOS 항목명이 바뀌어도 시계열이 바뀌지 않아야 한다.
+ECOS_CASH_STAT_CODE = "817Y002"
+ECOS_CASH_ITEM_CODE = "010101000"
+ECOS_CASH_ITEM_NAME = "콜금리(1일, 전체거래)"
 
 # 자산군 대표 시계열 (계산 정책 v1.1 §2 확정)
 BOND_REP_ID = "BOND_REP"   # KRX KTB 지수 · 총수익지수 (tot_earng_idx)

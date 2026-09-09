@@ -14,7 +14,8 @@ python -m venv .venv
 .venv\Scripts\python backfill.py --gold-csv 금시세.csv # 금 API 차단 시
 ```
 
-ECOS 키(현금 CD91 금리): https://ecos.bok.or.kr → Open API 무료 발급 → `ECOS_API_KEY` 환경변수 또는 `--ecos-key`.
+ECOS 키(현금 콜금리): https://ecos.bok.or.kr → Open API 무료 발급 → `ECOS_API_KEY` 환경변수 또는 `--ecos-key`.
+`cash_rate`는 계약 파일이라 **없으면 검증 오류로 실패(exit 1)** 한다. 키 없이 돌릴 수 있는 경우는 `out/`에 현재 계약 헤더(`annual_rate`)의 유효한 `cash_rate.csv`가 이미 있을 때뿐이다. CD91 시절 파일(`cd91_rate`)이 남아 있으면 베이스라인으로 쓰지 않고 삭제한다.
 
 ## 소스별 상태 (2026-09-07 실측)
 
@@ -23,7 +24,7 @@ ECOS 키(현금 CD91 금리): https://ecos.bok.or.kr → Open API 무료 발급 
 | 주식·ETF 수정종가 | FinanceDataReader | 종목별 조회 (분할 반영 수정주가, 배당 미포함) | ✅ 커뮤니티 검증 + 분할 스모크로 자체 검증 |
 | 채권 = KRX KTB 지수(총수익) | index.krx.co.kr (무로그인) | OTP → POST, `tot_earng_idx` 필드, 연 단위 분할 수집 | ✅ 2015-01-02부터 존재 브라우저 실측 |
 | 금 = KRX 금현물 1kg (원/g) | data.krx.co.kr | 익명 API 시도 → 차단 시 `--gold-csv` 수동 투입 | ⚠️ 웹 UI는 로그인 벽 확인 — 폴백 준비됨 |
-| 현금 = ECOS CD(91일) | 한국은행 ECOS API (817Y002) | 항목코드 자동 탐색 후 일별 조회 | 키 필요 (무료) |
+| 현금 = ECOS 콜금리(1일, 전체거래) | 한국은행 ECOS API (817Y002 / 010101000) | 항목코드 고정, 일별 조회, % → 연율 소수 | 키 필요 (무료). API v6 10.2 팀 합의 — 2026-09-09 CD91에서 교체 |
 
 ### 금 데이터만 예외 — 시드로 보관한다
 
@@ -40,10 +41,10 @@ API가 막히면 백필이 자동으로 이 시드를 사용한다. **KRX 계정
 - `asset_master.csv` — asset_id, type(ETF·STOCK·BOND_REP·GOLD_REP), name, symbol, listed_date(수기 보강), description(콘텐츠 담당 수기), data_start, data_end
 - `daily_price.csv` — asset_id, date, close_adj (채권·금 대표 시계열 포함, 엔진 SPI와 동일 형태)
 - `trading_calendar.csv` — KRX 거래일 (KODEX 200 데이터 존재일로 유도 — 임시휴장 자동 반영)
-- `cash_rate.csv` — date, cd91_rate (연율 소수, 세전)
+- `cash_rate.csv` — date, annual_rate (콜금리 1일물, 연율 소수, 세전. 0.0213 = 연 2.13%)
 - 입력 시드: `seed/gold_krx.csv` (금 — 재수집 불가라 레포에 보관), `gold/` (수동 다운로드 원본)
 - `validation_report.md` — 인수 조건 검증 결과 (오류/경고)
-- `version.json` — financialDataVersion 등 (API 명세 v3.2 §1.7 대응)
+- `version.json` — financialDataVersion 등 (API 명세 v3.2 §1.7 대응) + 계약 CSV 4종의 SHA-256 (`files`). 반입 게이트가 서비스 EC2에서 `sha256sum`으로 재계산해 대조한다 — 같은 버전인데 지문이 다르면 적재 거절
 
 ## 검증 항목 (계산 정책 §8 인수 조건)
 
