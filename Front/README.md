@@ -26,6 +26,14 @@ npm --prefix Front run dev
 
 브라우저의 `/api/...` 요청은 Vite가 `http://localhost:8080`에 그대로 전달합니다. 운영에서는 nginx가 같은 경로를 백엔드로 전달하므로 API 주소를 빌드에 넣지 않습니다.
 
+백엔드 없이 테스트 API를 개발할 때는 MSW 목 모드로 실행합니다.
+
+```sh
+npm --prefix Front run dev:mock
+```
+
+목 모드는 브라우저 요청을 가로채지만 화면은 실제 연동과 동일한 `src/features/diagnosis/api.ts` 요청 함수를 사용합니다. 화면에서 `src/mocks`나 목데이터를 직접 import하지 않습니다.
+
 루트의 `npm ci`는 기존 Husky 훅도 활성화합니다. 루트는 공통 ESLint·Husky·lint-staged·commitlint를, Front는 React·Vite·TypeScript·Tailwind 및 프론트 ESLint·Prettier를 관리합니다. 별도 npm workspace는 사용하지 않습니다.
 
 ## 명령
@@ -34,7 +42,9 @@ npm --prefix Front run dev
 
 | 명령                   | 역할                              |
 | ---------------------- | --------------------------------- |
-| `npm run dev`          | 개발 서버와 HMR                   |
+| `npm run dev`          | 실제 API 프록시 개발 서버와 HMR   |
+| `npm run dev:mock`     | MSW 테스트 API 개발 서버와 HMR    |
+| `npm run test`         | Vitest 단발 실행                  |
 | `npm run lint`         | ESLint 검사                       |
 | `npm run lint:fix`     | ESLint 자동 수정                  |
 | `npm run typecheck`    | 앱과 Vite 설정의 strict 타입 검사 |
@@ -43,6 +53,54 @@ npm --prefix Front run dev
 | `npm run check`        | 린트·포맷·타입 검사               |
 | `npm run build`        | 타입 검사 후 `dist/`에 빌드       |
 | `npm run preview`      | 빌드 결과 로컬 확인               |
+
+## MSW 테스트 API
+
+`npm run dev:mock`에서만 service worker를 시작합니다. 현재 목 범위는 아래 두 API이며, 나머지 요청은 가로채지 않고 그대로 전달합니다.
+
+- `GET /api/test/content`: 테스트 버전과 전체 8문항 조회
+- `POST /api/test/result`: 테스트 버전과 전체 답변 제출, 판별 결과 조회
+
+정상 응답은 추가 래핑 없이 본문을 반환합니다. 오류 응답은 필수 `status`, `code`, `message`와 필요한 경우 `details[]`를 반환합니다. 제출한 `testVersion`이 현재 버전과 다르면 `409 TEST_VERSION_MISMATCH`가 발생합니다.
+
+### 지연·오류 재현
+
+목 모드로 실행한 뒤 현재 페이지 URL에 `mockScenario`를 추가합니다.
+
+| Query parameter               | 재현 상태          |
+| ----------------------------- | ------------------ |
+| 없음                          | 모든 요청 정상     |
+| `?mockScenario=content-delay` | 문항 조회 2초 지연 |
+| `?mockScenario=content-error` | 문항 조회 `500`    |
+| `?mockScenario=result-delay`  | 결과 제출 2초 지연 |
+| `?mockScenario=result-error`  | 결과 제출 `500`    |
+
+예를 들어 `http://localhost:5173/diagnosis?mockScenario=result-error`로 접근하면 문항 조회는 정상 처리되고 결과 제출만 실패합니다. 알 수 없는 시나리오 값은 정상 응답으로 처리합니다.
+
+버전 불일치는 목 모드 페이지의 브라우저 개발자 도구 Console에서 오래된 버전을 제출해 확인할 수 있습니다.
+
+```js
+await fetch('/api/test/result', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ testVersion: 'stale-version', answers: [] }),
+}).then(async (response) => ({
+  status: response.status,
+  body: await response.json(),
+}));
+```
+
+### 실제 백엔드 전환
+
+`npm run dev`로 실행하면 MSW를 시작하지 않습니다. 화면의 같은 `/api/...` 요청은 기존 Vite 프록시를 통해 `http://localhost:8080`으로 전달됩니다. 프로덕션 빌드에서도 MSW를 시작하지 않습니다.
+
+worker 파일은 직접 수정하지 않습니다. MSW 버전을 변경한 경우 Front에서 아래 명령으로 다시 생성합니다.
+
+```sh
+npx msw init public --save
+```
+
+브라우저에 이전 worker 상태가 남아 문제를 일으키면 개발자 도구의 Application > Service Workers에서 등록을 해제한 뒤 새로고침합니다.
 
 ## 공통 UI 데모
 
