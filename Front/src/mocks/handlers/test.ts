@@ -1,6 +1,9 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { ApiErrorDetail, ApiErrorResponse } from '@/api/types';
 import { mockTestContent, mockTestResult } from '@/mocks/data/test';
+import { getMockScenario } from '@/mocks/scenario';
+
+const MOCK_DELAY_MS = 2_000;
 
 const responseIdsByQuestion = new Map(
   mockTestContent.questions.map((question) => [
@@ -27,6 +30,24 @@ function errorResponse(
   };
 
   return HttpResponse.json(body, { status });
+}
+
+async function applyScenario(target: 'content' | 'result') {
+  const scenario = getMockScenario();
+
+  if (scenario === `${target}-delay`) {
+    await delay(MOCK_DELAY_MS);
+  }
+
+  if (scenario === `${target}-error`) {
+    return errorResponse(
+      500,
+      'INTERNAL_SERVER_ERROR',
+      '서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+    );
+  }
+
+  return null;
 }
 
 function validateAnswers(answers: unknown[]): ApiErrorDetail[] {
@@ -104,8 +125,16 @@ function validateAnswers(answers: unknown[]): ApiErrorDetail[] {
 }
 
 export const testHandlers = [
-  http.get('/api/test/content', () => HttpResponse.json(mockTestContent)),
+  http.get('/api/test/content', async () => {
+    const scenarioResponse = await applyScenario('content');
+    return scenarioResponse ?? HttpResponse.json(mockTestContent);
+  }),
   http.post('/api/test/result', async ({ request }) => {
+    const scenarioResponse = await applyScenario('result');
+    if (scenarioResponse) {
+      return scenarioResponse;
+    }
+
     const body: unknown = await request.json().catch(() => null);
 
     if (!isRecord(body)) {
