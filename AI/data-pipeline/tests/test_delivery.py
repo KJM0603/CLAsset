@@ -31,6 +31,20 @@ class DeliveryTests(unittest.TestCase):
         manifest=validate(self.bundle,allow_fixtures=True)
         self.assertEqual(3,manifest['rowCount'])
         self.assertFalse(manifest['coverage']['complete'])
+        self.assertEqual('classet-handoff.v2', manifest['schemaVersion'])
+        snapshot=json.loads((self.bundle/'issues.json').read_bytes())
+        self.assertEqual('classet-issue-payload.v2', snapshot['schemaVersion'])
+        first_issue=snapshot['issues'][0]
+        self.assertEqual('MONETARY_POLICY', first_issue['eventType'])
+        self.assertEqual('DAILY', first_issue['eventScope'])
+        self.assertEqual(0.94, first_issue['score'])
+        self.assertEqual(['INTEREST_RATE', 'RISK_OFF'], first_issue['macroVariables'])
+        self.assertEqual(
+            {'extractorVersion':'fixture-v2.8','semanticReviewPassed':True,
+             'method':'AUTOMATED_EVIDENCE_CHECK','publicationStatus':'PUBLISHED'},
+            first_issue['verification'],
+        )
+        self.assertEqual(['FIXTURE-SOURCE-1'], first_issue['confirmedFacts'][0]['sourceIds'])
         first=receive(self.bundle,self.root/'receiver',allow_fixtures=True)
         second=receive(self.bundle,self.root/'receiver',allow_fixtures=True)
         self.assertEqual('RECEIVED',first['status'])
@@ -52,8 +66,37 @@ class DeliveryTests(unittest.TestCase):
         data=json.loads((self.bundle/'issues.json').read_bytes())
         data['issues'][0]['sources'][0]['content']='private article body'
         (self.bundle/'issues.json').write_bytes(encoded(data));self.rehash()
-        with self.assertRaisesRegex(DeliveryError,'UNEXPECTED_OR_MISSING_FIELDS'):
+        with self.assertRaisesRegex(DeliveryError,'ISSUE_PAYLOAD_SCHEMA_INVALID'):
             validate(self.bundle,allow_fixtures=True)
+
+    def test_api_required_event_metadata_is_mandatory(self):
+        data=json.loads(FIXTURE.read_bytes())
+        del data['issues'][0]['eventType']
+        draft=self.root/'missing-event-type.json';draft.write_bytes(encoded(data))
+        with self.assertRaisesRegex(DeliveryError,'STRING_REQUIRED'):
+            export_issues(draft,self.root/'missing-event-out',start='2025-09-01',end='2025-09-03',discovery='SYNTHETIC_FIXTURE',synthetic=True)
+
+    def test_expanded_api_macro_variables_are_accepted(self):
+        data=json.loads(FIXTURE.read_bytes())
+        expanded_codes=[
+            'EMPLOYMENT',
+            'FINANCIAL_STABILITY',
+            'INDUSTRIAL_PRODUCTION',
+            'RISK_APPETITE',
+            'CORPORATE_GOVERNANCE',
+        ]
+        data['issues'][0]['macroVariables']=expanded_codes
+        draft=self.root/'expanded-macro.json';draft.write_bytes(encoded(data))
+        result=export_issues(draft,self.root/'expanded-macro-out',start='2025-09-01',end='2025-09-03',discovery='SYNTHETIC_FIXTURE',synthetic=True)
+        snapshot=json.loads((Path(result['path'])/'issues.json').read_bytes())
+        self.assertEqual(expanded_codes,snapshot['issues'][0]['macroVariables'])
+
+    def test_undeclared_macro_variable_is_rejected(self):
+        data=json.loads(FIXTURE.read_bytes())
+        data['issues'][0]['macroVariables']=['UNDECLARED_CHANNEL']
+        draft=self.root/'invalid-macro.json';draft.write_bytes(encoded(data))
+        with self.assertRaisesRegex(DeliveryError,'ISSUE_PAYLOAD_SCHEMA_INVALID'):
+            export_issues(draft,self.root/'invalid-macro-out',start='2025-09-01',end='2025-09-03',discovery='SYNTHETIC_FIXTURE',synthetic=True)
 
     def test_duplicate_ids_rejected_even_with_recomputed_checksum(self):
         data=json.loads((self.bundle/'issues.json').read_bytes())

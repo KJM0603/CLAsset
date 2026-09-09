@@ -1,49 +1,142 @@
-# 뉴스 파일 전달 계약 초안 v1
+# 경제 이슈 파일 전달 계약 v2
 
-이 계약은 백엔드·인프라 검토용입니다. 공용 API v4.1 응답 변경이나 실제 DB 테이블 확정을 의미하지 않습니다. 구현 스키마는 `data-pipeline/classet_data/delivery-schema.json`입니다.
+이 문서는 AI 데이터 파이프라인이 Spring 서비스에 전달하는 경제 이슈 파일 묶음의 내부 계약이다. Frontend API 자체나 백엔드의 전체 ERD·Flyway 번호를 정하지 않는다.
 
-## 전달 단위
+## 1. 전달 단위
 
-`<datasetVersion>/` 아래 정확히 세 파일을 전달합니다.
+`<issueDataVersion>/` 아래 정확히 세 파일을 전달한다.
 
-| 파일 | 내용 |
+| 파일 | 역할 |
 | --- | --- |
-| manifest.json | 종류·버전·생성시각·대상 날짜·건수·파일 크기·SHA-256·출처·생산 정책 버전 |
-| manifest.sha256 | manifest.json 원본 바이트의 SHA-256 |
-| issues.json | issueDataVersion, generatedAt, issues 공개 필드 |
+| `manifest.json` | 버전, 생성시각, coverage, 파일 체크섬, 생산 정책, 공개 출처 목록 |
+| `manifest.sha256` | `manifest.json` 원본 바이트의 SHA-256 |
+| `issues.json` | 근거 연결을 보존한 공개 경제 이슈 payload |
 
-UTF-8 JSON, 날짜는 ISO `YYYY-MM-DD`, 생성·출처 시각은 시간대 포함 ISO 형식입니다. 종류는 현재 `ECONOMIC_ISSUES`만 지원합니다. 식별자는 양수 BIGINT 범위 정수이고 묶음 안에서 중복되면 거절합니다. 자산군은 EQUITY/BOND/GOLD/CASH입니다. 코드가 발급한 이슈 식별자를 서비스가 임의 재발급하면 구간 조회와 버전 참조가 깨질 수 있으므로 안정적으로 보존해야 합니다.
+문자 인코딩은 UTF-8, 날짜는 `YYYY-MM-DD`, 시각은 시간대를 포함한 ISO 8601이다. 실제 형식의 정본은 다음 JSON Schema다.
 
-`coverage.complete`는 현재 생성기에서 항상 false입니다. 제한된 기사 후보를 처리한 완료와 해당 기간 전체 뉴스 확보를 구분합니다. 게시 가능한 자료라는 검증 결과는 전체 기간 완전성이나 투자 원인 확정을 의미하지 않습니다.
+- `AI/data-pipeline/classet_data/manifest-schema-v2.json`
+- `AI/data-pipeline/classet_data/issue-payload-schema-v2.json`
 
-기사 원문·증거 인용문·모델 원문·로컬 경로는 전달하지 않습니다. URL과 출처 식별자 등 공개 출처 정보만 남깁니다. 한국어 제목·사실, 날짜, 출처 참조, 공개 필드 목록을 검사합니다. SHA-256은 내용 변경 감지 수단이며 작성자 인증 수단은 아닙니다. 전송 주체 인증과 접근 권한은 인프라가 별도로 정해야 합니다.
+`manifest.schemaVersion`은 `classet-handoff.v2`, `issues.schemaVersion`은 `classet-issue-payload.v2`다. 현재 dataset kind는 `ECONOMIC_ISSUES`만 허용한다.
 
-## 생성·검증·재수신
+## 2. 이슈 payload v2
 
-저장소 루트에서:
+각 이슈는 다음 정보를 전달한다.
 
-```powershell
-AI/.venv/Scripts/python.exe -m classet_data.delivery export-issues --draft AI/fixtures/handoff/draft-issues.json --destination AI/output/handoff --start 2025-09-01 --end 2025-09-03 --discovery SYNTHETIC_FIXTURE --synthetic
-AI/.venv/Scripts/python.exe -m classet_data.delivery validate --bundle AI/output/handoff/fixture-handoff.v1 --allow-fixtures
-AI/.venv/Scripts/python.exe -m classet_data.delivery receive-demo --bundle AI/output/handoff/fixture-handoff.v1 --destination AI/output/receiver --allow-fixtures
+```json
+{
+  "issueId": 1,
+  "title": "한국어 이슈 제목",
+  "eventType": "MONETARY_POLICY",
+  "eventStartDate": "2025-09-01",
+  "eventEndDate": "2025-09-01",
+  "eventScope": "DAILY",
+  "score": 0.94,
+  "confirmedFacts": [
+    {
+      "text": "출처로 검증된 한국어 사실 문장",
+      "sourceIds": ["SRC-001"]
+    }
+  ],
+  "sources": [
+    {
+      "sourceId": "SRC-001",
+      "publisher": "example.com",
+      "title": "원문 제목",
+      "url": "https://example.com/article",
+      "publishedAt": "2025-09-01T00:00:00Z",
+      "sourceType": "PRESS"
+    }
+  ],
+  "macroVariables": ["INTEREST_RATE"],
+  "affectedIndustries": [],
+  "relatedAssets": ["EQUITY", "BOND"],
+  "possibleImpactPaths": [
+    {
+      "text": "금리 변화는 할인율을 통해 자산 가격에 영향을 줄 수 있습니다.",
+      "relatedAssets": ["EQUITY", "BOND"]
+    }
+  ],
+  "uncertainties": [],
+  "verification": {
+    "extractorVersion": "v2.8-pipeline.2",
+    "semanticReviewPassed": true,
+    "method": "AUTOMATED_EVIDENCE_CHECK",
+    "publicationStatus": "PUBLISHED"
+  }
+}
 ```
 
-합성 파일은 `synthetic: true`와 SYNTHETIC_FIXTURE로 표시하며 운영 기본 검증에서 거절됩니다. 실데이터는 검증용 플래그를 사용하지 않습니다. 초안에 거절된 이슈가 있으면 묶음 전체 생성을 중단하므로 검토 후 명시적으로 입력을 정리해야 합니다.
+### 필수 의미
 
-파일 생성·수신은 staging에 작성하고 검증한 뒤 동일 파일시스템에서 디렉터리를 원자적으로 이동합니다. 버전별 잠금으로 동시 기록을 막습니다. 동일 버전·동일 바이트는 성공한 재시도로 처리하며, 다른 바이트는 IMMUTABLE_VERSION_CONFLICT로 거절합니다. 정상 예외는 임시 파일을 정리합니다. 프로세스 강제 종료로 남은 잠금은 실행 PID를 확인한 후 운영자가 정리해야 합니다.
+- `eventType`, `eventScope`는 생산 단계에서 확정한다. 수신 측이 날짜나 제목으로 추론하지 않는다.
+- `score`는 0~1이며 구간 매칭에서 겹침 일수가 같을 때 정렬에 사용한다. API에는 노출하지 않는다.
+- `confirmedFacts[].sourceIds`는 같은 이슈의 `sources[].sourceId`만 참조한다.
+- 기사 본문, 증거 인용문, 모델 원문, 로컬 경로는 전달하지 않는다.
+- `macroVariables`는 API v6의 확장된 공식 코드 목록을 그대로 사용한다. `RISK_APPETITE`와 `RISK_OFF`, `FINANCIAL_STABILITY`와 `CREDIT_RISK`처럼 비슷해 보이지만 의미가 다른 코드를 임의로 치환하지 않는다.
+- 전달 자산군은 `EQUITY/BOND/GOLD/CASH`다. Spring이 API 응답을 만들 때 `EQUITY`를 `STOCK`으로 변환한다.
+- `semanticReviewPassed`가 true이고 `publicationStatus`가 `PUBLISHED`인 이슈만 전달한다.
 
-## 서비스 반입기에서 추가할 작업
+## 3. Spring API projection 규칙
 
-현재 `receive-demo`는 로컬 파일 검증만 합니다. 아래 DB 처리는 미구현이며 AI에서 DB로 직접 접속해 대신 처리하지 않습니다.
+전달 파일은 근거 추적 정보를 보존하고, Spring API는 화면용 형태로 projection한다.
 
-1. 인증된 전달 위치에서 묶음 수신 후 동일 스키마·체크섬·참조 검사. fixtures는 거절.
-2. `(datasetKind, datasetVersion)` 고유 제약과 checksum을 가진 반입 이력 확인. 동일 내용 재시도는 중복 적재하지 않고, 내용 변경은 거절.
-3. 한 DB 트랜잭션에서 버전별 이슈와 출처를 적재하고 건수·참조를 확인. 실패하면 전체 롤백하여 부분 공개 방지.
-4. 적재 완료 버전만 활성화. 이전 결과의 issueDataVersion을 보존하고 이전 버전을 덮어쓰지 않음.
-5. 별도 실패 이력·원인 코드·재시도 정책 기록. 활성화와 파일 수신 완료 상태를 구분.
+| 전달 payload | API v6 응답 |
+| --- | --- |
+| `confirmedFacts[].{text,sourceIds}` | `confirmedFacts[]`에 `text`만 반환 |
+| `possibleImpactPaths[].relatedAssets[]` | 자산별 `{type,text}` 항목으로 펼침 |
+| `EQUITY` | `STOCK` |
+| `verification` 전체 | `extractorVersion`, `semanticReviewPassed`만 반환 |
+| `sources[].sourceType` | DB 감사용으로 보존하고 응답에서는 제외 |
+| `score` | 정렬에만 사용하고 응답에서는 제외 |
 
-제안 매핑: manifest → data_release/data_import_attempt, issues → economic_issue_snapshot 및 출처 구조. **테이블 이름과 JSONB/정규화 선택은 미확정**입니다. [API·ERD 검토](API_ERD_REVIEW.md)의 버전 고정 필드와 함께 백엔드 담당자가 새 Flyway 번호를 조율해야 합니다.
+다중 자산 impact path는 원래 path 순서를 유지하고, 각 path 안에서는 `EQUITY, BOND, GOLD, CASH` 순으로 펼친다. 이 규칙으로 같은 버전의 API 응답이 항상 같아야 한다.
 
-## 금융 데이터
+## 4. 생성·검증·재수신
 
-이 버전은 금융 파일을 발행하지 않습니다. KRX 가격과 ECOS 관측값의 수집 성공만으로 총수익 버전을 발행하면 안 됩니다. 배당·분할 등 이벤트, 거래일·가격 품질, 상장/상폐 이력과 universeVersion을 검증한 후 금융 전달 스키마를 별도로 합의해야 합니다. 참고 계산 결과를 이 뉴스 반입 계약으로 활성화하는 경로는 없습니다.
+저장소 루트에서 테스트 fixture를 생성·검증할 수 있다.
+
+```powershell
+AI/.venv/Scripts/python.exe -m classet_data.delivery export-issues `
+  --draft AI/fixtures/handoff/draft-issues.json `
+  --destination AI/fixtures/handoff/bundles `
+  --start 2025-09-01 --end 2025-09-03 `
+  --discovery SYNTHETIC_FIXTURE --synthetic
+
+AI/.venv/Scripts/python.exe -m classet_data.delivery validate `
+  --bundle AI/fixtures/handoff/bundles/fixture-handoff.v2 `
+  --allow-fixtures
+```
+
+검증 순서는 다음과 같다.
+
+1. 전달 디렉터리에 정확히 세 파일만 있는지 검사한다.
+2. manifest checksum과 `issues.json`의 크기·checksum을 검증한다.
+3. manifest와 issue payload를 각각 JSON Schema로 검증한다.
+4. issue ID 중복, 사건 날짜, 출처 URL·시각, fact-source 참조를 검증한다.
+5. `issueDataVersion`, `generatedAt`, row count, source references가 manifest와 일치하는지 검증한다.
+6. synthetic bundle은 운영 기본 검증에서 거절한다.
+
+동일 버전·동일 바이트는 성공한 재시도로 처리한다. 동일 버전·다른 바이트는 `IMMUTABLE_VERSION_CONFLICT`로 거절한다. staging 검증 후 같은 파일시스템에서 원자적으로 이동하며 실패한 staging 파일은 정리한다.
+
+## 5. 버전과 coverage
+
+- `issueDataVersion`은 형식보다 불변성이 중요하다.
+- 이전 버전 파일은 과거 Result 재현을 위해 덮어쓰거나 삭제하지 않는다.
+- `coverage.complete=false`는 현재 생성기가 전체 기간의 모든 뉴스를 보장하지 않는다는 뜻이다.
+- 체크섬은 바이트 변경 탐지 수단이지 작성자 인증 수단이 아니다. 전달 위치 인증과 권한은 별도 인프라 정책으로 처리한다.
+
+## 6. 백엔드에 요구하는 최소 저장 정보
+
+백엔드가 어떤 테이블명과 migration 번호를 선택하든 다음 정보는 손실 없이 저장돼야 한다.
+
+- dataset: kind, version, 상태, 생성시각, coverage, row count, manifest/issues checksum, producer 정보
+- issue scalar: version FK, issue ID, title, event type, 시작·종료일, scope, score, 게시 상태
+- issue display/evidence: confirmed facts와 source IDs, macro variables, 산업, 관련 자산, impact paths, uncertainties
+- source: source ID, publisher, title, URL, publishedAt, sourceType
+- verification: extractorVersion, semanticReviewPassed, method, publicationStatus
+- import audit: 성공·실패, 원인 코드, 재시도 시각
+
+Result가 사용하는 `issueDataVersion`은 생성 시 활성 버전으로 고정하고, 그때 활성 버전이 없으면 최초 이슈 조회 시 한 번만 고정한다. 한 번 고정된 값은 새 데이터셋이 활성화되어도 변경하지 않는다.
+
+테이블명·JSONB/정규화·FK·Flyway 번호는 백엔드가 결정한다. AI팀은 위 필드와 의미, 체크섬, 불변 버전을 보장한다.

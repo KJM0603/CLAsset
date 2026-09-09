@@ -1,0 +1,122 @@
+"""Command-line entry point for the bounded GDELT Spark pipeline."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import UTC, datetime
+import json
+from pathlib import Path
+import uuid
+
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark.jobs.parse_filter import (
+    build_candidates,
+    build_daily_tables,
+    cluster_candidates,
+    deduplicate_articles,
+    detect_theme_bursts,
+    normalize_gkg,
+    read_archive_lines,
+)
+from classet_spark.verify.interval_quality import build_interval_report, load_intervals, write_report
+from classet_spark.verify.policy_diff import build_policy_diff_report, write_policy_diff_report
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(description="Parse, reduce, cluster, and validate GDELT GKG archives")
+    result.add_argument("--input", nargs="+", required=True, help="Local or HDFS ZIP paths/globs")
+    result.add_argument("--output", required=True, help="Output base path; a run_id partition is appended")
+    result.add_argument("--intervals", type=Path, help="JSON interval and expected-event specification")
+    result.add_argument("--report", type=Path, help="Local path for interval quality JSON")
+    result.add_argument("--master", help="Spark master, e.g. local[2] or yarn")
+    result.add_argument("--run-id", default=None)
+    result.add_argument("--shuffle-partitions", type=int, default=24)
+    result.add_argument("--baseline-days", type=int, default=28)
+    result.add_argument("--minimum-baseline-days", type=int, default=7)
+    result.add_argument("--top-per-interval", type=int, default=20)
+    result.add_argument(
+        "--policy-diff-report",
+        type=Path,
+        help="Local bounded validation only: compare Python and Spark policy fields row-by-row",
+    )
+    result.add_argument(
+        "--skip-data-write",
+        action="store_true",
+        help="Run transformations and reports without Parquet output (local diagnostics only)",
+    )
+    return result
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser().parse_args(argv)
+    run_id = args.run_id or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
+    builder = SparkSession.builder.appName(f"classet-gdelt-{run_id}")
+    if args.master:
+        builder = builder.master(args.master)
+    spark = builder.config("spark.sql.shuffle.partitions", str(args.shuffle_partitions)).getOrCreate()
+    spark.sparkContext.setLogLevel("WARN")
+    started = datetime.now(UTC)
+    try:
+        lines = read_archive_lines(spark, args.input).persist()
+        article_index, quarantine = normalize_gkg(lines)
+        if args.policy_diff_report:
+            write_policy_diff_report(
+                args.policy_diff_report,
+                build_policy_diff_report(article_index, args.input),
+            )
+        article_index = deduplicate_articles(article_index).persist()
+        daily_totals, daily_themes, daily_geos = build_daily_tables(article_index)
+        bursts = detect_theme_bursts(daily_themes, args.baseline_days, args.minimum_baseline_days).persist()
+        candidates = build_candidates(article_index, bursts).persist()
+        clusters = cluster_candidates(candidates).persist()
+
+        root = args.output.rstrip("/") + f"/run_id={run_id}"
+        if not args.skip_data_write:
+            article_index.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/feature_snapshot")
+            quarantine.write.mode("overwrite").parquet(root + "/quarantine")
+            daily_totals.write.mode("overwrite").parquet(root + "/daily_totals")
+            daily_themes.write.mode("overwrite").parquet(root + "/daily_theme_counts")
+            daily_geos.write.mode("overwrite").parquet(root + "/daily_geo_counts")
+            bursts.write.mode("overwrite").parquet(root + "/theme_bursts")
+            candidates.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/candidates")
+            clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/clusters")
+
+        counters = {
+            "runId": run_id,
+            "startedAt": started.isoformat(),
+            "completedAt": datetime.now(UTC).isoformat(),
+            "parserVersion": PARSER_VERSION,
+            "filterRuleVersion": FILTER_RULE_VERSION,
+            "clusterVersion": CLUSTER_VERSION,
+            "archiveCount": lines.select("sourceArchive").distinct().count(),
+            "rawRowCount": lines.filter(F.col("rowNumber") > 0).count(),
+            "quarantineCount": quarantine.count(),
+            "articleCountAfterDedup": article_index.count(),
+            "candidateCount": candidates.count(),
+            "clusterCount": clusters.count(),
+            "burstCount": bursts.count(),
+            "output": root,
+            "dataWriteSkipped": args.skip_data_write,
+        }
+        if args.intervals:
+            report = build_interval_report(
+                article_index,
+                candidates,
+                clusters,
+                load_intervals(args.intervals),
+                top_limit=args.top_per_interval,
+            )
+            report.update(counters)
+            if not args.report:
+                raise ValueError("--report is required with --intervals")
+            write_report(args.report, report)
+        print(json.dumps(counters, ensure_ascii=False))
+    finally:
+        spark.stop()
+
+
+if __name__ == "__main__":
+    main()
