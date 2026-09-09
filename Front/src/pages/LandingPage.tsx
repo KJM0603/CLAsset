@@ -7,6 +7,7 @@ import queenAntImage from '@/assets/landing/char-queen-v4.png';
 import workerAntImage from '@/assets/landing/char-worker-v2.png';
 import logoImage from '@/assets/landing/logo-classet.png';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import { useAuth } from '@/features/auth/AuthProvider';
 import './LandingPage.css';
 
 const HERO_STAGES = [
@@ -152,6 +153,8 @@ function BrandLogo() {
 }
 
 function LandingHeader() {
+  const { session, logout } = useAuth();
+
   return (
     <header className="landing-header">
       <div className="landing-container landing-header__inner">
@@ -165,16 +168,39 @@ function LandingHeader() {
           <a href="#growth">학습 과정</a>
         </nav>
 
-        <Link
-          to="/diagnosis"
-          className={buttonClassName({
-            variant: 'primary',
-            className: 'landing-header__cta',
-          })}
-        >
-          <span className="landing-header__cta-long">테스트 시작하기</span>
-          <span className="landing-header__cta-short">테스트 시작</span>
-        </Link>
+        <div className="landing-header__actions">
+          {session ? (
+            <>
+              <span className="landing-header__user">{session.nickname}님</span>
+              <button
+                type="button"
+                className={buttonClassName({ variant: 'text', size: 'sm' })}
+                onClick={logout}
+              >
+                로그아웃
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className={buttonClassName({ variant: 'text', size: 'sm' })}
+              >
+                로그인
+              </Link>
+              <Link
+                to="/signup"
+                className={buttonClassName({
+                  variant: 'primary',
+                  size: 'sm',
+                  className: 'landing-header__auth-button',
+                })}
+              >
+                회원가입
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

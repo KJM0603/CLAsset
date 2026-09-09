@@ -56,10 +56,14 @@ npm --prefix Front run dev:mock
 
 ## 목 테스트 API
 
-`npm run dev:mock`에서만 `vite/mockApi.ts` 플러그인이 개발 서버 미들웨어로 붙어 `/api` 요청에 직접 응답합니다. service worker를 쓰지 않으므로 브라우저의 worker 등록 상태와 무관하게 동작합니다. 현재 목 범위는 아래 두 API이며, 나머지 `/api` 요청은 목이 `null`을 반환해 실제 프록시로 그대로 넘어갑니다.
+`npm run dev:mock`에서만 `vite/mockApi.ts` 플러그인이 개발 서버 미들웨어로 붙어 `/api` 요청에 직접 응답합니다. service worker를 쓰지 않으므로 브라우저의 worker 등록 상태와 무관하게 동작합니다. 현재 목 범위는 아래 네 API이며, 나머지 `/api` 요청은 목이 `null`을 반환해 실제 프록시로 그대로 넘어갑니다.
 
+- `POST /api/auth/login`: 입력한 계정으로 목 로그인
+- `POST /api/auth/signup`: 입력한 닉네임으로 목 회원가입
 - `GET /api/test/content`: 전체 8문항 조회
 - `POST /api/test/result`: 전체 답변 제출, 판별 결과 조회
+
+인증 화면의 클라이언트 검증을 통과한 값은 목 모드에서 성공하며, 실제 계정이나 비밀번호를 저장하지 않습니다.
 
 정상 응답은 추가 래핑 없이 본문을 반환합니다. 오류 응답은 필수 `status`, `code`, `message`와 필요한 경우 `details[]`를 반환합니다.
 

@@ -1,3 +1,4 @@
+import { handleAuthRequest } from '@/mocks/handlers/auth';
 import { handleTestRequest } from '@/mocks/handlers/test';
 import { getMockScenario } from '@/mocks/scenario';
 
@@ -7,9 +8,12 @@ import { getMockScenario } from '@/mocks/scenario';
  *
  * @param pageSearch 요청을 보낸 페이지 URL의 쿼리 문자열. 시나리오를 여기서 읽는다.
  */
-export function handleMockRequest(
+export async function handleMockRequest(
   request: Request,
   pageSearch: string,
 ): Promise<Response | null> {
-  return handleTestRequest(request, getMockScenario(pageSearch));
+  const authResponse = await handleAuthRequest(request);
+  return (
+    authResponse ?? handleTestRequest(request, getMockScenario(pageSearch))
+  );
 }
