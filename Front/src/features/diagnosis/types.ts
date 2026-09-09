@@ -14,7 +14,6 @@ export interface TestQuestion {
 }
 
 export interface TestContentResponse {
-  testVersion: string;
   questions: TestQuestion[];
 }
 
@@ -24,7 +23,6 @@ export interface TestAnswer {
 }
 
 export interface SubmitTestAnswersRequest {
-  testVersion: string;
   answers: TestAnswer[];
 }
 
@@ -50,7 +48,6 @@ export interface UnfamiliarConcept {
 }
 
 export interface TestResultResponse {
-  testVersion: string;
   tendency: TendencyResult;
   knowledge: KnowledgeResult;
   unfamiliarConcepts: UnfamiliarConcept[];

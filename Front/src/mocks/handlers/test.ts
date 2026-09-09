@@ -1,9 +1,12 @@
-import { delay, http, HttpResponse } from 'msw';
 import type { ApiErrorDetail, ApiErrorResponse } from '@/api/types';
 import { mockTestContent, mockTestResult } from '@/mocks/data/test';
-import { getMockScenario } from '@/mocks/scenario';
+import type { MockScenario } from '@/mocks/scenario';
 
 const MOCK_DELAY_MS = 2_000;
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 const responseIdsByQuestion = new Map(
   mockTestContent.questions.map((question) => [
@@ -33,12 +36,13 @@ function errorResponse(
     ...(normalizedDetails?.length ? { details: normalizedDetails } : {}),
   };
 
-  return HttpResponse.json(body, { status });
+  return Response.json(body, { status });
 }
 
-async function applyScenario(target: 'content' | 'result') {
-  const scenario = getMockScenario();
-
+async function applyScenario(
+  target: 'content' | 'result',
+  scenario: MockScenario | null,
+) {
   if (scenario === `${target}-delay`) {
     await delay(MOCK_DELAY_MS);
   }
@@ -128,13 +132,20 @@ function validateAnswers(answers: unknown[]): ApiErrorDetail[] {
   return details;
 }
 
-export const testHandlers = [
-  http.get('/api/test/content', async () => {
-    const scenarioResponse = await applyScenario('content');
-    return scenarioResponse ?? HttpResponse.json(mockTestContent);
-  }),
-  http.post('/api/test/result', async ({ request }) => {
-    const scenarioResponse = await applyScenario('result');
+/** 목이 담당하지 않는 요청은 null을 반환해 실제 프록시로 넘긴다. */
+export async function handleTestRequest(
+  request: Request,
+  scenario: MockScenario | null,
+): Promise<Response | null> {
+  const { pathname } = new URL(request.url);
+
+  if (request.method === 'GET' && pathname === '/api/test/content') {
+    const scenarioResponse = await applyScenario('content', scenario);
+    return scenarioResponse ?? Response.json(mockTestContent);
+  }
+
+  if (request.method === 'POST' && pathname === '/api/test/result') {
+    const scenarioResponse = await applyScenario('result', scenario);
     if (scenarioResponse) {
       return scenarioResponse;
     }
@@ -147,29 +158,6 @@ export const testHandlers = [
         'INVALID_REQUEST',
         '요청 본문을 확인해 주세요.',
         [{ field: 'body', value: body, reason: 'INVALID_BODY' }],
-      );
-    }
-
-    if (typeof body.testVersion !== 'string') {
-      return errorResponse(
-        400,
-        'INVALID_REQUEST',
-        '테스트 버전을 확인해 주세요.',
-        [
-          {
-            field: 'testVersion',
-            value: body.testVersion,
-            reason: 'INVALID_TEST_VERSION',
-          },
-        ],
-      );
-    }
-
-    if (body.testVersion !== mockTestContent.testVersion) {
-      return errorResponse(
-        409,
-        'TEST_VERSION_MISMATCH',
-        '테스트 문항이 변경되었습니다. 다시 조회해 주세요.',
       );
     }
 
@@ -198,6 +186,8 @@ export const testHandlers = [
       );
     }
 
-    return HttpResponse.json(mockTestResult);
-  }),
-];
+    return Response.json(mockTestResult);
+  }
+
+  return null;
+}

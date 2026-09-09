@@ -1,7 +1,8 @@
 import { Link, NavLink, type NavLinkRenderProps } from 'react-router';
+import logoImage from '@/assets/landing/logo-classet.png';
 
 const navLinkClassName = ({ isActive }: NavLinkRenderProps) =>
-  `inline-flex min-h-touch items-center justify-center rounded-control px-4 py-2 font-semibold transition-colors ${
+  `inline-flex items-center justify-center rounded-control px-3 text-caption font-semibold transition-colors md:px-4 md:text-body ${
     isActive
       ? 'bg-tint font-bold text-primary-hover'
       : 'text-text-2 hover:bg-surface-1 hover:text-text-1'
@@ -10,17 +11,23 @@ const navLinkClassName = ({ isActive }: NavLinkRenderProps) =>
 export default function AppHeader() {
   return (
     <header className="border-b border-border bg-card">
-      <div className="page-container flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between md:py-4">
+      <div className="page-container flex h-13 items-center justify-between gap-3 md:h-15">
         <Link
           to="/"
-          aria-label="CLASSET 홈"
-          className="inline-flex min-h-touch items-center text-title text-text-1"
+          aria-label="CLAsset 홈"
+          className="inline-flex h-full w-fit items-center"
         >
-          CLASSET
+          <img
+            src={logoImage}
+            alt="CLAsset"
+            width="2576"
+            height="630"
+            className="h-5.5 w-auto md:h-7"
+          />
         </Link>
         <nav
           aria-label="주요 메뉴"
-          className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto"
+          className="flex items-stretch gap-1 self-stretch py-1"
         >
           <NavLink to="/" end className={navLinkClassName}>
             홈

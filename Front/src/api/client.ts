@@ -18,6 +18,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * API 오류 본문이 없는 응답은 서버가 아니라 프록시나 게이트웨이가 만든 것이다.
+ * 5xx는 서버에 닿지 못한 상황이라 네트워크 실패와 같은 문구로 안내한다.
+ */
+function fallbackMessage(status: number) {
+  return status >= 500
+    ? '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+    : '요청을 처리하지 못했습니다.';
+}
+
 function toApiError(response: Response, body: unknown): ApiError {
   const error = body as Partial<ApiErrorResponse> | null;
 
@@ -27,7 +37,7 @@ function toApiError(response: Response, body: unknown): ApiError {
     message:
       typeof error?.message === 'string'
         ? error.message
-        : '요청을 처리하지 못했습니다.',
+        : fallbackMessage(response.status),
     ...(Array.isArray(error?.details) ? { details: error.details } : {}),
   });
 }

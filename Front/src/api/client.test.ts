@@ -50,6 +50,28 @@ describe('apiRequest', () => {
     } satisfies Partial<ApiError>);
   });
 
+  it('reports an unreachable server for a 5xx without an API body', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(new Response('', { status: 500 }));
+
+    await expect(apiRequest('/api/test/content')).rejects.toMatchObject({
+      status: 500,
+      code: 'UNEXPECTED_RESPONSE',
+      message: '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    });
+  });
+
+  it('keeps the generic message for a 4xx without an API body', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }));
+
+    await expect(apiRequest('/api/test/content')).rejects.toMatchObject({
+      status: 404,
+      code: 'UNEXPECTED_RESPONSE',
+      message: '요청을 처리하지 못했습니다.',
+    });
+  });
+
   it('normalizes a network failure', async () => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
@@ -66,7 +88,6 @@ describe('apiRequest', () => {
 
     await getTestContent();
     const request = {
-      testVersion: 'test-2026-09-07.v1',
       answers: [{ questionId: 'TQ-01', responseId: 'TQ-01-R02' }],
     };
     await submitTestAnswers(request);

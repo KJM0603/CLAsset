@@ -4,7 +4,6 @@ import type {
 } from '@/features/diagnosis/types';
 
 export const mockTestContent: TestContentResponse = {
-  testVersion: 'test-2026-09-07.v1',
   questions: [
     {
       id: 'TQ-01',
@@ -194,7 +193,6 @@ export const mockTestContent: TestContentResponse = {
 };
 
 export const mockTestResult: TestResultResponse = {
-  testVersion: mockTestContent.testVersion,
   tendency: {
     type: 'HAMSTER',
     name: '햄스터',
