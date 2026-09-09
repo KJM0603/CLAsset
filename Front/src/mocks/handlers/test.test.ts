@@ -77,6 +77,91 @@ describe('test API handlers', () => {
     );
   });
 
+  it('returns null as the value of a missing field', async () => {
+    const response = await fetch(`${apiOrigin}/api/test/result`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers: validAnswers }),
+    });
+    const body = await response.json();
+
+    expect(body.details).toContainEqual({
+      field: 'testVersion',
+      value: null,
+      reason: 'INVALID_TEST_VERSION',
+    });
+  });
+
+  it('rejects duplicate questions', async () => {
+    const answers = validAnswers.map((answer) => ({ ...answer }));
+    answers[7] = { ...answers[0] };
+
+    const response = await fetch(`${apiOrigin}/api/test/result`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        testVersion: mockTestContent.testVersion,
+        answers,
+      }),
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reason: 'DUPLICATE_QUESTION' }),
+        expect.objectContaining({ reason: 'MISSING_QUESTION' }),
+      ]),
+    );
+  });
+
+  it('rejects an unknown question', async () => {
+    const answers = validAnswers.map((answer) => ({ ...answer }));
+    answers[7] = { questionId: 'TQ-99', responseId: 'TQ-99-R01' };
+
+    const response = await fetch(`${apiOrigin}/api/test/result`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        testVersion: mockTestContent.testVersion,
+        answers,
+      }),
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reason: 'QUESTION_NOT_FOUND' }),
+      ]),
+    );
+  });
+
+  it('rejects a response that belongs to another question', async () => {
+    const answers = validAnswers.map((answer) => ({ ...answer }));
+    answers[0] = {
+      questionId: 'TQ-01',
+      responseId: 'TQ-02-R01',
+    };
+
+    const response = await fetch(`${apiOrigin}/api/test/result`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        testVersion: mockTestContent.testVersion,
+        answers,
+      }),
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reason: 'RESPONSE_NOT_FOUND' }),
+      ]),
+    );
+  });
+
   it('rejects a stale test version', async () => {
     const response = await fetch(`${apiOrigin}/api/test/result`, {
       method: 'POST',

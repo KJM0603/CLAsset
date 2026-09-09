@@ -22,11 +22,15 @@ function errorResponse(
   message: string,
   details?: ApiErrorDetail[],
 ) {
+  const normalizedDetails = details?.map((detail) => ({
+    ...detail,
+    value: detail.value ?? null,
+  }));
   const body: ApiErrorResponse = {
     status,
     code,
     message,
-    ...(details?.length ? { details } : {}),
+    ...(normalizedDetails?.length ? { details: normalizedDetails } : {}),
   };
 
   return HttpResponse.json(body, { status });
