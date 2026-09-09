@@ -1,5 +1,6 @@
 package com.classet.global.exception;
 
+import com.classet.global.security.JwtAuthenticationFilter;
 import com.classet.global.config.CorsProperties;
 import com.classet.global.config.WebConfig;
 import jakarta.servlet.RequestDispatcher;
@@ -9,12 +10,14 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,12 +34,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ActiveProfiles("test")
 @WebMvcTest(controllers = {GlobalExceptionHandlerTest.ProbeController.class, ApiErrorController.class})
+@AutoConfigureMockMvc(addFilters = false)
 @Import({GlobalExceptionHandler.class, WebConfig.class, GlobalExceptionHandlerTest.ProbeController.class})
 @EnableConfigurationProperties(CorsProperties.class)
 class GlobalExceptionHandlerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test
     void invalidBodyReturnsV4ErrorWithoutRejectedValue() throws Exception {

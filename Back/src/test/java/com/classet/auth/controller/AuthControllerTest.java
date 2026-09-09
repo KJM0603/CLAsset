@@ -5,12 +5,13 @@ import com.classet.auth.AuthException;
 import com.classet.auth.dto.AuthResponse;
 import com.classet.auth.dto.LoginRequest;
 import com.classet.auth.dto.SignupRequest;
-import com.classet.auth.security.SecurityConfig;
+import com.classet.global.security.JwtAuthenticationFilter;
 import com.classet.auth.service.AuthService;
 import com.classet.global.config.CorsProperties;
 import com.classet.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Import;
@@ -30,7 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ActiveProfiles("test")
 @WebMvcTest(AuthController.class)
-@Import({GlobalExceptionHandler.class, SecurityConfig.class})
+@AutoConfigureMockMvc(addFilters = false)
+@Import(GlobalExceptionHandler.class)
 @EnableConfigurationProperties(CorsProperties.class)
 class AuthControllerTest {
 
@@ -39,6 +41,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test
     void signupReturnsAuthResponse() throws Exception {

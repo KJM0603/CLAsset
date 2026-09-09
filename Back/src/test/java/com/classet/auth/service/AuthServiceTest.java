@@ -7,6 +7,7 @@ import com.classet.auth.dto.LoginRequest;
 import com.classet.auth.dto.SignupRequest;
 import com.classet.auth.entity.User;
 import com.classet.auth.repository.UserRepository;
+import com.classet.global.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,7 +56,7 @@ class AuthServiceTest {
             ReflectionTestUtils.setField(saved, "id", 1L);
             return saved;
         });
-        when(jwtTokenProvider.createAccessToken(any(User.class))).thenReturn("access-token");
+        when(jwtTokenProvider.createAccessToken(1L)).thenReturn("access-token");
 
         AuthResponse response = authService.signup(request);
 
@@ -87,7 +88,7 @@ class AuthServiceTest {
         User user = persistedUser();
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("password", "encoded-password")).thenReturn(true);
-        when(jwtTokenProvider.createAccessToken(user)).thenReturn("access-token");
+        when(jwtTokenProvider.createAccessToken(1L)).thenReturn("access-token");
 
         AuthResponse response = authService.login(new LoginRequest("user@example.com", "password"));
 

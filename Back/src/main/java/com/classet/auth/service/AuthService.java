@@ -7,6 +7,7 @@ import com.classet.auth.dto.LoginRequest;
 import com.classet.auth.dto.SignupRequest;
 import com.classet.auth.entity.User;
 import com.classet.auth.repository.UserRepository;
+import com.classet.global.security.JwtTokenProvider;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -54,7 +55,7 @@ public class AuthService {
         return AuthResponse.builder()
                 .userId(user.getId())
                 .nickname(user.getNickname())
-                .accessToken(jwtTokenProvider.createAccessToken(user))
+                .accessToken(jwtTokenProvider.createAccessToken(user.getId()))
                 .build();
     }
 }

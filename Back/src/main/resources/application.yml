@@ -30,6 +30,11 @@ app:
   cors:
     allowed-origins: []
 
+classet:
+  jwt:
+    secret: ${JWT_SECRET}
+    access-seconds: ${JWT_ACCESS_SECONDS:1800}
+
 server:
   port: 8080
   error:

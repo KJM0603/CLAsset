@@ -48,6 +48,8 @@ class ClassetApplicationTest {
         registry.add("app.database.name", postgres::getDatabaseName);
         registry.add("app.database.username", () -> "classet_app");
         registry.add("app.database.password", () -> "ephemeral-app-password");
+        registry.add("classet.jwt.secret", () -> "test-jwt-secret-value-with-at-least-32-bytes");
+        registry.add("classet.jwt.access-seconds", () -> 1800L);
     }
 
     @Autowired
@@ -80,7 +82,7 @@ class ClassetApplicationTest {
     @Test
     void productionDoesNotEnableDevelopmentCors() throws Exception {
         mvc.perform(get("/api/does-not-exist").header("Origin", "http://localhost:5173"))
-                .andExpect(status().isNotFound())
+                .andExpect(status().isUnauthorized())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
