@@ -1,0 +1,52 @@
+# Jenkins 설정 정본 (JCasC). compose 가 /var/jenkins_conf/casc.yaml 로 ro 마운트한다.
+# 화면에서 바꾼 설정은 재기동·재로드 시 이 파일로 되돌아간다. 바꾸려면 여기를 고치고 dev 병합 → 서버 git pull → Manage Jenkins > Configuration as Code > Reload (05 §13)
+# ${...} 는 컨테이너 환경변수 (compose 가 서버 .env 에서 선별해 넘긴다). 값은 이 파일에 쓰지 않는다
+jenkins:
+  systemMessage: "Classet 배포 서버. 설정 정본은 레포 Infra/jenkins/casc.yaml, 파이프라인 정본은 레포 루트 Jenkinsfile. 화면에서 바꾼 설정은 되돌아간다."
+  numExecutors: 1
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  remotingSecurity:
+    enabled: true
+
+unclassified:
+  location:
+    url: "https://j15a607.p.ssafy.io/jenkins/"
+
+jobs:
+  - script: >
+      pipelineJob('classet-deploy') {
+        description('dev 브랜치 push → 서비스 서버 배포. 단계 정의는 레포 루트 Jenkinsfile (01 §5). 수동 실행은 Build Now.')
+        logRotator { numToKeep(30) }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                // credentialsId 를 두지 않는다. 이미지의 git 이 credential.helper store(/home/ubuntu/.git-credentials, compose 가 ro 마운트) 로 인증한다 (Dockerfile, 05 §5)
+                remote { url('https://lab.ssafy.com/s15-bigdata-dist-sub1/S15P21A607.git') }
+                branch('*/dev')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+        triggers {
+          gitlab {
+            triggerOnPush(true)
+            triggerOnMergeRequest(false)
+            triggerOnNoteRequest(false)
+            branchFilterType('NameBasedFilter')
+            includeBranchesSpec('dev')
+            secretToken('${GITLAB_WEBHOOK_SECRET}')
+          }
+        }
+      }
