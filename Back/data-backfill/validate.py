@@ -5,6 +5,9 @@
 3. 경계: 시리즈별 data_start / data_end 기록, 지원 시작·종료 커버 플래그
 4. 값: 0·음수 없음 (dict라 중복은 구조상 불가)
 5. 일간 ±30% 초과 변동 목록 (분할 미조정 탐지)
+
+추가: 계약 파일 완결성 — cash_rate 가 비면 오류. 가격 3종은 매 실행 다시 쓰이지만
+현금 금리는 ECOS 를 건너뛰면 없을 수 있고, 없는 채로 적재되면 현금 이자가 0이 된다.
 """
 from dataclasses import dataclass, field
 
@@ -25,13 +28,21 @@ class Report:
 
 
 def run(prices: dict[str, dict[str, float]], calendar: list[str], support_start: str,
-        collection_problems: list[str] | None = None) -> Report:
+        collection_problems: list[str] | None = None,
+        cash_rates: dict[str, float] | None = None) -> Report:
     rep = Report()
     for p in collection_problems or []:
         rep.warn("(수집) " + p)
     rep.lines.append("# 백필 검증 리포트\n")
     rep.lines.append(f"- 캘린더(KRX 거래일): {len(calendar)}일, {calendar[0]} ~ {calendar[-1]}")
-    rep.lines.append(f"- 시리즈 수: {len(prices)}\n")
+    rep.lines.append(f"- 시리즈 수: {len(prices)}")
+    cash_rates = cash_rates or {}
+    if cash_rates:
+        rep.lines.append(f"- 현금 금리(cash_rate): {len(cash_rates)}행\n")
+    else:
+        rep.error("cash_rate 누락: 계약 파일 4종 중 현금 금리가 없음 — "
+                  "ECOS 키로 수집해야 적재 가능 (--ecos-key 또는 ECOS_API_KEY)")
+        rep.lines.append("- 현금 금리(cash_rate): ❌ 없음\n")
 
     _split_smoke(prices, rep)
 
