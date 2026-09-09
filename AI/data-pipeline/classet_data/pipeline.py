@@ -1,0 +1,67 @@
+"""One bounded offline run; source failures remain visible and never become sample data."""
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+import json
+import os
+import uuid
+
+from dotenv import dotenv_values
+
+from . import finance, news
+from .storage import Store, write_json
+
+AI_ROOT = Path(__file__).resolve().parents[2]
+
+
+def run(root: Path, start: str, end: str, *, timestamp=None, article_limit=5, extract=True, finance_manifest: Path | None = None) -> dict:
+    start_day, end_day = date.fromisoformat(start), date.fromisoformat(end)
+    if end_day < start_day or (end_day - start_day).days > 30:
+        raise ValueError("금융 수집 기간은 시작일 이상, 최대 31일이어야 합니다.")
+    store = Store(root)
+    run_id = news.utc_now().replace(":", "").replace("-", "") + "-" + uuid.uuid4().hex[:8]
+    directory = root / "runs" / run_id
+    result = {"runId": run_id, "status": "RUNNING", "startedAt": news.utc_now(), "finishedAt": None,
+              "requestedPeriod": {"startDate": start, "endDate": end}, "finance": {"status": "PENDING"},
+              "news": {"status": "PENDING"}, "errors": []}
+    store.save_run(result)
+    settings = {**dotenv_values(AI_ROOT / ".env"), **os.environ}
+    try:
+        # Cache is shared across runs; the immutable run manifest records the observed hashes.
+        if finance_manifest is None:
+            financial = finance.collect(start, end, root / "cache" / "finance", settings)
+        else:
+            financial = json.loads(finance_manifest.read_text(encoding="utf-8"))
+            if financial.get("requestedPeriod") != {"startDate": start, "endDate": end}:
+                raise ValueError("FINANCE_MANIFEST_PERIOD_MISMATCH")
+            # Reusing a collector report never promotes its observations into an approved version.
+            financial["productionReady"] = False
+            result["financeInputManifest"] = str(finance_manifest.resolve())
+        financial["recordCount"] = len(financial["records"])
+        financial["records"] = [{**row, "type": row["assetType"], "code": row["sourceCode"]} for row in financial["records"]]
+        financial["financialDataVersion"] = None
+        financial["dataStatus"] = "VALIDATING" if financial["recordCount"] else "BUILDING"
+        result["finance"] = financial
+        write_json(directory / "finance.json", financial)
+    except Exception as exc:
+        result["finance"] = {"status": "FAILED", "recordCount": 0, "records": [], "issues": []}
+        result["errors"].append({"stage": "finance", "code": type(exc).__name__})
+    store.save_run(result)
+    try:
+        collected = news.collect(root / "cache" / "news" / (timestamp or "latest"), "gdelt-preview-" + run_id,
+                                 timestamp=timestamp, limit=article_limit, extract=extract)
+        snapshot = collected.pop("snapshot", None)
+        if snapshot is not None:
+            store.publish_issues(snapshot)
+            write_json(directory / "issue-snapshot.json", snapshot)
+        result["news"] = collected
+        write_json(directory / "news.json", collected)
+    except Exception as exc:
+        result["news"] = {"status": "FAILED", "candidateCount": 0, "publishedCount": 0, "issues": [], "candidates": []}
+        result["errors"].append({"stage": "news", "code": type(exc).__name__})
+    result["status"] = "PARTIAL" if result["errors"] or not result["finance"].get("productionReady") or result["news"].get("status") != "PROCESSED" else "COMPLETED"
+    result["finishedAt"] = news.utc_now()
+    write_json(directory / "manifest.json", result)
+    store.save_run(result)
+    return result

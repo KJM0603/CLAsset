@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://classet.local/schemas/relevance-input-v2.5.schema.json",
+  "title": "Classet relevance v2.5 input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["clusterId", "marketTimezone", "sources"],
+  "properties": {
+    "clusterId": {"type": "string", "minLength": 1},
+    "marketTimezone": {"const": "Asia/Seoul"},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceId", "sourceType", "publisher", "title", "url", "publishedAt", "language", "contentStatus", "content"],
+        "properties": {
+          "sourceId": {"type": "string", "minLength": 1},
+          "sourceType": {"enum": ["OFFICIAL", "PRESS", "RESEARCH"]},
+          "publisher": {"type": "string", "minLength": 1},
+          "title": {"type": "string", "minLength": 1},
+          "url": {"type": "string", "format": "uri"},
+          "publishedAt": {"type": "string", "format": "date-time"},
+          "language": {"type": "string", "minLength": 2},
+          "contentStatus": {"enum": ["AVAILABLE", "TRUNCATED", "MISSING"]},
+          "content": {"type": "string"}
+        }
+      }
+    }
+  }
+}

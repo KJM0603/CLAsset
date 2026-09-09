@@ -112,6 +112,10 @@ test(S15P21A607-123): 소셜 로그인 서비스 테스트 추가
 | `chore` | 위 타입에 포함되지 않는 유지보수 작업 |
 | `revert` | 이전 변경 사항 되돌리기 |
 
+### scope 자동 입력
+
+브랜치 이름이 `<type>/<Jira-티켓번호>-…` 형식이면 commit-msg 훅이 메시지의 scope를 채워 줍니다. `feat: 로그인 추가`라고 쓰면 `feat(S15P21A607-58): 로그인 추가`로 저장됩니다. 이미 scope를 쓴 메시지, type이 없는 메시지, 티켓 번호가 없는 브랜치(`dev`, `master`)의 커밋은 건드리지 않습니다. 에디터로 커밋하면(`git commit`) 형식 힌트가 주석으로 보입니다.
+
 ### 자동 검사
 
 commit-msg 훅의 commitlint가 다음을 검사하며, 어긋나면 커밋이 거부됩니다.
@@ -292,7 +296,8 @@ git switch -c hotfix/S15P21A607-999-login-failure
 | 시점 | 도구 | 검사 내용 |
 | --- | --- | --- |
 | pre-commit | lint-staged + ESLint | 스테이징된 Front 하위 JS/TS 파일에 ESLint 실행, 자동 수정 가능한 항목은 수정 |
-| commit-msg | commitlint | 커밋 메시지가 4장의 커밋 컨벤션 형식을 따르는지 검사 |
+| prepare-commit-msg | 셸 스크립트 | 에디터로 커밋할 때 `<type>(티켓): 내용` 형식 힌트를 주석으로 추가 |
+| commit-msg | 셸 스크립트 → commitlint | 브랜치 이름의 Jira 티켓 번호를 scope에 자동 입력(4장) → 커밋 메시지가 4장의 커밋 컨벤션 형식을 따르는지 검사 |
 
 ### 최초 1회 설정
 
@@ -320,7 +325,8 @@ npm install
 | --- | --- |
 | `package.json` | Husky, lint-staged, commitlint, ESLint 의존성과 lint-staged 대상 정의 |
 | `.husky/pre-commit` | 커밋 전 lint-staged 실행 |
-| `.husky/commit-msg` | 커밋 메시지 commitlint 검사 |
+| `.husky/prepare-commit-msg` | 에디터 커밋 시 형식 힌트 주석 |
+| `.husky/commit-msg` | scope 자동 입력(`.husky/scripts/ticket-scope.sh`) 후 commitlint 검사 |
 | `commitlint.config.js` | 커밋 메시지 형식 규칙 |
 | `eslint.config.mjs` | 루트 공통 JS 설정 파일의 ESLint 규칙 |
 | `Front/eslint.config.mjs` | 프론트 TypeScript·React ESLint 규칙 |

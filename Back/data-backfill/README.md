@@ -1,0 +1,60 @@
+# data-backfill
+
+클라셋 가격 데이터 백필 파이프라인. **계산 정책 v1.1 §8 데이터 계약**(asset_master · daily_price · trading_calendar · cash_rate)을 CSV로 산출하고, 인수 조건 5개를 자동 검증한다.
+
+지원 기간 끝(2026-07-31)이 과거 고정이라 **1회 실행으로 끝**이다 (매일 증분 배치 없음). 재실행하면 같은 산출물이 나온다(데이터 버전 스탬프 포함).
+
+## 실행
+
+```bash
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python backfill.py                      # 전체
+.venv\Scripts\python backfill.py --only stocks,ktb    # 일부만
+.venv\Scripts\python backfill.py --gold-csv 금시세.csv # 금 API 차단 시
+```
+
+ECOS 키(현금 CD91 금리): https://ecos.bok.or.kr → Open API 무료 발급 → `ECOS_API_KEY` 환경변수 또는 `--ecos-key`.
+
+## 소스별 상태 (2026-09-07 실측)
+
+| 시리즈 | 소스 | 방식 | 확인 상태 |
+| --- | --- | --- | --- |
+| 주식·ETF 수정종가 | FinanceDataReader | 종목별 조회 (분할 반영 수정주가, 배당 미포함) | ✅ 커뮤니티 검증 + 분할 스모크로 자체 검증 |
+| 채권 = KRX KTB 지수(총수익) | index.krx.co.kr (무로그인) | OTP → POST, `tot_earng_idx` 필드, 연 단위 분할 수집 | ✅ 2015-01-02부터 존재 브라우저 실측 |
+| 금 = KRX 금현물 1kg (원/g) | data.krx.co.kr | 익명 API 시도 → 차단 시 `--gold-csv` 수동 투입 | ⚠️ 웹 UI는 로그인 벽 확인 — 폴백 준비됨 |
+| 현금 = ECOS CD(91일) | 한국은행 ECOS API (817Y002) | 항목코드 자동 탐색 후 일별 조회 | 키 필요 (무료) |
+
+### 금 데이터만 예외 — 시드로 보관한다
+
+`data.krx.co.kr` 금시장은 익명 호출을 막아 **스크립트로 재수집할 수 없는 유일한 소스**다.
+그래서 수동 확보분을 `seed/gold_krx.csv`(2,842행, 48KB)로 레포에 커밋해 두고,
+API가 막히면 백필이 자동으로 이 시드를 사용한다. **KRX 계정이 없어도 백필이 완주된다.**
+
+새로 받아야 할 때: KRX 정보데이터시스템(무료 로그인) → 일반상품 → 금시장 → 개별종목 시세 추이
+→ 금 99.99K 1kg → 기간 조회 → CSV 다운로드 → `--gold-csv <파일 또는 폴더>`.
+받은 원본은 `gold/`에 두고, 시드 갱신은 `out/daily_price.csv`의 GOLD_REP 행을 `일자,종가` 형식으로 내보내면 된다.
+
+## 산출물 (out/)
+
+- `asset_master.csv` — asset_id, type(ETF·STOCK·BOND_REP·GOLD_REP), name, symbol, listed_date(수기 보강), description(콘텐츠 담당 수기), data_start, data_end
+- `daily_price.csv` — asset_id, date, close_adj (채권·금 대표 시계열 포함, 엔진 SPI와 동일 형태)
+- `trading_calendar.csv` — KRX 거래일 (KODEX 200 데이터 존재일로 유도 — 임시휴장 자동 반영)
+- `cash_rate.csv` — date, cd91_rate (연율 소수, 세전)
+- 입력 시드: `seed/gold_krx.csv` (금 — 재수집 불가라 레포에 보관), `gold/` (수동 다운로드 원본)
+- `validation_report.md` — 인수 조건 검증 결과 (오류/경고)
+- `version.json` — financialDataVersion 등 (API 명세 v3.2 §1.7 대응)
+
+## 검증 항목 (계산 정책 §8 인수 조건)
+
+1. 삼성전자 2018-05 분할(50:1) 경계 수익률 ±15% 이내 — 수정주가 스모크
+2. 연속 결측 > 5거래일 구간 목록 (엔진이 해당 기간 실행 차단)
+3. 시리즈별 data_start/data_end + 지원 시작일(2015-03-02)·끝단 커버 여부
+4. 0·음수 값 없음
+5. 일간 ±30% 초과 변동 목록 (분할 미조정 탐지)
+
+## 참고
+
+- 종목 목록(config.py의 ETFS·STOCKS)은 **팀 미확정 초안** — 계산 정책 §10-5. 검증 리포트의 data_start로 걸러 확정한다.
+- 수집 시작을 2015-01-02로 두는 이유: 지원 시작일 미확정(2015-02-01 vs 03-01) 양쪽 대응 + 엔진 SeriesAligner의 직전값 시드용 버퍼.
+- KRX 시세·지수 데이터는 교육용 비영리 프로젝트 범위에서 사용하며 서비스·발표자료에 출처(KRX)를 표기한다.

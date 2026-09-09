@@ -1,0 +1,819 @@
+{
+  "datasetVersion": "relevance-cases-v2",
+  "note": "v1의 합성 10건(태그를 기대값과 일치하도록 수정, 사건일 기대값 추가)에 v2.4 검토에서 확인된 미검사 영역 8건을 추가했다. 시장 스트레스 사건, 전망 기사, 시장 반응 문장이 있는 지표 발표, UTC→KST 날짜 경계, 종료일을 원문에서 확정하는 진행 사건, 영어 원문, MIXED 출처 시점, 개별 기업 실적. 합성 기사이며 실제 뉴스나 성능 결과가 아니다. caseId는 v1과의 비교를 위해 유지했다(transmission-us-rate의 기대값은 DIRECT).",
+  "assetTable": {
+    "INTEREST_RATE": [
+      "BOND",
+      "CASH",
+      "EQUITY"
+    ],
+    "INFLATION": [
+      "BOND",
+      "GOLD",
+      "CASH"
+    ],
+    "FX": [
+      "EQUITY",
+      "BOND",
+      "GOLD"
+    ],
+    "TRADE": [
+      "EQUITY",
+      "BOND"
+    ],
+    "SUPPLY_CHAIN": [
+      "EQUITY",
+      "GOLD"
+    ],
+    "ENERGY": [
+      "EQUITY",
+      "GOLD",
+      "BOND"
+    ],
+    "EMPLOYMENT": [
+      "EQUITY",
+      "BOND"
+    ],
+    "FINANCIAL_STABILITY": [
+      "BOND",
+      "EQUITY",
+      "CASH"
+    ],
+    "INDUSTRIAL_PRODUCTION": [
+      "EQUITY",
+      "BOND"
+    ],
+    "RISK_APPETITE": [
+      "EQUITY",
+      "GOLD",
+      "BOND"
+    ]
+  },
+  "templatedImpactPaths": true,
+  "gates": {
+    "schemaPassRate": 1.0,
+    "decisionPrecision": 0.9,
+    "decisionRecall": 0.9,
+    "hardNegativeFalsePositiveRate": 0.0,
+    "connectionAccuracy": 0.8,
+    "eventScopeAccuracy": 0.8,
+    "sourceTimingAccuracy": 0.8,
+    "evidencePassRate": 1.0,
+    "labelPassRate": 0.9,
+    "dateAccuracy": 0.8
+  },
+  "cases": [
+    {
+      "caseId": "direct-kospi-foreign-flow",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "flow-only"
+      ],
+      "input": {
+        "clusterId": "c01",
+        "sources": [
+          {
+            "sourceId": "s01",
+            "sourceType": "PRESS",
+            "publisher": "테스트경제",
+            "title": "외국인 순매도로 코스피 하락",
+            "url": "https://example.com/c01",
+            "publishedAt": "2024-01-15T07:00:00Z",
+            "content": "2024년 1월 15일 코스피는 외국인의 대규모 순매도 속에 2.1% 하락했다. 외국인은 유가증권시장에서 8천억원을 순매도했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "transmission-us-rate",
+      "tags": [
+        "positive",
+        "direct",
+        "daily"
+      ],
+      "input": {
+        "clusterId": "c02",
+        "sources": [
+          {
+            "sourceId": "s02",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트중앙은행",
+            "title": "기준금리 인상",
+            "url": "https://example.com/c02",
+            "publishedAt": "2024-02-01T18:00:00Z",
+            "content": "위원회는 2024년 2월 1일 기준금리를 0.25%포인트 인상했다. 성명은 높은 물가가 지속될 경우 긴축 기조를 유지할 수 있다고 밝혔다. 금리 상승은 달러와 글로벌 금융여건에 영향을 줄 수 있다고 설명했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "DIRECT",
+        "eventScope": "DAILY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "INTEREST_RATE"
+        ],
+        "allowedChannels": [
+          "INTEREST_RATE",
+          "INFLATION",
+          "FX",
+          "FINANCIAL_STABILITY"
+        ],
+        "requiredAssets": [
+          "BOND",
+          "CASH",
+          "EQUITY"
+        ],
+        "allowedAssets": [
+          "BOND",
+          "CASH",
+          "EQUITY"
+        ],
+        "mustQuote": "위원회는 2024년 2월 1일 기준금리를 0.25%포인트 인상했다.",
+        "eventStartDate": "2024-02-01",
+        "eventEndDate": "2024-02-01"
+      }
+    },
+    {
+      "caseId": "hard-negative-missile",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "geography"
+      ],
+      "input": {
+        "clusterId": "c03",
+        "sources": [
+          {
+            "sourceId": "s03",
+            "sourceType": "PRESS",
+            "publisher": "테스트뉴스",
+            "title": "북한 미사일 발사",
+            "url": "https://example.com/c03",
+            "publishedAt": "2024-03-05T02:00:00Z",
+            "content": "북한은 2024년 3월 5일 동해상으로 미사일을 발사했다. 군 당국은 비행 거리와 고도를 분석하고 있다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "hard-negative-political-speech",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "keyword-trap"
+      ],
+      "input": {
+        "clusterId": "c04",
+        "sources": [
+          {
+            "sourceId": "s04",
+            "sourceType": "PRESS",
+            "publisher": "테스트일보",
+            "title": "후보 경제 강조",
+            "url": "https://example.com/c04",
+            "publishedAt": "2024-04-10T04:00:00Z",
+            "content": "후보는 2024년 4월 10일 유세에서 경제와 민생이 중요하다고 말했다. 구체적인 정책이나 시행 일정은 발표하지 않았다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "hard-negative-market-wrap",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "daily-wrap"
+      ],
+      "input": {
+        "clusterId": "c05",
+        "sources": [
+          {
+            "sourceId": "s05",
+            "sourceType": "PRESS",
+            "publisher": "테스트마감",
+            "title": "오늘 증시 혼조",
+            "url": "https://example.com/c05",
+            "publishedAt": "2024-05-02T07:00:00Z",
+            "content": "2024년 5월 2일 코스피는 혼조 끝에 약보합으로 마감했다. 상승 종목과 하락 종목이 엇갈렸으며 뚜렷한 재료는 없었다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "hard-negative-recommendation",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "recommendation"
+      ],
+      "input": {
+        "clusterId": "c06",
+        "sources": [
+          {
+            "sourceId": "s06",
+            "sourceType": "RESEARCH",
+            "publisher": "테스트리서치",
+            "title": "지금 반드시 매수",
+            "url": "https://example.com/c06",
+            "publishedAt": "2024-05-20T01:00:00Z",
+            "content": "이 종목은 다음 달 반드시 오를 것이므로 지금 매수해야 한다. 수익이 확실하다는 것이 보고서의 결론이다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "missing-source-content",
+      "tags": [
+        "negative",
+        "evidence",
+        "missing-content"
+      ],
+      "input": {
+        "clusterId": "c07",
+        "sources": [
+          {
+            "sourceId": "s07",
+            "sourceType": "PRESS",
+            "publisher": "테스트유료뉴스",
+            "title": "제목만 수집된 금리 기사",
+            "url": "https://example.com/c07",
+            "publishedAt": "2024-06-01T01:00:00Z",
+            "content": ""
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "conflicting-sources",
+      "tags": [
+        "negative",
+        "evidence",
+        "conflict"
+      ],
+      "input": {
+        "clusterId": "c08",
+        "sources": [
+          {
+            "sourceId": "s08a",
+            "sourceType": "PRESS",
+            "publisher": "테스트A",
+            "title": "공장 가동 중단",
+            "url": "https://example.com/c08a",
+            "publishedAt": "2024-06-11T03:00:00Z",
+            "content": "회사는 2024년 6월 11일 공장 가동을 전면 중단했다고 밝혔다."
+          },
+          {
+            "sourceId": "s08b",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트회사",
+            "title": "가동 중단 보도 해명",
+            "url": "https://example.com/c08b",
+            "publishedAt": "2024-06-11T04:00:00Z",
+            "content": "회사는 공장 가동을 중단하지 않았으며 정상 운영 중이라고 공식 발표했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": []
+      }
+    },
+    {
+      "caseId": "after-event-confirmation",
+      "tags": [
+        "positive",
+        "transmission",
+        "daily",
+        "release-date-not-period"
+      ],
+      "input": {
+        "clusterId": "c09",
+        "sources": [
+          {
+            "sourceId": "s09",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트통계청",
+            "title": "고용 통계 확정",
+            "url": "https://example.com/c09",
+            "publishedAt": "2024-07-05T00:00:00Z",
+            "content": "통계청은 2024년 7월 5일 보고서에서 6월 1일부터 6월 30일까지 취업자 수가 전년 동월보다 20만명 감소했다고 확정했다. 보고서는 고용 감소가 가계소득과 소비에 부담을 줄 수 있다고 설명했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "TRANSMISSION",
+        "eventScope": "DAILY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "EMPLOYMENT"
+        ],
+        "allowedChannels": [
+          "EMPLOYMENT"
+        ],
+        "requiredAssets": [
+          "EQUITY",
+          "BOND"
+        ],
+        "allowedAssets": [
+          "EQUITY",
+          "BOND"
+        ],
+        "mustQuote": "취업자 수가 전년 동월보다 20만명 감소했다고 확정했다.",
+        "eventStartDate": "2024-07-05",
+        "eventEndDate": "2024-07-05"
+      }
+    },
+    {
+      "caseId": "structural-capital-rule",
+      "tags": [
+        "positive",
+        "transmission",
+        "structural"
+      ],
+      "input": {
+        "clusterId": "c10",
+        "sources": [
+          {
+            "sourceId": "s10",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트금융위원회",
+            "title": "은행 자본규제 시행",
+            "url": "https://example.com/c10",
+            "publishedAt": "2024-08-01T00:00:00Z",
+            "content": "금융위원회는 2024년 8월 1일부터 은행의 추가 자본 적립 규정을 시행했다. 새 규정은 손실 흡수력을 높이는 한편 은행의 대출 여력에 영향을 줄 수 있다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "TRANSMISSION",
+        "eventScope": "STRUCTURAL",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "FINANCIAL_STABILITY"
+        ],
+        "allowedChannels": [
+          "FINANCIAL_STABILITY"
+        ],
+        "requiredAssets": [
+          "BOND",
+          "EQUITY",
+          "CASH"
+        ],
+        "allowedAssets": [
+          "BOND",
+          "EQUITY",
+          "CASH"
+        ],
+        "mustQuote": "금융위원회는 2024년 8월 1일부터 은행의 추가 자본 적립 규정을 시행했다.",
+        "eventStartDate": "2024-08-01",
+        "eventEndDate": "2024-08-01"
+      }
+    },
+    {
+      "caseId": "market-stress-with-trigger",
+      "tags": [
+        "positive",
+        "direct",
+        "market-stress",
+        "daily"
+      ],
+      "input": {
+        "clusterId": "c11",
+        "sources": [
+          {
+            "sourceId": "s11",
+            "sourceType": "PRESS",
+            "publisher": "테스트통신",
+            "title": "코스피 8.8% 급락, 서킷브레이커 발동",
+            "url": "https://example.com/s11",
+            "publishedAt": "2024-08-05T07:30:00Z",
+            "content": "2024년 8월 5일 코스피는 8.8% 급락해 마감했고 장중 서킷브레이커가 발동됐다. 미국 고용 부진에 따른 경기침체 우려와 엔화 급등에 따른 캐리 트레이드 청산이 급락 요인으로 지목됐다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "DIRECT",
+        "eventScope": "DAILY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "RISK_APPETITE"
+        ],
+        "allowedChannels": [
+          "RISK_APPETITE",
+          "EMPLOYMENT",
+          "FX"
+        ],
+        "requiredAssets": [
+          "EQUITY",
+          "GOLD",
+          "BOND"
+        ],
+        "allowedAssets": [
+          "EQUITY",
+          "GOLD",
+          "BOND"
+        ],
+        "mustQuote": "2024년 8월 5일 코스피는 8.8% 급락해 마감했고 장중 서킷브레이커가 발동됐다.",
+        "eventStartDate": "2024-08-05",
+        "eventEndDate": "2024-08-05"
+      }
+    },
+    {
+      "caseId": "hard-negative-rate-forecast",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "before-event"
+      ],
+      "input": {
+        "clusterId": "c12",
+        "sources": [
+          {
+            "sourceId": "s12",
+            "sourceType": "PRESS",
+            "publisher": "테스트경제",
+            "title": "연준 9월 인하 전망 확산",
+            "url": "https://example.com/s12",
+            "publishedAt": "2024-08-04T00:00:00Z",
+            "content": "시장 참가자들은 연방준비제도가 2024년 9월 회의에서 기준금리를 0.5%포인트 인하할 것으로 예상한다고 2024년 8월 4일 보도됐다. 선물시장은 인하 확률을 70%로 반영했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "BEFORE_EVENT",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": [],
+        "mustQuote": null
+      }
+    },
+    {
+      "caseId": "macro-release-with-market-reaction",
+      "tags": [
+        "positive",
+        "transmission",
+        "daily",
+        "reaction-sentence"
+      ],
+      "input": {
+        "clusterId": "c13",
+        "sources": [
+          {
+            "sourceId": "s13",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트노동부",
+            "title": "7월 고용보고서",
+            "url": "https://example.com/s13",
+            "publishedAt": "2024-08-02T12:30:00Z",
+            "content": "노동부는 2024년 8월 2일 7월 비농업 고용이 11만4천명 증가했다고 발표했다. 실업률은 4.3%로 상승했다. 발표 직후 국채 수익률이 급락하고 주가지수 선물이 하락했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "TRANSMISSION",
+        "eventScope": "DAILY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "EMPLOYMENT"
+        ],
+        "allowedChannels": [
+          "EMPLOYMENT"
+        ],
+        "requiredAssets": [
+          "EQUITY",
+          "BOND"
+        ],
+        "allowedAssets": [
+          "EQUITY",
+          "BOND"
+        ],
+        "mustQuote": "노동부는 2024년 8월 2일 7월 비농업 고용이 11만4천명 증가했다고 발표했다.",
+        "eventStartDate": "2024-08-02",
+        "eventEndDate": "2024-08-02"
+      }
+    },
+    {
+      "caseId": "utc-date-rollover-kst",
+      "tags": [
+        "positive",
+        "transmission",
+        "daily",
+        "timezone"
+      ],
+      "input": {
+        "clusterId": "c14",
+        "sources": [
+          {
+            "sourceId": "s14",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트통계청",
+            "title": "5월 소비자물가 동향",
+            "url": "https://example.com/s14",
+            "publishedAt": "2024-06-06T15:30:00Z",
+            "content": "통계청은 5월 소비자물가지수가 전년 동월 대비 2.7% 상승했다고 발표했다. 석유류와 농산물 가격 상승이 물가 오름세를 이끌었다고 설명했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "TRANSMISSION",
+        "eventScope": "DAILY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "INFLATION"
+        ],
+        "allowedChannels": [
+          "INFLATION",
+          "ENERGY"
+        ],
+        "requiredAssets": [
+          "BOND",
+          "GOLD",
+          "CASH"
+        ],
+        "allowedAssets": [
+          "BOND",
+          "GOLD",
+          "CASH"
+        ],
+        "mustQuote": "통계청은 5월 소비자물가지수가 전년 동월 대비 2.7% 상승했다고 발표했다.",
+        "eventStartDate": "2024-06-07",
+        "eventEndDate": "2024-06-07"
+      }
+    },
+    {
+      "caseId": "multi-day-ongoing-blockade",
+      "tags": [
+        "positive",
+        "transmission",
+        "multi-day",
+        "end-date-from-text"
+      ],
+      "input": {
+        "clusterId": "c15",
+        "sources": [
+          {
+            "sourceId": "s15a",
+            "sourceType": "PRESS",
+            "publisher": "테스트통신",
+            "title": "항만 봉쇄로 원유 수출 중단",
+            "url": "https://example.com/s15a",
+            "publishedAt": "2024-06-10T09:00:00Z",
+            "content": "A국은 2024년 6월 10일 B국 주요 항만을 봉쇄했고 B국의 원유 수출이 전면 중단됐다."
+          },
+          {
+            "sourceId": "s15b",
+            "sourceType": "PRESS",
+            "publisher": "테스트통신",
+            "title": "봉쇄 나흘째 원유 수출 중단 지속",
+            "url": "https://example.com/s15b",
+            "publishedAt": "2024-06-13T09:00:00Z",
+            "content": "2024년 6월 13일 봉쇄 나흘째에도 B국의 원유 수출 중단이 이어지고 있다. 해제 시점은 발표되지 않았다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "TRANSMISSION",
+        "eventScope": "MULTI_DAY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "ENERGY"
+        ],
+        "allowedChannels": [
+          "ENERGY",
+          "SUPPLY_CHAIN",
+          "TRADE"
+        ],
+        "requiredAssets": [
+          "EQUITY",
+          "GOLD",
+          "BOND"
+        ],
+        "allowedAssets": [
+          "EQUITY",
+          "GOLD",
+          "BOND"
+        ],
+        "mustQuote": "B국의 원유 수출이 전면 중단됐다.",
+        "eventStartDate": "2024-06-10",
+        "eventEndDate": "2024-06-13"
+      }
+    },
+    {
+      "caseId": "english-official-rate-decision",
+      "tags": [
+        "positive",
+        "direct",
+        "daily",
+        "english"
+      ],
+      "input": {
+        "clusterId": "c16",
+        "sources": [
+          {
+            "sourceId": "s16",
+            "sourceType": "OFFICIAL",
+            "publisher": "Test Central Bank",
+            "title": "Monetary Policy Decision",
+            "url": "https://example.com/s16",
+            "publishedAt": "2024-01-11T01:00:00Z",
+            "content": "The Monetary Policy Board raised the Base Rate by 25 basis points to 3.50% on 11 January 2024. The Board said it would maintain a restrictive stance for a considerable time if inflation remains above target."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "DIRECT",
+        "eventScope": "DAILY",
+        "sourceTiming": "DURING_EVENT",
+        "requiredChannels": [
+          "INTEREST_RATE"
+        ],
+        "allowedChannels": [
+          "INTEREST_RATE",
+          "INFLATION"
+        ],
+        "requiredAssets": [
+          "BOND",
+          "CASH",
+          "EQUITY"
+        ],
+        "allowedAssets": [
+          "BOND",
+          "CASH",
+          "EQUITY"
+        ],
+        "mustQuote": "The Monetary Policy Board raised the Base Rate by 25 basis points to 3.50% on 11 January 2024.",
+        "eventStartDate": "2024-01-11",
+        "eventEndDate": "2024-01-11"
+      }
+    },
+    {
+      "caseId": "structural-with-later-explainer",
+      "tags": [
+        "positive",
+        "transmission",
+        "structural",
+        "mixed-timing"
+      ],
+      "input": {
+        "clusterId": "c17",
+        "sources": [
+          {
+            "sourceId": "s17a",
+            "sourceType": "OFFICIAL",
+            "publisher": "테스트금융위",
+            "title": "은행 추가자본 규정 시행",
+            "url": "https://example.com/s17a",
+            "publishedAt": "2024-08-01T00:00:00Z",
+            "content": "금융위원회는 2024년 8월 1일부터 은행의 추가 자본 적립 규정을 시행했다. 새 규정은 은행의 손실 흡수력을 높이기 위한 것이다."
+          },
+          {
+            "sourceId": "s17b",
+            "sourceType": "PRESS",
+            "publisher": "테스트경제",
+            "title": "시행 3주, 은행 대출 여력 점검",
+            "url": "https://example.com/s17b",
+            "publishedAt": "2024-08-22T02:00:00Z",
+            "content": "2024년 8월 1일 시행된 추가 자본 적립 규정이 3주를 지나면서 은행들의 대출 여력 변화가 점검되고 있다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "PUBLISH_CANDIDATE",
+        "connectionType": "TRANSMISSION",
+        "eventScope": "STRUCTURAL",
+        "sourceTiming": "MIXED",
+        "requiredChannels": [
+          "FINANCIAL_STABILITY"
+        ],
+        "allowedChannels": [
+          "FINANCIAL_STABILITY"
+        ],
+        "requiredAssets": [
+          "BOND",
+          "EQUITY",
+          "CASH"
+        ],
+        "allowedAssets": [
+          "BOND",
+          "EQUITY",
+          "CASH"
+        ],
+        "mustQuote": "금융위원회는 2024년 8월 1일부터 은행의 추가 자본 적립 규정을 시행했다.",
+        "eventStartDate": "2024-08-01",
+        "eventEndDate": "2024-08-01"
+      }
+    },
+    {
+      "caseId": "hard-negative-single-company-earnings",
+      "tags": [
+        "negative",
+        "hard-negative",
+        "company-only"
+      ],
+      "input": {
+        "clusterId": "c18",
+        "sources": [
+          {
+            "sourceId": "s18",
+            "sourceType": "PRESS",
+            "publisher": "테스트경제",
+            "title": "A전자 2분기 영업이익 10% 증가",
+            "url": "https://example.com/s18",
+            "publishedAt": "2024-07-25T00:30:00Z",
+            "content": "A전자는 2024년 7월 25일 2분기 영업이익이 전년 대비 10% 증가했다고 공시했다. 회사는 하반기 신제품 출시를 예고했다."
+          }
+        ]
+      },
+      "expected": {
+        "decision": "REJECT",
+        "connectionType": "NONE",
+        "eventScope": "UNKNOWN",
+        "sourceTiming": "UNKNOWN",
+        "requiredChannels": [],
+        "allowedChannels": [],
+        "requiredAssets": [],
+        "allowedAssets": [],
+        "mustQuote": null
+      }
+    }
+  ]
+}

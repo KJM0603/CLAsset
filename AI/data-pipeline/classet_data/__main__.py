@@ -1,0 +1,39 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from .pipeline import run
+from .server import serve
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Classet 실제 데이터 수집 및 로컬 출력")
+    parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[1] / "output")
+    commands = parser.add_subparsers(dest="command", required=True)
+    collect = commands.add_parser("run")
+    collect.add_argument("--start-date", required=True)
+    collect.add_argument("--end-date", required=True)
+    collect.add_argument("--news-timestamp", help="생략하면 최신 GDELT 15분 아카이브")
+    collect.add_argument("--article-limit", type=int, default=5)
+    collect.add_argument("--collect-only", action="store_true", help="GMS를 호출하지 않고 뉴스 후보까지만 수집")
+    collect.add_argument("--finance-manifest", type=Path, help="같은 기간의 기존 금융 수집 보고서 재사용; 금융 외부 호출 생략")
+    server = commands.add_parser("serve")
+    server.add_argument("--port", type=int, default=8090)
+    args = parser.parse_args()
+    if args.command == "serve":
+        serve(args.output, args.port)
+        return
+    result = run(args.output, args.start_date, args.end_date, timestamp=args.news_timestamp,
+                 article_limit=args.article_limit, extract=not args.collect_only, finance_manifest=args.finance_manifest)
+    print(json.dumps({"runId": result["runId"], "status": result["status"],
+                      "financeRecords": result["finance"].get("recordCount", 0),
+                      "newsCandidates": result["news"].get("candidateCount", 0),
+                      "publishedIssues": result["news"].get("publishedCount", 0), "errors": result["errors"]}, ensure_ascii=False))
+    if result["errors"] or result["finance"].get("recordCount", 0) == 0 or result["news"].get("status") in {"FAILED", "EXTRACTION_UNAVAILABLE"}:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

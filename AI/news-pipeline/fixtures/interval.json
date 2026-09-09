@@ -1,0 +1,15 @@
+{
+  "interval": {
+    "intervalId": 1,
+    "types": ["MDD"],
+    "startDate": "2020-02-19",
+    "endDate": "2020-03-23",
+    "returnRate": -0.1861,
+    "assets": [
+      {"assetClass": "EQUITY", "ratio": 0.42, "returnRate": -0.4, "contribution": -0.168},
+      {"assetClass": "BOND", "ratio": 0.29, "returnRate": -0.03, "contribution": -0.0087},
+      {"assetClass": "GOLD", "ratio": 0.19, "returnRate": -0.05, "contribution": -0.0095},
+      {"assetClass": "CASH", "ratio": 0.1, "returnRate": 0.001, "contribution": 0.0001}
+    ]
+  }
+}

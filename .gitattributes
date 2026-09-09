@@ -8,3 +8,6 @@ Front/local-only/** -text
 eslint.config.mjs text eol=lf
 .prettierrc.json text eol=lf
 .prettierignore text eol=lf
+
+# Husky 훅은 sh 로 실행되므로 Windows 에서도 LF 여야 한다.
+.husky/** text eol=lf

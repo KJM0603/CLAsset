@@ -1,0 +1,176 @@
+{
+  "issueDataVersion": "gdelt-fixture-20200901.v1",
+  "generatedAt": "2020-09-01T00:00:00Z",
+  "issues": [
+    {
+      "issueId": 101,
+      "issueKey": "who-pandemic-20200311",
+      "title": "세계보건기구의 감염병 세계적 대유행 평가",
+      "eventStartDate": "2020-03-11",
+      "eventEndDate": "2020-03-11",
+      "economicBridge": {"status": "PASS", "channels": ["ECONOMIC_ACTIVITY", "RISK_SENTIMENT"]},
+      "selection": {"score": 0.94, "minimumScore": 0.8},
+      "confirmedFacts": [
+        {
+          "text": "세계보건기구는 감염병 확산 상황을 세계적 대유행으로 평가했습니다.",
+          "evidence": [{"sourceId": "SRC-101", "quote": "감염병 확산 상황을 세계적 대유행으로 평가했다"}]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "SRC-101",
+          "publisher": "국제 보건 기관",
+          "title": "감염병 상황 발표",
+          "url": "https://example.org/official/pandemic-assessment",
+          "publishedAt": "2020-03-11T16:00:00Z",
+          "sourceType": "OFFICIAL",
+          "content": "국제 보건 기관은 감염병 확산 상황을 세계적 대유행으로 평가했다. 각국에 대응 강화를 요청했다."
+        }
+      ],
+      "macroVariables": ["경기", "고용"],
+      "affectedIndustries": ["항공", "관광"],
+      "relatedAssets": ["EQUITY", "BOND", "GOLD", "CASH"],
+      "possibleImpactPaths": [
+        {"text": "경제활동 변화가 기업 실적 기대와 위험 선호에 영향을 줄 가능성이 있습니다.", "relatedAssets": ["EQUITY"]}
+      ],
+      "uncertainties": ["정책 대응과 다른 거시경제 요인도 함께 작용했을 수 있습니다."],
+      "deduplication": {"storyKey": "pandemic-assessment-20200311", "sourceVariants": []}
+    },
+    {
+      "issueId": 102,
+      "issueKey": "global-economic-disruption-202003",
+      "title": "세계 경제활동과 공급망의 광범위한 차질",
+      "eventStartDate": "2020-03-01",
+      "eventEndDate": "2020-03-20",
+      "economicBridge": {"status": "PASS", "channels": ["SUPPLY_CHAIN", "ECONOMIC_ACTIVITY"]},
+      "selection": {"score": 0.9, "minimumScore": 0.8},
+      "confirmedFacts": [
+        {
+          "text": "여러 지역의 이동 제한으로 생산과 운송에 차질이 관측됐습니다.",
+          "evidence": [{"sourceId": "SRC-102", "quote": "생산과 운송에 광범위한 차질이 관측됐다"}]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "SRC-102",
+          "publisher": "국제 경제 기관",
+          "title": "세계 경제 상황 점검",
+          "url": "https://example.org/research/global-disruption",
+          "publishedAt": "2020-03-20T09:00:00Z",
+          "sourceType": "RESEARCH",
+          "content": "이동 제한이 확대되면서 생산과 운송에 광범위한 차질이 관측됐다. 전망의 불확실성도 높아졌다."
+        }
+      ],
+      "macroVariables": ["생산", "무역"],
+      "affectedIndustries": ["제조", "운송"],
+      "relatedAssets": ["EQUITY", "BOND"],
+      "possibleImpactPaths": [
+        {"text": "공급망 차질이 기업 생산과 실적 기대에 영향을 줄 수 있습니다.", "relatedAssets": ["EQUITY"]}
+      ],
+      "uncertainties": ["산업별 영향의 크기와 지속 기간은 달라질 수 있습니다."],
+      "deduplication": {"storyKey": "global-disruption-202003", "sourceVariants": ["https://example.net/reprint/global-disruption"]}
+    },
+    {
+      "issueId": 103,
+      "issueKey": "global-risk-off-20200225",
+      "title": "글로벌 금융시장의 위험회피 확대",
+      "eventStartDate": "2020-02-25",
+      "eventEndDate": "2020-02-26",
+      "economicBridge": {"status": "PASS", "channels": ["RISK_SENTIMENT", "FINANCIAL_STABILITY"]},
+      "selection": {"score": 0.88, "minimumScore": 0.8},
+      "confirmedFacts": [
+        {
+          "text": "주요 지역 주가지수의 변동성이 확대됐습니다.",
+          "evidence": [{"sourceId": "SRC-103", "quote": "주요 지역 주가지수의 변동성이 확대됐다"}]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "SRC-103",
+          "publisher": "시장 보도 기관",
+          "title": "글로벌 시장 동향",
+          "url": "https://example.org/press/global-risk-off",
+          "publishedAt": "2020-02-26T08:00:00Z",
+          "sourceType": "PRESS",
+          "content": "경제 불확실성이 커지면서 주요 지역 주가지수의 변동성이 확대됐다. 안전자산 선호도 관측됐다."
+        }
+      ],
+      "macroVariables": ["위험선호", "금리"],
+      "affectedIndustries": [],
+      "relatedAssets": ["EQUITY", "BOND", "GOLD"],
+      "possibleImpactPaths": [
+        {"text": "위험회피 확대가 주식과 안전자산의 가격에 서로 다른 영향을 줄 가능성이 있습니다.", "relatedAssets": ["EQUITY", "BOND", "GOLD"]}
+      ],
+      "uncertainties": ["같은 기간의 통화정책 기대도 함께 작용했을 수 있습니다."],
+      "deduplication": {"storyKey": "global-risk-off-20200225", "sourceVariants": []}
+    },
+    {
+      "issueId": 104,
+      "issueKey": "liquidity-measures-20200312",
+      "title": "금융시장 유동성 공급 조치 발표",
+      "eventStartDate": "2020-03-12",
+      "eventEndDate": "2020-03-12",
+      "economicBridge": {"status": "PASS", "channels": ["LIQUIDITY", "FINANCIAL_STABILITY"]},
+      "selection": {"score": 0.91, "minimumScore": 0.8},
+      "confirmedFacts": [
+        {
+          "text": "금융당국이 시장 유동성 공급 조치를 발표했습니다.",
+          "evidence": [{"sourceId": "SRC-104", "quote": "시장 유동성 공급 조치를 발표했다"}]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "SRC-104",
+          "publisher": "금융당국",
+          "title": "금융시장 안정 조치",
+          "url": "https://example.org/official/liquidity-measures",
+          "publishedAt": "2020-03-12T04:00:00Z",
+          "sourceType": "OFFICIAL",
+          "content": "금융당국은 변동성에 대응하기 위한 시장 유동성 공급 조치를 발표했다."
+        }
+      ],
+      "macroVariables": ["유동성", "금리"],
+      "affectedIndustries": ["금융"],
+      "relatedAssets": ["EQUITY", "BOND", "CASH"],
+      "possibleImpactPaths": [
+        {"text": "유동성 공급이 금융시장 불안 완화에 영향을 줄 수 있습니다.", "relatedAssets": ["EQUITY", "BOND"]}
+      ],
+      "uncertainties": ["정책 효과의 크기와 지속성은 시장 상황에 따라 달라질 수 있습니다."],
+      "deduplication": {"storyKey": "liquidity-measures-20200312", "sourceVariants": []}
+    },
+    {
+      "issueId": 105,
+      "issueKey": "invalid-missing-evidence",
+      "title": "근거가 일치하지 않는 이슈",
+      "eventStartDate": "2020-03-15",
+      "eventEndDate": "2020-03-15",
+      "economicBridge": {"status": "PASS", "channels": ["INFLATION"]},
+      "selection": {"score": 0.85, "minimumScore": 0.8},
+      "confirmedFacts": [
+        {
+          "text": "입력 출처에서 확인할 수 없는 사실입니다.",
+          "evidence": [{"sourceId": "SRC-105", "quote": "원문에 존재하지 않는 인용문"}]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "SRC-105",
+          "publisher": "예시 기관",
+          "title": "예시 자료",
+          "url": "https://example.org/invalid",
+          "publishedAt": "2020-03-15T00:00:00Z",
+          "sourceType": "OFFICIAL",
+          "content": "이 문서에는 해당 인용문이 없다."
+        }
+      ],
+      "macroVariables": ["물가"],
+      "affectedIndustries": [],
+      "relatedAssets": ["EQUITY"],
+      "possibleImpactPaths": [
+        {"text": "물가 변화가 기업 비용에 영향을 줄 가능성이 있습니다.", "relatedAssets": ["EQUITY"]}
+      ],
+      "uncertainties": ["근거가 부족할 수 있습니다."],
+      "deduplication": {"storyKey": "invalid-missing-evidence", "sourceVariants": []}
+    }
+  ]
+}
