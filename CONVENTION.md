@@ -187,14 +187,19 @@ git push -u origin feat/S15P21A607-123-social-login
 
 ### PR 제목
 
+커밋 메시지와 같은 형식으로 작성합니다. Squash and merge 시 PR 제목이 그대로 `dev`의 squash 커밋 메시지가 되기 때문입니다(GitLab squash 템플릿 `%{title}`).
+
 ```text
-[<Jira-티켓번호>] <type>: <변경 내용>
+<type>(<Jira-티켓번호>): <변경 내용>
 ```
 
 ```text
-[S15P21A607-123] feat: 카카오 로그인 구현
-[S15P21A607-124] fix: 토큰 재발급 오류 수정
+feat(S15P21A607-123): 카카오 로그인 구현
+fix(S15P21A607-124): 토큰 재발급 오류 수정
 ```
+
+- Jira에서 "브랜치 만들기"로 생성한 MR의 기본 제목(`Resolve S15P21A607-123 "..."`)은 위 형식으로 고칩니다.
+- 서버에는 commitlint가 없으므로 PR 제목 형식은 리뷰어가 확인합니다.
 
 ### PR 본문 템플릿
 
