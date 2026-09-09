@@ -9,8 +9,8 @@ import UiDemoPage from '@/pages/UiDemoPage';
 export default function App() {
   return (
     <Routes>
+      <Route index element={<LandingPage />} />
       <Route element={<AppLayout />}>
-        <Route index element={<LandingPage />} />
         <Route path="diagnosis" element={<DiagnosisPage />} />
         <Route path="diagnosis/result" element={<DiagnosisResultPage />} />
         {import.meta.env.DEV && (
