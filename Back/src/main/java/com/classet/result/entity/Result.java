@@ -1,0 +1,154 @@
+package com.classet.result.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/** 전체 백테스트 결과와 실행 당시 데이터·정책 버전을 보존한다. */
+@Entity
+@Table(name = "result")
+public class Result {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
+    @Column(name = "actual_start_date", nullable = false)
+    private LocalDate actualStartDate;
+
+    @Column(name = "actual_end_date", nullable = false)
+    private LocalDate actualEndDate;
+
+    /** 최종 평가금액, 원 단위. */
+    @Column(name = "final_value", nullable = false)
+    private Long finalValue;
+
+    @Column(name = "return_rate", nullable = false, precision = 15, scale = 8)
+    private BigDecimal returnRate;
+
+    /** 최대 낙폭. 0 또는 음수다. */
+    @Column(name = "max_drawdown", nullable = false, precision = 15, scale = 8)
+    private BigDecimal maxDrawdown;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "portfolio_id", nullable = false, unique = true)
+    private Long portfolioId;
+
+    /** 전체 비교 계산을 포함한 부모 실행 시간. 비교 자식 Result는 null이다. */
+    @Column(name = "calculation_ms")
+    private Integer calculationMs;
+
+    @Column(name = "financial_data_version", length = 100)
+    private String financialDataVersion;
+
+    @Column(name = "calculation_policy_version", length = 100)
+    private String calculationPolicyVersion;
+
+    /** 활성 이슈 버전이 없으면 null이며, 최초 이슈 조회 시 한 번만 고정한다. */
+    @Column(name = "issue_data_version", length = 100)
+    private String issueDataVersion;
+
+    protected Result() {
+    }
+
+    public Result(Long portfolioId, LocalDate actualStartDate, LocalDate actualEndDate,
+                  Long finalValue, BigDecimal returnRate, BigDecimal maxDrawdown,
+                  Integer calculationMs, String financialDataVersion,
+                  String calculationPolicyVersion, String issueDataVersion) {
+        this.portfolioId = portfolioId;
+        this.actualStartDate = actualStartDate;
+        this.actualEndDate = actualEndDate;
+        this.finalValue = finalValue;
+        this.returnRate = returnRate;
+        this.maxDrawdown = maxDrawdown;
+        this.calculationMs = calculationMs;
+        this.financialDataVersion = Objects.requireNonNull(financialDataVersion,
+                "금융 데이터 버전은 필수입니다.");
+        this.calculationPolicyVersion = Objects.requireNonNull(calculationPolicyVersion,
+                "계산 정책 버전은 필수입니다.");
+        this.issueDataVersion = issueDataVersion;
+    }
+
+    /**
+     * 생성 시 활성 이슈 버전이 없던 Result에 최초 조회 시점의 버전을 고정한다.
+     * 이미 고정된 값을 다른 버전으로 덮어쓸 수 없다.
+     */
+    public void pinIssueDataVersion(String issueDataVersion) {
+        String versionToPin = Objects.requireNonNull(issueDataVersion,
+                "고정할 경제 이슈 데이터 버전은 필수입니다.");
+        if (this.issueDataVersion == null) {
+            this.issueDataVersion = versionToPin;
+            return;
+        }
+        if (!this.issueDataVersion.equals(versionToPin)) {
+            throw new IllegalStateException("경제 이슈 데이터 버전은 한 번 고정한 뒤 변경할 수 없습니다.");
+        }
+    }
+
+    @PrePersist
+    void initializeCreatedAt() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public LocalDate getActualStartDate() {
+        return actualStartDate;
+    }
+
+    public LocalDate getActualEndDate() {
+        return actualEndDate;
+    }
+
+    public Long getFinalValue() {
+        return finalValue;
+    }
+
+    public BigDecimal getReturnRate() {
+        return returnRate;
+    }
+
+    public BigDecimal getMaxDrawdown() {
+        return maxDrawdown;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Long getPortfolioId() {
+        return portfolioId;
+    }
+
+    public Integer getCalculationMs() {
+        return calculationMs;
+    }
+
+    public String getFinancialDataVersion() {
+        return financialDataVersion;
+    }
+
+    public String getCalculationPolicyVersion() {
+        return calculationPolicyVersion;
+    }
+
+    public String getIssueDataVersion() {
+        return issueDataVersion;
+    }
+}
