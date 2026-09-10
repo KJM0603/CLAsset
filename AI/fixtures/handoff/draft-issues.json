@@ -1,14 +1,18 @@
 {
   "synthetic": true,
-  "issueDataVersion": "fixture-handoff.v1",
+  "issueDataVersion": "fixture-handoff.v2",
   "generatedAt": "2025-09-04T00:00:00Z",
   "issues": [
     {
       "issueId": 1,
       "issueKey": "fixture-event-1",
       "title": "연동 테스트용 경제 공시 1",
+      "eventType": "MONETARY_POLICY",
       "eventStartDate": "2025-09-01",
       "eventEndDate": "2025-09-01",
+      "eventScope": "DAILY",
+      "extractorVersion": "fixture-v2.8",
+      "semanticReviewPassed": true,
       "economicBridge": {
         "status": "PASS",
         "channels": [
@@ -43,8 +47,8 @@
         }
       ],
       "macroVariables": [
-        "경기",
-        "고용"
+        "INTEREST_RATE",
+        "RISK_OFF"
       ],
       "affectedIndustries": [
         "항공",
@@ -76,8 +80,12 @@
       "issueId": 2,
       "issueKey": "fixture-event-2",
       "title": "연동 테스트용 경제 공시 2",
+      "eventType": "MONETARY_POLICY",
       "eventStartDate": "2025-09-02",
       "eventEndDate": "2025-09-02",
+      "eventScope": "DAILY",
+      "extractorVersion": "fixture-v2.8",
+      "semanticReviewPassed": true,
       "economicBridge": {
         "status": "PASS",
         "channels": [
@@ -112,8 +120,8 @@
         }
       ],
       "macroVariables": [
-        "경기",
-        "고용"
+        "INTEREST_RATE",
+        "RISK_OFF"
       ],
       "affectedIndustries": [
         "항공",
@@ -145,8 +153,12 @@
       "issueId": 3,
       "issueKey": "fixture-event-3",
       "title": "연동 테스트용 경제 공시 3",
+      "eventType": "MONETARY_POLICY",
       "eventStartDate": "2025-09-03",
       "eventEndDate": "2025-09-03",
+      "eventScope": "DAILY",
+      "extractorVersion": "fixture-v2.8",
+      "semanticReviewPassed": true,
       "economicBridge": {
         "status": "PASS",
         "channels": [
@@ -181,8 +193,8 @@
         }
       ],
       "macroVariables": [
-        "경기",
-        "고용"
+        "INTEREST_RATE",
+        "RISK_OFF"
       ],
       "affectedIndustries": [
         "항공",
