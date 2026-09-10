@@ -77,6 +77,10 @@ services:
       JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:?JENKINS_ADMIN_USER is required}
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?JENKINS_ADMIN_PASSWORD is required}
       GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:?GITLAB_WEBHOOK_SECRET is required}
+      # 배포 실패·경고 알림 (Jenkinsfile notify). JCasC 가 string 자격증명 mattermost-webhook 으로 등록한다. 값은 로그에 남기지 않는다
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?MATTERMOST_WEBHOOK_URL is required}
+      # MR 검증 잡이 GitLab 에 커밋 상태를 게시할 때 쓰는 API 토큰 (S15P21A607-89). JCasC 가 gitlab-api-token 자격증명으로 등록한다
+      GITLAB_API_TOKEN: ${GITLAB_API_TOKEN:?GITLAB_API_TOKEN is required}
       TZ: Asia/Seoul
     volumes:
       - jenkins_home:/var/jenkins_home
@@ -91,6 +95,10 @@ services:
       - /home/ubuntu/.git-credentials:/home/ubuntu/.git-credentials:ro
       # FE 릴리스 보관·current 링크 교체 (01 §5 10단계). nginx 는 같은 디렉터리를 ro 로 본다
       - /home/ubuntu/classet-www:/home/ubuntu/classet-www
+      # MR 검증 잡의 빌드별 워크스페이스와 의존성 캐시 (Jenkinsfile.verify). 서버 클론·classet-www 와 분리된 공간. docker run -v 로 넘기므로 호스트와 같은 경로
+      - /home/ubuntu/jenkins-work:/home/ubuntu/jenkins-work
+      # 배포 기록 deploy-<빌드번호>.json 과 latest.json (01 §5). 수동 롤백의 입력
+      - /home/ubuntu/classet-releases:/home/ubuntu/classet-releases
     # 8080 을 publish 하지 않는다. nginx 가 classet-net 안에서 jenkins:8080 으로 프록시하고 basic auth 를 앞에 둔다
     logging: *default-logging
     networks:
