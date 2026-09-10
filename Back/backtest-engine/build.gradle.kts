@@ -50,6 +50,9 @@ tasks.register<JavaExec>("demoServer") {
     description = "백필 CSV를 물려 엔진을 실행하는 로컬 데모 서버"
     mainClass = "com.classet.engine.demo.DemoServer"
     classpath = sourceSets["demo"].runtimeClasspath
+    // 실행 JVM도 컴파일과 같은 툴체인(21)을 쓴다. 지정하지 않으면 Gradle 데몬 JVM(예: 17)으로 실행되어
+    // UnsupportedClassVersionError가 난다.
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 
 tasks.test {
