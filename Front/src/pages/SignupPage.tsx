@@ -98,7 +98,7 @@ export default function SignupPage() {
           password: values.password,
         }),
       );
-      void navigate('/diagnosis', { replace: true });
+      void navigate('/home', { replace: true });
     } catch (error) {
       if (
         error instanceof ApiError &&

@@ -14,6 +14,7 @@
   :root {
     color-scheme: light;
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-surface-1 text-body text-text-2 font-sans;

@@ -171,6 +171,12 @@ function LandingHeader() {
         <div className="landing-header__actions">
           {session ? (
             <>
+              <Link
+                to="/home"
+                className={buttonClassName({ variant: 'text', size: 'sm' })}
+              >
+                내 홈
+              </Link>
               <span className="landing-header__user">{session.nickname}님</span>
               <button
                 type="button"
