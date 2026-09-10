@@ -1,0 +1,14 @@
+const mockScenarios = [
+  'content-delay',
+  'content-error',
+  'result-delay',
+  'result-error',
+] as const;
+
+export type MockScenario = (typeof mockScenarios)[number];
+
+/** 시나리오는 API 요청이 아니라 목 모드로 열어 둔 페이지 URL의 쿼리에서 읽는다. */
+export function getMockScenario(search: string): MockScenario | null {
+  const value = new URLSearchParams(search).get('mockScenario');
+  return mockScenarios.find((scenario) => scenario === value) ?? null;
+}

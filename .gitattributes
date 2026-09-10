@@ -11,3 +11,7 @@ eslint.config.mjs text eol=lf
 
 # Husky 훅은 sh 로 실행되므로 Windows 에서도 LF 여야 한다.
 .husky/** text eol=lf
+
+# 서버에 bind mount 되거나 리눅스 컨테이너가 읽는 Jenkins 정의 파일도 LF.
+Infra/jenkins/** text eol=lf
+Jenkinsfile text eol=lf

@@ -65,7 +65,7 @@ public final class DemoServer {
         System.out.println("[demo] 백필 산출물: " + outDir.toAbsolutePath());
 
         BackfillData data = new BackfillData(outDir);
-        System.out.printf("[demo] 로드 완료 — 가격 %,d행, 거래일 %s~%s, CD금리 %,d행%n",
+        System.out.printf("[demo] 로드 완료 — 가격 %,d행, 거래일 %s~%s, 콜금리 %,d행%n",
                 data.priceRows(), data.calendarStart(), data.calendarEnd(), data.cashRateRows());
 
         DemoServer app = new DemoServer(data);

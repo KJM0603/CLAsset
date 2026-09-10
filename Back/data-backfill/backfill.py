@@ -3,7 +3,7 @@
 수집 → 정규화 → 검증 → CSV 산출 (+버전 스탬프). 지원 기간 끝이 과거 고정이라 1회 실행으로 끝난다.
 
 사용:
-    python backfill.py                       # 전체 (ECOS 키 없으면 현금 금리만 건너뜀)
+    python backfill.py                       # 전체 (ECOS 키 없으면 cash_rate 누락 → 검증 오류로 실패)
     python backfill.py --only stocks,ktb     # 일부 소스만
     python backfill.py --gold-csv 금시세.csv  # 금 API 차단 시 수동 CSV 투입
     ECOS_API_KEY=... python backfill.py      # 또는 --ecos-key
@@ -15,6 +15,7 @@
 import argparse
 import csv
 import datetime as dt
+import hashlib
 import json
 import os
 import sys
@@ -23,10 +24,21 @@ from pathlib import Path
 
 import config
 import validate
-from collectors import cd_rate, gold, ktb_index, listing, stocks
+from collectors import call_rate, gold, ktb_index, listing, stocks
+
+# 계약 CSV 4종의 헤더 — 쓸 때와 베이스라인으로 다시 읽을 때 같은 값을 쓴다.
+# 헤더가 다르면 다른 계약(예: CD91 시절 cd91_rate)의 산출물이므로 베이스라인으로 쓰지 않는다.
+CALENDAR_HEADER = ["date"]
+PRICE_HEADER = ["asset_id", "date", "close_adj"]
+MASTER_HEADER = ["asset_id", "type", "name", "symbol", "listed_date", "description", "data_start", "data_end"]
+CASH_HEADER = ["date", "annual_rate"]
 
 
 def main() -> int:
+    # Windows cp949 콘솔에서 인코딩 불가 문자(—, ≠ 등)로 print 가 죽지 않게 한다. 인코딩은 그대로 둔다
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="out")
     parser.add_argument("--only", help="stocks,ktb,gold,ecos 중 쉼표 구분 (기본: 전부)")
@@ -112,17 +124,17 @@ def main() -> int:
         prices[config.GOLD_REP_ID] = series
         meta[config.GOLD_REP_ID] = {"type": "GOLD_REP", "name": "KRX 금현물 99.99K 1kg (원/g)", "symbol": "KRX-GOLD-1KG"}
 
-    # ── 4. 현금 금리 = ECOS CD91 ──────────────────────────────
+    # ── 4. 현금 금리 = ECOS 콜금리(1일) (API v6 10.2) ──────────
     if "ecos" in targets and not args.skip_ecos:
         if args.ecos_key:
-            print("[ecos] CD(91일) 금리 ...", flush=True)
+            print(f"[ecos] {config.ECOS_CASH_ITEM_NAME} ...", flush=True)
             try:
-                rates, item_name = cd_rate.fetch(args.ecos_key, config.COLLECT_START, config.SUPPORT_END)
+                rates, item_name = call_rate.fetch(args.ecos_key, config.COLLECT_START, config.SUPPORT_END)
                 print(f"  항목: {item_name}, {len(rates)}행")
             except Exception as e:  # noqa: BLE001
                 problems.append(f"cash_rate(ECOS): 수집 실패 — {e}")
         else:
-            problems.append("cash_rate: ECOS_API_KEY 미설정 — 건너뜀 (키 발급: https://ecos.bok.or.kr → Open API)")
+            problems.append("cash_rate: ECOS_API_KEY 미설정 — 현금 금리 미수집 (키 발급: https://ecos.bok.or.kr → Open API)")
 
     # ── 4.5 자동 품질 게이트 (계산 정책 §7: 검증 통과 종목만 노출) ──
     # 가격제한폭(±30%)을 크게 넘는 일간 점프는 액면병합·감자 등이 수정주가에 반영되지 않은
@@ -155,12 +167,13 @@ def main() -> int:
         return 1
     calendar = sorted(basis)
 
-    _write_csv(outdir / "trading_calendar.csv", ["date"], [[d] for d in calendar])
-    _write_csv(
+    written: list[Path] = []
+    written.append(_write_csv(outdir / "trading_calendar.csv", CALENDAR_HEADER, [[d] for d in calendar]))
+    written.append(_write_csv(
         outdir / "daily_price.csv",
-        ["asset_id", "date", "close_adj"],
+        PRICE_HEADER,
         [[aid, d, f"{v:.6f}"] for aid, series in sorted(prices.items()) for d, v in sorted(series.items())],
-    )
+    ))
     master_rows = []
     for asset_id in sorted(prices):
         m = meta.get(asset_id, {"type": "", "name": asset_id, "symbol": asset_id})
@@ -168,17 +181,21 @@ def main() -> int:
         master_rows.append([asset_id, m["type"], m["name"], m["symbol"],
                             m.get("listedDate", ""), m.get("description", ""),
                             dates[0] if dates else "", dates[-1] if dates else ""])
-    _write_csv(
-        outdir / "asset_master.csv",
-        ["asset_id", "type", "name", "symbol", "listed_date", "description", "data_start", "data_end"],
-        master_rows,
-    )
+    written.append(_write_csv(outdir / "asset_master.csv", MASTER_HEADER, master_rows))
     if rates:
-        _write_csv(outdir / "cash_rate.csv", ["date", "cd91_rate"], [[d, f"{r:.6f}"] for d, r in sorted(rates.items())])
+        # 헤더는 후속 스키마(annual_rate)와 맞춘다. V2(cd91_rate)에 \copy 할 때도 열 순서로 매핑되므로 깨지지 않는다
+        written.append(_write_csv(outdir / "cash_rate.csv", CASH_HEADER,
+                                  [[d, f"{r:.6f}"] for d, r in sorted(rates.items())]))
 
     # ── 6. 검증 ───────────────────────────────────────────────
-    report = validate.run(prices, calendar, support_start="2015-03-02", collection_problems=problems)
+    report = validate.run(prices, calendar, support_start="2015-03-02",
+                          collection_problems=problems, cash_rates=rates)
     (outdir / "validation_report.md").write_text("\n".join(report.lines), encoding="utf-8")
+
+    # 반입 게이트(인프라 01 §7)가 서비스 EC2에서 재계산해 대조하는 파일 지문.
+    # 같은 financialDataVersion 인데 지문이 다르면 적재를 거절한다 (버전 불변 계약).
+    # 이번 실행이 쓴 파일만 찍는다 — 디스크에 남은 옛 산출물에 새 버전 지문을 붙이지 않는다.
+    checksums = {p.name: _sha256(p) for p in written}
 
     version = {
         "financialDataVersion": config.FINANCIAL_DATA_VERSION,
@@ -191,6 +208,8 @@ def main() -> int:
         "cashRateRows": len(rates),
         "errors": len(report.errors),
         "warnings": len(report.warnings),
+        "checksumAlgorithm": "sha256",
+        "files": checksums,
     }
     (outdir / "version.json").write_text(json.dumps(version, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -205,44 +224,63 @@ def main() -> int:
 
 
 def _load_existing(outdir: Path) -> tuple[dict[str, dict[str, float]], dict[str, dict], dict[str, float]]:
-    """이전 실행 산출물을 베이스라인으로 로드 — --only 부분 실행 시 나머지 시리즈·금리 유지."""
+    """이전 실행 산출물을 베이스라인으로 로드 — --only 부분 실행 시 나머지 시리즈·금리 유지.
+
+    헤더가 현재 계약과 다른 파일은 베이스라인으로 쓰지 않는다. 특히 cash_rate.csv 는 이번 실행이
+    ECOS 를 건너뛰면 다시 쓰이지 않으므로, CD91 시절 파일(cd91_rate)이 남아 있으면 그 값에
+    새 버전·지문이 붙어 나간다. 그래서 헤더가 다른 cash_rate.csv 는 폐기하고 파일도 지운다.
+    """
     prices: dict[str, dict[str, float]] = {}
     meta: dict[str, dict] = {}
     rates: dict[str, float] = {}
-    dp = outdir / "daily_price.csv"
-    if dp.exists():
-        with open(dp, encoding="utf-8-sig", newline="") as f:
-            reader = csv.reader(f)
-            next(reader, None)
-            for row in reader:
-                if len(row) >= 3:
-                    prices.setdefault(row[0], {})[row[1]] = float(row[2])
-    am = outdir / "asset_master.csv"
-    if am.exists():
-        with open(am, encoding="utf-8-sig", newline="") as f:
-            reader = csv.reader(f)
-            next(reader, None)
-            for row in reader:
-                if len(row) >= 6:
-                    meta[row[0]] = {"type": row[1], "name": row[2], "symbol": row[3],
-                                    "listedDate": row[4], "description": row[5]}
+    for row in _read_baseline(outdir / "daily_price.csv", PRICE_HEADER):
+        if len(row) >= 3:
+            prices.setdefault(row[0], {})[row[1]] = float(row[2])
+    for row in _read_baseline(outdir / "asset_master.csv", MASTER_HEADER):
+        if len(row) >= 6:
+            meta[row[0]] = {"type": row[1], "name": row[2], "symbol": row[3],
+                            "listedDate": row[4], "description": row[5]}
     cr = outdir / "cash_rate.csv"
-    if cr.exists():
-        with open(cr, encoding="utf-8-sig", newline="") as f:
-            reader = csv.reader(f)
-            next(reader, None)
-            for row in reader:
-                if len(row) >= 2:
-                    rates[row[0]] = float(row[1])
+    cash_rows = _read_baseline(cr, CASH_HEADER)
+    if cash_rows is None and cr.exists():
+        cr.unlink()
+        print(f"[baseline] {cr} 는 현재 계약(헤더 {CASH_HEADER})이 아니라 폐기·삭제했습니다. "
+              f"현금 금리는 ECOS 에서 다시 수집해야 합니다 (--ecos-key / ECOS_API_KEY).")
+    for row in cash_rows or []:
+        if len(row) >= 2:
+            rates[row[0]] = float(row[1])
     return prices, meta, rates
 
 
-def _write_csv(path: Path, header: list[str], rows: list[list]):
+def _read_baseline(path: Path, expected_header: list[str]) -> list[list[str]] | None:
+    """헤더가 expected_header 와 같을 때만 데이터 행을 돌려준다. 파일이 없으면 [], 헤더가 다르면 None."""
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        reader = csv.reader(f)
+        header = next(reader, None)
+        if header != expected_header:
+            print(f"[baseline] {path} 헤더 {header} != 기대 {expected_header} : 베이스라인으로 쓰지 않음")
+            return None
+        return [row for row in reader]
+
+
+def _sha256(path: Path) -> str:
+    """파일 바이트 전체의 SHA-256 (BOM 포함, 쓴 그대로). 수신 측은 `sha256sum` 결과와 그대로 비교한다."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _write_csv(path: Path, header: list[str], rows: list[list]) -> Path:
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(header)
         writer.writerows(rows)
     print(f"  → {path} ({len(rows):,}행)")
+    return path
 
 
 if __name__ == "__main__":

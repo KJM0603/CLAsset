@@ -65,7 +65,7 @@ com.classet.engine
 | §1 | 요청→실제 기간, 최소 1년(양끝 포함), 지원 범위 | `core.PeriodResolver` | T4, T9 |
 | §1 | KRX 축 정렬, ffill ≤ 5거래일, 초과 차단, 신규상장 차단 | `core.SeriesAligner` | T5 |
 | §2 | 자산군 4종, 채권·금 대표 시계열 (`EngineConfig`의 assetId) | `core.PortfolioSimulator` | T1, T8 |
-| §3 | 현금 이자: CD91, act/365, 경과 달력일수, 세전 일복리 | `core.CashSeries` | T2 |
+| §3 | 현금 이자: 콜금리 1일물(API v6 10.2), act/365, 경과 달력일수, 세전 일복리 | `core.CashSeries` | T2 |
 | §4 | 소수 수량 매수후보유, double 계산, 최종 금액만 원 단위 반올림 | `core.PortfolioSimulator`, 파사드 | T1, T8(T10) |
 | §4 | 금액 규칙: 만원 단위, 10만~10억, 합계=투자금, 0원 이상 | `core.SpecValidator` | T9 |
 | §4 | 반올림 규칙 A·B·C: 자산군 평가금 합=총액, 비중 합=1, 일별 곡선 양 끝단 일치 | `core.Rounding` | T12, T8 |

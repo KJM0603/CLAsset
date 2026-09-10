@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * - 백필 산출물이 없으면 스킵한다 (CI에서는 out/이 gitignore라 자동 스킵)
  * - GOLD_REP이 아직 비어 있으면(금 CSV 미투입) 임시 플랫 시계열로 대체하고 금 배분 0으로 돌린다
- * - cash_rate.csv가 없으면 금리 0으로 돌린다 (ECOS 키 투입 전 임시 — 정책은 CD91 반영)
+ * - cash_rate.csv가 없으면 금리 0으로 돌린다 (ECOS 키 투입 전 임시 — 정책은 콜금리 1일물, API v6 10.2)
  */
 class RealDataIntegrationSmokeTest {
 

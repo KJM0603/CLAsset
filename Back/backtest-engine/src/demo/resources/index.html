@@ -100,7 +100,7 @@
       <div><label>채권 (KTB 지수)</label><input id="bondAmount" type="number" step="10000" value="3000000"></div>
       <div><label>금 (KRX 금현물)</label><input id="goldAmount" type="number" step="10000" value="2000000"></div>
     </div>
-    <label>현금 (CD 91일 이자)</label>
+    <label>현금 (콜금리 1일 이자)</label>
     <input id="cashAmount" type="number" step="10000" value="1000000">
 
     <div class="sum">
@@ -136,7 +136,7 @@ async function boot() {
   META = await (await fetch('/api/meta')).json();
   $('meta').textContent =
     `지원 ${META.supportStart} ~ ${META.supportEnd} · 데이터 ${META.dataStart}~${META.dataEnd} · `
-    + `가격 ${META.priceRows.toLocaleString()}행 · CD금리 ${META.cashRateRows.toLocaleString()}행 · 격자 ${META.gridStepPct}%p`;
+    + `가격 ${META.priceRows.toLocaleString()}행 · 콜금리 ${META.cashRateRows.toLocaleString()}행 · 격자 ${META.gridStepPct}%p`;
   $('rangeHint').textContent = `최소 ${META.minSpanYears}년 · 지원 기간 내에서 선택`;
   for (const id of ['startDate', 'endDate']) {
     $(id).min = META.supportStart; $(id).max = META.supportEnd;
