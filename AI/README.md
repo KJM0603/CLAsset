@@ -23,6 +23,8 @@ AI/.venv/Scripts/python.exe -m pip check
 
 uv 사용 환경은 `uv venv AI/.venv` 이후 `uv pip install --python AI/.venv/Scripts/python.exe -r AI/requirements.lock -e AI/news-pipeline -e AI/data-pipeline`로 설치할 수 있습니다. Linux에서는 Python 경로를 `AI/.venv/bin/python`으로 바꿉니다. 두 패키지를 함께 설치해야 합니다. 프롬프트·스키마·미리보기 HTML은 wheel에도 포함합니다. 기본 환경 파일·출력 경로는 저장소 설치 기준이므로 wheel 단독 배포에서는 환경변수와 출력 경로를 명시하세요.
 
+GDELT 대량 축소 잡은 별도 패키지입니다. 데이터 서버의 PySpark 4.1.3 환경에서 `uv pip install --python ~/venv/bin/python -e AI/spark-pipeline`로 설치하고 [Spark 실행 안내](spark-pipeline/README.md)를 따릅니다.
+
 실수집에만 `AI/.env.example`을 참고해 `AI/.env`를 설정합니다. 기존 파일을 덮어쓰지 말고 필요한 키만 추가하세요. KRX·ECOS 키는 각 금융 원천, GMS 키는 뉴스 추출·검수에 사용합니다. 서비스 DB 계정은 필요 없습니다. 임시 폴더의 키·캐시·실제 산출물은 이 저장소로 복사하지 않았습니다.
 
 ## 네트워크 없는 검사와 전달 샘플
@@ -51,7 +53,8 @@ AI/.venv/Scripts/python.exe -m classet_data --output AI/output/preview serve --p
 
 - `news-pipeline`: v2.8 프롬프트·출처 검증·한국어 출력·구간 뉴스 조회 계약
 - `data-pipeline`: 수집·참고 계산·총수익 검증·재개 실행·뉴스 전달 파일 검증
+- `spark-pipeline`: GDELT ZIP 분산 파싱·일별 집계·세 그물 후보 축소·군집·구간 품질 보고서
 - `fixtures/handoff`: 합성 3건의 검토 가능한 전달 예시
-- [반입 계약](docs/HANDOFF_CONTRACT.md), [API·ERD 검토](docs/API_ERD_REVIEW.md), [MR 준비 상태](docs/MR_READINESS.md)
+- [Spark 표본 검증 결과](docs/GDELT_SPARK_VALIDATION_2026-09-09.md), [반입 계약](docs/HANDOFF_CONTRACT.md), [API·ERD 검토](docs/API_ERD_REVIEW.md), [MR 준비 상태](docs/MR_READINESS.md)
 
 실제 output/cache, 가상환경, 비밀값은 Git에서 제외합니다. 공통 Git 훅 설치는 저장소 루트 README의 `npm ci`를 따르세요. 훅 통과와 Python 테스트 통과는 별개입니다. 이번 AI 변경은 Flyway V1~V3를 수정하지 않습니다.

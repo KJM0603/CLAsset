@@ -16,7 +16,6 @@ from classet_news.publisher import publish_snapshot
 from .storage import digest
 
 NAMES = {'manifest.json', 'manifest.sha256', 'issues.json'}
-ASSETS = {'EQUITY', 'BOND', 'GOLD', 'CASH'}
 
 
 class DeliveryError(ValueError):
@@ -42,8 +41,10 @@ def read_json(raw):
     return json.loads(raw, object_pairs_hook=pairs, parse_constant=lambda _: (_ for _ in ()).throw(DeliveryError('NON_FINITE_JSON')))
 
 
-def exact(value, keys):
-    require(isinstance(value, dict) and set(value) == set(keys.split()), 'UNEXPECTED_OR_MISSING_FIELDS')
+def validate_schema(value, resource_name, error_code):
+    schema = json.loads(files('classet_data').joinpath(resource_name).read_text(encoding='utf-8'))
+    errors = list(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(value))
+    require(not errors, error_code)
 
 
 def text(value):
@@ -64,44 +65,78 @@ def safe_url(value):
 
 def public_snapshot(snapshot):
     """Strict public field allowlist plus cross-reference and date validation."""
-    exact(snapshot, 'issueDataVersion generatedAt issues')
+    validate_schema(snapshot, 'issue-payload-schema-v2.json', 'ISSUE_PAYLOAD_SCHEMA_INVALID')
     text(snapshot['issueDataVersion']); timestamp(snapshot['generatedAt'])
-    require(isinstance(snapshot['issues'], list), 'ISSUES_ARRAY_REQUIRED')
     seen, sources = set(), {}
     for issue in snapshot['issues']:
-        exact(issue, 'issueId title eventStartDate eventEndDate confirmedFacts sources macroVariables affectedIndustries relatedAssets possibleImpactPaths uncertainties verification')
         identity = issue['issueId']
-        require(type(identity) is int and 0 < identity <= 2**63-1 and identity not in seen, 'INVALID_OR_DUPLICATE_ISSUE_ID')
+        require(identity not in seen, 'INVALID_OR_DUPLICATE_ISSUE_ID')
         seen.add(identity); text(issue['title'])
         require(re.search('[가-힣]', issue['title']), 'KOREAN_TITLE_REQUIRED')
         start, end = date.fromisoformat(issue['eventStartDate']), date.fromisoformat(issue['eventEndDate'])
         require(start <= end <= datetime.now(timezone.utc).date(), 'INVALID_EVENT_PERIOD')
-        require(issue['verification'] == {'method':'AUTOMATED_EVIDENCE_CHECK', 'status':'PUBLISHED'}, 'UNPUBLISHED_ISSUE')
-        require(isinstance(issue['sources'], list) and bool(issue['sources']), 'SOURCES_REQUIRED')
         local_sources = set()
         for source in issue['sources']:
-            exact(source, 'sourceId publisher title url publishedAt sourceType')
             for key in ('sourceId','publisher','title'): text(source[key])
-            require(source['sourceType'] in {'PRESS','OFFICIAL','RESEARCH'}, 'SOURCE_TYPE_INVALID')
             safe_url(source['url']); timestamp(source['publishedAt'])
             require(source['sourceId'] not in local_sources, 'DUPLICATE_SOURCE_ID')
             local_sources.add(source['sourceId'])
             require(source['sourceId'] not in sources or sources[source['sourceId']] == source, 'SOURCE_ID_CONFLICT')
             sources[source['sourceId']] = source
-        require(isinstance(issue['confirmedFacts'], list) and bool(issue['confirmedFacts']), 'FACTS_REQUIRED')
         for fact in issue['confirmedFacts']:
-            exact(fact, 'text sourceIds'); text(fact['text'])
+            text(fact['text'])
             require(re.search('[가-힣]', fact['text']), 'KOREAN_FACT_REQUIRED')
-            require(isinstance(fact['sourceIds'],list) and bool(fact['sourceIds']) and len(fact['sourceIds']) == len(set(fact['sourceIds'])) and set(fact['sourceIds']) <= local_sources, 'FACT_SOURCE_REFERENCE_INVALID')
-        for key in ('macroVariables','affectedIndustries','relatedAssets','uncertainties'):
-            require(isinstance(issue[key], list), 'ARRAY_REQUIRED')
-            for value in issue[key]: text(value)
-        require(bool(issue['relatedAssets']) and set(issue['relatedAssets']) <= ASSETS and len(issue['relatedAssets']) == len(set(issue['relatedAssets'])), 'ASSET_CLASS_INVALID')
-        require(isinstance(issue['possibleImpactPaths'],list), 'IMPACT_PATH_ARRAY_REQUIRED')
+            require(set(fact['sourceIds']) <= local_sources, 'FACT_SOURCE_REFERENCE_INVALID')
         for impact in issue['possibleImpactPaths']:
-            exact(impact, 'text relatedAssets'); text(impact['text'])
-            require(isinstance(impact['relatedAssets'],list) and bool(impact['relatedAssets']) and set(impact['relatedAssets']) <= set(issue['relatedAssets']), 'IMPACT_ASSET_INVALID')
+            text(impact['text'])
+            require(set(impact['relatedAssets']) <= set(issue['relatedAssets']), 'IMPACT_ASSET_INVALID')
     return [{k:v for k,v in sources[key].items() if k != 'title'} for key in sorted(sources)]
+
+
+def handoff_snapshot(draft, published_snapshot):
+    """Build the evidence-rich v2 handoff without exposing article bodies or quotes."""
+    draft_by_id = {issue.get('issueId'): issue for issue in draft.get('issues', []) if isinstance(issue, dict)}
+    issues = []
+    for published in published_snapshot['issues']:
+        source = draft_by_id.get(published['issueId'])
+        require(isinstance(source, dict), 'PUBLISHED_DRAFT_NOT_FOUND')
+        for key in ('eventType', 'eventScope', 'extractorVersion'):
+            text(source.get(key))
+        require(source.get('semanticReviewPassed') is True, 'SEMANTIC_REVIEW_REQUIRED')
+        selection = source.get('selection')
+        require(isinstance(selection, dict), 'SELECTION_REQUIRED')
+        score = selection.get('score')
+        require(type(score) in (int, float) and 0 <= score <= 1, 'SCORE_INVALID')
+        issues.append({
+            'issueId': published['issueId'],
+            'title': published['title'],
+            'eventType': source['eventType'],
+            'eventStartDate': published['eventStartDate'],
+            'eventEndDate': published['eventEndDate'],
+            'eventScope': source['eventScope'],
+            'score': score,
+            'confirmedFacts': published['confirmedFacts'],
+            'sources': published['sources'],
+            'macroVariables': published['macroVariables'],
+            'affectedIndustries': published['affectedIndustries'],
+            'relatedAssets': published['relatedAssets'],
+            'possibleImpactPaths': published['possibleImpactPaths'],
+            'uncertainties': published['uncertainties'],
+            'verification': {
+                'extractorVersion': source['extractorVersion'],
+                'semanticReviewPassed': True,
+                'method': 'AUTOMATED_EVIDENCE_CHECK',
+                'publicationStatus': 'PUBLISHED',
+            },
+        })
+    snapshot = {
+        'schemaVersion': 'classet-issue-payload.v2',
+        'issueDataVersion': published_snapshot['issueDataVersion'],
+        'generatedAt': published_snapshot['generatedAt'],
+        'issues': issues,
+    }
+    public_snapshot(snapshot)
+    return snapshot
 
 
 def validate(directory, *, allow_fixtures=False):
@@ -115,8 +150,7 @@ def validate(directory, *, allow_fixtures=False):
     checksum = (directory/'manifest.sha256').read_text(encoding='ascii').strip()
     require(re.fullmatch('[a-f0-9]{64}', checksum) and digest(raw_manifest) == checksum, 'MANIFEST_CHECKSUM_MISMATCH')
     manifest = read_json(raw_manifest)
-    schema = json.loads(files('classet_data').joinpath('delivery-schema.json').read_text(encoding='utf-8'))
-    require(not list(Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(manifest)), 'MANIFEST_SCHEMA_INVALID')
+    validate_schema(manifest, 'manifest-schema-v2.json', 'MANIFEST_SCHEMA_INVALID')
     require(allow_fixtures or not manifest['synthetic'], 'FIXTURE_NOT_FOR_SERVICE')
     require(manifest['synthetic'] == (manifest['coverage']['discoveryMethod'] == 'SYNTHETIC_FIXTURE'), 'FIXTURE_CLASSIFICATION_MISMATCH')
     require(not manifest['coverage']['complete'] or manifest['coverage']['discoveryMethod'] == 'GDELT', 'COVERAGE_CLAIM_INVALID')
@@ -171,17 +205,18 @@ def export_issues(draft_path, destination, *, start, end, discovery, synthetic=F
     raw = Path(draft_path).read_bytes()
     draft = read_json(raw)
     require(bool(draft.get('synthetic', False)) == synthetic, 'FIXTURE_CLASSIFICATION_MISMATCH')
-    snapshot, report = publish_snapshot(draft)
+    published_snapshot, report = publish_snapshot(draft)
     require(report['rejectedCount'] == 0, 'DRAFT_CONTAINS_REJECTED_ISSUES')
+    snapshot = handoff_snapshot(draft, published_snapshot)
     sources = public_snapshot(snapshot)
     version = snapshot['issueDataVersion']
     require(re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]{0,159}',version), 'INVALID_DATASET_VERSION')
     payload = encoded(snapshot)
-    manifest = {'schemaVersion':'classet-handoff.v1','datasetKind':'ECONOMIC_ISSUES','datasetVersion':version,
+    manifest = {'schemaVersion':'classet-handoff.v2','datasetKind':'ECONOMIC_ISSUES','datasetVersion':version,
         'validationStatus':'STRUCTURE_AND_EVIDENCE_VALIDATED','synthetic':synthetic,'generatedAt':snapshot['generatedAt'],
         'coverage':{'startDate':start,'endDate':end,'complete':False,'discoveryMethod':discovery},
         'files':[{'name':'issues.json','sha256':digest(payload),'bytes':len(payload)}], 'rowCount':len(snapshot['issues']),
-        'producer':{'name':'classet-data-pipeline','policyVersion':'evidence-checked-handoff.v1','inputSha256':digest(raw)},
+        'producer':{'name':'classet-data-pipeline','policyVersion':'evidence-checked-handoff.v2','inputSha256':digest(raw)},
         'sourceReferences':sources}
     manifest_bytes = encoded(manifest)
     contents = {'manifest.json':manifest_bytes,'manifest.sha256':(digest(manifest_bytes)+'\n').encode('ascii'),'issues.json':payload}
