@@ -28,7 +28,7 @@ class PerfSmokeTest {
     @DisplayName("성능: 최악 케이스(전체 기간 + 격자)가 제한 시간 내 완료")
     void fullPeriodGridUnderBudget() {
         int n = 2_900;
-        List<LocalDate> axis = Fixtures.weekdays(LocalDate.of(2015, 2, 2), n);
+        List<LocalDate> axis = Fixtures.weekdays(LocalDate.of(2015, 3, 2), n); // 지원 기간 첫 거래일
 
         NavigableMap<LocalDate, Double> stock = new TreeMap<>();
         NavigableMap<LocalDate, Double> bond = new TreeMap<>();
