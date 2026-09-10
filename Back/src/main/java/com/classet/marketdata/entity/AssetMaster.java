@@ -54,9 +54,9 @@ public class AssetMaster {
     protected AssetMaster() {
     }
 
-    /** 분석 시작일에 투자할 수 있는가. 기준은 상장일이 아니라 실제 가격 첫날이다 */
-    public boolean isAvailableAt(LocalDate startDate) {
-        return !dataStart.isAfter(startDate);
+    /** 보정된 실제 시작일에 투자할 수 있는가. 상장일 대신 실제 가격 데이터 기간으로 판정한다. */
+    public boolean isAvailableAt(LocalDate actualStart) {
+        return !dataStart.isAfter(actualStart) && !dataEnd.isBefore(actualStart);
     }
 
     public String getAssetId() {

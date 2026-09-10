@@ -22,8 +22,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * 6.1 조회 조건을 실제 스키마(V2 asset_master)로 확인한다: 시작일 이후 데이터 시작 종목 제외, 시작일 전에 끝난
- * 종목 제외, 대표 시계열(BOND_REP·GOLD_REP) 비노출, 이름순·동명 시 코드순, 앞자리 0 보존.
+ * 6.1 조회 조건을 실제 스키마(V2 asset_master·trading_calendar)로 확인한다: 휴장일 보정, 실제 시작일 이후
+ * 데이터 시작 종목 제외, 실제 시작일 전에 끝난 종목 제외, 대표 시계열 비노출, 이름순·동명 시 코드순.
  */
 @ActiveProfiles("prod")
 @SpringBootTest
@@ -60,9 +60,13 @@ class AssetQueryIntegrationTest {
 
     @BeforeEach
     void seedAssetMaster() {
+        jdbc.update("INSERT INTO trading_calendar (trade_date) VALUES "
+                + "(DATE '2015-03-02'), (DATE '2017-12-29'), (DATE '2018-01-02'), "
+                + "(DATE '2018-09-12'), (DATE '2020-01-02')");
         jdbc.update("INSERT INTO asset_master (asset_id, type, name, symbol, data_start, data_end) VALUES "
                 + "('102110', 'ETF',   'TIGER 200',      '102110', DATE '2015-01-02', DATE '2026-07-31'), "
                 + "('069500', 'ETF',   'KODEX 200',      '069500', DATE '2015-01-02', DATE '2026-07-31'), "
+                + "('NEW_DAY', 'ETF',  '첫 거래일 ETF',   '123456', DATE '2015-03-02', DATE '2015-03-02'), "
                 + "('305720', 'ETF',   'KODEX 2차전지',   '305720', DATE '2018-09-12', DATE '2026-07-31'), "
                 + "('000001', 'ETF',   'KODEX 200',      '000001', DATE '2015-01-02', DATE '2026-07-31'), "
                 + "('999990', 'ETF',   '상장폐지 ETF',    '999990', DATE '2015-01-02', DATE '2017-12-29'), "
@@ -96,5 +100,13 @@ class AssetQueryIntegrationTest {
     void 단일종목_조회에는_ETF와_대표_시계열이_섞이지_않는다() {
         assertThat(service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.STOCK, LocalDate.of(2020, 1, 2))))
                 .containsExactly(new AssetResponse("005930", "삼성전자"));
+    }
+
+    @Test
+    void 휴장일_요청은_이후_첫_거래일로_보정해_그날_데이터가_시작하는_종목도_포함한다() {
+        assertThat(service.findSelectable(
+                new AssetQueryRequest(AssetQueryRequest.Type.ETF, LocalDate.of(2015, 3, 1))))
+                .extracting(AssetResponse::code)
+                .contains("123456");
     }
 }
