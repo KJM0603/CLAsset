@@ -96,15 +96,25 @@ await fetch('/api/test/result', {
 
 ### 실제 백엔드 전환
 
-`npm run dev`로 실행하면 MSW를 시작하지 않습니다. 화면의 같은 `/api/...` 요청은 기존 Vite 프록시를 통해 `http://localhost:8080`으로 전달됩니다. 프로덕션 빌드에서도 MSW를 시작하지 않습니다.
+`npm run dev`에서는 목 미들웨어를 사용하지 않으며 같은 `/api/...` 요청을 `http://localhost:8080`으로 프록시합니다. 목은 개발 서버의 `mock` 모드에서만 동작하고 프로덕션 빌드에는 포함되지 않습니다. 과거 MSW worker가 등록된 브라우저는 개발자 도구에서 기존 worker를 해제합니다.
 
-worker 파일은 직접 수정하지 않습니다. MSW 버전을 변경한 경우 Front에서 아래 명령으로 다시 생성합니다.
+### 리허설 목 시연
 
-```sh
-npx msw init public --save
-```
+`npm run dev:mock` 실행 후 목 로그인 → 홈 → 리허설로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 시각화는 후속 기능이며 현재 결과 경로에는 준비 화면이 표시됩니다.
 
-브라우저에 이전 worker 상태가 남아 문제를 일으키면 개발자 도구의 Application > Service Workers에서 등록을 해제한 뒤 새로고침합니다.
+리허설 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
+
+| `/rehearsal?mockScenario=` 값 | 재현 상태               |
+| ----------------------------- | ----------------------- |
+| `rehearsal-asset-empty`       | 조회 성공, 빈 종목 목록 |
+| `rehearsal-asset-error`       | 조회 오류               |
+| `rehearsal-asset-delay`       | 조회 2초 지연           |
+| `rehearsal-backtest-error`    | 실행 오류               |
+| `rehearsal-backtest-delay`    | 실행 2초 지연           |
+
+카카오뱅크는 목 시작일이 `2021-08-06` 이상일 때만 조회됩니다. 선택 후 시작일을 `2020-01-01`로 바꾸면 금액을 유지한 채 재선택 안내와 실행 차단을 확인할 수 있습니다. 오류 시나리오는 고정 오류이므로 정상 복구 시연은 URL에서 시나리오를 제거한 후 진행합니다. 테스트에서는 첫 요청 실패 후 다음 요청 성공을 별도로 검증합니다.
+
+종목 목록은 현재 소규모 목 데이터 기준 네이티브 select를 사용합니다. 실제 지원 종목 규모 확정 후 검색 UI 필요성을 확인합니다. 금액/최소 기간/지원 기간 정책은 서버가 최종 검증하며, 프론트는 정수·날짜·합계·종목 유효성을 검증합니다. 실행 POST는 자동 재시도하지 않습니다. 응답 유실 시 중복 실행 방지 정책은 백엔드 연동 시 확정해야 합니다.
 
 ## 공통 UI 데모
 

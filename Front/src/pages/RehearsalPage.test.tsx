@@ -1,0 +1,391 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  act,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { ApiError } from '@/api/client';
+import RehearsalPage from './RehearsalPage';
+import {
+  getArchiveList,
+  getRehearsalAssets,
+  loadArchivePortfolio,
+  runBacktest,
+} from '@/features/rehearsal/api';
+import type {
+  ArchivePortfolioSummary,
+  AssetResponse,
+  ExecutionResultResponse,
+} from '@/features/rehearsal/types';
+vi.mock('@/features/rehearsal/api');
+const stock = [{ code: '005930', name: '삼성전자' }];
+const execution = { portfolioId: 7 } as ExecutionResultResponse;
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+function Destination() {
+  const location = useLocation();
+  return (
+    <p>
+      결과 {location.pathname} {location.state.execution.portfolioId}
+    </p>
+  );
+}
+function setup(
+  portfolios: ArchivePortfolioSummary[] = [],
+  assetItems: AssetResponse[] = stock,
+) {
+  vi.mocked(getArchiveList).mockResolvedValue({ portfolios });
+  vi.mocked(getRehearsalAssets).mockResolvedValue(assetItems);
+  vi.mocked(runBacktest).mockResolvedValue(execution);
+  render(
+    <MemoryRouter initialEntries={['/rehearsal']}>
+      <Routes>
+        <Route path="/rehearsal" element={<RehearsalPage />} />
+        <Route
+          path="/rehearsal/result/:portfolioId"
+          element={<Destination />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+function change(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label, { exact: false }), {
+    target: { value },
+  });
+}
+function selectDate(label: string, value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
+  fireEvent.change(screen.getByLabelText('연도'), {
+    target: { value: String(year) },
+  });
+  fireEvent.change(screen.getByLabelText('월'), {
+    target: { value: String(month - 1) },
+  });
+  fireEvent.click(
+    screen.getByRole('gridcell', {
+      name: `${year}년 ${month}월 ${day}일`,
+    }),
+  );
+}
+async function fill() {
+  selectDate('시작일', '2020-01-01');
+  selectDate('종료일', '2025-01-01');
+  change('투자 금액', '10');
+  change('현금 투자금', '10');
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '리허설 실행하기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+}
+describe('리허설 실행 화면', () => {
+  it('실행 대기 중에는 연속 제출을 차단한다', async () => {
+    setup();
+    let finish!: (value: ExecutionResultResponse) => void;
+    vi.mocked(runBacktest).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await fill();
+    const button = screen.getByRole('button', { name: '리허설 실행하기' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(runBacktest).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText('과거 시장에서 전략을 실행하고 있어요.'),
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement
+      ).closest('fieldset')!.disabled,
+    ).toBe(true);
+    await act(async () => finish(execution));
+  });
+  it('날짜를 A → B → A로 되돌려도 새 조회를 기다린다', async () => {
+    setup();
+    await fill();
+    vi.mocked(getRehearsalAssets).mockImplementation(
+      () => new Promise(() => {}),
+    );
+    selectDate('시작일', '2021-01-01');
+    selectDate('시작일', '2020-01-01');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '리허설 실행하기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(screen.getByLabelText('ETF 종목 조회 중')).toBeTruthy();
+  });
+  it('전액 현금 실행 후 응답과 결과 경로를 전달한다', async () => {
+    setup();
+    await fill();
+    await userEvent.click(
+      screen.getByRole('button', { name: '리허설 실행하기' }),
+    );
+    expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
+    expect(runBacktest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totalAmount: 100000,
+        cashAmount: 100000,
+        etf: [],
+        stocks: [],
+      }),
+    );
+  });
+  it('합계 불일치와 잘못된 금액에서 실행을 막는다', async () => {
+    setup();
+    await fill();
+    change('현금 투자금', '99999');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '리허설 실행하기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    change('현금 투자금', '1e5');
+    expect(
+      (
+        screen.getByLabelText('현금 투자금', {
+          exact: false,
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('99999');
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '리허설 실행하기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+  it('금액 입력에서 숫자 이외의 문자를 받지 않는다', () => {
+    setup();
+    change('투자 금액', '1,000');
+    expect(
+      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
+        .value,
+    ).toBe('1000');
+    change('투자 금액', '1e3');
+    expect(
+      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
+        .value,
+    ).toBe('1000');
+    change('현금 투자금', '만원');
+    expect(
+      (
+        screen.getByLabelText('현금 투자금', {
+          exact: false,
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('0');
+  });
+  it('시작일에서 빠른 기간을 계산하고 종목을 다시 조회하지 않는다', async () => {
+    setup();
+    selectDate('시작일', '2020-02-29');
+    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(2));
+    expect(
+      (screen.getByRole('button', { name: '10년' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: '1년' }));
+    expect(
+      screen.getByRole('button', { name: /종료일 2021\.02\.28/ }),
+    ).toBeTruthy();
+    expect(getRehearsalAssets).toHaveBeenCalledTimes(2);
+  });
+  it('실패 후 입력을 보존하고 수동 재시도한다', async () => {
+    setup();
+    vi.mocked(runBacktest).mockRejectedValueOnce(new Error('일시 오류'));
+    await fill();
+    await userEvent.click(
+      screen.getByRole('button', { name: '리허설 실행하기' }),
+    );
+    expect(
+      await screen.findByText('리허설 결과를 계산하지 못했어요'),
+    ).toBeTruthy();
+    expect(
+      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
+        .value,
+    ).toBe('10');
+    await userEvent.click(
+      screen.getByRole('button', { name: '리허설 실행하기' }),
+    );
+    expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
+  });
+  it('이전 날짜의 늦은 응답이 최신 목록을 덮지 않는다', async () => {
+    setup();
+    const old: Array<(value: AssetResponse[]) => void> = [];
+    vi.mocked(getRehearsalAssets).mockImplementation((_type, date) =>
+      date === '2020-01-01'
+        ? new Promise((resolve) => old.push(resolve))
+        : Promise.resolve(stock),
+    );
+    selectDate('시작일', '2020-01-01');
+    expect(screen.getByLabelText('ETF 종목 조회 중')).toBeTruthy();
+    selectDate('시작일', '2022-01-01');
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: '단일종목 추가',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+    await act(async () => old.forEach((resolve) => resolve([])));
+    await userEvent.click(
+      screen.getByRole('button', { name: '단일종목 추가' }),
+    );
+    expect(screen.getByRole('checkbox', { name: /삼성전자/ })).toBeTruthy();
+  });
+  it('사용 불가 종목의 금액을 보존하고 실행을 막는다', async () => {
+    setup();
+    await fill();
+    await userEvent.click(
+      screen.getByRole('button', { name: '단일종목 추가' }),
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: /삼성전자/ }));
+    await userEvent.click(screen.getByRole('button', { name: '선택 완료' }));
+    vi.mocked(getRehearsalAssets).mockResolvedValue([]);
+    selectDate('시작일', '2019-01-01');
+    expect(
+      await screen.findByText(/변경된 시작일에는 사용할 수 없습니다/),
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '리허설 실행하기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    await userEvent.click(
+      screen.getByRole('button', { name: '삼성전자 배분 삭제' }),
+    );
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '리허설 실행하기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+  it('조회 오류 후 다시 조회로 복구한다', async () => {
+    setup();
+    vi.mocked(getRehearsalAssets).mockRejectedValueOnce(new Error('조회 오류'));
+    selectDate('시작일', '2020-01-01');
+    await userEvent.click(
+      await screen.findByRole('button', { name: '다시 조회' }),
+    );
+    await waitFor(() => expect(screen.queryByText('ETF 조회 실패')).toBeNull());
+  });
+  it('보관함 전략을 만원 단위 폼으로 불러온다', async () => {
+    setup([
+      {
+        portfolioId: 11,
+        title: '안정형 전략',
+        startDate: '2020-01-01',
+        endDate: '2025-01-01',
+        totalAmount: 10_000_000,
+        assetRatios: [],
+        returnRate: 0.1,
+        maxDrawdown: -0.1,
+      },
+    ]);
+    vi.mocked(loadArchivePortfolio).mockResolvedValue({
+      portfolioId: 11,
+      title: '안정형 전략',
+      totalAmount: 10_000_000,
+      startDate: '2020-01-01',
+      endDate: '2025-01-01',
+      assets: [{ type: 'CASH', amount: 10_000_000 }],
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: /보관함 전략/ }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /안정형 전략/ }));
+    expect(
+      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
+        .value,
+    ).toBe('1000');
+    expect(
+      (
+        screen.getByLabelText('현금 투자금', {
+          exact: false,
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('1000');
+  });
+  it('종목명과 코드로 검색해 여러 종목 중 하나를 선택한다', async () => {
+    setup([], [...stock, { code: '323410', name: '카카오뱅크' }]);
+    selectDate('시작일', '2022-01-01');
+    await userEvent.click(
+      await screen.findByRole('button', { name: '단일종목 추가' }),
+    );
+    await userEvent.type(
+      screen.getByLabelText('종목명 또는 코드 검색'),
+      '323410',
+    );
+    expect(screen.queryByRole('checkbox', { name: /삼성전자/ })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: /카카오뱅크/ }));
+    await userEvent.click(screen.getByRole('button', { name: '선택 완료' }));
+    expect(screen.getByText('카카오뱅크')).toBeTruthy();
+  });
+  it('설정 요약에 배분 비율과 고정 운용 조건을 표시한다', async () => {
+    setup();
+    await fill();
+    expect(screen.getAllByText('100.0%').length).toBeGreaterThan(0);
+    expect(screen.getByText(/일시 투자 · 매수 후 보유/)).toBeTruthy();
+  });
+  it('504 응답은 자동 재시도하지 않고 수동 재시도를 안내한다', async () => {
+    setup();
+    vi.mocked(runBacktest).mockRejectedValueOnce(
+      new ApiError({
+        status: 504,
+        code: 'UPSTREAM_TIMEOUT',
+        message: '시간 초과',
+      }),
+    );
+    await fill();
+    await userEvent.click(
+      screen.getByRole('button', { name: '리허설 실행하기' }),
+    );
+    expect(
+      await screen.findByText(/자동으로 다시 실행하지 않습니다/),
+    ).toBeTruthy();
+    expect(runBacktest).toHaveBeenCalledTimes(1);
+    await userEvent.click(
+      screen.getByRole('button', { name: '다시 실행하기' }),
+    );
+    expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
+  });
+  it('모바일 하단 실행 버튼과 전체 화면 종목 선택기를 제공한다', async () => {
+    setup();
+    expect(
+      screen.getByRole('button', { name: '모바일 리허설 실행하기' }),
+    ).toBeTruthy();
+    selectDate('시작일', '2020-01-01');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'ETF 추가' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'ETF를 골라요' })).toBeTruthy();
+  });
+});
