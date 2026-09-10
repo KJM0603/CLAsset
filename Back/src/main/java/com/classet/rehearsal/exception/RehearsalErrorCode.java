@@ -22,6 +22,9 @@ public enum RehearsalErrorCode implements ErrorCode {
     /** 종목 조회의 startDate가 계산 정책 지원 기간 밖인 경우. 외부 코드는 INVALID_REQUEST다 (API v6 6.1). */
     START_DATE_OUT_OF_SUPPORT(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
             "startDate가 지원 기간을 벗어났습니다."),
+    /** 지원 기간 안의 요청일 이후 거래일을 찾을 수 없는 경우. */
+    NO_TRADING_DAY_AT_START(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+            "startDate 이후 지원 기간 내 거래일이 없습니다."),
     /** 요청 시작일에 선택 종목을 사용할 수 없는 경우. */
     ASSET_NOT_AVAILABLE_AT_START_DATE(HttpStatus.BAD_REQUEST, "ASSET_NOT_AVAILABLE_AT_START_DATE",
             "분석 시작일에 투자할 수 없는 종목이 포함되어 있습니다.");
