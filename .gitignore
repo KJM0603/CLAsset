@@ -70,3 +70,7 @@ AGENTS.md
 .codex/
 .cursor/
 .antigravity/
+
+# local validation runtimes and downloaded datasets
+.tools/
+tmp/

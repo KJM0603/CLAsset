@@ -22,7 +22,7 @@ class NewsTests(unittest.TestCase):
     def test_multiple_same_source_quotes_keep_all_evidence(self):
         source = {"sourceId": "s", "publisher": "p", "title": "금리 발표", "url": "https://example.org/news",
                   "publishedAt": "2024-08-05T00:00:00Z", "sourceType": "PRESS", "content": "The bank announced rates. More details here. Rates were kept unchanged."}
-        output = {"eventStartDate": "2024-08-05", "eventEndDate": "2024-08-05", "eventType": "MONETARY_POLICY",
+        output = {"eventStartDate": "2024-08-05", "eventEndDate": "2024-08-05", "eventType": "MONETARY_POLICY", "eventScope": "DAILY",
                   "economicChannels": ["INTEREST_RATE"], "primaryChannel": "INTEREST_RATE", "decision": "PUBLISH_CANDIDATE",
                   "confidence": .9, "uncertainties": ["다른 요인이 작용할 수 있습니다."],
                   "reportedFactDrafts": [{"text": "금리를 동결했습니다.", "evidence": [

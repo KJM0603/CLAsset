@@ -150,7 +150,9 @@ def to_draft(source: dict, output: dict, *, translated_title: str | None = None)
             evidence = [{"sourceId": source["sourceId"], "quote": quote}]
         facts.append({"text": fact["text"], "evidence": evidence})
     return {"issueId": int(story_key[:13], 16) + 1, "issueKey": story_key,
-            "title": translated_title or source["title"], "eventStartDate": output["eventStartDate"], "eventEndDate": output["eventEndDate"],
+            "title": translated_title or source["title"], "eventType": output["eventType"],
+            "eventStartDate": output["eventStartDate"], "eventEndDate": output["eventEndDate"], "eventScope": output["eventScope"],
+            "extractorVersion": VERSION, "semanticReviewPassed": True,
             "economicBridge": {"status": "PASS", "channels": output["economicChannels"]},
             "selection": {"score": output["confidence"], "minimumScore": .8},
             "sources": [source], "confirmedFacts": facts,

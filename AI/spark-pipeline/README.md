@@ -1,0 +1,50 @@
+# Classet GDELT Spark pipeline
+
+GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하지 않아도 되도록 재생성 가능한 feature snapshot과 축소 후보를 만든다. 현재 범위는 AI 검증 전까지다.
+
+## 출력
+
+각 실행은 `<output>/run_id=<run-id>/` 아래에 다음을 쓴다.
+
+- `feature_snapshot`: 정규화·URL 중복 제거된 기사 행
+- `quarantine`: ZIP·필드 수·날짜·URL 오류 행
+- `daily_totals`, `daily_theme_counts`, `daily_geo_counts`
+- `theme_bursts`: 짧은 기준선용 `PILOT_ROBUST_BASELINE` 결과
+- `candidates`: 세 그물 통과 기사와 선택 이유
+- `clusters`: 날짜+정규화 제목 기준의 보수적 군집
+
+원본 행 파싱은 ZIP 해제까지만 Python `mapPartitions`를 사용하고, 이후 필드 분리·정규화·필터·집계는 Spark SQL 표현식으로 수행한다.
+
+## 실행 예시
+
+```bash
+cd AI/spark-pipeline
+~/venv/bin/spark-submit \
+  --master yarn \
+  --deploy-mode client \
+  --num-executors 1 \
+  --executor-cores 2 \
+  --executor-memory 4g \
+  --driver-memory 2g \
+  --conf spark.executor.pyspark.memory=1g \
+  --conf spark.executorEnv.PYSPARK_PYTHON=/home/ubuntu/venv/bin/python \
+  run_pipeline.py \
+  --input 'hdfs://localhost:9000/classet/gdelt/raw/date=2024-12-03/*.zip' \
+  --output 'hdfs://localhost:9000/classet/gdelt' \
+  --intervals intervals/demo-2024-11-12.json \
+  --report output/interval-quality.json \
+  --run-id sample-20241203
+```
+
+개발용 `local[2]` 실행에서는 같은 인자와 함께 `python -m classet_spark.cli --master 'local[2]'`를 사용할 수 있다.
+Windows에서 Hadoop `winutils`가 없는 경우 `--skip-data-write`로 변환·구간 보고서까지만 검증할 수 있다. Parquet/HDFS 저장 완료 판정은 Linux 데이터 서버에서 수행한다.
+
+고정된 소규모 로컬 표본은 `--policy-diff-report output/policy-diff.json`을 함께 지정해 Python 참조와 Spark의 제목·URL·테마·후보 정책 필드를 행별 비교한다. 이 옵션은 전체 역사 데이터가 아니라 회귀 표본 전용이다.
+
+## 구간 검증 해석
+
+- `PASS`: 명시한 기대 사건이 최소 기사 수 이상 검출됨
+- `FAIL`: 기대 사건 누락 또는 후보 0건
+- `REVIEW_REQUIRED`: 기대 사건을 아직 정하지 않은 구간. 상위 후보를 사람이 검토해야 함
+
+후보가 있다는 사실만으로 품질 통과 처리하지 않는다. 기준선·일반 구간은 오탐 검토가 필요하고, 사건 구간은 `expectedEvents`를 고정한 뒤 recall을 확인한다.

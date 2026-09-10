@@ -1,0 +1,399 @@
+"""Spark transformations for GDELT GKG normalization and three-net filtering."""
+
+from __future__ import annotations
+
+from html import unescape
+import re
+from unicodedata import normalize
+
+from pyspark.sql import DataFrame, Window
+from pyspark.sql import functions as F
+from pyspark.sql import types as T
+
+from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark.archive_reader import unzip_partition
+from classet_spark.candidate_policy import (
+    ECONOMY_TERMS,
+    ECONOMY_THEME_EXACT,
+    ECONOMY_THEME_PREFIXES,
+    GLOBAL_IMPACT_TERMS,
+    KOREAN_SOURCE_DOMAINS,
+    KOREA_TERMS,
+    NON_EVENT_TITLE_TERMS,
+    RETROSPECTIVE_TERMS,
+    TRACKING_PARAMETERS,
+    TRANSMISSION_TERMS,
+    TRUSTED_DOMAINS,
+    WATCH_CHANNELS,
+    title_from_url,
+)
+
+
+LINE_SCHEMA = T.StructType([
+    T.StructField("sourcePath", T.StringType(), False),
+    T.StructField("sourceArchive", T.StringType(), False),
+    T.StructField("sourceChecksum", T.StringType(), False),
+    T.StructField("rowNumber", T.LongType(), False),
+    T.StructField("rawLine", T.StringType(), False),
+    T.StructField("archiveError", T.StringType(), False),
+])
+
+
+def _regex(values: tuple[str, ...] | list[str]) -> str:
+    terms = [re.escape(item.strip()).replace(r"\ ", r"\s+") for item in values]
+    return "(?i)(?<![0-9a-z])(?:" + "|".join(terms) + ")(?![0-9a-z])"
+
+
+def _empty_strings() -> F.Column:
+    return F.from_json(F.lit("[]"), T.ArrayType(T.StringType()))
+
+
+@F.udf(returnType=T.StringType())
+def _html_unescape(value):
+    return normalize("NFKC", unescape(value or ""))
+
+
+@F.udf(returnType=T.StringType())
+def _url_slug_title(value):
+    return title_from_url(value or "")
+
+
+def _canonical_url(value: F.Column) -> F.Column:
+    """SQL-native counterpart of candidate_policy.canonicalize_url."""
+    stripped = F.trim(value)
+    pattern = r"(?i)^([a-z][a-z0-9+.-]*)://([^/?#]+)([^?#]*)(?:\?([^#]*))?(?:#.*)?$"
+    scheme = F.lower(F.regexp_extract(stripped, pattern, 1))
+    authority = F.lower(F.regexp_extract(stripped, pattern, 2))
+    raw_path = F.regexp_extract(stripped, pattern, 3)
+    trimmed_path = F.regexp_replace(F.regexp_replace(raw_path, r"/{2,}", "/"), r"/+$", "")
+    path = F.when(F.length(trimmed_path) == 0, F.lit("/")).otherwise(trimmed_path)
+    raw_query = F.regexp_extract(stripped, pattern, 4)
+    query_items = F.filter(
+        F.split(raw_query, "&"),
+        lambda item: (F.length(item) > 0)
+        & ~F.lower(F.substring_index(item, "=", 1)).isin(*sorted(TRACKING_PARAMETERS)),
+    )
+    query = F.concat_ws("&", F.sort_array(query_items))
+    return F.concat(
+        scheme,
+        F.lit("://"),
+        authority,
+        path,
+        F.when(F.length(query) > 0, F.concat(F.lit("?"), query)).otherwise(F.lit("")),
+    )
+
+
+def _is_economy_theme(value: F.Column) -> F.Column:
+    upper = F.upper(value)
+    prefix_match = F.lit(False)
+    for prefix in ECONOMY_THEME_PREFIXES:
+        prefix_match = prefix_match | upper.startswith(prefix)
+    return upper.isin(*ECONOMY_THEME_EXACT) | prefix_match
+
+
+def read_archive_lines(spark, input_paths: list[str]) -> DataFrame:
+    binary = spark.read.format("binaryFile").load(input_paths).select("path", "content")
+    return spark.createDataFrame(binary.rdd.mapPartitions(unzip_partition), LINE_SCHEMA)
+
+
+def normalize_gkg(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
+    """Split GKG rows with SQL expressions and return valid rows plus quarantine."""
+    staged = (
+        lines
+        .withColumn("fields", F.split("rawLine", "\\t", -1))
+        .withColumn("fieldCount", F.size("fields"))
+        .withColumn("seenAtRaw", F.when(F.col("fieldCount") >= 2, F.col("fields").getItem(1)))
+        .withColumn("domain", F.lower(F.when(F.col("fieldCount") >= 4, F.col("fields").getItem(3))))
+        .withColumn("url", F.when(F.col("fieldCount") >= 5, F.col("fields").getItem(4)))
+        .withColumn("eventDate", F.to_date(F.substring("seenAtRaw", 1, 8), "yyyyMMdd"))
+        .withColumn(
+            "parseError",
+            F.when(F.length("archiveError") > 0, F.col("archiveError"))
+            .when(F.col("fieldCount") < 27, F.concat(F.lit("FIELD_COUNT:"), F.col("fieldCount")))
+            .when(F.col("eventDate").isNull(), F.lit("INVALID_DATE"))
+            .when(~F.lower(F.coalesce("url", F.lit(""))).rlike(r"^https?://"), F.lit("INVALID_URL"))
+            .otherwise(F.lit("")),
+        )
+    )
+    quarantine = staged.filter(F.length("parseError") > 0).select(
+        "sourcePath", "sourceArchive", "sourceChecksum", "rowNumber",
+        "fieldCount", "parseError", "rawLine",
+    )
+
+    valid = staged.filter(F.length("parseError") == 0)
+    raw_themes = F.when(F.length(F.col("fields").getItem(8)) > 0, F.col("fields").getItem(8)).otherwise(F.col("fields").getItem(7))
+    themes = F.array_distinct(F.filter(
+        F.transform(F.split(raw_themes, ";"), lambda item: F.trim(F.split(item, ",").getItem(0))),
+        lambda item: F.length(item) > 0,
+    ))
+    v2_locations = F.coalesce(F.col("fields").getItem(10), F.lit(""))
+    translation_info = F.coalesce(F.col("fields").getItem(25), F.lit(""))
+    extras = F.coalesce(F.col("fields").getItem(26), F.lit(""))
+    stream = F.when(F.lower("sourceArchive").contains(".translation."), F.lit("TRANSLINGUAL")).otherwise(F.lit("ENGLISH"))
+    extracted_language = F.lower(F.regexp_extract(translation_info, r"(?i)(?:^|;)srclc:([a-z]{3})(?:;|$)", 1))
+    page_title = F.trim(F.regexp_replace(F.regexp_replace(
+        _html_unescape(F.regexp_extract(extras, r"(?is)<PAGE_TITLE>(.*?)</PAGE_TITLE>", 1)),
+        r"<[^>]+>", "",
+    ), r"[\s\p{Z}]+", " "))
+    title = F.when(F.length(page_title) > 0, page_title).otherwise(_url_slug_title(F.col("url")))
+    canonical_url = _canonical_url(F.col("url"))
+
+    normalized = (
+        valid
+        .withColumn("stream", stream)
+        .withColumn("sourceLanguage", F.when(F.length(extracted_language) > 0, extracted_language).when(stream == "ENGLISH", F.lit("eng")).otherwise(F.lit("unknown")))
+        .withColumn("observedAt", F.to_timestamp(F.substring("seenAtRaw", 1, 14), "yyyyMMddHHmmss"))
+        .withColumn("title", title)
+        .withColumn("canonicalUrl", canonical_url)
+        .withColumn("articleKey", F.sha2("canonicalUrl", 256))
+        .withColumn("themes", themes)
+        .withColumn("v2Locations", v2_locations)
+        .withColumn("translationInfo", translation_info)
+        .withColumn("persons", F.coalesce(F.col("fields").getItem(12), F.lit("")))
+        .withColumn("organizations", F.coalesce(F.col("fields").getItem(14), F.lit("")))
+        .withColumn("tone", F.split(F.col("fields").getItem(15), ",").getItem(0).cast("double"))
+        .drop("fields", "rawLine", "archiveError", "parseError", "fieldCount")
+    )
+    normalized = add_policy_columns(normalized)
+    return normalized, quarantine
+
+
+def add_policy_columns(frame: DataFrame) -> DataFrame:
+    semantic_text = F.lower(F.when(F.length(F.trim("title")) > 0, F.col("title")).otherwise(F.col("url")))
+    direct_geo = F.col("v2Locations").rlike(r"(?i)#(?:KS|KN)#")
+    korean_source_domain = F.lit(False)
+    for item in KOREAN_SOURCE_DOMAINS:
+        korean_source_domain = korean_source_domain | F.col("domain").endswith(item)
+    korean_language = F.col("translationInfo").rlike(r"(?i)(?:^|;)srclc:kor(?:;|$)")
+    scope = (
+        F.when(direct_geo, F.lit("DIRECT_GEO"))
+        .when(korean_language | korean_source_domain, F.lit("KOREAN_SOURCE"))
+        .otherwise(F.lit("GLOBAL"))
+    )
+    title_korea = semantic_text.rlike(_regex(KOREA_TERMS))
+    hard_negative = semantic_text.rlike(_regex(NON_EVENT_TITLE_TERMS))
+    current_event = ~semantic_text.rlike(_regex(RETROSPECTIVE_TERMS))
+    explicit_economy = ~hard_negative & semantic_text.rlike(_regex(ECONOMY_TERMS))
+    global_impact = semantic_text.rlike(_regex(GLOBAL_IMPACT_TERMS))
+    theme_economy = F.exists("themes", lambda theme: _is_economy_theme(theme))
+    direct_signal = title_korea | ((korean_language | korean_source_domain) & explicit_economy)
+
+    channel_conditions: list[tuple[str, F.Column]] = [
+        (channel, semantic_text.rlike(_regex(terms)))
+        for channel, terms in TRANSMISSION_TERMS.items()
+    ]
+    channels = _empty_strings()
+    for channel, condition in channel_conditions:
+        channels = F.concat(channels, F.when(condition, F.array(F.lit(channel))).otherwise(_empty_strings()))
+    has_channel = F.size(channels) > 0
+    has_watch = F.lit(False)
+    for channel, condition in channel_conditions:
+        if channel in WATCH_CHANNELS:
+            has_watch = has_watch | condition
+
+    direct_reason = current_event & ((title_korea & (explicit_economy | has_watch)) | ((korean_language | korean_source_domain) & explicit_economy))
+    global_reason = current_event & has_channel & explicit_economy & global_impact
+    watch_reason = has_watch & (explicit_economy | title_korea | korean_language | korean_source_domain)
+    reasons = F.concat(
+        F.when(direct_reason, F.array(F.lit("DIRECT_KOREA"))).otherwise(_empty_strings()),
+        F.when(global_reason, F.array(F.lit("GLOBAL_TRANSMISSION"))).otherwise(_empty_strings()),
+        F.when(watch_reason, F.array(F.lit("CONTEXT_WATCH"))).otherwise(_empty_strings()),
+    )
+    trusted = F.lit(False)
+    for item in TRUSTED_DOMAINS:
+        trusted = trusted | F.col("domain").endswith(item)
+    direct_score = (
+        F.when(direct_reason & title_korea & explicit_economy, 20)
+        .when(direct_reason & (korean_language | korean_source_domain) & explicit_economy, 16)
+        .when(direct_reason, 10)
+        .otherwise(0)
+    )
+    score = (
+        direct_score
+        + F.when(global_reason, 12).otherwise(0)
+        + F.when(watch_reason, 6).otherwise(0)
+        + F.least(F.lit(12), F.size(channels) * 3)
+        + F.when(trusted, 4).otherwise(0)
+    )
+    return (
+        frame
+        .withColumn("koreaScope", scope)
+        .withColumn("titleKoreaSignal", title_korea)
+        .withColumn("koreanSourceSignal", korean_language | korean_source_domain)
+        .withColumn("explicitEconomySignal", explicit_economy)
+        .withColumn("themeEconomySignal", theme_economy)
+        .withColumn("globalImpactSignal", global_impact)
+        .withColumn("hardNegativeSignal", hard_negative)
+        .withColumn("currentEventSignal", current_event)
+        .withColumn("transmissionChannels", channels)
+        .withColumn("candidateReasons", reasons)
+        .withColumn("candidateScore", score.cast("int"))
+        .withColumn("parserVersion", F.lit(PARSER_VERSION))
+        .withColumn("filterRuleVersion", F.lit(FILTER_RULE_VERSION))
+    )
+
+
+def deduplicate_articles(article_index: DataFrame) -> DataFrame:
+    ordering = Window.partitionBy("articleKey").orderBy(
+        F.col("candidateScore").desc(), F.col("observedAt").asc(),
+        F.col("sourceArchive").asc(), F.col("rowNumber").asc(),
+    )
+    return article_index.withColumn("_rank", F.row_number().over(ordering)).filter(F.col("_rank") == 1).drop("_rank")
+
+
+def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame]:
+    totals = article_index.groupBy("eventDate", "stream", "sourceLanguage").agg(
+        F.count("*").alias("articleCount"),
+        F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
+        F.countDistinct("domain").alias("publisherCount"),
+    )
+    article_themes = article_index.select(
+        "eventDate", "stream", "koreaScope", "canonicalUrl", "domain", "tone",
+        F.explode("themes").alias("theme"),
+    ).filter(F.length("theme") > 0)
+    themes = article_themes.groupBy("eventDate", "stream", "theme", "koreaScope").agg(
+        F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
+        F.countDistinct("domain").alias("publisherCount"),
+        F.avg("tone").alias("avgTone"),
+    )
+    geo_codes = F.array_distinct(F.filter(
+        F.transform(F.split("v2Locations", ";"), lambda item: F.element_at(F.split(item, "#"), 3)),
+        lambda item: F.length(item) > 0,
+    ))
+    article_geo = article_index.select(
+        "eventDate", "stream", "canonicalUrl", "domain", "tone",
+        F.explode(geo_codes).alias("geoCountry"),
+    )
+    geos = article_geo.groupBy("eventDate", "stream", "geoCountry").agg(
+        F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
+        F.countDistinct("domain").alias("publisherCount"),
+        F.avg("tone").alias("avgTone"),
+    )
+    return totals, themes, geos
+
+
+def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7) -> DataFrame:
+    """Build a deliberately labelled short-window robust-baseline pilot."""
+    dimensions = ["stream", "theme", "koreaScope"]
+    current = theme_counts.select(
+        *dimensions,
+        F.col("eventDate"),
+        F.col("uniqueUrlCount").alias("currentUniqueUrlCount"),
+        F.col("publisherCount").alias("currentPublisherCount"),
+    ).alias("current")
+    history = theme_counts.select(
+        *dimensions,
+        F.col("eventDate").alias("historyDate"),
+        F.col("uniqueUrlCount").alias("historyUniqueUrlCount"),
+    ).alias("history")
+    condition = (
+        (F.col("current.stream") == F.col("history.stream"))
+        & (F.col("current.theme") == F.col("history.theme"))
+        & (F.col("current.koreaScope") == F.col("history.koreaScope"))
+        & F.col("history.historyDate").between(
+            F.date_sub(F.col("current.eventDate"), baseline_days),
+            F.date_sub(F.col("current.eventDate"), 1),
+        )
+    )
+    first = current.join(history, condition, "inner").groupBy(
+        F.col("current.eventDate").alias("eventDate"),
+        *[F.col(f"current.{item}").alias(item) for item in dimensions],
+        F.col("current.currentUniqueUrlCount").alias("currentUniqueUrlCount"),
+        F.col("current.currentPublisherCount").alias("currentPublisherCount"),
+    ).agg(
+        F.countDistinct("history.historyDate").alias("baselineDays"),
+        F.expr("percentile_approx(historyUniqueUrlCount, 0.5, 1000)").alias("baselineMedian"),
+    ).alias("baseline")
+    condition2 = (
+        (F.col("baseline.stream") == F.col("history.stream"))
+        & (F.col("baseline.theme") == F.col("history.theme"))
+        & (F.col("baseline.koreaScope") == F.col("history.koreaScope"))
+        & F.col("history.historyDate").between(
+            F.date_sub(F.col("baseline.eventDate"), baseline_days),
+            F.date_sub(F.col("baseline.eventDate"), 1),
+        )
+    )
+    with_mad = first.join(history, condition2, "inner").groupBy(
+        *[F.col(f"baseline.{item}").alias(item) for item in ["eventDate", *dimensions, "currentUniqueUrlCount", "currentPublisherCount", "baselineDays", "baselineMedian"]]
+    ).agg(
+        F.expr("percentile_approx(abs(historyUniqueUrlCount - baselineMedian), 0.5, 1000)").alias("baselineMad")
+    )
+    robust_z = F.when(
+        F.col("baselineMad") > 0,
+        F.lit(0.6745) * (F.col("currentUniqueUrlCount") - F.col("baselineMedian")) / F.col("baselineMad"),
+    )
+    burst = (
+        (F.col("baselineDays") >= minimum_baseline_days)
+        & (F.col("currentPublisherCount") >= 2)
+        & (F.col("currentUniqueUrlCount") >= 3)
+        & (
+            (robust_z >= 3.0)
+            | ((F.col("baselineMad") == 0) & (F.col("currentUniqueUrlCount") >= F.col("baselineMedian") + 3))
+        )
+    )
+    return (
+        with_mad
+        .withColumn("robustZ", robust_z)
+        .withColumn("zeroVarianceBaseline", F.col("baselineMad") == 0)
+        .withColumn("baselineAdequacy", F.when(F.col("baselineDays") >= 28, "MEDIUM").otherwise("LOW"))
+        .withColumn("burstMethod", F.lit("PILOT_ROBUST_BASELINE"))
+        .withColumn("thresholdVersion", F.lit("pilot-v1"))
+        .filter(burst)
+    )
+
+
+def build_candidates(article_index: DataFrame, bursts: DataFrame) -> DataFrame:
+    burst_keys = bursts.filter(_is_economy_theme(F.col("theme"))).select(
+        "eventDate", "stream", "koreaScope", "theme"
+    )
+    burst_eligible = article_index.filter(
+        F.col("currentEventSignal")
+        & ~F.col("hardNegativeSignal")
+        & F.col("explicitEconomySignal")
+        & F.col("themeEconomySignal")
+        & (
+            F.col("titleKoreaSignal")
+            | F.col("koreanSourceSignal")
+            | F.col("globalImpactSignal")
+        )
+    )
+    matched = (
+        burst_eligible.select("articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"))
+        .join(burst_keys, ["eventDate", "stream", "koreaScope", "theme"], "inner")
+        .groupBy("articleKey")
+        .agg(F.sort_array(F.collect_set("theme")).alias("burstThemes"))
+    )
+    enriched = article_index.join(matched, "articleKey", "left").withColumn(
+        "burstThemes", F.coalesce("burstThemes", _empty_strings()),
+    ).withColumn(
+        "candidateReasons",
+        F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
+    ).withColumn(
+        "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
+    )
+    return enriched.filter(F.size("candidateReasons") > 0).select(
+        "articleKey", "observedAt", "eventDate", "domain", "url", "canonicalUrl", "title",
+        "sourceArchive", "sourceChecksum", "stream", "sourceLanguage", "koreaScope", "themes",
+        "titleKoreaSignal", "koreanSourceSignal", "explicitEconomySignal", "themeEconomySignal",
+        "globalImpactSignal", "hardNegativeSignal", "currentEventSignal",
+        "transmissionChannels", "candidateReasons", "burstThemes", "candidateScore",
+        "parserVersion", "filterRuleVersion",
+    )
+
+
+def cluster_candidates(candidates: DataFrame) -> DataFrame:
+    title_key = F.trim(F.regexp_replace(F.lower("title"), r"[^0-9a-z가-힣]+", " "))
+    basis = F.when(F.length(title_key) >= 12, title_key).otherwise("canonicalUrl")
+    staged = candidates.withColumn(
+        "storyKey", F.concat(F.lit("story-"), F.substring(F.sha2(F.concat_ws("|", F.col("eventDate").cast("string"), basis), 256), 1, 20)),
+    )
+    rank = Window.partitionBy("storyKey").orderBy(
+        F.col("candidateScore").desc(), F.col("observedAt").asc(), F.col("canonicalUrl").asc(),
+    )
+    representatives = staged.withColumn("_rank", F.row_number().over(rank)).filter(F.col("_rank") == 1).drop("_rank")
+    summary = staged.groupBy("storyKey").agg(
+        F.count("*").alias("articleCount"),
+        F.countDistinct("domain").alias("publisherCount"),
+        F.sort_array(F.collect_set("canonicalUrl")).alias("sourceUrls"),
+    )
+    return representatives.join(summary, "storyKey").withColumn("clusterVersion", F.lit(CLUSTER_VERSION))
