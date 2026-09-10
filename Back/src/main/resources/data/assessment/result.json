@@ -1,0 +1,127 @@
+{
+  "tendencyRules": [
+    {
+      "questionId": "TQ-01",
+      "scores": {
+        "TQ-01-R01": 1,
+        "TQ-01-R02": 2,
+        "TQ-01-R03": 3,
+        "TQ-01-R04": 4
+      }
+    },
+    {
+      "questionId": "TQ-02",
+      "scores": {
+        "TQ-02-R01": 1,
+        "TQ-02-R02": 2,
+        "TQ-02-R03": 3,
+        "TQ-02-R04": 4
+      }
+    },
+    {
+      "questionId": "TQ-04",
+      "scores": {
+        "TQ-04-R01": 1,
+        "TQ-04-R02": 2,
+        "TQ-04-R03": 3,
+        "TQ-04-R04": 4
+      }
+    },
+    {
+      "questionId": "TQ-08",
+      "scores": {
+        "TQ-08-R01": 1,
+        "TQ-08-R02": 2,
+        "TQ-08-R03": 3,
+        "TQ-08-R04": 4
+      }
+    }
+  ],
+  "knowledgeRules": [
+    {
+      "questionId": "TQ-03",
+      "correctResponseId": "TQ-03-R02",
+      "conceptTag": "ETF와 한 회사 주식의 차이",
+      "chapter": 1,
+      "bundle": 5
+    },
+    {
+      "questionId": "TQ-05",
+      "correctResponseId": "TQ-05-R02",
+      "conceptTag": "수익률과 최대 낙폭은 다른 얘기",
+      "chapter": 1,
+      "bundle": 7
+    },
+    {
+      "questionId": "TQ-06",
+      "correctResponseId": "TQ-06-R02",
+      "conceptTag": "채권은 예금이 아니라 빌려준 돈",
+      "chapter": 1,
+      "bundle": 2
+    },
+    {
+      "questionId": "TQ-07",
+      "correctResponseId": "TQ-07-R02",
+      "conceptTag": "돈의 숫자와 살 수 있는 양은 다르다",
+      "chapter": 1,
+      "bundle": 1
+    }
+  ],
+  "tendencyResults": [
+    {
+      "minScore": 4,
+      "maxScore": 6,
+      "type": "TURTLE",
+      "name": "거북이",
+      "subtitle": "천천히, 잃지 않게",
+      "description": "등껍질 속에서 시장을 관찰하는 분. 남들이 뛸 때 안 뛰고, 남들이 울 때 안 웁니다. 느리지만 뒤로는 안 갑니다"
+    },
+    {
+      "minScore": 7,
+      "maxScore": 9,
+      "type": "HAMSTER",
+      "name": "햄스터",
+      "subtitle": "골고루 나눠 담기",
+      "description": "볼주머니 양쪽에 균등하게 채우는 분. 한쪽만 채우면 얼굴이 기울어서요"
+    },
+    {
+      "minScore": 10,
+      "maxScore": 12,
+      "type": "APE",
+      "name": "유인원",
+      "subtitle": "더 높이, 떨어질 각오도 함께",
+      "description": "열매가 있는 높은 가지로 올라가는 분. 떨어져 본 적 있지만 또 올라갑니다"
+    },
+    {
+      "minScore": 13,
+      "maxScore": 16,
+      "type": "BULL",
+      "name": "황소",
+      "subtitle": "크게 걸고 크게 감수",
+      "description": "크게 달리고 크게 부딪히는 분. 멈추는 법은 아직 안 배웠습니다"
+    }
+  ],
+  "knowledgeResults": [
+    {
+      "minCorrect": 0,
+      "maxCorrect": 1,
+      "level": "LOW",
+      "text": "아직 낯설어요",
+      "description": "괜찮아요, 다들 여기서 시작해요"
+    },
+    {
+      "minCorrect": 2,
+      "maxCorrect": 2,
+      "level": "MIDDLE",
+      "text": "절반쯤 익숙해요",
+      "description": null
+    },
+    {
+      "minCorrect": 3,
+      "maxCorrect": 4,
+      "level": "HIGH",
+      "text": "꽤 익숙해요",
+      "description": "어디서 좀 배우셨군요"
+    }
+  ]
+}
