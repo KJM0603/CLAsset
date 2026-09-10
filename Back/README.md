@@ -82,7 +82,8 @@ com.classet
 │  └─ chapter3                  유선경: 실행 연결
 ├─ rehearsal                    유선경: 실행·Portfolio, 박윤진: 종목 조회(6.1 RehearsalController·AssetQueryService 구현됨)
 ├─ calculation                  박윤진: 공통 계산·구간·비교. BacktestEngineFactory.create()로 엔진 획득,
-│                                spi/ 에 DB 기반 SPI 3종(가격·거래일·콜금리), config/ 에 EngineConfig 빈
+│                                spi/ 에 DB 기반 SPI 3종(가격·거래일·콜금리), config/ 에 EngineConfig 빈,
+│                                error/EngineErrorMapper 로 EngineException → API 오류(6.2 오류표) 변환
 ├─ result                       유선경: 결과·구간·그래프 조회
 ├─ archive                      유선경: 보관함
 └─ global
@@ -115,6 +116,8 @@ com.classet
 ```
 
 도메인별 오류 enum이 `ErrorCode`를 구현하고 Service에서 `new BusinessException(도메인오류)`를 던지면 HTTP 상태와 오류 코드가 응답에 반영된다. 예를 들어 `PORTFOLIO_NOT_FOUND` 같은 구체적인 코드는 기능 구현 시 해당 도메인에 정의한다.
+
+계산 엔진 호출은 `EngineException`을 잡아 `throw EngineErrorMapper.toBusinessException(e)`로 넘긴다(`calculation.error`). 엔진 오류 10종은 전부 400이며 외부 코드는 6.2 오류표대로 `INVALID_REQUEST` 또는 `ASSET_NOT_AVAILABLE_AT_START_DATE`다. 콜금리 미반입 같은 데이터 부재는 SPI 어댑터의 `MarketDataUnavailableException`으로 올라와 공통 500이 된다.
 
 `GlobalExceptionHandler`는 Bean Validation 실패, 잘못된 JSON·파라미터, 404·405 등 MVC 오류를 처리한다. `ApiErrorController`는 Servlet 오류 디스패치의 응답 형식을 맞춘다. 예상하지 못한 예외의 상세 메시지는 응답에 포함하지 않는다.
 

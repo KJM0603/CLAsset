@@ -7,6 +7,7 @@ import com.classet.calculation.spi.CashRateSnapshot;
 import com.classet.calculation.spi.JdbcCashRateSnapshotLoader;
 import com.classet.calculation.spi.JdbcPriceProvider;
 import com.classet.calculation.spi.JdbcTradingCalendar;
+import com.classet.calculation.spi.MarketDataUnavailableException;
 import com.classet.engine.api.AssetClass;
 import com.classet.engine.api.BacktestRun;
 import com.classet.engine.api.BacktestSpec;
@@ -161,25 +162,22 @@ class MarketDataSpiTest {
         assertThat(snapshot.rateOn(RATE_GAP_DAY)).isEqualTo(0.02);
         assertThat(snapshot.rateOn(LocalDate.of(2020, 6, 6))).isEqualTo(0.02); // 토요일 → 금요일 고시
 
+        // 데이터 부재는 사용자 입력 문제가 아니라 반입·데이터 장애 → 엔진 400 계열이 아닌 어댑터 예외(공통 500)
         assertThatThrownBy(() -> snapshot.rateOn(SEED_FROM.minusDays(1)))
-                .isInstanceOf(EngineException.class)
-                .extracting(e -> ((EngineException) e).code())
-                .isEqualTo(ErrorCode.INCOMPLETE_DATA);
+                .isInstanceOf(MarketDataUnavailableException.class)
+                .isNotInstanceOf(EngineException.class);
         assertThatThrownBy(() -> snapshot.rateOn(SEED_TO.plusDays(CashRateSnapshot.MAX_STALE_DAYS + 1)))
-                .isInstanceOf(EngineException.class)
-                .extracting(e -> ((EngineException) e).code())
-                .isEqualTo(ErrorCode.INCOMPLETE_DATA);
+                .isInstanceOf(MarketDataUnavailableException.class);
     }
 
     @Test
-    void 콜금리_테이블이_비어_있으면_스냅샷은_비어_있고_실행은_INCOMPLETE_DATA로_차단된다() {
+    void 콜금리_테이블이_비어_있으면_스냅샷은_비어_있고_실행은_데이터_장애로_차단된다() {
         jdbc.update("DELETE FROM cash_rate");
 
         assertThat(cashRates.load().isEmpty()).isTrue();
         assertThatThrownBy(() -> engineFactory.create().run(spec()))
-                .isInstanceOf(EngineException.class)
-                .extracting(e -> ((EngineException) e).code())
-                .isEqualTo(ErrorCode.INCOMPLETE_DATA);
+                .isInstanceOf(MarketDataUnavailableException.class)
+                .isNotInstanceOf(EngineException.class);
     }
 
     @Test
