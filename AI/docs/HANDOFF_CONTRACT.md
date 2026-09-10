@@ -74,7 +74,7 @@
 - `confirmedFacts[].sourceIds`는 같은 이슈의 `sources[].sourceId`만 참조한다.
 - 기사 본문, 증거 인용문, 모델 원문, 로컬 경로는 전달하지 않는다.
 - `macroVariables`는 API v6의 확장된 공식 코드 목록을 그대로 사용한다. `RISK_APPETITE`와 `RISK_OFF`, `FINANCIAL_STABILITY`와 `CREDIT_RISK`처럼 비슷해 보이지만 의미가 다른 코드를 임의로 치환하지 않는다.
-- 전달 자산군은 `EQUITY/BOND/GOLD/CASH`다. Spring이 API 응답을 만들 때 `EQUITY`를 `STOCK`으로 변환한다.
+- 전달 자산군은 `EQUITY/BOND/GOLD/CASH`다. Spring importer가 반입 시 `EQUITY`를 `STOCK`으로 변환해 저장하고, API 응답은 저장값을 그대로 반환한다(API v7 9.5).
 - `semanticReviewPassed`가 true이고 `publicationStatus`가 `PUBLISHED`인 이슈만 전달한다.
 
 ## 3. Spring API projection 규칙

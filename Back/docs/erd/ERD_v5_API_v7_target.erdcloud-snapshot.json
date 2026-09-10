@@ -1,0 +1,1916 @@
+{
+  "entityData": [
+    {
+      "_id": "t2l5eQZNx4KhAM8fV",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 100,
+        "y": 100
+      },
+      "name": "사용자",
+      "pName": "users",
+      "fields": [
+        {
+          "_id": "FRUCqEIW6nAkMbuA7",
+          "name": "이메일",
+          "pName": "email",
+          "domain": "",
+          "type": "VARCHAR(255)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "UNIQUE. 공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "olvRsCprWqMRBPbpe",
+          "name": "닉네임",
+          "pName": "nickname",
+          "domain": "",
+          "type": "VARCHAR(30)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "NGqxNPvGmfGJDOjzH",
+          "name": "비밀번호",
+          "pName": "password",
+          "domain": "",
+          "type": "VARCHAR(255)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "해시 저장",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "cItOvyJWMGPGTHUOq",
+          "name": "가입 시각",
+          "pName": "created_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "CURRENT_TIMESTAMP",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "038Pbk5oTrJAWK0Tl",
+          "name": "마지막 로그인 시각",
+          "pName": "last_login_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "qxRxB8natktrvwyva",
+            "name": "사용자 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "UA89hkPSu2lkVw4Nw",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 600,
+        "y": 100
+      },
+      "name": "포트폴리오",
+      "pName": "portfolio",
+      "fields": [
+        {
+          "_id": "Vk8Q82z3BGFw1GKKo",
+          "name": "비교 유형",
+          "pName": "comparison_type",
+          "domain": "",
+          "type": "VARCHAR(30)",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "MAX_RETURN / MIN_MDD / MDD_DEFENSE / SAVED. parent_portfolio_id가 있을 때만",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "IXk8EnmoPBkkGgkRt",
+          "name": "저장 제목",
+          "pName": "title",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "is_saved=true면 필수(공백 불가)",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "6gVMya0jCRCDDDFcE",
+          "name": "총 투자금액",
+          "pName": "total_amount",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "> 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "lxGIGuMUh9o9WAiO2",
+          "name": "채권 금액",
+          "pName": "bond_amount",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "0",
+          "isAllowNull": false,
+          "comment": ">= 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "zNM2HvrIDuiyCls9Q",
+          "name": "금 금액",
+          "pName": "gold_amount",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "0",
+          "isAllowNull": false,
+          "comment": ">= 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "e9PMWTLlaVy9XtesR",
+          "name": "현금 금액",
+          "pName": "cash_amount",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "0",
+          "isAllowNull": false,
+          "comment": ">= 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "diuAXUvmYVREvJwgU",
+          "name": "요청 시작일",
+          "pName": "requested_start_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "fjY4xhCZ1shhANMDA",
+          "name": "요청 종료일",
+          "pName": "requested_end_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= requested_start_date",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "gnxM00DFU9OMEpbYg",
+          "name": "보관함 저장 여부",
+          "pName": "is_saved",
+          "domain": "",
+          "type": "BOOLEAN",
+          "defaultValue": "false",
+          "isAllowNull": false,
+          "comment": "INDEX ix_portfolio_archive (user_id, saved_at DESC) WHERE is_saved AND parent IS NULL",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "p9rDVAzCMejMJmKKC",
+          "name": "저장 시각",
+          "pName": "saved_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "is_saved=true면 필수",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "54ltNLv7so6rnOYyn",
+          "name": "생성 시각",
+          "pName": "created_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "CURRENT_TIMESTAMP",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "shMhdUo5VM4IhyHQb",
+          "name": "수정 시각",
+          "pName": "updated_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "DTHI5EBihqo3vwsfh",
+            "name": "포트폴리오 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY. UNIQUE (id, user_id)",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": [
+          {
+            "_id": "hvVOQlLgoZNTPsSzg",
+            "name": "사용자 ID",
+            "pName": "user_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "소유자. 복합 FK (parent_portfolio_id, user_id) → portfolio(id, user_id): 부모와 같은 사용자만 허용",
+            "relEntity": "t2l5eQZNx4KhAM8fV",
+            "relFieldId": "qxRxB8natktrvwyva",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "qznu6MedLZwkr2XpB",
+            "name": "부모 포트폴리오 ID",
+            "pName": "parent_portfolio_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": true,
+            "comment": "비교용 자식일 때만. 자기 자신 불가. NULL 여부는 comparison_type과 항상 동일",
+            "relEntity": "UA89hkPSu2lkVw4Nw",
+            "relFieldId": "DTHI5EBihqo3vwsfh",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          }
+        ]
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "H3pS4dqO8UAj8rD2c",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 1150,
+        "y": 100
+      },
+      "name": "주식형 자산",
+      "pName": "stock_asset",
+      "fields": [
+        {
+          "_id": "nNQu4wNLv9vxy4CcU",
+          "name": "자산 유형",
+          "pName": "asset_type",
+          "domain": "",
+          "type": "VARCHAR(20)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "ETF / STOCK",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "ppHssmVC8rBYtb1pq",
+          "name": "종목 코드",
+          "pName": "code",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "qvLkVkn4pYl0c4pXC",
+          "name": "종목명",
+          "pName": "name",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "gRmZDK9qh5yYO7Ksw",
+          "name": "투자 금액",
+          "pName": "amount",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "vJQoq6xTbHHGFdEA1",
+            "name": "자산 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": [
+          {
+            "_id": "Oayb6Nrl7R2nIpU20",
+            "name": "포트폴리오 ID",
+            "pName": "portfolio_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE. INDEX",
+            "relEntity": "UA89hkPSu2lkVw4Nw",
+            "relFieldId": "DTHI5EBihqo3vwsfh",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          }
+        ]
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "wv87qEYzIzMXLq0uK",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 600,
+        "y": 700
+      },
+      "name": "백테스트 결과",
+      "pName": "result",
+      "fields": [
+        {
+          "_id": "gf3vdp40L9pdSUtto",
+          "name": "실제 계산 시작일",
+          "pName": "actual_start_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "E0tLPktWn9djXsgpn",
+          "name": "실제 계산 종료일",
+          "pName": "actual_end_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= actual_start_date",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "ZqX738Lqtlm372BEN",
+          "name": "최종 평가금액",
+          "pName": "final_value",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "CLOXq1nL1alLW2XGv",
+          "name": "수익률",
+          "pName": "return_rate",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "y5FRsJxSkCjbMOWEi",
+          "name": "최대 낙폭",
+          "pName": "max_drawdown",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "<= 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "InyL7BCX0pQUh7605",
+          "name": "금융 데이터 버전",
+          "pName": "financial_data_version",
+          "domain": "",
+          "type": "VARCHAR(160)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "API 1.7",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "R3lQuulbISNJFvDii",
+          "name": "계산 정책 버전",
+          "pName": "calculation_policy_version",
+          "domain": "",
+          "type": "VARCHAR(160)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "API 1.7",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "zTvlsurakoX7DXFLd",
+          "name": "이슈 버전 고정 시각",
+          "pName": "issue_version_pinned_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "issue_dataset_version_id와 NULL 여부 동일. 고정 후 불변(trigger)",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "8da3frOxJpIHPaSBR",
+          "name": "계산 소요 ms",
+          "pName": "calculation_ms",
+          "domain": "",
+          "type": "INTEGER",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": ">= 0. 운영·타임아웃 분석용",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "CwnayhnmVAZwJFxoA",
+          "name": "생성 시각",
+          "pName": "created_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "CURRENT_TIMESTAMP",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "NpxGeuZNcCvy2iHPQ",
+            "name": "결과 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": [
+          {
+            "_id": "u2mh2rwiXYJGoiLjN",
+            "name": "포트폴리오 ID",
+            "pName": "portfolio_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "UNIQUE (1:1). ON DELETE CASCADE",
+            "relEntity": "UA89hkPSu2lkVw4Nw",
+            "relFieldId": "DTHI5EBihqo3vwsfh",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "oxSl1rxED5Kiiiu5n",
+            "name": "이슈 데이터셋 버전 ID",
+            "pName": "issue_dataset_version_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": true,
+            "comment": "Result 생성 시 활성 버전으로 1회 고정, 없으면 최초 이슈 조회 시 조건부 UPDATE로 1회 고정. 고정 후 불변(trigger). 삭제 금지(cascade 없음). 부분 INDEX",
+            "relEntity": "HD7ZD9PbUJvaSkaOK",
+            "relFieldId": "jhGVnrW8781S2CDp1",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          }
+        ]
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "8jEsgEAliD5fLbCkC",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 100,
+        "y": 700
+      },
+      "name": "결과 자산 비중",
+      "pName": "result_asset_ratio",
+      "fields": [
+        {
+          "_id": "WfkkzUXlevYTIUdYH",
+          "name": "비중",
+          "pName": "ratio",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "0 ~ 1",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "kOMsOa83gSFJpPimF",
+            "name": "결과 ID",
+            "pName": "result_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE",
+            "relEntity": "wv87qEYzIzMXLq0uK",
+            "relFieldId": "NpxGeuZNcCvy2iHPQ",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "uSjev4e6OAyQE3vjn",
+            "name": "자산 유형",
+            "pName": "asset_type",
+            "domain": "",
+            "type": "VARCHAR(20)",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "STOCK / BOND / GOLD / CASH",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "YwfFpUWY05Od66hHP",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 100,
+        "y": 1000
+      },
+      "name": "일별 평가금액",
+      "pName": "result_daily_value",
+      "fields": [
+        {
+          "_id": "7PpWa8zgIqUYZp0qe",
+          "name": "전체 평가금액",
+          "pName": "total_value",
+          "domain": "",
+          "type": "BIGINT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= 0. GET /api/result/graph",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "xWeVwl6NWawTE7CkP",
+            "name": "결과 ID",
+            "pName": "result_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE",
+            "relEntity": "wv87qEYzIzMXLq0uK",
+            "relFieldId": "NpxGeuZNcCvy2iHPQ",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "TLMnRYMOm8AgML5KH",
+            "name": "평가일",
+            "pName": "valuation_date",
+            "domain": "",
+            "type": "DATE",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "R7wVajbUOYYjPRneX",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 600,
+        "y": 1200
+      },
+      "name": "주요 변동 구간",
+      "pName": "result_interval",
+      "fields": [
+        {
+          "_id": "Y7QXi97xghSa3XgMp",
+          "name": "구간 시작일",
+          "pName": "start_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "cO0XrUKmy7Ps8YJJ5",
+          "name": "구간 종료일",
+          "pName": "end_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= start_date",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "pxrC2OkHcrYnHy7uV",
+          "name": "구간 수익률",
+          "pName": "return_rate",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "백테스트 엔진 산출물. 이슈 매칭은 조회 시 DATE_OVERLAP으로 계산하며 연결 테이블을 두지 않음",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "W2GQGkJkl8hza2AgL",
+            "name": "구간 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": [
+          {
+            "_id": "cu1wI3ZYvMQHzMdcF",
+            "name": "결과 ID",
+            "pName": "result_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE. INDEX",
+            "relEntity": "wv87qEYzIzMXLq0uK",
+            "relFieldId": "NpxGeuZNcCvy2iHPQ",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          }
+        ]
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "WXgTTkR84XjA2uLI0",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 100,
+        "y": 1300
+      },
+      "name": "구간 유형",
+      "pName": "result_interval_type",
+      "fields": [],
+      "keys": {
+        "pks": [
+          {
+            "_id": "IfAMUZ2rouUbq34zj",
+            "name": "구간 ID",
+            "pName": "interval_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE",
+            "relEntity": "R7wVajbUOYYjPRneX",
+            "relFieldId": "W2GQGkJkl8hza2AgL",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "oQeaNuHHiWCenSv5y",
+            "name": "구간 유형",
+            "pName": "interval_type",
+            "domain": "",
+            "type": "VARCHAR(30)",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "MDD / DOWN20 / UP20",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "JQ3UFUDlvVfoOOj4O",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 100,
+        "y": 1550
+      },
+      "name": "구간 자산 기여",
+      "pName": "result_interval_asset",
+      "fields": [
+        {
+          "_id": "O568zUHPgtvHWMaEp",
+          "name": "구간 시작 비중",
+          "pName": "start_ratio",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "0 ~ 1",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "LwUUsTdonzJFJcNxZ",
+          "name": "자산 수익률",
+          "pName": "return_rate",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "NULL이면 미투자 자산: start_ratio=0, contribution=0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "gIyXpHd67M0Ipi5rl",
+          "name": "기여도",
+          "pName": "contribution",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "EehrkAPMmHKLlvWRb",
+            "name": "구간 ID",
+            "pName": "interval_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE",
+            "relEntity": "R7wVajbUOYYjPRneX",
+            "relFieldId": "W2GQGkJkl8hza2AgL",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "cKRtQHOxiB7lfLWLD",
+            "name": "자산 유형",
+            "pName": "asset_type",
+            "domain": "",
+            "type": "VARCHAR(20)",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "STOCK / BOND / GOLD / CASH",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "aQoGNRIUiQl8Dq9v7",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 1150,
+        "y": 700
+      },
+      "name": "학습 진도",
+      "pName": "learning_progress",
+      "fields": [
+        {
+          "_id": "Z6rFECjjmLMhImA0R",
+          "name": "챕터 ID",
+          "pName": "chapter_id",
+          "domain": "",
+          "type": "INTEGER",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "> 0",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "Y4S7DK0yR5IROz3W4",
+          "name": "번들 ID",
+          "pName": "bundle_id",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "zcmFbIaw9jgwATgop",
+          "name": "마지막 접근 시각",
+          "pName": "last_accessed_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "CURRENT_TIMESTAMP",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "pkFVQRcog1mU0CC4T",
+            "name": "사용자 ID",
+            "pName": "user_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "ON DELETE CASCADE. 행 없음 = 미시작 (chapterId=1, bundleId=null)",
+            "relEntity": "t2l5eQZNx4KhAM8fV",
+            "relFieldId": "qxRxB8natktrvwyva",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "HD7ZD9PbUJvaSkaOK",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 1700,
+        "y": 700
+      },
+      "name": "이슈 데이터셋 버전",
+      "pName": "issue_dataset_version",
+      "fields": [
+        {
+          "_id": "96fEjUtYIuFrLhFnF",
+          "name": "데이터셋 종류",
+          "pName": "dataset_kind",
+          "domain": "",
+          "type": "VARCHAR(40)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "ECONOMIC_ISSUES만. UNIQUE (dataset_kind, dataset_version). 부분 UNIQUE INDEX (dataset_kind) WHERE status='ACTIVE' → 활성 버전은 한 시점에 하나",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "PG3q22PG39nSWx4bH",
+          "name": "데이터셋 버전",
+          "pName": "dataset_version",
+          "domain": "",
+          "type": "VARCHAR(160)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "API issueDataVersion. handoff manifest.datasetVersion",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "fXKu1dchBQkQgNV9P",
+          "name": "상태",
+          "pName": "status",
+          "domain": "",
+          "type": "VARCHAR(20)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "IMPORTED / ACTIVE / SUPERSEDED. FAILED는 없음(실패는 issue_import_attempt). 활성 전환은 잠금 + 단일 트랜잭션",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "zJyVUs9WJyuKQS1dF",
+          "name": "handoff 스키마 버전",
+          "pName": "handoff_schema_version",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "classet-handoff.v2",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "OFF0lJHFq0sOyWZBj",
+          "name": "payload 스키마 버전",
+          "pName": "issue_payload_schema_version",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "classet-issue-payload.v2",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "TW7C8pNIe7zDR3kKc",
+          "name": "검증 상태",
+          "pName": "validation_status",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "manifest.validationStatus (STRUCTURE_AND_EVIDENCE_VALIDATED)",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "ToDEffhd2urqj042Z",
+          "name": "생성 시각(데이터 서버)",
+          "pName": "generated_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "manifest.generatedAt",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "igR58sFzpzkl0oJHJ",
+          "name": "대상 시작일",
+          "pName": "coverage_start_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "manifest.coverage.startDate",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "LER5I9U6RvgpHKGxa",
+          "name": "대상 종료일",
+          "pName": "coverage_end_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= coverage_start_date",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "QgXfcORIcbbZD5k9j",
+          "name": "커버리지 완전 여부",
+          "pName": "coverage_complete",
+          "domain": "",
+          "type": "BOOLEAN",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "현재 생성기는 항상 false. API coverage.complete",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "e3uEsZq39yy63x8LZ",
+          "name": "수집 방식",
+          "pName": "discovery_method",
+          "domain": "",
+          "type": "VARCHAR(40)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "GDELT / CURATED_WEB_SEARCH / SYNTHETIC_FIXTURE",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "VzEekuNQzVaDRpLRQ",
+          "name": "이슈 건수",
+          "pName": "issue_count",
+          "domain": "",
+          "type": "INTEGER",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= 0. manifest.rowCount",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "hCjOrltieQORx1Ywi",
+          "name": "manifest 체크섬",
+          "pName": "manifest_sha256",
+          "domain": "",
+          "type": "VARCHAR(64)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "hex 64. 같은 버전·다른 바이트 → IMMUTABLE_VERSION_CONFLICT",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "Oj1qVJdi3SvXRaDgo",
+          "name": "issues.json 체크섬",
+          "pName": "issues_sha256",
+          "domain": "",
+          "type": "VARCHAR(64)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "hex 64",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "r8c1JTm5ZOdqVFd0X",
+          "name": "생산 정책 버전",
+          "pName": "producer_policy_version",
+          "domain": "",
+          "type": "VARCHAR(160)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "manifest.producer.policyVersion",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "C7BPuoLr6GE1FfsOW",
+          "name": "manifest 원문",
+          "pName": "manifest",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "검증된 manifest.json 전체(synthetic, inputSha256, sourceReferences 포함). 감사·재수신 판정용",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "1rCRGucN0v5USUNqh",
+          "name": "반입 시각",
+          "pName": "imported_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "CURRENT_TIMESTAMP",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "6Vl7LfFQfHc09naSg",
+          "name": "활성화 시각",
+          "pName": "activated_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "IMPORTED면 NULL, ACTIVE/SUPERSEDED면 NOT NULL",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "18k25BOCXVCXNpdRA",
+          "name": "대체 시각",
+          "pName": "superseded_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "SUPERSEDED일 때만 NOT NULL",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "jhGVnrW8781S2CDp1",
+            "name": "버전 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "glQC1F1r5WeRAsbRP",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 1700,
+        "y": 100
+      },
+      "name": "이슈 반입 시도 이력",
+      "pName": "issue_import_attempt",
+      "fields": [
+        {
+          "_id": "Qx2GICedMkMvVt50q",
+          "name": "데이터셋 종류",
+          "pName": "dataset_kind",
+          "domain": "",
+          "type": "VARCHAR(40)",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "형식 오류로 읽지 못한 실패도 남기기 위해 NULL 허용",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "ukRqGZv4KLsUCLAGj",
+          "name": "데이터셋 버전",
+          "pName": "dataset_version",
+          "domain": "",
+          "type": "VARCHAR(160)",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "INDEX (dataset_kind, dataset_version, started_at DESC)",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "Ss0fd4eZiTHk6IOaV",
+          "name": "시도 결과",
+          "pName": "attempt_status",
+          "domain": "",
+          "type": "VARCHAR(20)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "SUCCEEDED / FAILED",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "o1BaTJlG5Daapq8iD",
+          "name": "결과 코드",
+          "pName": "outcome_code",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "예: IMMUTABLE_VERSION_CONFLICT, SCHEMA_INVALID, SYNTHETIC_REJECTED",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "HFCCJAMnmrDldUdh8",
+          "name": "manifest 체크섬",
+          "pName": "manifest_sha256",
+          "domain": "",
+          "type": "VARCHAR(64)",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "hex 64",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "W2vKR3yM2f17FTUqg",
+          "name": "시작 시각",
+          "pName": "started_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "CURRENT_TIMESTAMP",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "GQyHSaUhDCELTO5fG",
+          "name": "완료 시각",
+          "pName": "completed_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= started_at",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "LEACuepFJ7zoXkJlb",
+          "name": "상세",
+          "pName": "detail",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "",
+          "isAllowNull": true,
+          "comment": "오류 상세·재시도 정보",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "wK76bVWyfx2tkywSP",
+            "name": "시도 ID",
+            "pName": "id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "IDENTITY",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "ILdizjJfP71SPxf1Z",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 2300,
+        "y": 700
+      },
+      "name": "경제 이슈",
+      "pName": "economic_issue",
+      "fields": [
+        {
+          "_id": "aON8NKFAhgTQShHTj",
+          "name": "제목",
+          "pName": "title",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "한국어 제목. 공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "Vm2ScQG2JOr3V6ITv",
+          "name": "사건 유형",
+          "pName": "event_type",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "API 9.2 eventType 목록. 코드 증설 대비 CHECK 없음",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "jMTlytNluNCQvX9wK",
+          "name": "사건 시작일",
+          "pName": "event_start_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "INDEX ix_economic_issue_overlap (dataset_version_id, event_start_date, event_end_date, score DESC, issue_id) WHERE PUBLISHED",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "90YnnYgyNf5bmuZ1h",
+          "name": "사건 종료일",
+          "pName": "event_end_date",
+          "domain": "",
+          "type": "DATE",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": ">= event_start_date",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "YqnzK1ELOEEjJ0H70",
+          "name": "사건 범위",
+          "pName": "event_scope",
+          "domain": "",
+          "type": "VARCHAR(20)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "DAILY / MULTI_DAY / STRUCTURAL",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "T34FofAUUMlOlxPBV",
+          "name": "게시 점수",
+          "pName": "score",
+          "domain": "",
+          "type": "NUMERIC(20,10)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "0 ~ 1. 매칭 정렬에만 사용, API 미노출",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "3j0a45fY74cRDfyZG",
+          "name": "게시 상태",
+          "pName": "publication_status",
+          "domain": "",
+          "type": "VARCHAR(20)",
+          "defaultValue": "PUBLISHED",
+          "isAllowNull": false,
+          "comment": "PUBLISHED만 허용",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "44GlWiscWomckOpx1",
+          "name": "확인된 사실",
+          "pName": "confirmed_facts",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "배열 [{text, sourceIds[]}] 원형 보존. sourceIds는 같은 이슈의 economic_issue_source.source_id 참조(importer 검증). API는 text만 반환",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "ZqkC4uhyG75MlOm9U",
+          "name": "경제 채널",
+          "pName": "macro_variables",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "문자열 배열. API 9.2 macroVariables 15코드. 증설 대비 ENUM 없음",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "EEAACaTy5hWfku2DG",
+          "name": "영향 산업",
+          "pName": "affected_industries",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "'[]'",
+          "isAllowNull": false,
+          "comment": "문자열 배열. 비어 있을 수 있음",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "BUyEQppOe7zjb38eo",
+          "name": "관련 자산",
+          "pName": "related_assets",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "문자열 배열 STOCK/BOND/GOLD/CASH. handoff EQUITY→STOCK 변환은 importer가 반입 시 수행(API v7 9.5). API는 그대로 반환",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "xeYtuMKSOhntMsLvL",
+          "name": "영향 가능 경로",
+          "pName": "possible_impact_paths",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "배열 [{text, relatedAssets[]}] 원형·경로 순서 보존(EQUITY는 반입 시 STOCK). 자산별 {type,text} 펼침은 API projection 시점",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "5QtiAw0RPXhQiIND5",
+          "name": "불확실성",
+          "pName": "uncertainties",
+          "domain": "",
+          "type": "JSONB",
+          "defaultValue": "'[]'",
+          "isAllowNull": false,
+          "comment": "문자열 배열",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "Ijv4rpKzaevvxIVXk",
+          "name": "추출기 버전",
+          "pName": "verification_extractor_version",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "API verification.extractorVersion",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "cJ996SBG5QFlcTnUj",
+          "name": "의미 검수 통과",
+          "pName": "verification_semantic_review_passed",
+          "domain": "",
+          "type": "BOOLEAN",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "API verification.semanticReviewPassed",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "NOH2DV10701SKDoCV",
+          "name": "검증 방법",
+          "pName": "verification_method",
+          "domain": "",
+          "type": "VARCHAR(80)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "AUTOMATED_EVIDENCE_CHECK. DB 보존, API 미노출",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "szYTO0fCZzr8btVst",
+            "name": "데이터셋 버전 ID",
+            "pName": "dataset_version_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "복합 PK (dataset_version_id, issue_id). 버전 삭제 금지(cascade 없음)",
+            "relEntity": "HD7ZD9PbUJvaSkaOK",
+            "relFieldId": "jhGVnrW8781S2CDp1",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "uEOOGDTO31FmpZL6t",
+            "name": "이슈 ID",
+            "pName": "issue_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "> 0. 데이터 서버 발급값 그대로 보존, 재발급 없음. 버전이 바뀌어도 같은 사건은 같은 ID",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    },
+    {
+      "_id": "gDjuH1sISD8ru9oYv",
+      "_diagramId": "h3gOcKcc55RjURbzF",
+      "position": {
+        "x": 2300,
+        "y": 1500
+      },
+      "name": "경제 이슈 출처",
+      "pName": "economic_issue_source",
+      "fields": [
+        {
+          "_id": "yZ4TlbmboRWgGUsWl",
+          "name": "발행처",
+          "pName": "publisher",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "ybDx1aKdlHpxHOVC9",
+          "name": "기사 제목",
+          "pName": "title",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "i8kGnBBg3m85MfXtF",
+          "name": "URL",
+          "pName": "url",
+          "domain": "",
+          "type": "TEXT",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "공백 불가",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "tyJJP4xxyw09ttDsh",
+          "name": "발행 시각",
+          "pName": "published_at",
+          "domain": "",
+          "type": "TIMESTAMPTZ",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "원문 메타데이터에서 검증된 시각",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "gEIOGiHOjQpmX6mer",
+          "name": "출처 유형",
+          "pName": "source_type",
+          "domain": "",
+          "type": "VARCHAR(20)",
+          "defaultValue": "",
+          "isAllowNull": false,
+          "comment": "PRESS / OFFICIAL / RESEARCH. DB 감사용 보존, API 미노출",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        },
+        {
+          "_id": "UyUWzOXH4ZDnw4dK7",
+          "name": "표시 순서",
+          "pName": "display_order",
+          "domain": "",
+          "type": "SMALLINT",
+          "defaultValue": "0",
+          "isAllowNull": false,
+          "comment": ">= 0. API sources[] 순서",
+          "relEntity": null,
+          "relFieldId": null,
+          "relType": null,
+          "relGroupId": null
+        }
+      ],
+      "keys": {
+        "pks": [
+          {
+            "_id": "2hce0hiSacSTBkfmN",
+            "name": "데이터셋 버전 ID",
+            "pName": "dataset_version_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "복합 PK (dataset_version_id, issue_id, source_id). 복합 FK (dataset_version_id, issue_id) → economic_issue. ON DELETE CASCADE",
+            "relEntity": "ILdizjJfP71SPxf1Z",
+            "relFieldId": "szYTO0fCZzr8btVst",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "1swSlenLfsnvoI6TC",
+            "name": "이슈 ID",
+            "pName": "issue_id",
+            "domain": "",
+            "type": "BIGINT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "복합 FK의 두 번째 컬럼",
+            "relEntity": "ILdizjJfP71SPxf1Z",
+            "relFieldId": "uEOOGDTO31FmpZL6t",
+            "relType": "ZERO_OR_ONE_OR_MANY",
+            "relGroupId": null
+          },
+          {
+            "_id": "nGtzJKzSjSoiaEHIO",
+            "name": "출처 ID",
+            "pName": "source_id",
+            "domain": "",
+            "type": "TEXT",
+            "defaultValue": "",
+            "isAllowNull": false,
+            "comment": "handoff sources[].sourceId",
+            "relEntity": null,
+            "relFieldId": null,
+            "relType": null,
+            "relGroupId": null
+          }
+        ],
+        "fks": []
+      },
+      "color": "rgba(10, 10, 10, 0.5)"
+    }
+  ],
+  "memoData": [],
+  "domainData": [],
+  "createdAt": "2026-09-10T03:19:33.116Z",
+  "creatorName": "이정훈",
+  "creatorThumb": "https://d2sqqdb3t4xrq5.cloudfront.net/images/no_img.jpg"
+}

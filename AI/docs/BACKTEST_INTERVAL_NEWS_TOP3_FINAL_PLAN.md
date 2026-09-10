@@ -176,24 +176,24 @@ v2에는 사건 고유 정보와 검증 상태만 전달한다. 구간 의존 �
 
 | 위치 | 필드 |
 | --- | --- |
-| 응답 전체 | `dataStatus`, 카탈로그 `coverage.startDate/endDate`, 사용된 버전 묶음과 `rankingPolicyVersion` |
-| 각 구간 | `coverageStatus`, `matchMode`, `attributionMode`, `issues[]` |
+| 응답 전체 | `dataStatus`, `matchMode`, 카탈로그 `coverage.startDate/endDate`, 사용된 버전 묶음과 `matchingPolicyVersion` |
+| 각 구간 | `coverageStatus`, `attributionMode`, `issues[]` |
 | 각 이슈 | `attributionScore`, `evidenceSignals[]`, `originWindow` |
 | 이슈 상세 | `koreaConnection`, `firstTradableDate`, `kstEventTime`, 공개 가능한 검증 정보 |
 
-`attributionMode`는 개별 이슈 필드가 아니라 **구간 레벨**이다. 커버리지도 프론트가 날짜를 비교해 추론하지 않는다. Back이 각 구간에 대해 `COVERED`, `PARTIAL`, `OUT_OF_RANGE`를 계산하고, 전체 `dataStatus`는 이를 집계한다. 프론트는 판정 결과를 표시만 한다.
+`attributionMode`는 개별 이슈 필드나 정책 버전이 아니라 **귀인 정책의 구간별 판정 결과**다. 커버리지도 프론트가 날짜를 비교해 추론하지 않는다. Back이 각 구간에 대해 `COVERED`, `PARTIAL`, `OUT_OF_RANGE`를 계산하고, top-level `dataStatus`는 데이터셋 존재 여부만 `AVAILABLE` 또는 `NOT_AVAILABLE`로 표시한다. 데이터셋이 없으면 구간 `coverageStatus`는 `null`이며 프론트는 판정 결과를 표시만 한다.
 
 제품 API는 `RULE_ONLY`를 정상 검증 모드로 노출하지 않는다. 필요하면 내부 디버그 응답에서만 볼 수 있다. 제품 이슈는 승인된 `MODEL_REVIEWED` 또는 향후 정의할 사람 검수 상태만 반환한다.
 
 API v6.1의 명시적 변경 목록은 다음과 같다.
 
-- `dataStatus`에 `PARTIAL_COVERAGE` 추가
+- `dataStatus`는 `AVAILABLE` / `NOT_AVAILABLE` 이진 계약 유지
 - `coverage.startDate`, `coverage.endDate` 추가
 - `matchMode`에 `ATTRIBUTION` 추가
-- 구간에 `coverageStatus`, `attributionMode`, `rankingPolicyVersion` 추가
+- 구간에 `coverageStatus`, `attributionMode` 추가
 - 구간의 `issues[]`에 온라인 산출값 `attributionScore`, `evidenceSignals[]`, `originWindow` 추가
 - 이슈 상세에 `koreaConnection`, `firstTradableDate`, `kstEventTime` 추가
-- `versions.rankingPolicyVersion` 추가
+- `matchingPolicyVersion` 추가. 별도 `rankingPolicyVersion`은 만들지 않음
 - 반입 계약을 `classet-handoff.v2`로 전환
 
 ERD에는 최소한 `economic_issue.korea_connection`, `economic_issue.first_tradable_date`, `economic_issue.kst_event_time`, 내부 검증 상태와 `issue_dataset_version.producer_policy.identityRegistryVersion`을 저장한다. 구간별 점수와 순위는 Result 응답 산출값이며 이슈 정본 테이블에 영속 고유값처럼 저장하지 않는다.
@@ -206,10 +206,10 @@ Result 재현에 필요한 버전은 다음과 같다.
 financialDataVersion
 calculationPolicyVersion
 issueDataVersion
-rankingPolicyVersion
+matchingPolicyVersion
 ```
 
-`financialDataVersion`과 계산 정책은 백테스트 생성 때 고정한다. `issueDataVersion`이 첫 이슈 조회에서 지연 고정되는 현재 정책을 유지한다면 `rankingPolicyVersion`도 **같은 트랜잭션에서 함께 고정**한다. 둘 중 하나만 최신값으로 바뀌는 상태는 허용하지 않는다. `DATE_OVERLAP`만 사용하는 과거 결과에서 순위 정책이 불필요하면 null 허용 여부를 v6.1 계약에 명시한다.
+`financialDataVersion`과 계산 정책은 백테스트 생성 때 고정한다. `matchingPolicyVersion`은 Result 생성 시 `DATE_OVERLAP_V1`로 고정하며, 후속 귀인 정책 Result에는 `ATTRIBUTION_V1`을 저장한다. `issueDataVersion`을 첫 이슈 조회에서 지연 고정하는 동안에도 저장된 `matchingPolicyVersion`을 바꾸지 않는다. 데이터 버전과 정책 버전 중 하나만 최신값으로 갈아끼우는 상태는 허용하지 않는다.
 
 ## 7. 커버리지와 데이터 상태
 
@@ -218,7 +218,7 @@ rankingPolicyVersion
 - 구간 전체가 범위 안이고 필요한 월이 모두 게시됨: `COVERED`
 - 일부 날짜 또는 월만 게시됨: `PARTIAL`
 - 전체가 범위 밖: `OUT_OF_RANGE`
-- 전체 응답에 일부 불완전 구간이 있으면 `dataStatus=PARTIAL_COVERAGE`
+- 일부 불완전 구간이 있어도 데이터셋이 존재하면 top-level `dataStatus=AVAILABLE`; 불완전성은 구간 `coverageStatus=PARTIAL`로만 표현
 - 데이터 미지원과 “지원 범위 안이지만 설명 후보 없음”을 구분한다. 후자는 `COVERED + UNEXPLAINED`다.
 
 ## 8. 검증 체계
@@ -289,7 +289,7 @@ rankingPolicyVersion
 3. `classet-handoff.v2` importer와 이슈 evidence 저장 구조
 4. `IssueCandidateSelector`·`IssueRanker` 및 요청 단위 시장 데이터 캐시
 5. API v6.1의 구간별 커버리지·귀인 응답
-6. `issueDataVersion`과 `rankingPolicyVersion` 원자적 고정
+6. `issueDataVersion`과 Result의 `matchingPolicyVersion` 정합성 보장
 7. Python 검증용 `market_context.v1` export
 
 ### AI 담당이 제공할 것
