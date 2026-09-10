@@ -2,7 +2,7 @@ package com.classet.engine.spi;
 
 import java.time.LocalDate;
 
-/** 현금 이자 금리 제공자 (CD 91일물, 연율). 구현은 호스트 몫. */
+/** 현금 이자 금리 제공자 (한국은행 콜금리 1일물, 연율 소수 — API v6 10.2). 구현은 호스트 몫. */
 public interface CashRateProvider {
 
     /**
