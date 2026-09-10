@@ -3,6 +3,7 @@ import AppLayout from '@/components/layout/AppLayout';
 import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
 import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
+import LearningPage from '@/pages/LearningPage';
 import RehearsalPage from '@/pages/RehearsalPage';
 import FeaturePendingPage from '@/pages/FeaturePendingPage';
 import DiagnosisPage from '@/pages/DiagnosisPage';
@@ -20,9 +21,10 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route element={<AuthenticatedRoute />}>
           <Route path="home" element={<HomePage />} />
+          <Route path="learning" element={<LearningPage />} />
           <Route
-            path="learning"
-            element={<FeaturePendingPage title="학습" />}
+            path="learning/chapters/1/:pageId?"
+            element={<LearningPage />}
           />
           <Route path="rehearsal" element={<RehearsalPage />} />
           <Route
