@@ -19,6 +19,9 @@ public enum RehearsalErrorCode implements ErrorCode {
     /** 자산 합계가 Long 범위를 초과한 경우. 외부 코드는 INVALID_REQUEST다. */
     AMOUNT_SUM_OVERFLOW(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
             "자산별 투자금액 합계가 정수 표현 범위를 초과했습니다."),
+    /** 종목 조회의 startDate가 계산 정책 지원 기간 밖인 경우. 외부 코드는 INVALID_REQUEST다 (API v6 6.1). */
+    START_DATE_OUT_OF_SUPPORT(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+            "startDate가 지원 기간을 벗어났습니다."),
     /** 요청 시작일에 선택 종목을 사용할 수 없는 경우. */
     ASSET_NOT_AVAILABLE_AT_START_DATE(HttpStatus.BAD_REQUEST, "ASSET_NOT_AVAILABLE_AT_START_DATE",
             "분석 시작일에 투자할 수 없는 종목이 포함되어 있습니다.");
