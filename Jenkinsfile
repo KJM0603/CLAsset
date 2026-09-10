@@ -1,0 +1,364 @@
+// 서비스 서버 배포 파이프라인. 설계는 Infra/docs/01-인프라-아키텍처.md §5, 서버 절차는 05 §13·§14.
+//
+// 실행 주체: 서비스 서버의 jenkins 컨테이너 (DooD). 서버 클론 /home/ubuntu/S15P21A607 을 호스트와 같은 경로로 마운트해
+// 그 안에서 git 동기화 → 빌드 → compose 를 한다. 잡 워크스페이스에는 클론하지 않는다 (skipDefaultCheckout).
+// 이 파일은 Jenkins 가 dev 의 것을 읽는다 (잡 정의: Infra/jenkins/casc.yaml). 수정도 dev 병합 뒤에 반영된다.
+//
+// dir(REPO) 를 쓰지 않고 sh 안에서 cd 한다. dir() 로 들어가면 Jenkins 가 그 옆에 <경로>@tmp 를 만드는데,
+// 컨테이너의 /home/ubuntu 는 마운트되지 않은 root 소유 디렉터리라 실패한다 (04 2026-09-09 첫 빌드 실측).
+//
+// 식별자 (01 §5): 소스 SHA(7자) 와 빌드 태그 <SHA>-b<빌드번호> 를 구분한다. 같은 SHA 를 다시 배포해도 산출물은 새 태그·새 디렉터리를
+// 받고, 서비스 중인 것은 절대 덮어쓰거나 지우지 않는다 (S15P21A607-97). 배포 기록은 RELEASES/deploy-<빌드번호>.json 하나에
+// 운영 변경 전(prev)·후(result) 를 순서대로 적는다. 수동 롤백은 마지막 성공 기록(latest.json)의 backend.tag·frontend.dir 을 쓴다 (05 §14).
+//
+// 아직 골격인 단계 (01 §12 일정 9/15~): 4 테스트, 6 Trivy. 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
+// jenkins 자기 자신은 이 파이프라인이 갱신하지 않는다. 이미지·casc.yaml·compose 의 jenkins/nginx 정의가 바뀌면 사람이 05 §13.3 을 다시 한다.
+
+// 배포 기록. 2단계에서 prev 를 채워 먼저 저장하고, 10단계·post 에서 결과를 덧붙인다
+def record = [:]
+
+// ISO-8601 (컨테이너 TZ=Asia/Seoul). Groovy Date.format 은 샌드박스 승인이 필요할 수 있어 셸 date 를 쓴다
+def nowIso() {
+  return sh(script: 'date +%Y-%m-%dT%H:%M:%S%:z', returnStdout: true).trim()
+}
+
+// 기록 파일을 쓴다. 워크스페이스에 만든 뒤 RELEASES 로 복사한다 (writeFile 은 워크스페이스 상대 경로)
+def saveRecord(Map rec) {
+  writeFile file: 'deploy-record.json', text: groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(rec))
+  sh 'cp deploy-record.json "$RELEASES/deploy-$BUILD_NUMBER.json"'
+}
+
+// Mattermost 알림. 값(webhook URL)은 withCredentials 가 로그에서 가린다. 전송 실패는 배포 결과를 바꾸지 않는다
+def notify(String level) {
+  // 첫 줄은 눈에 띄게, 나머지 줄은 복구에 필요한 정보 (빌드 태그·실패 단계·이전 버전·로그 링크)
+  def head = [
+    FAILURE:  ':rotating_light::rotating_light: **서버 폭발! 대참사!** :rotating_light::rotating_light: 배포 실패',
+    UNSTABLE: ':warning: **배포는 됐는데 경고가 있음** :warning: 확인 필요',
+    ABORTED:  ':octagonal_sign: **배포 중단됨** :octagonal_sign: 누가 멈췄거나 시간 초과',
+  ][level] ?: ":bell: **${level}**"
+  def msg = "${head}\n" +
+            "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
+            "터진 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
+            "살아 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백: 05 §14.3)\n" +
+            ":mag: ${env.BUILD_URL}console"
+  writeFile file: 'mattermost.json', text: groovy.json.JsonOutput.toJson([text: msg])
+  withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
+    sh '''#!/bin/bash
+      set +x
+      curl -fsS -o /dev/null --max-time 10 -X POST -H 'Content-Type: application/json' -d @mattermost.json "$MM_URL" \
+        || echo "Mattermost 전송 실패 (무시)"
+    '''
+  }
+}
+
+pipeline {
+  agent any
+
+  options {
+    skipDefaultCheckout()
+    disableConcurrentBuilds()
+    timestamps()
+    timeout(time: 30, unit: 'MINUTES')
+  }
+
+  environment {
+    REPO = '/home/ubuntu/S15P21A607'
+    INFRA = '/home/ubuntu/S15P21A607/Infra'
+    COMPOSE = 'docker compose -f docker-compose.yml -f docker-compose.prod.yml'
+    WWW = '/home/ubuntu/classet-www'
+    // 배포 기록 (compose 가 jenkins 에 마운트). pinned 파일에 적힌 빌드 태그는 정리에서 보호된다 (05 §14.4 릴리스)
+    RELEASES = '/home/ubuntu/classet-releases'
+    // 마지막으로 배포를 끝낸 커밋. 변경 감지의 기준점. 없으면(첫 실행) 전부 배포한다
+    LAST_DEPLOY = '/var/jenkins_home/classet-last-deployed-sha'
+    KEEP = '5'
+    DOMAIN = 'j15a607.p.ssafy.io'
+  }
+
+  stages {
+    stage('1 서버 레포 동기화') {
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        sh '''
+          cd "$REPO"
+          git fetch origin dev
+          git checkout -f dev
+          git reset --hard origin/dev
+          git log --oneline -1
+        '''
+        script {
+          env.SHA = sh(script: 'git -C "$REPO" rev-parse --short=7 HEAD', returnStdout: true).trim()
+          env.SHA_FULL = sh(script: 'git -C "$REPO" rev-parse HEAD', returnStdout: true).trim()
+          // 빌드 태그는 SHA 가 확정된 뒤에 만든다. 이미지 태그와 FE 디렉터리 이름이 이 값이다
+          env.BUILD_TAG_ID = "${env.SHA}-b${env.BUILD_NUMBER}"
+          echo "소스 ${env.SHA_FULL} → 빌드 태그 ${env.BUILD_TAG_ID}"
+        }
+      }
+    }
+
+    stage('2 변경 감지') {
+      steps {
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          def prev = sh(script: 'cat "$LAST_DEPLOY" 2>/dev/null || true', returnStdout: true).trim()
+          def prevExists = prev && sh(script: "git -C \"\$REPO\" cat-file -e ${prev}^{commit}", returnStatus: true) == 0
+          def changed
+          if (prevExists) {
+            // 문서와 데이터 적재 스크립트는 배포 대상이 아니다 (01 §5)
+            changed = sh(
+              script: "git -C \"\$REPO\" diff --name-only ${prev} HEAD -- Back Front Infra ':(exclude)Infra/docs' ':(exclude)Back/data-backfill'",
+              returnStdout: true
+            ).trim()
+            echo "기준 ${prev} → ${env.SHA}. 변경 파일:\n${changed ?: '(없음)'}"
+          } else {
+            changed = 'ALL'
+            echo '이전 배포 기록 없음 → 전부 배포'
+          }
+          def all = changed == 'ALL'
+          def files = all ? [] : changed.split('\n').toList()
+          // BE 이미지 재빌드: 앱 소스, 또는 backend 컨테이너 정의(compose)·환경변수 계약이 바뀐 경우
+          env.BE_CHANGED = (all || files.any { it.startsWith('Back/') || (it.startsWith('Infra/docker-compose') && it.endsWith('.yml')) || it == 'Infra/.env.example' }) ? 'true' : 'false'
+          env.FE_CHANGED = (all || files.any { it.startsWith('Front/') }) ? 'true' : 'false'
+          // nginx conf 만 자동 반영(reload). compose 의 nginx 서비스 정의·db/init·jenkins 는 사람이 반영한다 (05 §13.3, §14.6)
+          env.NGINX_CHANGED = (!all && files.any { it.startsWith('Infra/nginx/') }) ? 'true' : 'false'
+          def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') }
+          if (manual) { echo "수동 반영 필요 (파이프라인이 다루지 않음): ${manual.join(', ')} → 05 §13.3 / §14.6" }
+          echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED}"
+
+          // 운영 변경 전 상태를 먼저 기록한다. 8·9단계가 실패해도 이 기록이 수동 롤백의 입력이 된다
+          env.PREV_BE_TAG = sh(script: 'grep "^BACKEND_TAG=" "$INFRA/.env" | cut -d= -f2', returnStdout: true).trim()
+          env.PREV_FE = sh(script: 'readlink "$WWW/current" 2>/dev/null || true', returnStdout: true).trim()
+          env.PREV_FLYWAY = sh(script: '''cd "$INFRA" && $COMPOSE exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select version from flyway_schema_history where success order by installed_rank desc limit 1"' 2>/dev/null || true''', returnStdout: true).trim()
+          record.started_at = nowIso()
+          record.build = env.BUILD_NUMBER
+          record.build_url = env.BUILD_URL
+          record.source_sha = env.SHA_FULL
+          record.build_tag = env.BUILD_TAG_ID
+          record.status = 'started'
+          record.changed = [backend: env.BE_CHANGED, frontend: env.FE_CHANGED, nginx: env.NGINX_CHANGED]
+          record.prev = [backend_tag: env.PREV_BE_TAG, frontend_dir: env.PREV_FE, flyway: env.PREV_FLYWAY]
+          saveRecord(record)
+          echo "이전 상태: BE ${env.PREV_BE_TAG} / FE ${env.PREV_FE} / flyway ${env.PREV_FLYWAY}"
+        }
+      }
+    }
+
+    stage('3 환경변수 검증') {
+      steps {
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          // 값은 출력하지 않는다. 해시만 남겨 어떤 설정으로 배포됐는지 추적한다 (01 §6). BACKEND_TAG 는 배포마다 바뀌므로 빼고 잰다
+          env.ENV_HASH = sh(script: 'grep -v "^BACKEND_TAG=" "$INFRA/.env" | sha256sum | cut -c1-12', returnStdout: true).trim()
+          echo ".env (BACKEND_TAG 제외) sha256: ${env.ENV_HASH}"
+          def rc = sh(script: 'bash "$INFRA/scripts/check-env.sh" "$INFRA/.env.example" "$INFRA/.env"', returnStatus: true)
+          if (rc == 1) { error('환경변수 계약 위반. 빌드 전에 중단') }
+          if (rc == 2) {
+            // 경고는 배포를 막지 않지만 기록·알림에 남긴다. 마커는 post 에서 DEPLOY_DONE 기준으로 갱신한다 (UNSTABLE 이어도)
+            env.WARNINGS = "${env.WARNINGS ?: ''}check-env 경고(rc=2); "
+            unstable('환경변수 경고 (죽은 키 등). 배포는 계속')
+          }
+        }
+      }
+    }
+
+    stage('4 테스트·품질 게이트') {
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        echo '[예정] 최종 dev SHA 에서 gradle test · npm check/test (계획 P3). MR 단계 검증은 classet-verify 잡 (Jenkinsfile.verify)'
+      }
+    }
+
+    stage('5 빌드') {
+      parallel {
+        stage('BE 이미지') {
+          when { environment name: 'BE_CHANGED', value: 'true' }
+          steps {
+            script { env.FAILED_STAGE = env.STAGE_NAME }
+            // 빌드 태그 + latest 이중 태그. .env 의 BACKEND_TAG 가 배포 버전이고 latest 는 별칭 (01 §5 롤백)
+            sh 'docker build -t "classet-backend:$BUILD_TAG_ID" -t classet-backend:latest "$REPO/Back"'
+          }
+        }
+        stage('FE 산출물') {
+          when { environment name: 'FE_CHANGED', value: 'true' }
+          steps {
+            script { env.FAILED_STAGE = env.STAGE_NAME }
+            // Node 버전은 Front/.nvmrc 가 정본. 호스트 경로를 -v 로 넘기므로 REPO 는 컨테이너·호스트 경로가 같아야 한다.
+            // uid 1000 으로 돌려 node_modules·dist 가 root 소유가 되지 않게 한다 (다음 git 동기화가 지울 수 있어야 함)
+            sh '''
+              cd "$REPO"
+              NODE_VERSION=$(cat Front/.nvmrc)
+              docker run --rm -u 1000:1000 -e HOME=/tmp -e CI=true \
+                -v "$REPO/Front:/app" -w /app "node:${NODE_VERSION}-alpine" \
+                sh -c "npm ci --no-audit --no-fund && npm run build"
+              test -f Front/dist/index.html
+            '''
+          }
+        }
+      }
+    }
+
+    stage('6 이미지 스캔') {
+      when { environment name: 'BE_CHANGED', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        echo '[예정] Trivy image (CRITICAL 만 실패). 9/15~ 게이트 보강'
+      }
+    }
+
+    stage('7 백엔드 배포') {
+      when { environment name: 'BE_CHANGED', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // .env 는 BACKEND_TAG 한 줄만 바꾼다 (sed -i 는 600 권한을 유지한다). 롤백은 이 값을 이전 태그로 되돌리는 것 (05 §14.3)
+        // backend 만 재생성한다 (--no-deps). db 는 healthy 를 먼저 확인하고, nginx 는 7a 에서 conf 변경 때만 reload 한다
+        sh '''
+          cd "$INFRA"
+          $COMPOSE ps --status running db | grep -q "healthy" || { echo "db 가 healthy 가 아니다. 배포 중단"; $COMPOSE ps db; exit 1; }
+          sed -i "s/^BACKEND_TAG=.*/BACKEND_TAG=$BUILD_TAG_ID/" .env
+          grep -q "^BACKEND_TAG=$BUILD_TAG_ID$" .env
+          $COMPOSE config --quiet
+          $COMPOSE up -d --no-deps backend
+        '''
+      }
+    }
+
+    stage('7a nginx 반영') {
+      when { environment name: 'NGINX_CHANGED', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // conf 는 bind mount 라 파일은 이미 바뀌어 있다. 문법 검사 뒤 reload. compose 의 nginx 정의 변경은 수동 (05 §14.6)
+        sh '''
+          cd "$INFRA"
+          $COMPOSE exec -T nginx nginx -t
+          $COMPOSE exec -T nginx nginx -s reload
+        '''
+      }
+    }
+
+    stage('8 헬스체크 게이트') {
+      when { environment name: 'BE_CHANGED', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // 2초 간격 최대 120초. Flyway 실패·기동 실패는 여기서 걸린다. 실패하면 backend 로그를 남기고 중단 (FE 교체 전).
+        // 자동 복구는 없다. 실패 알림을 보고 05 §14.3 으로 되돌린다 (이전 태그는 기록·알림에 있다)
+        sh '''
+          cd "$INFRA"
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 3 http://backend:8080/actuator/health 2>/dev/null | grep -q '"UP"'; then ok=1; break; fi
+            sleep 2
+          done
+          if [ "$ok" != 1 ]; then
+            echo "헬스체크 실패 (120s). backend 로그:"; $COMPOSE logs --tail=100 backend
+            exit 1
+          fi
+          # nginx 경유도 확인 (라우팅·resolver). docker 대역이라 allow 규칙을 통과한다
+          NGINX_IP=$(getent hosts nginx | awk '{print $1}')
+          curl -fsSk --max-time 5 --resolve "$DOMAIN:443:$NGINX_IP" "https://$DOMAIN/actuator/health" | grep -q '"UP"'
+          # 핵심 API 스모크: 없는 계정 로그인 → 401 AUTH_INVALID_CREDENTIALS. nginx → Spring → DB 조회까지 한 번 왕복한다 (04 2026-09-10 실측 401)
+          code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$DOMAIN:443:$NGINX_IP" -X POST -H 'Content-Type: application/json' \
+            -d '{"email":"smoke@classet.invalid","password":"smoke-invalid-password"}' "https://$DOMAIN/api/auth/login")
+          [ "$code" = 401 ] || { echo "로그인 스모크 실패 ($code, 401 기대)"; exit 1; }
+          echo "헬스체크·스모크 통과: classet-backend:$BUILD_TAG_ID"
+        '''
+      }
+    }
+
+    stage('9 프론트 배포') {
+      when { environment name: 'FE_CHANGED', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // BE 헬스체크 뒤에 둔다. BE 가 실패하면 화면도 그대로여야 한다 (01 §5).
+        // 항상 새 디렉터리 releases/<빌드 태그> 에 만든다. 같은 SHA 를 다시 배포해도 서비스 중인 디렉터리는 건드리지 않는다.
+        // 임시 디렉터리(.tmp-*)에 복사한 뒤 mv -T 로 한 번에 넣고, current 는 임시 링크 → mv -Tf 로 교체한다 (빈 순간 없음)
+        sh '''
+          cd "$WWW"
+          rm -rf releases/.tmp-*
+          tmp="releases/.tmp-$BUILD_TAG_ID"; dst="releases/$BUILD_TAG_ID"
+          [ ! -e "$dst" ] || { echo "$dst 가 이미 있다 (같은 빌드 번호 재실행?). 덮어쓰지 않는다"; exit 1; }
+          mkdir -p "$tmp" && cp -r "$REPO/Front/dist/." "$tmp/"
+          mv -T "$tmp" "$dst"
+          ln -sfn "$dst" current.tmp && mv -Tf current.tmp current
+          echo "current → $(readlink current)"
+          # 스모크: 실제로 서비스되는 index.html 과 첫 JS 자산이 방금 만든 디렉터리의 것과 같은지 해시로 확인한다
+          NGINX_IP=$(getent hosts nginx | awk '{print $1}')
+          served=$(curl -fsSk --max-time 5 --resolve "$DOMAIN:443:$NGINX_IP" "https://$DOMAIN/" | sha256sum | cut -d' ' -f1)
+          local=$(sha256sum "$dst/index.html" | cut -d' ' -f1)
+          [ "$served" = "$local" ] || { echo "index.html 해시 불일치 (served $served / local $local)"; exit 1; }
+          asset=$(grep -oE '/assets/[^"]+\\.js' "$dst/index.html" | head -1)
+          if [ -n "$asset" ]; then
+            a1=$(curl -fsSk --max-time 5 --resolve "$DOMAIN:443:$NGINX_IP" "https://$DOMAIN$asset" | sha256sum | cut -d' ' -f1)
+            a2=$(sha256sum "$dst$asset" | cut -d' ' -f1)
+            [ "$a1" = "$a2" ] || { echo "자산 해시 불일치 $asset"; exit 1; }
+          fi
+          echo "FE 배포 완료: $dst"
+        '''
+      }
+    }
+
+    stage('10 배포 기록') {
+      steps {
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          def beTag = sh(script: 'grep "^BACKEND_TAG=" "$INFRA/.env" | cut -d= -f2', returnStdout: true).trim()
+          def imageId = sh(script: "docker image inspect classet-backend:${beTag} --format '{{.Id}}' 2>/dev/null || true", returnStdout: true).trim()
+          def feDir = sh(script: 'readlink "$WWW/current" 2>/dev/null || true', returnStdout: true).trim()
+          def feHash = sh(script: 'sha256sum "$WWW/current/index.html" 2>/dev/null | cut -d" " -f1 || true', returnStdout: true).trim()
+          def flywayAfter = sh(script: '''cd "$INFRA" && $COMPOSE exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select version from flyway_schema_history where success order by installed_rank desc limit 1"' 2>/dev/null || true''', returnStdout: true).trim()
+          record.backend = [tag: beTag, image_id: imageId]
+          record.frontend = [dir: feDir, index_sha256: feHash]
+          record.flyway_after = flywayAfter
+          record.env_hash = env.ENV_HASH
+          record.checks = [db_integration: 'skipped']
+          record.warnings = env.WARNINGS ?: ''
+          record.status = 'deployed'
+          record.finished_at = nowIso()
+          saveRecord(record)
+          archiveArtifacts artifacts: 'deploy-record.json', allowEmptyArchive: true
+          // 여기까지 왔으면 이번 커밋의 배포 대상은 전부 반영됐다 (바뀐 게 없어도 성립). post 가 마커·latest.json 을 갱신한다
+          env.DEPLOY_DONE = 'true'
+        }
+      }
+    }
+
+    stage('11 정리') {
+      when { environment name: 'DEPLOY_DONE', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // 배포가 끝난 뒤에만. 현재·직전·pinned(릴리스 태그) 는 항상 남기고, 나머지 빌드 태그 중 최근 KEEP 개를 유지한다.
+        // docker image prune 은 하지 않는다 (다른 이미지까지 지운다). 수동 정리는 05 §14.6
+        sh '''#!/bin/bash
+          set -euo pipefail
+          keep_list=$(printf '%s\\n' "$BUILD_TAG_ID" "$PREV_BE_TAG" "$(basename "${PREV_FE:-none}")" $(cat "$RELEASES/pinned" 2>/dev/null || true) | grep -v '^$' | sort -u)
+          echo "보호 목록:"; echo "$keep_list"
+          docker image ls classet-backend --format '{{.Tag}}' | grep -v '^latest$' | grep -vxF -f <(echo "$keep_list") \
+            | tail -n +$((KEEP + 1)) | xargs -r -I{} docker image rm "classet-backend:{}"
+          docker image ls classet-backend
+          cd "$WWW/releases"
+          ls -1dt */ 2>/dev/null | sed 's#/$##' | grep -vxF -f <(echo "$keep_list") | tail -n +$((KEEP + 1)) | xargs -r rm -rf
+          ls -1dt */ | sed 's#/$##'
+        '''
+      }
+    }
+  }
+
+  post {
+    always {
+      script {
+        // 배포 단계가 전부 끝났으면 결과가 UNSTABLE(경고) 이어도 기준점을 옮긴다. 실패·중단이면 옮기지 않는다
+        if (env.DEPLOY_DONE == 'true') {
+          sh 'echo "$SHA" > "$LAST_DEPLOY" && ln -sfn "deploy-$BUILD_NUMBER.json" "$RELEASES/latest.json"'
+          echo "배포 완료 ${env.BUILD_TAG_ID} (BE=${env.BE_CHANGED}, FE=${env.FE_CHANGED}, NGINX=${env.NGINX_CHANGED}, 경고=${env.WARNINGS ?: '없음'})"
+        } else if (record.build) {
+          // 운영 변경 전에 만든 기록에 실패 결과를 덧붙인다. latest.json 은 건드리지 않는다
+          record.status = 'failed'
+          record.failed_stage = env.FAILED_STAGE
+          record.finished_at = nowIso()
+          saveRecord(record)
+        }
+      }
+    }
+    unstable { script { notify('UNSTABLE') } }
+    failure  { script { notify('FAILURE') } }
+    aborted  { script { notify('ABORTED') } }
+  }
+}

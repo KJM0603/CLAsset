@@ -1,0 +1,6 @@
+rootProject.name = 'classet-backend'
+
+// 계산 엔진은 독립 Gradle 빌드(Kotlin DSL, 자체 래퍼)를 그대로 두고 복합 빌드로 편입한다.
+// build.gradle의 'com.classet:backtest-engine' 의존이 이 빌드의 산출물로 치환된다.
+// 엔진 단독 실행(./gradlew test, demoServer)은 backtest-engine 디렉터리에서 계속 가능하다.
+includeBuild('backtest-engine')

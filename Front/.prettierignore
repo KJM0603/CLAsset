@@ -1,0 +1,9 @@
+**/node_modules/**
+**/dist/**
+**/build/**
+**/coverage/**
+**/local-only/**
+**/package-lock.json
+**/*.tsbuildinfo
+public/fonts/LICENSE.txt
+public/mockServiceWorker.js

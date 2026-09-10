@@ -112,6 +112,10 @@ test(S15P21A607-123): 소셜 로그인 서비스 테스트 추가
 | `chore` | 위 타입에 포함되지 않는 유지보수 작업 |
 | `revert` | 이전 변경 사항 되돌리기 |
 
+### scope 자동 입력
+
+브랜치 이름이 `<type>/<Jira-티켓번호>-…` 형식이면 commit-msg 훅이 메시지의 scope를 채워 줍니다. `feat: 로그인 추가`라고 쓰면 `feat(S15P21A607-58): 로그인 추가`로 저장됩니다. 이미 scope를 쓴 메시지, type이 없는 메시지, 티켓 번호가 없는 브랜치(`dev`, `master`)의 커밋은 건드리지 않습니다. 에디터로 커밋하면(`git commit`) 형식 힌트가 주석으로 보입니다.
+
 ### 자동 검사
 
 commit-msg 훅의 commitlint가 다음을 검사하며, 어긋나면 커밋이 거부됩니다.
@@ -183,14 +187,19 @@ git push -u origin feat/S15P21A607-123-social-login
 
 ### PR 제목
 
+커밋 메시지와 같은 형식으로 작성합니다. Squash and merge 시 PR 제목이 그대로 `dev`의 squash 커밋 메시지가 되기 때문입니다(GitLab squash 템플릿 `%{title}`).
+
 ```text
-[<Jira-티켓번호>] <type>: <변경 내용>
+<type>(<Jira-티켓번호>): <변경 내용>
 ```
 
 ```text
-[S15P21A607-123] feat: 카카오 로그인 구현
-[S15P21A607-124] fix: 토큰 재발급 오류 수정
+feat(S15P21A607-123): 카카오 로그인 구현
+fix(S15P21A607-124): 토큰 재발급 오류 수정
 ```
+
+- Jira에서 "브랜치 만들기"로 생성한 MR의 기본 제목(`Resolve S15P21A607-123 "..."`)은 위 형식으로 고칩니다.
+- 서버에는 commitlint가 없으므로 PR 제목 형식은 리뷰어가 확인합니다.
 
 ### PR 본문 템플릿
 
@@ -292,7 +301,8 @@ git switch -c hotfix/S15P21A607-999-login-failure
 | 시점 | 도구 | 검사 내용 |
 | --- | --- | --- |
 | pre-commit | lint-staged + ESLint | 스테이징된 Front 하위 JS/TS 파일에 ESLint 실행, 자동 수정 가능한 항목은 수정 |
-| commit-msg | commitlint | 커밋 메시지가 4장의 커밋 컨벤션 형식을 따르는지 검사 |
+| prepare-commit-msg | 셸 스크립트 | 에디터로 커밋할 때 `<type>(티켓): 내용` 형식 힌트를 주석으로 추가 |
+| commit-msg | 셸 스크립트 → commitlint | 브랜치 이름의 Jira 티켓 번호를 scope에 자동 입력(4장) → 커밋 메시지가 4장의 커밋 컨벤션 형식을 따르는지 검사 |
 
 ### 최초 1회 설정
 
@@ -320,9 +330,14 @@ npm install
 | --- | --- |
 | `package.json` | Husky, lint-staged, commitlint, ESLint 의존성과 lint-staged 대상 정의 |
 | `.husky/pre-commit` | 커밋 전 lint-staged 실행 |
-| `.husky/commit-msg` | 커밋 메시지 commitlint 검사 |
+| `.husky/prepare-commit-msg` | 에디터 커밋 시 형식 힌트 주석 |
+| `.husky/commit-msg` | scope 자동 입력(`.husky/scripts/ticket-scope.sh`) 후 commitlint 검사 |
 | `commitlint.config.js` | 커밋 메시지 형식 규칙 |
-| `eslint.config.mjs` | ESLint 공통 규칙 (Front 프로젝트 세팅 시 확장) |
+| `eslint.config.mjs` | 루트 공통 JS 설정 파일의 ESLint 규칙 |
+| `Front/eslint.config.mjs` | 프론트 TypeScript·React ESLint 규칙 |
+| `Front/.prettierrc.json`, `Front/.prettierignore` | 프론트 포맷 규칙과 제외 경로 |
+
+프론트 작업자는 `npm --prefix Front ci`도 실행합니다. lint-staged는 Front의 npm 스크립트로 프론트 ESLint·Prettier를 호출합니다. 설정 이전 검증은 `npm --prefix Front run check:hooks`로 임시 저장소에서 수행합니다.
 
 ---
 

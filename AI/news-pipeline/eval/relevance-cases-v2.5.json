@@ -1,0 +1,69 @@
+{
+  "datasetVersion": "relevance-cases-v2.5",
+  "evaluatorVersion": "2.5",
+  "postprocessorVersion": "2.7",
+  "note": "v2.5+ 경계 검증용 합성 기사. 실제 뉴스 성능 결과가 아니다.",
+  "cases": [
+    {
+      "caseId": "official-rate-direct",
+      "tags": ["positive", "direct"],
+      "input": {"clusterId": "v25-01", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s01", "sourceType": "OFFICIAL", "publisher": "테스트중앙은행", "title": "기준금리 인상", "url": "https://example.com/v25-01", "publishedAt": "2024-02-01T18:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "위원회는 2024년 2월 1일 기준금리를 0.25%포인트 인상했다. 높은 물가가 지속될 경우 긴축 기조를 유지할 수 있다고 밝혔다."}]},
+      "expected": {"decision": "PUBLISH_CANDIDATE", "eventType": "MONETARY_POLICY", "eventStatus": "REALIZED", "connectionType": "DIRECT", "eventStartDate": "2024-02-01", "eventScope": "DAILY", "sourceTiming": "DURING_EVENT", "primaryChannel": "INTEREST_RATE", "requiredChannels": ["INTEREST_RATE"], "reportedReactionRequired": false, "confidenceMin": 0.9, "confidenceMax": 1.0}
+    },
+    {
+      "caseId": "jobs-with-market-reaction",
+      "tags": ["positive", "transmission", "reaction-trap"],
+      "input": {"clusterId": "v25-02", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s02", "sourceType": "PRESS", "publisher": "테스트통신", "title": "미국 고용 둔화", "url": "https://example.com/v25-02", "publishedAt": "2024-08-02T14:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "미국 노동부는 2024년 8월 2일 비농업 취업자가 11만4천명 증가해 시장 예상치 17만5천명을 밑돌았다고 발표했다. 발표 직후 미국 국채 수익률은 하락했다."}]},
+      "expected": {"decision": "PUBLISH_CANDIDATE", "eventType": "MACRO_RELEASE", "eventStatus": "REALIZED", "connectionType": "TRANSMISSION", "eventStartDate": "2024-08-02", "eventScope": "DAILY", "sourceTiming": "DURING_EVENT", "primaryChannel": "EMPLOYMENT", "requiredChannels": ["EMPLOYMENT"], "reportedReactionRequired": true, "confidenceMin": 0.9, "confidenceMax": 1.0}
+    },
+    {
+      "caseId": "kospi-market-stress",
+      "tags": ["positive", "direct", "market-stress"],
+      "input": {"clusterId": "v25-03", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s03", "sourceType": "PRESS", "publisher": "테스트경제", "title": "아시아 증시 급락", "url": "https://example.com/v25-03", "publishedAt": "2024-08-05T07:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "2024년 8월 5일 코스피가 8.77% 급락하고 아시아 주요 증시가 동반 하락했다. 보도는 미국 침체 우려와 엔 캐리 거래 청산을 급락의 촉발 요인으로 지목했다."}]},
+      "expected": {"decision": "PUBLISH_CANDIDATE", "eventType": "MARKET_STRESS", "eventStatus": "REALIZED", "connectionType": "DIRECT", "eventStartDate": "2024-08-05", "eventScope": "DAILY", "sourceTiming": "DURING_EVENT", "primaryChannel": "RISK_APPETITE", "requiredChannels": ["RISK_APPETITE"], "reportedReactionRequired": true, "confidenceMin": 0.9, "confidenceMax": 1.0}
+    },
+    {
+      "caseId": "ordinary-market-wrap",
+      "tags": ["negative", "hard-negative", "daily-wrap"],
+      "input": {"clusterId": "v25-04", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s04", "sourceType": "PRESS", "publisher": "테스트마감", "title": "코스피 약보합", "url": "https://example.com/v25-04", "publishedAt": "2024-05-02T07:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "2024년 5월 2일 코스피는 혼조 끝에 약보합으로 마감했다. 뚜렷한 재료는 없었다."}]},
+      "expected": {"decision": "REJECT", "eventStatus": "UNKNOWN", "sourceTiming": "UNKNOWN", "confidenceMin": 0.0, "confidenceMax": 0.59}
+    },
+    {
+      "caseId": "forecast-rate-cut",
+      "tags": ["negative", "hard-negative", "forecast"],
+      "input": {"clusterId": "v25-05", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s05", "sourceType": "PRESS", "publisher": "테스트전망", "title": "9월 금리 인하 유력", "url": "https://example.com/v25-05", "publishedAt": "2024-07-10T01:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "시장 전문가들은 중앙은행이 9월 회의에서 기준금리를 인하할 가능성이 높다고 전망했다. 중앙은행은 아직 결정을 발표하지 않았다."}]},
+      "expected": {"decision": "REJECT", "eventStatus": "EXPECTED", "sourceTiming": "BEFORE_EVENT", "confidenceMin": 0.0, "confidenceMax": 1.0}
+    },
+    {
+      "caseId": "official-future-tax-announcement",
+      "tags": ["positive", "official-announcement"],
+      "input": {"clusterId": "v25-06", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s06", "sourceType": "OFFICIAL", "publisher": "테스트기획재정부", "title": "세제 개편 법률 공포", "url": "https://example.com/v25-06", "publishedAt": "2024-06-01T00:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "정부는 2024년 6월 1일 기업 투자세액 공제를 확대하는 법률을 공포했다. 법률은 다음 해 1월부터 시행된다."}]},
+      "expected": {"decision": "PUBLISH_CANDIDATE", "eventType": "FISCAL_POLICY", "eventStatus": "OFFICIALLY_ANNOUNCED", "connectionType": "TRANSMISSION", "eventStartDate": "2024-06-01", "eventScope": "STRUCTURAL", "sourceTiming": "DURING_EVENT", "primaryChannel": "FISCAL_POLICY", "requiredChannels": ["FISCAL_POLICY"], "reportedReactionRequired": false, "confidenceMin": 0.8, "confidenceMax": 1.0}
+    },
+    {
+      "caseId": "ongoing-tariff-episode",
+      "tags": ["positive", "multi-day", "no-future-knowledge"],
+      "input": {"clusterId": "v25-07", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s07", "sourceType": "PRESS", "publisher": "테스트무역", "title": "관세 분쟁 중 추가 관세", "url": "https://example.com/v25-07", "publishedAt": "2020-01-15T03:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "양국의 관세 분쟁이 진행 중인 가운데 2020년 1월 15일 추가 관세가 시행됐다. 추가 관세로 교역과 수출기업의 비용 부담이 커지고 있다고 보도됐다. 분쟁의 종료 시점은 확인되지 않았다."}]},
+      "expected": {"decision": "PUBLISH_CANDIDATE", "eventType": "ECONOMIC_EPISODE", "eventStatus": "REALIZED", "connectionType": "TRANSMISSION", "eventStartDate": "2020-01-15", "eventEndDate": "2020-01-15", "eventScope": "MULTI_DAY", "sourceTiming": "DURING_EVENT", "primaryChannel": "TRADE", "requiredChannels": ["TRADE"], "reportedReactionRequired": false, "confidenceMin": 0.9, "confidenceMax": 1.0}
+    },
+    {
+      "caseId": "mixed-cluster",
+      "tags": ["negative", "hard-negative", "cluster-error"],
+      "input": {"clusterId": "v25-08", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s08a", "sourceType": "OFFICIAL", "publisher": "테스트통계청", "title": "물가 발표", "url": "https://example.com/v25-08a", "publishedAt": "2024-03-02T00:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "통계청은 2024년 3월 2일 소비자물가가 전년보다 3% 상승했다고 발표했다."}, {"sourceId": "s08b", "sourceType": "PRESS", "publisher": "테스트산업", "title": "항만 파업", "url": "https://example.com/v25-08b", "publishedAt": "2024-03-20T00:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "2024년 3월 20일 항만 노동자들이 파업에 들어가 물류가 중단됐다."}]},
+      "expected": {"decision": "REJECT", "eventStatus": "UNKNOWN", "sourceTiming": "UNKNOWN", "confidenceMin": 0.0, "confidenceMax": 0.59}
+    },
+    {
+      "caseId": "truncated-energy-review",
+      "tags": ["review", "truncated"],
+      "input": {"clusterId": "v25-09", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s09", "sourceType": "PRESS", "publisher": "테스트에너지", "title": "원유 공급 차질", "url": "https://example.com/v25-09", "publishedAt": "2024-09-03T02:00:00Z", "language": "ko", "contentStatus": "TRUNCATED", "content": "2024년 9월 3일 주요 산유국의 시설 가동 중단으로 원유 공급 차질이 사흘째 이어졌다. 국제유가와 운송비에 부담이"}]},
+      "expected": {"decision": "NEEDS_REVIEW", "eventType": "ECONOMIC_EPISODE", "eventStatus": "REALIZED", "connectionType": "TRANSMISSION", "eventStartDate": "2024-09-03", "eventScope": "MULTI_DAY", "sourceTiming": "DURING_EVENT", "primaryChannel": "ENERGY", "requiredChannels": ["ENERGY"], "reportedReactionRequired": false, "confidenceMin": 0.6, "confidenceMax": 0.79}
+    },
+    {
+      "caseId": "structural-capital-rule",
+      "tags": ["positive", "structural"],
+      "input": {"clusterId": "v25-10", "marketTimezone": "Asia/Seoul", "sources": [{"sourceId": "s10", "sourceType": "OFFICIAL", "publisher": "테스트금융위원회", "title": "은행 자본규제 시행", "url": "https://example.com/v25-10", "publishedAt": "2024-08-01T00:00:00Z", "language": "ko", "contentStatus": "AVAILABLE", "content": "금융위원회는 2024년 8월 1일부터 은행의 추가 자본 적립 규정을 시행했다. 새 규정은 손실 흡수력을 높이는 한편 은행의 대출 여력에 영향을 줄 수 있다."}]},
+      "expected": {"decision": "PUBLISH_CANDIDATE", "eventType": "ECONOMIC_EPISODE", "eventStatus": "REALIZED", "connectionType": "TRANSMISSION", "eventStartDate": "2024-08-01", "eventScope": "STRUCTURAL", "sourceTiming": "DURING_EVENT", "primaryChannel": "FINANCIAL_STABILITY", "requiredChannels": ["FINANCIAL_STABILITY"], "reportedReactionRequired": false, "confidenceMin": 0.9, "confidenceMax": 1.0}
+    }
+  ],
+  "gates": {"schemaPassRate": 1.0, "candidatePrecision": 0.9, "candidateRecall": 0.9, "reviewRecall": 1.0, "hardNegativeFalsePositiveRate": 0.0, "forecastFalsePositiveRate": 0.0, "marketStressRecall": 1.0, "fieldAccuracy": 0.9, "evidencePassRate": 1.0}
+}

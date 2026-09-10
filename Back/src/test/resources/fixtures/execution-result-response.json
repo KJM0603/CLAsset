@@ -1,0 +1,97 @@
+{
+  "portfolioId": 1,
+  "resultId": 1,
+  "portfolio": {
+    "totalAmount": 10000000,
+    "startDate": "2020-01-01",
+    "endDate": "2025-01-01",
+    "assets": [
+      {
+        "type": "ETF",
+        "code": "069500",
+        "name": "KODEX 200",
+        "amount": 2000000
+      },
+      {
+        "type": "STOCK",
+        "code": "005930",
+        "name": "삼성전자",
+        "amount": 2000000
+      },
+      {
+        "type": "BOND",
+        "amount": 3000000
+      },
+      {
+        "type": "GOLD",
+        "amount": 2000000
+      },
+      {
+        "type": "CASH",
+        "amount": 1000000
+      }
+    ]
+  },
+  "result": {
+    "actualStartDate": "2020-01-02",
+    "actualEndDate": "2024-12-31",
+    "finalValue": 13200000,
+    "returnRate": 0.32,
+    "maxDrawdown": -0.186,
+    "endAssetRatios": [
+      {
+        "type": "STOCK",
+        "ratio": 0.46
+      },
+      {
+        "type": "BOND",
+        "ratio": 0.27
+      },
+      {
+        "type": "GOLD",
+        "ratio": 0.18
+      },
+      {
+        "type": "CASH",
+        "ratio": 0.09
+      }
+    ]
+  },
+  "intervals": [
+    {
+      "intervalId": 1,
+      "types": [
+        "MDD"
+      ],
+      "startDate": "2020-02-19",
+      "endDate": "2020-03-23",
+      "returnRate": -0.186,
+      "assets": [
+        {
+          "type": "STOCK",
+          "ratio": 0.5,
+          "returnRate": -0.356,
+          "contribution": -0.178
+        },
+        {
+          "type": "BOND",
+          "ratio": 0.3,
+          "returnRate": -0.02,
+          "contribution": -0.006
+        },
+        {
+          "type": "GOLD",
+          "ratio": 0.1,
+          "returnRate": -0.018,
+          "contribution": -0.002
+        },
+        {
+          "type": "CASH",
+          "ratio": 0.1,
+          "returnRate": 0,
+          "contribution": 0
+        }
+      ]
+    }
+  ]
+}

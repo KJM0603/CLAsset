@@ -1,0 +1,29 @@
+{
+  "intervals": [
+    {
+      "id": "baseline-2024-11-22",
+      "label": "계엄 전 연속 기준선",
+      "start": "2024-11-22",
+      "end": "2024-11-24"
+    },
+    {
+      "id": "lead-up-2024-11-25",
+      "label": "계엄 전 연속 관측",
+      "start": "2024-11-25",
+      "end": "2024-12-02"
+    },
+    {
+      "id": "martial-law-2024-12-03",
+      "label": "계엄 선포 시점",
+      "start": "2024-12-03",
+      "end": "2024-12-03",
+      "expectedEvents": [
+        {
+          "id": "south-korea-martial-law",
+          "terms": ["martial law", "emergency decree", "계엄"],
+          "minMatches": 1
+        }
+      ]
+    }
+  ]
+}

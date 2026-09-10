@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://classet.local/schemas/manifest-schema-v2.json",
+  "title": "Classet offline issue handoff manifest v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "datasetKind",
+    "datasetVersion",
+    "validationStatus",
+    "synthetic",
+    "generatedAt",
+    "coverage",
+    "files",
+    "rowCount",
+    "producer",
+    "sourceReferences"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "classet-handoff.v2" },
+    "datasetKind": { "const": "ECONOMIC_ISSUES" },
+    "datasetVersion": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$"
+    },
+    "validationStatus": { "const": "STRUCTURE_AND_EVIDENCE_VALIDATED" },
+    "synthetic": { "type": "boolean" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startDate", "endDate", "complete", "discoveryMethod"],
+      "properties": {
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "complete": { "type": "boolean" },
+        "discoveryMethod": {
+          "enum": ["SYNTHETIC_FIXTURE", "GDELT", "CURATED_WEB_SEARCH"]
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sha256", "bytes"],
+        "properties": {
+          "name": { "const": "issues.json" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 50000000 }
+        }
+      }
+    },
+    "rowCount": { "type": "integer", "minimum": 0 },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "policyVersion", "inputSha256"],
+      "properties": {
+        "name": { "const": "classet-data-pipeline" },
+        "policyVersion": { "const": "evidence-checked-handoff.v2" },
+        "inputSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "sourceReferences": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceId", "publisher", "url", "publishedAt", "sourceType"],
+        "properties": {
+          "sourceId": { "type": "string", "minLength": 1 },
+          "publisher": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "format": "uri" },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "sourceType": { "enum": ["PRESS", "OFFICIAL", "RESEARCH"] }
+        }
+      }
+    }
+  }
+}

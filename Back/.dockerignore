@@ -1,0 +1,12 @@
+.gradle
+build
+**/.gradle
+**/build
+.env
+.env.*
+.idea
+*.iml
+# 엔진은 루트 래퍼(gradle 8.14.4)로 함께 빌드하므로 엔진 자체 래퍼는 이미지에 넣지 않는다
+backtest-engine/gradle
+backtest-engine/gradlew
+backtest-engine/gradlew.bat

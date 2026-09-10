@@ -1,0 +1,27 @@
+const mockScenarios = [
+  'learning-content-delay',
+  'learning-content-error',
+  'rehearsal-asset-empty',
+  'rehearsal-asset-error',
+  'rehearsal-asset-delay',
+  'rehearsal-backtest-error',
+  'rehearsal-backtest-delay',
+  'rehearsal-backtest-502',
+  'rehearsal-backtest-503',
+  'rehearsal-backtest-504',
+  'rehearsal-archive-empty',
+  'rehearsal-archive-error',
+  'rehearsal-archive-delay',
+  'content-delay',
+  'content-error',
+  'result-delay',
+  'result-error',
+] as const;
+
+export type MockScenario = (typeof mockScenarios)[number];
+
+/** 시나리오는 API 요청이 아니라 목 모드로 열어 둔 페이지 URL의 쿼리에서 읽는다. */
+export function getMockScenario(search: string): MockScenario | null {
+  const value = new URLSearchParams(search).get('mockScenario');
+  return mockScenarios.find((scenario) => scenario === value) ?? null;
+}

@@ -1,0 +1,108 @@
+# 서버 전용 오버라이드. base(docker-compose.yml)와 함께 쓴다 (서버의 Infra/ 에서):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# nginx(9단계)·backend(10단계)·jenkins(11단계)를 정의한다 (01 §9). 절차는 05 §11·§12·§13.
+#
+# 80/443 은 Docker 가 publish 하므로 UFW 를 우회한다 (02). 그래서 이 두 포트 외에는 host publish 를 두지 않는다.
+# backend 는 포트를 publish 하지 않는다. nginx 가 classet-net 안에서 backend:8080 으로 프록시한다 (nginx/conf.d/default.conf).
+
+# YAML 앵커는 파일 단위라 base 의 &default-logging 을 여기서 참조할 수 없다. 같은 값을 다시 정의한다
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  nginx:
+    image: nginx:1.30.4-alpine
+    restart: unless-stopped
+    # 로그 시각을 db·backend 와 같은 KST 로. 없으면 UTC 라 logs --since 계산이 어긋난다 (04 2026-09-08)
+    environment:
+      TZ: Asia/Seoul
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # 라우팅 conf. 레포의 파일이 정본이므로 서버에서 직접 고치지 않는다
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # FE 산출물. 링크(current)가 아니라 부모를 마운트해야 배포 후 링크 교체가 컨테이너에 반영된다 (01 §5)
+      - /home/ubuntu/classet-www:/var/www/classet:ro
+      # basic auth 파일. 파일이 아니라 디렉터리를 마운트한다. htpasswd -c 로 다시 만들면 inode 가 바뀌어 파일 마운트는 옛 내용을 본다
+      - /home/ubuntu/nginx-auth:/etc/nginx/auth:ro
+      # 호스트 certbot 이 발급·갱신한 인증서. live/ 의 링크가 archive/ 를 가리키므로 디렉터리 전체를 마운트한다
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # ACME HTTP-01 챌린지 파일. 호스트 certbot --webroot 가 쓰고 nginx 가 읽는다
+      - /home/ubuntu/certbot-www:/var/www/certbot:ro
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  backend:
+    # 이미지는 서버에서 빌드한다 (레지스트리 없음). latest + 커밋 SHA 이중 태그, .env 의 BACKEND_TAG 가 배포 버전 (01 §5 롤백)
+    #   docker build -t classet-backend:<SHA> -t classet-backend:latest Back    (레포 루트에서. 절차는 05 §12)
+    image: classet-backend:${BACKEND_TAG:?BACKEND_TAG is required}
+    restart: unless-stopped
+    # 관리자 계정(POSTGRES_USER/PASSWORD)은 넘기지 않는다. env_file 로 .env 전체를 넘기면 관리자 비밀번호까지 들어가므로 키를 선별한다 (03 §7.3)
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      APP_DB_USER: ${APP_DB_USER:?APP_DB_USER is required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      # 유일한 선택 키. 서버 .env 에 키는 있되 값이 비어 있으면 1800 (01 §6)
+      JWT_ACCESS_SECONDS: ${JWT_ACCESS_SECONDS:-1800}
+      TZ: Asia/Seoul
+    # db 가 healthy(앱 롤 존재 포함) 여야 기동한다. Flyway 가 첫 연결에서 V파일을 적용하므로 DB 준비 전에 뜨면 실패 후 재시작 루프가 된다
+    depends_on:
+      db:
+        condition: service_healthy
+    # 컨테이너 healthcheck 는 두지 않는다. 런타임 이미지(JRE)에 curl/wget 이 없고, 배포 게이트는 nginx 경유 /actuator/health 로 검사한다 (01 §5 8단계)
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  jenkins:
+    # 이미지는 서버에서 빌드한다: jenkins/jenkins:lts-jdk21 + docker CLI + compose 플러그인 + plugins.txt (jenkins/Dockerfile). 절차는 05 §13
+    #   docker compose -f docker-compose.yml -f docker-compose.prod.yml build jenkins
+    build: ./jenkins
+    image: classet-jenkins:local
+    restart: unless-stopped
+    # DooD. 호스트 docker 그룹의 GID 를 붙여야 /var/run/docker.sock 에 쓸 수 있다. 값은 호스트마다 다르므로 .env (getent group docker)
+    group_add:
+      - "${DOCKER_GID:?DOCKER_GID is required}"
+    environment:
+      # nginx 가 /jenkins/ 를 URI 그대로 넘기므로 (nginx/conf.d/default.conf) Jenkins 가 접두어를 알아야 한다
+      JENKINS_OPTS: --prefix=/jenkins
+      # JCasC (jenkins/casc.yaml) 가 읽는 값. 관리자 계정과 webhook Secret token. .env 전체를 넘기지 않고 키를 선별한다
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:?JENKINS_ADMIN_USER is required}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?JENKINS_ADMIN_PASSWORD is required}
+      GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:?GITLAB_WEBHOOK_SECRET is required}
+      # 배포 실패·경고 알림 (Jenkinsfile notify). JCasC 가 string 자격증명 mattermost-webhook 으로 등록한다. 값은 로그에 남기지 않는다
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?MATTERMOST_WEBHOOK_URL is required}
+      # MR 검증 잡이 GitLab 에 커밋 상태를 게시할 때 쓰는 API 토큰 (S15P21A607-89). JCasC 가 gitlab-api-token 자격증명으로 등록한다
+      GITLAB_API_TOKEN: ${GITLAB_API_TOKEN:?GITLAB_API_TOKEN is required}
+      TZ: Asia/Seoul
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # 설정 정본. 바꾸면 Manage Jenkins > Configuration as Code > Reload
+      - ./jenkins/casc.yaml:/var/jenkins_conf/casc.yaml:ro
+      # DooD. 컨테이너 안의 docker CLI 가 호스트 데몬을 쓴다. 이미지 빌드·compose up 이 전부 호스트에서 일어난다
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 서버 클론을 호스트와 같은 경로에 마운트한다. compose 의 상대 경로 bind mount(./nginx/conf.d 등)가 호스트 경로로 그대로 풀리고,
+      # docker run -v 로 넘기는 경로(FE 빌드)도 호스트 경로여야 하기 때문이다 (01 §9 6단계)
+      - /home/ubuntu/S15P21A607:/home/ubuntu/S15P21A607
+      # git fetch 용 deploy token (05 §5). 컨테이너 jenkins 는 uid 1000 = 호스트 ubuntu 라 600 파일을 읽을 수 있다
+      - /home/ubuntu/.git-credentials:/home/ubuntu/.git-credentials:ro
+      # FE 릴리스 보관·current 링크 교체 (01 §5 10단계). nginx 는 같은 디렉터리를 ro 로 본다
+      - /home/ubuntu/classet-www:/home/ubuntu/classet-www
+      # MR 검증 잡의 빌드별 워크스페이스와 의존성 캐시 (Jenkinsfile.verify). 서버 클론·classet-www 와 분리된 공간. docker run -v 로 넘기므로 호스트와 같은 경로
+      - /home/ubuntu/jenkins-work:/home/ubuntu/jenkins-work
+      # 배포 기록 deploy-<빌드번호>.json 과 latest.json (01 §5). 수동 롤백의 입력
+      - /home/ubuntu/classet-releases:/home/ubuntu/classet-releases
+    # 8080 을 publish 하지 않는다. nginx 가 classet-net 안에서 jenkins:8080 으로 프록시하고 basic auth 를 앞에 둔다
+    logging: *default-logging
+    networks:
+      - classet-net
+
+volumes:
+  jenkins_home:

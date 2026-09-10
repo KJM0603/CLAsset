@@ -1,0 +1,13 @@
+app:
+  database:
+    name: classet_test
+    username: test_only
+    password: unused-test-only-value
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+
+classet:
+  jwt:
+    secret: test-jwt-secret-value-with-at-least-32-bytes
+    access-seconds: 1800

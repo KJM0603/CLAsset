@@ -1,0 +1,226 @@
+{
+  "synthetic": true,
+  "issueDataVersion": "fixture-handoff.v2",
+  "generatedAt": "2025-09-04T00:00:00Z",
+  "issues": [
+    {
+      "issueId": 1,
+      "issueKey": "fixture-event-1",
+      "title": "연동 테스트용 경제 공시 1",
+      "eventType": "MONETARY_POLICY",
+      "eventStartDate": "2025-09-01",
+      "eventEndDate": "2025-09-01",
+      "eventScope": "DAILY",
+      "extractorVersion": "fixture-v2.8",
+      "semanticReviewPassed": true,
+      "economicBridge": {
+        "status": "PASS",
+        "channels": [
+          "ECONOMIC_ACTIVITY",
+          "RISK_SENTIMENT"
+        ]
+      },
+      "selection": {
+        "score": 0.94,
+        "minimumScore": 0.8
+      },
+      "confirmedFacts": [
+        {
+          "text": "테스트 기관이 금리 정책 관련 공시 1을 발표했다.",
+          "evidence": [
+            {
+              "sourceId": "FIXTURE-SOURCE-1",
+              "quote": "테스트 기관이 금리 정책 관련 공시 1을 발표했다."
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "FIXTURE-SOURCE-1",
+          "publisher": "가상 테스트 기관",
+          "title": "합성 공시 1",
+          "url": "https://example.org/fixtures/event-1",
+          "publishedAt": "2025-09-01T00:00:00Z",
+          "sourceType": "OFFICIAL",
+          "content": "테스트 기관이 금리 정책 관련 공시 1을 발표했다. 이 문장은 파일 연동 테스트만을 위해 만든 합성 자료다."
+        }
+      ],
+      "macroVariables": [
+        "INTEREST_RATE",
+        "RISK_OFF"
+      ],
+      "affectedIndustries": [
+        "항공",
+        "관광"
+      ],
+      "relatedAssets": [
+        "EQUITY",
+        "BOND",
+        "GOLD",
+        "CASH"
+      ],
+      "possibleImpactPaths": [
+        {
+          "text": "경제활동 변화가 기업 실적 기대와 위험 선호에 영향을 줄 가능성이 있습니다.",
+          "relatedAssets": [
+            "EQUITY"
+          ]
+        }
+      ],
+      "uncertainties": [
+        "실제 뉴스가 아닌 연동 테스트용 합성 자료입니다."
+      ],
+      "deduplication": {
+        "storyKey": "fixture-event-1",
+        "sourceVariants": []
+      }
+    },
+    {
+      "issueId": 2,
+      "issueKey": "fixture-event-2",
+      "title": "연동 테스트용 경제 공시 2",
+      "eventType": "MONETARY_POLICY",
+      "eventStartDate": "2025-09-02",
+      "eventEndDate": "2025-09-02",
+      "eventScope": "DAILY",
+      "extractorVersion": "fixture-v2.8",
+      "semanticReviewPassed": true,
+      "economicBridge": {
+        "status": "PASS",
+        "channels": [
+          "ECONOMIC_ACTIVITY",
+          "RISK_SENTIMENT"
+        ]
+      },
+      "selection": {
+        "score": 0.94,
+        "minimumScore": 0.8
+      },
+      "confirmedFacts": [
+        {
+          "text": "테스트 기관이 금리 정책 관련 공시 2을 발표했다.",
+          "evidence": [
+            {
+              "sourceId": "FIXTURE-SOURCE-2",
+              "quote": "테스트 기관이 금리 정책 관련 공시 2을 발표했다."
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "FIXTURE-SOURCE-2",
+          "publisher": "가상 테스트 기관",
+          "title": "합성 공시 2",
+          "url": "https://example.org/fixtures/event-2",
+          "publishedAt": "2025-09-02T00:00:00Z",
+          "sourceType": "OFFICIAL",
+          "content": "테스트 기관이 금리 정책 관련 공시 2을 발표했다. 이 문장은 파일 연동 테스트만을 위해 만든 합성 자료다."
+        }
+      ],
+      "macroVariables": [
+        "INTEREST_RATE",
+        "RISK_OFF"
+      ],
+      "affectedIndustries": [
+        "항공",
+        "관광"
+      ],
+      "relatedAssets": [
+        "EQUITY",
+        "BOND",
+        "GOLD",
+        "CASH"
+      ],
+      "possibleImpactPaths": [
+        {
+          "text": "경제활동 변화가 기업 실적 기대와 위험 선호에 영향을 줄 가능성이 있습니다.",
+          "relatedAssets": [
+            "EQUITY"
+          ]
+        }
+      ],
+      "uncertainties": [
+        "실제 뉴스가 아닌 연동 테스트용 합성 자료입니다."
+      ],
+      "deduplication": {
+        "storyKey": "fixture-event-2",
+        "sourceVariants": []
+      }
+    },
+    {
+      "issueId": 3,
+      "issueKey": "fixture-event-3",
+      "title": "연동 테스트용 경제 공시 3",
+      "eventType": "MONETARY_POLICY",
+      "eventStartDate": "2025-09-03",
+      "eventEndDate": "2025-09-03",
+      "eventScope": "DAILY",
+      "extractorVersion": "fixture-v2.8",
+      "semanticReviewPassed": true,
+      "economicBridge": {
+        "status": "PASS",
+        "channels": [
+          "ECONOMIC_ACTIVITY",
+          "RISK_SENTIMENT"
+        ]
+      },
+      "selection": {
+        "score": 0.94,
+        "minimumScore": 0.8
+      },
+      "confirmedFacts": [
+        {
+          "text": "테스트 기관이 금리 정책 관련 공시 3을 발표했다.",
+          "evidence": [
+            {
+              "sourceId": "FIXTURE-SOURCE-3",
+              "quote": "테스트 기관이 금리 정책 관련 공시 3을 발표했다."
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "sourceId": "FIXTURE-SOURCE-3",
+          "publisher": "가상 테스트 기관",
+          "title": "합성 공시 3",
+          "url": "https://example.org/fixtures/event-3",
+          "publishedAt": "2025-09-03T00:00:00Z",
+          "sourceType": "OFFICIAL",
+          "content": "테스트 기관이 금리 정책 관련 공시 3을 발표했다. 이 문장은 파일 연동 테스트만을 위해 만든 합성 자료다."
+        }
+      ],
+      "macroVariables": [
+        "INTEREST_RATE",
+        "RISK_OFF"
+      ],
+      "affectedIndustries": [
+        "항공",
+        "관광"
+      ],
+      "relatedAssets": [
+        "EQUITY",
+        "BOND",
+        "GOLD",
+        "CASH"
+      ],
+      "possibleImpactPaths": [
+        {
+          "text": "경제활동 변화가 기업 실적 기대와 위험 선호에 영향을 줄 가능성이 있습니다.",
+          "relatedAssets": [
+            "EQUITY"
+          ]
+        }
+      ],
+      "uncertainties": [
+        "실제 뉴스가 아닌 연동 테스트용 합성 자료입니다."
+      ],
+      "deduplication": {
+        "storyKey": "fixture-event-3",
+        "sourceVariants": []
+      }
+    }
+  ]
+}

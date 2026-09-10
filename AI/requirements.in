@@ -1,0 +1,3 @@
+# Resolve both unpublished local distributions together; paths are repo-root relative.
+-e AI/news-pipeline
+-e AI/data-pipeline

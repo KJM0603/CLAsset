@@ -1,0 +1,103 @@
+{
+  "portfolioId": 1,
+  "comparisons": [
+    {
+      "comparisonType": "MAX_RETURN",
+      "portfolio": {
+        "portfolioId": 2,
+        "totalAmount": 10000000,
+        "startDate": "2020-01-01",
+        "endDate": "2025-01-01",
+        "assets": [
+          {
+            "type": "ETF",
+            "code": "069500",
+            "name": "KODEX 200",
+            "amount": 3000000
+          },
+          {
+            "type": "STOCK",
+            "code": "005930",
+            "name": "삼성전자",
+            "amount": 3000000
+          },
+          {
+            "type": "BOND",
+            "amount": 2000000
+          },
+          {
+            "type": "GOLD",
+            "amount": 1000000
+          },
+          {
+            "type": "CASH",
+            "amount": 1000000
+          }
+        ]
+      },
+      "result": {
+        "resultId": 2,
+        "actualStartDate": "2020-01-02",
+        "actualEndDate": "2024-12-31",
+        "finalValue": 14100000,
+        "returnRate": 0.41,
+        "maxDrawdown": -0.15,
+        "endAssetRatios": [
+          {
+            "type": "STOCK",
+            "ratio": 0.52
+          },
+          {
+            "type": "BOND",
+            "ratio": 0.24
+          },
+          {
+            "type": "GOLD",
+            "ratio": 0.16
+          },
+          {
+            "type": "CASH",
+            "ratio": 0.08
+          }
+        ]
+      },
+      "intervals": [
+        {
+          "intervalId": 4,
+          "types": [
+            "MDD"
+          ],
+          "startDate": "2020-02-19",
+          "endDate": "2020-03-23",
+          "returnRate": -0.15,
+          "assets": [
+            {
+              "type": "STOCK",
+              "ratio": 0.6,
+              "returnRate": -0.25,
+              "contribution": -0.15
+            },
+            {
+              "type": "BOND",
+              "ratio": 0.2,
+              "returnRate": 0,
+              "contribution": 0
+            },
+            {
+              "type": "GOLD",
+              "ratio": 0.1,
+              "returnRate": 0,
+              "contribution": 0
+            },
+            {
+              "type": "CASH",
+              "ratio": 0.1,
+              "returnRate": 0,
+              "contribution": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
