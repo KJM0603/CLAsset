@@ -97,6 +97,22 @@ def test_historical_compact_nkorea_slug_is_a_korea_signal():
     assert "DIRECT_KOREA" in result["candidateReasons"]
 
 
+def test_us_inflation_cooling_market_rally_is_retained():
+    result = classify("US stock futures jump after report shows inflation cooling")
+    assert "INFLATION_GROWTH" in result["transmissionChannels"]
+    assert "GLOBAL_TRANSMISSION" in result["candidateReasons"]
+
+    rate_hope = classify("U.S. CPI falls to a nine-month low, bolstering rate hopes")
+    assert rate_hope["explicitEconomySignal"] is True
+    assert "GLOBAL_TRANSMISSION" in rate_hope["candidateReasons"]
+
+
+def test_local_inflation_report_without_systemic_transmission_is_removed():
+    result = classify("Brunei inflation index increases in September")
+    assert "INFLATION_GROWTH" in result["transmissionChannels"]
+    assert result["candidateReasons"] == []
+
+
 def test_direct_korea_theme_without_title_evidence_is_removed():
     result = classify_candidate(
         title="38 tourists reported missing on Jeju island",

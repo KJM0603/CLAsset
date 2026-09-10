@@ -20,7 +20,8 @@ KOREA_TERMS = (
 )
 
 ECONOMY_TERMS = (
-    "economy", "economic", "inflation", "recession", "growth", "gdp",
+    "economy", "economic", "inflation", "consumer prices", "consumer price index", "cpi",
+    "recession", "growth", "gdp",
     "stock", "stocks", "share", "shares", "market", "bond", "yield", "currency", "export",
     "import", "tariff", "semiconductor", "liquidity",
     "central bank", "interest rate", "rate hike", "rate cut", "investment",
@@ -90,6 +91,10 @@ TRANSMISSION_TERMS = {
         "financial crisis", "bank failure", "bank collapse", "default",
         "credit risk", "recession", "inflation shock", "금융위기", "은행 파산", "부도", "신용위험", "경기침체", "인플레이션 충격",
     ),
+    "INFLATION_GROWTH": (
+        "inflation", "consumer prices", "consumer price index", "cpi", "disinflation",
+        "economic growth", "gdp growth", "물가", "소비자물가", "인플레이션", "경제 성장", "성장률",
+    ),
     "POLICY_REGIME": (
         "election", "referendum", "government policy", "tax reform", "tax cut",
         "fiscal policy", "presidential policy", "대선", "선거", "국민투표", "정부 정책", "세제 개편",
@@ -100,6 +105,8 @@ WATCH_CHANNELS = {"HEALTH_ACTIVITY", "GEOPOLITICAL_RISK"}
 
 GLOBAL_IMPACT_TERMS = (
     "united states", "u.s.", "federal reserve", "fed", "trump",
+    "us inflation", "us stock", "us stocks", "us economy", "us consumer prices",
+    "wall street", "wall st", "s&p 500", "dow", "nasdaq",
     "china", "chinese", "japan", "european union", "europe", "european", "ecb",
     "france", "french", "macron", "le pen", "russia",
     "ukraine", "iran", "israel", "middle east", "opec", "imf",
