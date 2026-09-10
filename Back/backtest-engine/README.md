@@ -108,5 +108,8 @@ DB에 들어가는 값의 반올림은 `core.Rounding` 한 곳에서만 한다. 
    앱 의존 `com.classet:backtest-engine`이 이 빌드로 치환되고, 앱의 `gradlew test`가 이 모듈의 테스트도 함께 돌린다.
    Docker 이미지 빌드는 앱 루트 래퍼(8.14.4)가 맡으므로 이 디렉터리의 래퍼는 단독 실행용이다.
    앱 쪽 연결점은 `com.classet.calculation.config.EngineConfiguration`(`EngineConfig` 빈)이다.
-2. JPA 기반으로 SPI 3종 구현 (`daily_price`·`trading_calendar`·`cash_rate` 테이블 → 계산 정책 §8 데이터 계약) — 후속
-3. `POST /api/rehearsal/backtest` 요청 → `BacktestSpec` 매핑 → `runWithComparisons()` → 응답·영속화 — 후속
+2. ✅ DB 기반 SPI 3종을 `com.classet.calculation.spi`에 구현했다 (S15P21A607-85, JdbcTemplate).
+   `JdbcPriceProvider`(daily_price 시계열 전체)·`JdbcTradingCalendar`(trading_calendar 3쿼리)·
+   `JdbcCashRateSnapshotLoader` → `CashRateSnapshot`(cash_rate 전체를 실행마다 한 번 읽어 직전 고시금리 조회,
+   31일 넘는 결측은 `INCOMPLETE_DATA`). `BacktestEngineFactory.create()`가 이 셋을 물린 엔진을 요청마다 만든다.
+3. `POST /api/rehearsal/backtest` 요청 → `BacktestSpec` 매핑 → `engineFactory.create().runWithComparisons()` → 응답·영속화 — 후속(리허설 실행 서비스)

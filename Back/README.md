@@ -81,7 +81,8 @@ com.classet
 │  ├─ chapter2                  박윤진: 실습 계산
 │  └─ chapter3                  유선경: 실행 연결
 ├─ rehearsal                    유선경: 실행·Portfolio, 박윤진: 종목 조회 협업
-├─ calculation                  박윤진: 공통 계산·구간·비교 (config.EngineConfiguration이 backtest-engine 연결점)
+├─ calculation                  박윤진: 공통 계산·구간·비교. BacktestEngineFactory.create()로 엔진 획득,
+│                                spi/ 에 DB 기반 SPI 3종(가격·거래일·콜금리), config/ 에 EngineConfig 빈
 ├─ result                       유선경: 결과·구간·그래프 조회
 ├─ archive                      유선경: 보관함
 └─ global
