@@ -34,6 +34,9 @@ dependencies {
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
+    // 경제 이슈 전달 묶음(handoff v2)의 manifest·issues JSON Schema 검증. 스키마 파일은 AI/data-pipeline 원본을 리소스로 복사해 쓴다
+    implementation 'com.networknt:json-schema-validator:1.5.6'
+
     // JWT
     implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'

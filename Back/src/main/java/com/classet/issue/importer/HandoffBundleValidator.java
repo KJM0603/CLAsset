@@ -1,0 +1,174 @@
+package com.classet.issue.importer;
+
+import com.classet.issue.importer.IssueImportException.Code;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.stereotype.Component;
+
+/**
+ * 묶음 검증 (HANDOFF_CONTRACT 4절, API v6 9.5 1항). 순서대로 검사하고 첫 위반에서 멈춘다.
+ *
+ * <ol>
+ *   <li>manifest.sha256 = SHA-256(manifest.json)</li>
+ *   <li>manifest JSON Schema</li>
+ *   <li>synthetic 거절(허용 옵션이 없을 때)</li>
+ *   <li>manifest.files[0]의 bytes·sha256 = issues.json</li>
+ *   <li>issues JSON Schema</li>
+ *   <li>버전 일치, 건수 일치, 출처 참조 집합 일치</li>
+ *   <li>coverage 날짜 순서, 모든 사건 기간이 coverage 안</li>
+ *   <li>issueId 중복, 이슈 안 sourceId 중복, fact→source 참조</li>
+ *   <li>자산 코드 EQUITY/BOND/GOLD/CASH만 (STOCK은 API 표기라 입력으로 거절)</li>
+ * </ol>
+ */
+@Component
+public class HandoffBundleValidator {
+
+    static final Set<String> INPUT_ASSET_CODES = Set.of("EQUITY", "BOND", "GOLD", "CASH");
+
+    private final ObjectMapper objectMapper;
+    private final HandoffSchemas schemas;
+
+    public HandoffBundleValidator(ObjectMapper objectMapper, HandoffSchemas schemas) {
+        this.objectMapper = objectMapper;
+        this.schemas = schemas;
+    }
+
+    public ParsedBundle validate(HandoffBundle bundle, boolean allowSynthetic) {
+        String manifestSha = bundle.manifestSha256();
+        if (!manifestSha.equals(bundle.manifestSha256File())) {
+            throw new IssueImportException(Code.MANIFEST_CHECKSUM_MISMATCH,
+                    "manifest.sha256(" + bundle.manifestSha256File() + ")과 manifest.json 해시(" + manifestSha + ")가 다릅니다");
+        }
+
+        JsonNode manifest = parse(bundle.manifestBytes(), "manifest.json", Code.MANIFEST_SCHEMA_INVALID);
+        failIfAny(schemas.validateManifest(manifest), Code.MANIFEST_SCHEMA_INVALID, "manifest.json");
+
+        if (manifest.get("synthetic").asBoolean() && !allowSynthetic) {
+            throw new IssueImportException(Code.SYNTHETIC_REJECTED,
+                    "synthetic=true 묶음은 운영 반입을 거절합니다. 테스트 환경이면 issue-import.allow-synthetic=true");
+        }
+
+        JsonNode fileEntry = manifest.get("files").get(0);
+        String issuesSha = bundle.issuesSha256();
+        long declaredBytes = fileEntry.get("bytes").asLong();
+        String declaredSha = fileEntry.get("sha256").asText();
+        if (declaredBytes != bundle.issuesBytes().length || !declaredSha.equals(issuesSha)) {
+            throw new IssueImportException(Code.ISSUES_CHECKSUM_MISMATCH,
+                    "issues.json 크기·해시가 manifest와 다릅니다. manifest=" + declaredBytes + "B/" + declaredSha
+                            + " 실제=" + bundle.issuesBytes().length + "B/" + issuesSha);
+        }
+
+        JsonNode issues = parse(bundle.issuesBytes(), "issues.json", Code.ISSUES_SCHEMA_INVALID);
+        failIfAny(schemas.validateIssues(issues), Code.ISSUES_SCHEMA_INVALID, "issues.json");
+
+        ParsedBundle parsed = new ParsedBundle(bundle.directory(), manifest, issues,
+                new String(bundle.manifestBytes(), StandardCharsets.UTF_8), manifestSha, issuesSha);
+        crossCheck(parsed);
+        return parsed;
+    }
+
+    private JsonNode parse(byte[] bytes, String name, Code code) {
+        try {
+            return objectMapper.readTree(bytes);
+        } catch (IOException e) {
+            throw new IssueImportException(code, name + "이 올바른 JSON이 아닙니다: " + e.getMessage(), e);
+        }
+    }
+
+    private static void failIfAny(List<String> violations, Code code, String name) {
+        if (!violations.isEmpty()) {
+            String head = violations.size() > 5 ? String.join("; ", violations.subList(0, 5)) + " … 외 " + (violations.size() - 5) + "건"
+                    : String.join("; ", violations);
+            throw new IssueImportException(code, name + " 스키마 위반 " + violations.size() + "건: " + head);
+        }
+    }
+
+    private static void crossCheck(ParsedBundle p) {
+        String issuesVersion = p.issues().get("issueDataVersion").asText();
+        if (!p.datasetVersion().equals(issuesVersion)) {
+            throw new IssueImportException(Code.VERSION_MISMATCH,
+                    "manifest.datasetVersion(" + p.datasetVersion() + ") ≠ issues.issueDataVersion(" + issuesVersion + ")");
+        }
+        JsonNode issueNodes = p.issueNodes();
+        int rowCount = p.manifest().get("rowCount").asInt();
+        if (rowCount != issueNodes.size()) {
+            throw new IssueImportException(Code.ROW_COUNT_MISMATCH,
+                    "manifest.rowCount(" + rowCount + ") ≠ issues 건수(" + issueNodes.size() + ")");
+        }
+
+        LocalDate coverageStart = p.coverageStart();
+        LocalDate coverageEnd = p.coverageEnd();
+        if (coverageEnd.isBefore(coverageStart)) {
+            throw new IssueImportException(Code.COVERAGE_INVALID,
+                    "coverage 종료일(" + coverageEnd + ")이 시작일(" + coverageStart + ")보다 앞섭니다");
+        }
+
+        Set<String> manifestSourceIds = new TreeSet<>();
+        for (JsonNode ref : p.manifest().get("sourceReferences")) {
+            manifestSourceIds.add(ref.get("sourceId").asText());
+        }
+        Set<String> issueSourceIds = new TreeSet<>();
+        Set<Long> seenIssueIds = new HashSet<>();
+
+        for (JsonNode issue : issueNodes) {
+            long issueId = issue.get("issueId").asLong();
+            if (!seenIssueIds.add(issueId)) {
+                throw new IssueImportException(Code.DUPLICATE_ISSUE_ID, "issueId 중복: " + issueId);
+            }
+            LocalDate start = LocalDate.parse(issue.get("eventStartDate").asText());
+            LocalDate end = LocalDate.parse(issue.get("eventEndDate").asText());
+            if (end.isBefore(start)) {
+                throw new IssueImportException(Code.EVENT_OUTSIDE_COVERAGE,
+                        "issueId " + issueId + " 사건 종료일(" + end + ")이 시작일(" + start + ")보다 앞섭니다");
+            }
+            if (start.isBefore(coverageStart) || end.isAfter(coverageEnd)) {
+                throw new IssueImportException(Code.EVENT_OUTSIDE_COVERAGE,
+                        "issueId " + issueId + " 사건 기간(" + start + "~" + end + ")이 coverage(" + coverageStart + "~" + coverageEnd + ") 밖입니다");
+            }
+
+            Set<String> ownSourceIds = new HashSet<>();
+            for (JsonNode source : issue.get("sources")) {
+                String sourceId = source.get("sourceId").asText();
+                if (!ownSourceIds.add(sourceId)) {
+                    throw new IssueImportException(Code.FACT_SOURCE_REFERENCE_INVALID,
+                            "issueId " + issueId + " 안에 sourceId 중복: " + sourceId);
+                }
+            }
+            issueSourceIds.addAll(ownSourceIds);
+            for (JsonNode fact : issue.get("confirmedFacts")) {
+                for (JsonNode ref : fact.get("sourceIds")) {
+                    if (!ownSourceIds.contains(ref.asText())) {
+                        throw new IssueImportException(Code.FACT_SOURCE_REFERENCE_INVALID,
+                                "issueId " + issueId + " 의 사실이 없는 출처를 참조합니다: " + ref.asText());
+                    }
+                }
+            }
+
+            checkAssetCodes(issueId, issue.get("relatedAssets"));
+            for (JsonNode path : issue.get("possibleImpactPaths")) {
+                checkAssetCodes(issueId, path.get("relatedAssets"));
+            }
+        }
+
+        if (!manifestSourceIds.equals(issueSourceIds)) {
+            throw new IssueImportException(Code.SOURCE_REFERENCE_MISMATCH,
+                    "manifest.sourceReferences와 이슈 출처 집합이 다릅니다. manifest=" + manifestSourceIds + " issues=" + issueSourceIds);
+        }
+    }
+
+    private static void checkAssetCodes(long issueId, JsonNode codes) {
+        for (JsonNode code : codes) {
+            if (!INPUT_ASSET_CODES.contains(code.asText())) {
+                throw new IssueImportException(Code.UNKNOWN_ASSET_CODE,
+                        "issueId " + issueId + " 에 허용되지 않은 자산 코드: " + code.asText() + " (허용: " + INPUT_ASSET_CODES + ")");
+            }
+        }
+    }
+}
