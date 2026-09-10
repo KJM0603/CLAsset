@@ -75,6 +75,8 @@ com.classet.engine
 | §5 | 기여 = 시작 비중 × 구간 수익률, 0원 자산 기여 0·수익률 null | `core.ContributionCalc` | T3, T1 |
 | §6 | 격자 5%p(1,771조합), 승자 3종, 동률 = L1 최소→사전순 | `core.GridComparator` | T8 |
 | §6 | **주식 0원이면 격자도 주식 0% 고정(231조합)** — 같은 주식 구성 부재 | `core.GridComparator` | T8 |
+| §6 | 비교 입력 복원: `ComparisonResult.spec`(자산군 합=총액, 종목은 사용자 비율대로 원 단위 배분) · `holdingAmounts()` | 파사드 `comparisonSpec` | T13 |
+| §11 | 계산 정책 버전 `EngineConfig.CALCULATION_POLICY_VERSION` → `BacktestRun.calculationPolicyVersion()` (API v6 1.7) | `api.EngineConfig` | T13 |
 | — | 성능: 2,900거래일 + 격자 + 비교 3종 < 1초 (실측 ~25ms) | 전체 | PerfSmoke |
 
 미결 파라미터는 `EngineConfig.defaults()`에 기본값으로 들어 있다:
@@ -101,6 +103,16 @@ DB에 들어가는 값의 반올림은 `core.Rounding` 한 곳에서만 한다. 
 - 상장폐지 처리: MVP 미지원(현재 상장 종목만) — 계산 정책 §7
 - 영속화: Portfolio/Result/ResultInterval 저장은 Spring 어댑터 몫
 - 비교 자식의 `calculation_ms`: 격자·비교 3종은 부모 실행 1회에서 나오므로 자식은 NULL
+- `financialDataVersion`·`issueDataVersion`: DB(`data_version`·이슈 활성 버전)에서 읽는 값이라 호스트 몫. 엔진은 `calculationPolicyVersion`만 준다
+
+## 호스트가 Result·Portfolio를 저장할 때 읽는 값
+
+| 저장 대상 | 엔진 값 |
+| --- | --- |
+| 사용자 Result | `run.user()` (finalValue·returnRate·maxDrawdown·intervals·endAssets·dates/dailyValues) |
+| `result.calculation_policy_version` | `run.calculationPolicyVersion()` — 문자열을 서비스에 적지 않는다 |
+| 비교 자식 Portfolio 금액 | `c.spec()` — `bondAmount/goldAmount/cashAmount`, 종목은 `c.holdingAmounts()`(assetId → 원). 만원 단위가 아닐 수 있다 |
+| 비교 자식 Result | `c.result()` — `c.spec()`을 그대로 실행한 결과와 같다 (T13) |
 
 ## Spring 통합
 

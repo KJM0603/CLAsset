@@ -9,6 +9,7 @@ import com.classet.engine.api.ComparisonResult;
 import com.classet.engine.api.EngineConfig;
 import com.classet.engine.api.EngineException;
 import com.classet.engine.api.ErrorCode;
+import com.classet.engine.api.Holding;
 import com.classet.engine.api.IntervalReport;
 import com.classet.engine.api.IntervalType;
 import com.classet.engine.core.ContributionCalc;
@@ -82,16 +83,49 @@ public final class BacktestEngine {
         List<ComparisonResult> comparisons = new ArrayList<>(3);
         for (GridComparator.Winner w : GridComparator.winners(p.unitPaths, window, userWeightsPct, config.gridStepPct())) {
             int[] pct = w.weightsPct();
+            BacktestSpec cs = comparisonSpec(spec, pct);
             Map<AssetClass, double[]> cv = PortfolioSimulator.classValues(
-                    p.unitPaths,
-                    pct[0] / 100.0 * spec.totalAmount(),
-                    pct[1] / 100.0 * spec.totalAmount(),
-                    pct[2] / 100.0 * spec.totalAmount(),
-                    pct[3] / 100.0 * spec.totalAmount()
-            );
-            comparisons.add(new ComparisonResult(w.type(), pct, buildResult(p.axis, cv)));
+                    p.unitPaths, cs.stockTotal(), cs.bondAmount(), cs.goldAmount(), cs.cashAmount());
+            comparisons.add(new ComparisonResult(w.type(), pct, cs, buildResult(p.axis, cv)));
         }
-        return new BacktestRun(user, comparisons);
+        return new BacktestRun(user, comparisons, config.calculationPolicyVersion());
+    }
+
+    /**
+     * 비교 조합의 입력. 격자 비율로 자산군 4개 금액을 원 단위 배분(합 = totalAmount)하고,
+     * 주식 자산군 금액은 사용자 보유 비율대로 ETF·단일종목에 나눈다(합 = 주식 자산군 금액).
+     * 주식 내부 구성이 사용자와 같아야 "같은 조건" 비교다 (계산 정책 §6).
+     */
+    private static BacktestSpec comparisonSpec(BacktestSpec user, int[] pct) {
+        long total = user.totalAmount();
+        long[] byClass = Rounding.allocate(new double[]{
+                pct[0] / 100.0 * total, pct[1] / 100.0 * total, pct[2] / 100.0 * total, pct[3] / 100.0 * total
+        }, total);
+        long stockAmount = byClass[0];
+
+        long userStock = user.stockTotal();
+        List<Holding> etf = new ArrayList<>(user.etfHoldings().size());
+        List<Holding> stocks = new ArrayList<>(user.stockHoldings().size());
+        if (stockAmount > 0) {
+            if (userStock == 0) {
+                // GridComparator가 사용자 주식 0원이면 격자도 주식 0%로 고정하므로 여기 올 수 없다
+                throw new IllegalStateException("사용자 주식 구성이 없는데 비교 조합에 주식 금액이 배분됐습니다: " + stockAmount);
+            }
+            int n = user.etfHoldings().size() + user.stockHoldings().size();
+            double[] raw = new double[n];
+            int i = 0;
+            for (Holding h : user.etfHoldings()) raw[i++] = (double) h.amount() / userStock * stockAmount;
+            for (Holding h : user.stockHoldings()) raw[i++] = (double) h.amount() / userStock * stockAmount;
+            long[] amounts = Rounding.allocate(raw, stockAmount);
+            i = 0;
+            for (Holding h : user.etfHoldings()) etf.add(new Holding(h.assetId(), amounts[i++]));
+            for (Holding h : user.stockHoldings()) stocks.add(new Holding(h.assetId(), amounts[i++]));
+        } else {
+            for (Holding h : user.etfHoldings()) etf.add(new Holding(h.assetId(), 0L));
+            for (Holding h : user.stockHoldings()) stocks.add(new Holding(h.assetId(), 0L));
+        }
+        return new BacktestSpec(total, user.requestedStart(), user.requestedEnd(), etf, stocks,
+                byClass[1], byClass[2], byClass[3]);
     }
 
     private record Prepared(List<LocalDate> axis, UnitPaths unitPaths, Map<AssetClass, double[]> classValues) {

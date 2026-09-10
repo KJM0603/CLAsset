@@ -20,6 +20,20 @@ public record EngineConfig(
 ) {
 
     /**
+     * 계산 정책 버전 (API v6 1.7 {@code versions.calculationPolicyVersion}).
+     *
+     * <p>Result에 저장돼 "어떤 규칙으로 계산했는가"를 재현 가능하게 남기는 값이다. 기본 파라미터
+     * ({@link #defaults()})나 core 계산 규칙이 바뀌어 같은 입력의 결과가 달라지면 반드시 올린다.
+     * 현재 v1.1 = 지원 시작일 2015-03-01, ffill 5거래일, 격자 5%p, 콜금리 act/365.
+     */
+    public static final String CALCULATION_POLICY_VERSION = "calc-policy-v1.1";
+
+    /** @return {@link #CALCULATION_POLICY_VERSION}. 호스트는 엔진에서 이 값을 읽고 문자열을 따로 적지 않는다 */
+    public String calculationPolicyVersion() {
+        return CALCULATION_POLICY_VERSION;
+    }
+
+    /**
      * 계산 정책 v1 기본값.
      *
      * <p>지원 시작일은 2015-03-01(API v3.2 이후 팀 결정, AI 데이터 서버·백필 검증과 동일). 정책 v1.1 초안의
