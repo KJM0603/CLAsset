@@ -146,6 +146,9 @@ class ClassetApplicationTest {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '4' AND success",
                 Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '5' AND success",
+                Integer.class)).isEqualTo(1);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT pg_get_userbyid(relowner) FROM pg_class "
@@ -175,6 +178,22 @@ class ClassetApplicationTest {
                         "calculation_ms", "financial_data_version",
                         "calculation_policy_version", "issue_data_version")
                 .doesNotContain("universe_version", "calculated_at", "return_policy", "Field", "field");
+        // V5: 현금 기준을 CD91 → 콜금리로 바꾸면서 컬럼명을 소스 중립으로 교체했다 (API v6 10.2)
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'cash_rate'", String.class))
+                .containsExactlyInAnyOrder("rate_date", "annual_rate");
+    }
+
+    @Test
+    @Transactional
+    void cashRateKeepsAnnualDecimalRangeAfterRename() {
+        // RENAME COLUMN 뒤에도 CHECK 제약(연율 소수, 0 ≤ r < 1)이 새 컬럼을 따라가야 한다.
+        // ECOS 원본은 연%("2.5")라 변환을 빠뜨리면 여기서 걸린다.
+        jdbcTemplate.update("INSERT INTO cash_rate (rate_date, annual_rate) VALUES (DATE '2026-07-31', 0.028150)");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO cash_rate (rate_date, annual_rate) VALUES (DATE '2026-07-30', 2.815)"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * T2: 현금 100% + CD금리 이자 — 계산 정책 §3 (act/365, 경과 달력일수, 세전 단순 일복리).
+ * T2: 현금 100% + 콜금리 이자 — 계산 정책 §3 (act/365, 경과 달력일수, 세전 단순 일복리).
  * 거래일 금(1/3)→월(1/6)→화(1/7): 주말 포함 3일 경과분 + 1일 경과분.
  */
 class T2CashInterestTest {
