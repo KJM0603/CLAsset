@@ -81,7 +81,7 @@ com.classet
 │  ├─ chapter2                  박윤진: 실습 계산
 │  └─ chapter3                  유선경: 실행 연결
 ├─ rehearsal                    유선경: 실행·Portfolio, 박윤진: 종목 조회 협업
-├─ calculation                  박윤진: 공통 계산·구간·비교
+├─ calculation                  박윤진: 공통 계산·구간·비교 (config.EngineConfiguration이 backtest-engine 연결점)
 ├─ result                       유선경: 결과·구간·그래프 조회
 ├─ archive                      유선경: 보관함
 └─ global
@@ -145,6 +145,8 @@ PostgreSQL 버전과 우리 테이블 변경 버전은 별개다. 기존 Infra�
 .\gradlew.bat test bootJar
 ```
 
+- `JAVA_HOME`이 JDK 17 등 21 미만을 가리키면 Gradle 데몬이 `file.encoding=COMPAT`를 이해하지 못해 한글 경로에서 모든 테스트가 `ClassNotFoundException`으로 실패한다. 컴파일은 toolchain이 21을 쓰므로 통과해 보여 헷갈리기 쉽다. 실행 전 `JAVA_HOME`을 Temurin 21로 맞춘다.
+- 계산 엔진 `backtest-engine`은 `settings.gradle`의 `includeBuild`로 편입된 복합 빌드다. `test`가 엔진 모듈의 테스트(`:backtest-engine:test`)를 먼저 실행하고, `bootJar`에 엔진 JAR이 포함된다. 엔진만 따로 돌리려면 `backtest-engine` 디렉터리의 래퍼를 사용한다.
 - HTTP 테스트: v4 오류 형식, 잘못된 JSON·파라미터, 도메인 오류, 내부 메시지 비노출, CORS, 성공 응답을 검증한다. 테스트용 API는 `src/test`에만 있으며 배포 JAR에는 없다.
 - DB 테스트: Testcontainers가 별도 PostgreSQL 17을 만들고 기존 Infra 계정 초기화 스크립트를 실행한다. 앱 계정 권한·health, V1 적용·재실행, 기본 5개 테이블 범위, 투자 설정 복원, PK·FK·중복 방지를 확인한다. 개발 DB와 볼륨을 사용하지 않는다.
 - Docker를 사용할 수 없는 상황의 HTTP 테스트만 실행: `.\gradlew.bat test --tests '*GlobalExceptionHandlerTest'`. 이것은 전체 DB 검증을 대신하지 않는다.
