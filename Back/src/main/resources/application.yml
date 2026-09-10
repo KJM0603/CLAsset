@@ -35,6 +35,11 @@ classet:
     secret: ${JWT_SECRET}
     access-seconds: ${JWT_ACCESS_SECONDS:1800}
 
+assessment:
+  json:
+    question-path: classpath:data/assessment/question.json
+    result-path: classpath:data/assessment/result.json
+
 server:
   port: 8080
   error:

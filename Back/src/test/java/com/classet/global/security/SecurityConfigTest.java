@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.classet.global.config.CorsProperties;
+import com.classet.global.config.OpenApiConfig;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -135,6 +137,7 @@ class SecurityConfigTest {
         }
 
         @GetMapping("/api/protected")
+        @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH_SCHEME)
         String protectedApi(@AuthenticationPrincipal Long userId) {
             return String.valueOf(userId);
         }
