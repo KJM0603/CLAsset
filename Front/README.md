@@ -56,12 +56,15 @@ npm --prefix Front run dev:mock
 
 ## 목 테스트 API
 
-`npm run dev:mock`에서만 `vite/mockApi.ts` 플러그인이 개발 서버 미들웨어로 붙어 `/api` 요청에 직접 응답합니다. service worker를 쓰지 않으므로 브라우저의 worker 등록 상태와 무관하게 동작합니다. 현재 목 범위는 아래 네 API이며, 나머지 `/api` 요청은 목이 `null`을 반환해 실제 프록시로 그대로 넘어갑니다.
+`npm run dev:mock`에서만 `vite/mockApi.ts` 플러그인이 개발 서버 미들웨어로 붙어 `/api` 요청에 직접 응답합니다. service worker를 쓰지 않으므로 브라우저의 worker 등록 상태와 무관하게 동작합니다. 지원하지 않는 `/api` 요청은 목이 `null`을 반환해 실제 프록시로 그대로 넘어갑니다.
 
 - `POST /api/auth/login`: 입력한 계정으로 목 로그인
 - `POST /api/auth/signup`: 입력한 닉네임으로 목 회원가입
 - `GET /api/test/content`: 전체 8문항 조회
 - `POST /api/test/result`: 전체 답변 제출, 판별 결과 조회
+- `GET /api/learning/chapters/1`: Chapter 1의 7개 묶음·31개 학습 페이지 조회
+
+리허설 목 API는 아래의 별도 시연 절에서 설명합니다.
 
 인증 화면의 클라이언트 검증을 통과한 값은 목 모드에서 성공하며, 실제 계정이나 비밀번호를 저장하지 않습니다.
 
@@ -73,13 +76,15 @@ npm --prefix Front run dev:mock
 
 목 모드로 실행한 뒤 현재 페이지 URL에 `mockScenario`를 추가합니다. 시나리오는 API 요청이 아니라 요청을 보낸 페이지 URL의 쿼리에서 `Referer` 헤더로 읽습니다.
 
-| Query parameter               | 재현 상태          |
-| ----------------------------- | ------------------ |
-| 없음                          | 모든 요청 정상     |
-| `?mockScenario=content-delay` | 문항 조회 2초 지연 |
-| `?mockScenario=content-error` | 문항 조회 `500`    |
-| `?mockScenario=result-delay`  | 결과 제출 2초 지연 |
-| `?mockScenario=result-error`  | 결과 제출 `500`    |
+| Query parameter                        | 재현 상태               |
+| -------------------------------------- | ----------------------- |
+| 없음                                   | 모든 요청 정상          |
+| `?mockScenario=content-delay`          | 문항 조회 2초 지연      |
+| `?mockScenario=content-error`          | 문항 조회 `500`         |
+| `?mockScenario=result-delay`           | 결과 제출 2초 지연      |
+| `?mockScenario=result-error`           | 결과 제출 `500`         |
+| `?mockScenario=learning-content-delay` | Chapter 1 조회 2초 지연 |
+| `?mockScenario=learning-content-error` | Chapter 1 조회 `500`    |
 
 예를 들어 `http://localhost:5173/diagnosis?mockScenario=result-error`로 접근하면 문항 조회는 정상 처리되고 결과 제출만 실패합니다. 알 수 없는 시나리오 값은 정상 응답으로 처리합니다.
 
