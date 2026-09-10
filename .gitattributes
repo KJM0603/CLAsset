@@ -14,4 +14,4 @@ eslint.config.mjs text eol=lf
 
 # 서버에 bind mount 되거나 리눅스 컨테이너가 읽는 Jenkins 정의 파일도 LF.
 Infra/jenkins/** text eol=lf
-Jenkinsfile text eol=lf
+Jenkinsfile* text eol=lf

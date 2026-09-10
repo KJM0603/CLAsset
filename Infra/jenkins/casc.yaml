@@ -3,7 +3,8 @@
 # ${...} 는 컨테이너 환경변수 (compose 가 서버 .env 에서 선별해 넘긴다). 값은 이 파일에 쓰지 않는다
 jenkins:
   systemMessage: "Classet 배포 서버. 설정 정본은 레포 Infra/jenkins/casc.yaml, 파이프라인 정본은 레포 루트 Jenkinsfile. 화면에서 바꾼 설정은 되돌아간다."
-  numExecutors: 1
+  # 2 = 배포 잡 1 + MR 검증 잡 1. 배포 잡은 disableConcurrentBuilds 로 자기 자신과 직렬
+  numExecutors: 2
   mode: NORMAL
   securityRealm:
     local:
@@ -17,9 +18,37 @@ jenkins:
   remotingSecurity:
     enabled: true
 
+# 자격증명. 값은 compose 환경변수에서만 온다 (docker-compose.prod.yml jenkins.environment). 화면에서 확인만 가능, 값은 보이지 않는다
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # Mattermost incoming webhook URL. Jenkinsfile notify() 가 withCredentials 로 읽어 curl 한다
+          - string:
+              scope: GLOBAL
+              id: "mattermost-webhook"
+              description: "Mattermost incoming webhook (배포 실패·경고 알림)"
+              secret: "${MATTERMOST_WEBHOOK_URL}"
+          # GitLab API 토큰 (scope api). gitlab-plugin 의 GitLab 연결(classet-gitlab)이 커밋 상태 게시에 쓴다
+          - gitLabApiTokenImpl:
+              scope: SYSTEM
+              id: "gitlab-api-token"
+              description: "GitLab API token (MR 커밋 상태 게시)"
+              apiToken: "${GITLAB_API_TOKEN}"
+
 unclassified:
   location:
     url: "https://j15a607.p.ssafy.io/jenkins/"
+  # gitlab-plugin 의 GitLab 연결. Jenkinsfile.verify 의 gitLabConnection('classet-gitlab') + updateGitlabCommitStatus 가 사용
+  gitLabConnectionConfig:
+    connections:
+      - name: "classet-gitlab"
+        url: "https://lab.ssafy.com"
+        apiTokenId: "gitlab-api-token"
+        clientBuilderId: "autodetect"
+        ignoreCertificateErrors: false
+        connectionTimeout: 20
+        readTimeout: 10
 
 jobs:
   - script: >
