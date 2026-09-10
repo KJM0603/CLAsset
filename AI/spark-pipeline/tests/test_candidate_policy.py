@@ -6,6 +6,7 @@ from classet_spark.candidate_policy import (
     korea_scope,
     parse_themes,
     source_language,
+    title_from_url,
 )
 
 
@@ -85,6 +86,17 @@ def test_major_global_policy_and_strategic_shock_are_retained():
     assert "GLOBAL_TRANSMISSION" in oil["candidateReasons"]
 
 
+def test_systemic_foreign_election_with_market_effect_is_retained():
+    result = classify("Stocks jump on optimism over French election")
+    assert "POLICY_REGIME" in result["transmissionChannels"]
+    assert "GLOBAL_TRANSMISSION" in result["candidateReasons"]
+
+
+def test_historical_compact_nkorea_slug_is_a_korea_signal():
+    result = classify("Asian stocks slump on profit taking after US NKorea tensions")
+    assert "DIRECT_KOREA" in result["candidateReasons"]
+
+
 def test_direct_korea_theme_without_title_evidence_is_removed():
     result = classify_candidate(
         title="38 tourists reported missing on Jeju island",
@@ -160,6 +172,8 @@ def test_gkg_helpers():
     assert source_language("srclc:kor;eng:google", "TRANSLINGUAL") == "kor"
     assert korea_scope("", "", "sub.yonhapnews.co.kr") == "KOREAN_SOURCE"
     assert canonicalize_url("HTTPS://Example.COM/a/?utm_source=x&b=2#part") == "https://example.com/a?b=2"
+    assert title_from_url("https://reuters.com/article/us-southkorea-stocks-close-idUSKBN1AR1AA") == "Us southkorea stocks close"
+    assert title_from_url("https://example.com/article/20170424150000") == ""
 
 
 def test_theme_matching_uses_parsed_values_not_taxonomy_substrings():

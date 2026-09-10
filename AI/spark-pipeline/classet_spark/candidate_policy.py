@@ -10,11 +10,11 @@ from __future__ import annotations
 from html import unescape
 import re
 from unicodedata import normalize
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 
 KOREA_TERMS = (
-    "south korea", "korea", "korean", "seoul", "kospi", "kosdaq",
+    "south korea", "north korea", "n korea", "nkorea", "korea", "korean", "seoul", "kospi", "kosdaq",
     "bank of korea", "korean won", "won currency", "krw",
     "한국", "대한민국", "서울", "코스피", "코스닥", "한국은행", "원화",
 )
@@ -90,13 +90,18 @@ TRANSMISSION_TERMS = {
         "financial crisis", "bank failure", "bank collapse", "default",
         "credit risk", "recession", "inflation shock", "금융위기", "은행 파산", "부도", "신용위험", "경기침체", "인플레이션 충격",
     ),
+    "POLICY_REGIME": (
+        "election", "referendum", "government policy", "tax reform", "tax cut",
+        "fiscal policy", "presidential policy", "대선", "선거", "국민투표", "정부 정책", "세제 개편",
+    ),
 }
 
 WATCH_CHANNELS = {"HEALTH_ACTIVITY", "GEOPOLITICAL_RISK"}
 
 GLOBAL_IMPACT_TERMS = (
     "united states", "u.s.", "federal reserve", "fed", "trump",
-    "china", "chinese", "japan", "european union", "ecb", "russia",
+    "china", "chinese", "japan", "european union", "europe", "european", "ecb",
+    "france", "french", "macron", "le pen", "russia",
     "ukraine", "iran", "israel", "middle east", "opec", "imf",
     "world bank", "wto", "g7", "g20", "global", "worldwide",
     "semiconductor", "chip export", "rare earth", "crude oil", "oil price",
@@ -144,6 +149,28 @@ def clean_title(extras: str) -> str:
         return ""
     decoded = normalize("NFKC", unescape(match.group(1)))
     return SPACE.sub(" ", HTML_TAG.sub("", decoded)).strip()
+
+
+def title_from_url(url: str) -> str:
+    """Recover a conservative display title when historical GKG omits PAGE_TITLE.
+
+    Older GKG rows frequently leave ExtrasXML empty.  A readable URL slug is
+    better evidence than treating every article title as an empty string, but
+    opaque IDs are deliberately rejected.
+    """
+    try:
+        segments = [unquote(item) for item in urlsplit(url).path.split("/") if item]
+    except ValueError:
+        return ""
+    for segment in reversed(segments):
+        value = re.sub(r"\.(?:html?|shtml?|php|aspx?)$", "", segment, flags=re.IGNORECASE)
+        value = re.sub(r"-id[A-Z0-9]+$", "", value, flags=re.IGNORECASE)
+        value = re.sub(r"(?:^|[-_])\d{6,}(?=$|[-_])", " ", value)
+        value = SPACE.sub(" ", re.sub(r"[-_+]+", " ", value)).strip()
+        words = re.findall(r"[A-Za-z가-힣]{2,}", value)
+        if len(words) >= 3 and len(value) >= 12:
+            return normalize("NFKC", value[0].upper() + value[1:])
+    return ""
 
 
 def canonicalize_url(value: str) -> str:

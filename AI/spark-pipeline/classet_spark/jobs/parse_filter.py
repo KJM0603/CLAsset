@@ -25,6 +25,7 @@ from classet_spark.candidate_policy import (
     TRANSMISSION_TERMS,
     TRUSTED_DOMAINS,
     WATCH_CHANNELS,
+    title_from_url,
 )
 
 
@@ -50,6 +51,11 @@ def _empty_strings() -> F.Column:
 @F.udf(returnType=T.StringType())
 def _html_unescape(value):
     return normalize("NFKC", unescape(value or ""))
+
+
+@F.udf(returnType=T.StringType())
+def _url_slug_title(value):
+    return title_from_url(value or "")
 
 
 def _canonical_url(value: F.Column) -> F.Column:
@@ -125,10 +131,11 @@ def normalize_gkg(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
     extras = F.coalesce(F.col("fields").getItem(26), F.lit(""))
     stream = F.when(F.lower("sourceArchive").contains(".translation."), F.lit("TRANSLINGUAL")).otherwise(F.lit("ENGLISH"))
     extracted_language = F.lower(F.regexp_extract(translation_info, r"(?i)(?:^|;)srclc:([a-z]{3})(?:;|$)", 1))
-    title = F.trim(F.regexp_replace(F.regexp_replace(
+    page_title = F.trim(F.regexp_replace(F.regexp_replace(
         _html_unescape(F.regexp_extract(extras, r"(?is)<PAGE_TITLE>(.*?)</PAGE_TITLE>", 1)),
         r"<[^>]+>", "",
     ), r"[\s\p{Z}]+", " "))
+    title = F.when(F.length(page_title) > 0, page_title).otherwise(_url_slug_title(F.col("url")))
     canonical_url = _canonical_url(F.col("url"))
 
     normalized = (
