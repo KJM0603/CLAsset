@@ -18,7 +18,7 @@
   }
   body {
     @apply bg-surface-1 text-body text-text-2 font-sans;
-    min-width: 20rem;
+    min-width: min(20rem, 100%);
   }
   #root {
     min-height: 100svh;

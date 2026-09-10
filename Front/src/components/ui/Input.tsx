@@ -5,6 +5,7 @@ export interface InputProps extends ComponentPropsWithRef<'input'> {
   label: ReactNode;
   description?: ReactNode;
   errorMessage?: ReactNode;
+  suffix?: ReactNode;
   containerClassName?: string;
 }
 
@@ -12,6 +13,7 @@ export default function Input({
   label,
   description,
   errorMessage,
+  suffix,
   containerClassName,
   id,
   required = false,
@@ -56,23 +58,31 @@ export default function Input({
           </span>
         )}
       </label>
-      <input
-        {...props}
-        id={inputId}
-        required={required}
-        disabled={disabled}
-        aria-describedby={describedBy || undefined}
-        aria-invalid={hasErrorMessage ? true : ariaInvalid}
-        className={[
-          'h-control w-full rounded-control border bg-card px-4 text-body text-text-1 transition-colors placeholder:text-text-disabled disabled:cursor-not-allowed disabled:border-surface-3 disabled:bg-surface-1 disabled:text-text-disabled disabled:placeholder:text-text-disabled',
-          isInvalid
-            ? 'border-error hover:border-error focus-visible:border-error'
-            : 'border-border hover:border-text-disabled focus-visible:border-primary',
-          className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      />
+      <div className="relative">
+        <input
+          {...props}
+          id={inputId}
+          required={required}
+          disabled={disabled}
+          aria-describedby={describedBy || undefined}
+          aria-invalid={hasErrorMessage ? true : ariaInvalid}
+          className={[
+            'h-control w-full rounded-control border bg-card px-4 text-body text-text-1 transition-colors placeholder:text-text-disabled disabled:cursor-not-allowed disabled:border-surface-3 disabled:bg-surface-1 disabled:text-text-disabled disabled:placeholder:text-text-disabled',
+            suffix ? 'pr-16 text-right font-semibold' : '',
+            isInvalid
+              ? 'border-error hover:border-error focus-visible:border-error'
+              : 'border-border hover:border-text-disabled focus-visible:border-primary',
+            className,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        />
+        {suffix && (
+          <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-caption text-text-3">
+            {suffix}
+          </span>
+        )}
+      </div>
       {hasErrorMessage ? (
         <InlineFieldError id={errorId}>{errorMessage}</InlineFieldError>
       ) : hasDescription ? (
