@@ -73,7 +73,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       authenticate(await login(values));
-      void navigate('/diagnosis', { replace: true });
+      void navigate('/home', { replace: true });
     } catch (error) {
       setFormError(
         error instanceof ApiError

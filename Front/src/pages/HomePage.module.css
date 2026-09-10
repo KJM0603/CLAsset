@@ -1,0 +1,186 @@
+.marker {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  --spot-border: #3182f6;
+}
+
+.marker:hover {
+  z-index: 6;
+}
+
+.marker[data-spot='0'] {
+  --spot-border: #d3e5fd;
+}
+
+.marker[data-locked='true'],
+.mobileCard[data-locked='true'] {
+  --spot-border: #e5e8eb;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--spot-border);
+  border-radius: 17px;
+  background: #fff;
+  color: #191f28;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgb(2 32 71 / 10%);
+  transition:
+    transform 0.32s ease,
+    box-shadow 0.32s ease;
+}
+
+.marker[data-spot='1'] .pill {
+  border-width: 1.5px;
+}
+
+.marker:hover .pill {
+  box-shadow: 0 10px 22px rgb(2 32 71 / 16%);
+}
+
+.marker:hover[data-locked='false'] .pill {
+  transform: translateY(-3px);
+}
+
+.marker[data-locked='true'] .pill {
+  opacity: 0.72;
+  color: #6b7684;
+}
+
+.number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #3182f6;
+  color: #fff;
+  font-size: 12px;
+}
+
+.marker[data-locked='true'] .number {
+  background: #adb5bd;
+}
+
+/* Padding keeps the hover area connected from the marker to the card. */
+.tipWrap {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-top: 12px;
+}
+
+.marker:hover .tipWrap {
+  display: block;
+}
+
+.marker[data-spot='1'] .tipWrap {
+  top: auto;
+  bottom: 100%;
+  padding-top: 0;
+  padding-bottom: 12px;
+}
+
+.marker[data-spot='0'] .tipWrap {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.tip,
+.mobileCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--spot-border, #3182f6);
+  border-radius: 14px;
+  background: #fff;
+  padding: 18px 20px;
+  text-align: left;
+}
+
+.tip {
+  width: 300px;
+  box-shadow: 0 16px 36px rgb(2 32 71 / 16%);
+}
+
+.kind {
+  color: #1b64da;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.badge {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #e8f3ff;
+  color: #1b64da;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+[data-locked='true'] .kind {
+  color: #8b95a1;
+}
+
+[data-locked='true'] .badge {
+  background: #f2f4f6;
+  color: #6b7684;
+}
+
+.title {
+  color: #191f28;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.description {
+  color: #8b95a1;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border-radius: 12px;
+  background: #3182f6;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cta:hover {
+  background: #1b64da;
+}
+
+.marker[data-spot='0'] .cta {
+  border: 1px solid #3182f6;
+  background: #fff;
+  color: #1b64da;
+}
+
+.marker[data-spot='0'] .cta:hover {
+  background: #e8f3ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill {
+    transition: none;
+  }
+}

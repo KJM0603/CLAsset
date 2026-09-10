@@ -31,9 +31,9 @@ export default function AppHeader() {
     <header className="border-b border-border bg-card">
       <div className="page-container flex h-13 items-center justify-between gap-3 md:h-15">
         <Link
-          to="/"
+          to={session ? '/home' : '/'}
           aria-label="CLAsset 홈"
-          className="inline-flex h-full w-fit items-center"
+          className="inline-flex h-full w-fit shrink-0 items-center"
         >
           <img
             src={logoImage}
@@ -47,16 +47,40 @@ export default function AppHeader() {
           aria-label="주요 메뉴"
           className="flex items-stretch gap-1 self-stretch py-1"
         >
-          <NavLink to="/" end className={homeNavLinkClassName}>
-            홈
-          </NavLink>
-          <NavLink to="/diagnosis" className={navLinkClassName}>
-            진단
-          </NavLink>
+          {!session && (
+            <NavLink
+              to={session ? '/home' : '/'}
+              end
+              className={homeNavLinkClassName}
+            >
+              홈
+            </NavLink>
+          )}
+          {!session && (
+            <NavLink to="/diagnosis" className={navLinkClassName}>
+              진단
+            </NavLink>
+          )}
           {session ? (
             <>
-              <span className="hidden items-center px-2 text-caption font-semibold text-text-2 md:inline-flex md:text-body">
-                {session.nickname}님
+              <div className="hidden lg:flex">
+                <NavLink to="/home" end className={navLinkClassName}>
+                  홈
+                </NavLink>
+                <NavLink to="/learning" className={navLinkClassName}>
+                  학습
+                </NavLink>
+                <NavLink to="/rehearsal" className={navLinkClassName}>
+                  리허설
+                </NavLink>
+                <NavLink to="/mypage" className={navLinkClassName}>
+                  마이페이지
+                </NavLink>
+              </div>
+              <span className="inline-flex min-w-0 items-center px-1 text-caption font-semibold text-text-2 lg:px-2 lg:text-body">
+                <span className="max-w-20 truncate lg:max-w-40">
+                  {session.nickname.trim() || '회원'}님
+                </span>
               </span>
               <Button variant="text" size="sm" onClick={handleLogout}>
                 로그아웃
