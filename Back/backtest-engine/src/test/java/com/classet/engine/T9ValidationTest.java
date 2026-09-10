@@ -70,10 +70,13 @@ class T9ValidationTest {
     }
 
     @Test
-    @DisplayName("T9: 지원 기간(2015-02-01~2026-07-31) 밖")
+    @DisplayName("T9: 지원 기간(2015-03-01~2026-07-31) 밖")
     void unsupportedRange() {
         expect(ErrorCode.UNSUPPORTED_RANGE,
                 cashOnly(1_000_000L, 1_000_000L, LocalDate.of(2014, 12, 1), LocalDate.of(2016, 1, 5)));
+        // 폐기된 정책 v1.1 시작일(2015-02-01)은 지원 기간 밖이어야 한다
+        expect(ErrorCode.UNSUPPORTED_RANGE,
+                cashOnly(1_000_000L, 1_000_000L, LocalDate.of(2015, 2, 1), LocalDate.of(2016, 3, 1)));
         expect(ErrorCode.UNSUPPORTED_RANGE,
                 cashOnly(1_000_000L, 1_000_000L, LocalDate.of(2025, 1, 6), LocalDate.of(2026, 8, 15)));
     }

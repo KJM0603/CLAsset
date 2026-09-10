@@ -19,10 +19,15 @@ public record EngineConfig(
         String goldRepAssetId    // 금 대표 시계열 식별자
 ) {
 
-    /** 계산 정책 v1 기본값 */
+    /**
+     * 계산 정책 v1 기본값.
+     *
+     * <p>지원 시작일은 2015-03-01(API v3.2 이후 팀 결정, AI 데이터 서버·백필 검증과 동일). 정책 v1.1 초안의
+     * 2015-02-01은 폐기됐다. 첫 거래일은 2015-03-02이며 실제 계산 시작일은 {@code PeriodResolver}가 보정한다.
+     */
     public static EngineConfig defaults() {
         return new EngineConfig(
-                LocalDate.of(2015, 2, 1),
+                LocalDate.of(2015, 3, 1),
                 LocalDate.of(2026, 7, 31),
                 1,
                 100_000L,

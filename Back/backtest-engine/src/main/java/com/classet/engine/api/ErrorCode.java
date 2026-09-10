@@ -14,7 +14,7 @@ public enum ErrorCode {
     PERIOD_ORDER,
     /** 분석 기간이 최소 기간 미만 */
     PERIOD_TOO_SHORT,
-    /** 지원 기간(2015-02-01 ~ 2026-07-31) 밖 */
+    /** 지원 기간(2015-03-01 ~ 2026-07-31) 밖 */
     UNSUPPORTED_RANGE,
     /** 분석 시작일에 해당 자산의 데이터가 존재하지 않음 */
     ASSET_DATA_MISSING,
