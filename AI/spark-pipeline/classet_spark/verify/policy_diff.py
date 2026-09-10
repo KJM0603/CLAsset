@@ -17,6 +17,7 @@ from classet_spark.candidate_policy import (
     clean_title,
     parse_themes,
     source_language,
+    title_from_url,
 )
 
 
@@ -77,7 +78,7 @@ def _reference_rows(input_paths: list[str]) -> dict[tuple[str, int], dict[str, o
                         continue
                     if urlsplit(url).scheme.casefold() not in {"http", "https"}:
                         continue
-                    title = clean_title(fields[26])
+                    title = clean_title(fields[26]) or title_from_url(url)
                     themes = parse_themes(fields[7], fields[8])
                     classified = classify_candidate(
                         title=title,

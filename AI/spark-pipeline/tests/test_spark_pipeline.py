@@ -34,6 +34,25 @@ def gkg_row(timestamp: str, domain: str, url: str, title: str, *, themes: str = 
     return "\t".join(fields)
 
 
+def test_historical_gkg_without_page_title_uses_url_slug(spark, tmp_path: Path):
+    archive = tmp_path / "20170424150000.gkg.csv.zip"
+    row = gkg_row(
+        "20170424150000",
+        "reuters.com",
+        "https://reuters.com/article/us-southkorea-stocks-close-idUSKBN1AR1AA",
+        "",
+        themes="ECON_STOCKMARKET,1",
+    )
+    with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        bundle.writestr("20170424150000.gkg.csv", row + "\n")
+
+    article_index, quarantine = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
+    normalized = article_index.select("title").first()
+
+    assert quarantine.count() == 0
+    assert normalized.title == "Us southkorea stocks close"
+
+
 @pytest.fixture(scope="module")
 def spark():
     session = SparkSession.builder.master("local[2]").appName("classet-spark-tests").config("spark.ui.enabled", "false").getOrCreate()
