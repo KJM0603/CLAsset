@@ -24,7 +24,9 @@ import org.springframework.stereotype.Component;
  * <ol>
  *   <li>manifest.sha256 = SHA-256(manifest.json)</li>
  *   <li>manifest JSON Schema</li>
- *   <li>synthetic 거절(허용 옵션이 없을 때)</li>
+ *   <li>synthetic 판정: {@code synthetic}과 {@code coverage.discoveryMethod=SYNTHETIC_FIXTURE}가 일치해야 하고,
+ *       픽스처는 허용 옵션이 있을 때만</li>
+ *   <li>{@code coverage.complete=true}는 {@code discoveryMethod=GDELT}일 때만</li>
  *   <li>manifest.files[0]의 bytes·sha256 = issues.json</li>
  *   <li>issues JSON Schema (enum·format·자산 코드 EQUITY/BOND/GOLD/CASH 포함)</li>
  *   <li>버전 일치, generatedAt 일치, 건수 일치, 출처 참조 집합·메타(publisher·url·publishedAt·sourceType) 일치</li>
@@ -58,9 +60,36 @@ public class HandoffBundleValidator {
         JsonNode manifest = parse(bundle.manifestBytes(), "manifest.json", Code.MANIFEST_SCHEMA_INVALID);
         failIfAny(schemas.validateManifest(manifest), Code.MANIFEST_SCHEMA_INVALID, "manifest.json");
 
-        if (manifest.get("synthetic").asBoolean() && !allowSynthetic) {
+        // manifest를 읽은 뒤의 실패에는 어느 데이터셋 시도였는지를 붙여 감사 기록에 남긴다
+        String kind = manifest.get("datasetKind").asText();
+        String version = manifest.get("datasetVersion").asText();
+        try {
+            return validateIdentified(bundle, manifest, allowSynthetic, manifestSha);
+        } catch (IssueImportException e) {
+            throw e.withDataset(kind, version);
+        }
+    }
+
+    private ParsedBundle validateIdentified(HandoffBundle bundle, JsonNode manifest, boolean allowSynthetic, String manifestSha) {
+        // 픽스처 판정은 두 필드가 함께 말해야 한다. synthetic=false인데 discoveryMethod가 SYNTHETIC_FIXTURE면
+        // 플래그만 바꿔 운영 차단을 우회한 묶음이므로 허용 여부와 무관하게 서로 어긋난 것으로 거절한다
+        boolean synthetic = manifest.get("synthetic").asBoolean();
+        JsonNode coverage = manifest.get("coverage");
+        String discoveryMethod = coverage.get("discoveryMethod").asText();
+        boolean fixtureMethod = "SYNTHETIC_FIXTURE".equals(discoveryMethod);
+        if (synthetic != fixtureMethod) {
+            throw new IssueImportException(Code.SYNTHETIC_REJECTED,
+                    "manifest.synthetic(" + synthetic + ")과 coverage.discoveryMethod("
+                            + discoveryMethod + ")가 서로 맞지 않습니다");
+        }
+        if (synthetic && !allowSynthetic) {
             throw new IssueImportException(Code.SYNTHETIC_REJECTED,
                     "synthetic=true 묶음은 운영 반입을 거절합니다. 테스트 환경이면 issue-import.allow-synthetic=true");
+        }
+        if (coverage.get("complete").asBoolean() && !"GDELT".equals(discoveryMethod)) {
+            throw new IssueImportException(Code.COVERAGE_INVALID,
+                    "coverage.complete=true는 coverage.discoveryMethod=GDELT일 때만 허용됩니다: "
+                            + discoveryMethod);
         }
 
         JsonNode fileEntry = manifest.get("files").get(0);

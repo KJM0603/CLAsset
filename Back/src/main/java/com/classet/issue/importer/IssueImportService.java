@@ -71,10 +71,12 @@ public class IssueImportService {
             IssueImportException failure = e instanceof IssueImportException ie
                     ? ie
                     : new IssueImportException(Code.PERSISTENCE_FAILED, "적재 중 예기치 않은 오류: " + e, e);
-            record(kind, version, IssueImportAttempt.Status.FAILED, failure.code().name(), manifestSha, path, startedAt,
-                    failure.getMessage());
-            log.error("[issue-import] FAILED {} version={} : {}", failure.code(), version, failure.getMessage(),
-                    failure == e ? null : e);
+            // 검증 도중 실패해도 manifest를 읽었다면 예외가 식별자를 갖고 있다
+            failure.withDataset(kind, version);
+            record(failure.datasetKind(), failure.datasetVersion(), IssueImportAttempt.Status.FAILED,
+                    failure.code().name(), manifestSha, path, startedAt, failure.getMessage());
+            log.error("[issue-import] FAILED {} version={} : {}", failure.code(), failure.datasetVersion(),
+                    failure.getMessage(), failure == e ? null : e);
             throw failure;
         }
     }

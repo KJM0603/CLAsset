@@ -335,6 +335,9 @@ export default function DiagnosisPage() {
         <ErrorState
           title="결과를 만들지 못했습니다"
           description={submitError}
+          action={
+            <Button onClick={() => void handleSubmit()}>다시 시도</Button>
+          }
         />
       )}
 

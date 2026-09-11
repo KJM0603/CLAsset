@@ -33,7 +33,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * 반입기 P0 동작 (API v6 9.5, 계획서 v3.4 12.1의 1~5·13·15): 정상 반입, 전체 롤백, 같은 바이트 no-op,
+ * 반입기 P0 동작 (API v8 9.5, 계획서 v3.4 12.1의 1~5·13·15): 정상 반입, 전체 롤백, 같은 바이트 no-op,
  * 다른 바이트 충돌, 활성화 단일성. 트랜잭션 분리(감사 기록)를 검증하므로 테스트 자체는 트랜잭션을 열지 않고
  * 매 테스트 후 테이블을 비운다.
  */
@@ -115,6 +115,7 @@ class IssueImportIntegrationTest {
         EconomicIssue first = rows.get(0);
         assertThat(first.getId().getIssueId()).isEqualTo(1L);
         assertThat(first.getPublicationStatus()).isEqualTo("PUBLISHED");
+        assertThat(first.getVerificationMethod()).isEqualTo("AUTOMATED_EVIDENCE_CHECK");
         assertThat(first.getScore()).isEqualByComparingTo("0.94");
         // v8 9.5: 배열 필드는 각각 JSONB 컬럼. 출처는 같은 행의 sources 배열(별도 테이블 없음)
         assertThat(objectMapper.readTree(first.getRelatedAssets())).extracting(JsonNode::asText)
@@ -177,6 +178,20 @@ class IssueImportIntegrationTest {
         // synthetic 거절(운영 기본)
         expectFailure(BundleFixtures.fixtureV2(temp.resolve("synthetic")), false, Code.SYNTHETIC_REJECTED);
 
+        // 플래그만 false로 바꿔도 SYNTHETIC_FIXTURE 분류를 숨길 수 없다
+        Path disguisedSynthetic = BundleFixtures.derived(temp.resolve("disguised-synthetic"),
+                m -> m.put("synthetic", false), null);
+        expectFailure(disguisedSynthetic, false, Code.SYNTHETIC_REJECTED);
+
+        // 완전한 coverage 주장은 GDELT 수집일 때만 허용한다
+        Path invalidCoverageClaim = BundleFixtures.derived(temp.resolve("coverage-claim"), m -> {
+            m.put("synthetic", false);
+            ObjectNode coverage = (ObjectNode) m.get("coverage");
+            coverage.put("discoveryMethod", "CURATED_WEB_SEARCH");
+            coverage.put("complete", true);
+        }, null);
+        expectFailure(invalidCoverageClaim, false, Code.COVERAGE_INVALID);
+
         // 사건 기간이 coverage 밖
         Path outside = BundleFixtures.derived(temp.resolve("outside"), null,
                 is -> ((ObjectNode) is.get("issues").get(2)).put("eventEndDate", "2025-09-04"));
@@ -225,8 +240,15 @@ class IssueImportIntegrationTest {
 
         assertThat(versions.count()).isZero();
         assertThat(issues.count()).isZero();
-        assertThat(attempts.count()).isEqualTo(10);
+        assertThat(attempts.count()).isEqualTo(12);
         assertThat(attempts.findAll()).allSatisfy(a -> assertThat(a.getAttemptStatus()).isEqualTo(IssueImportAttempt.Status.FAILED));
+        assertThat(attempts.findByDatasetVersionOrderByStartedAtAsc("fixture-handoff.v2"))
+                .as("manifest 검증 뒤 실패한 시도에는 데이터셋 식별자가 남아야 한다")
+                .isNotEmpty()
+                .allSatisfy(a -> {
+                    assertThat(a.getDatasetKind()).isEqualTo("ECONOMIC_ISSUES");
+                    assertThat(a.getDatasetVersion()).isEqualTo("fixture-handoff.v2");
+                });
     }
 
     @Test

@@ -53,11 +53,11 @@ Windows 체크아웃은 픽스처가 CRLF로 바뀌어 체크섬이 어긋날 �
 | 1 | 디렉터리에 정확히 세 파일 | `BUNDLE_LAYOUT_INVALID` |
 | 2 | `manifest.sha256` = SHA-256(`manifest.json`) | `MANIFEST_CHECKSUM_MISMATCH` |
 | 3 | manifest JSON Schema v2 | `MANIFEST_SCHEMA_INVALID` |
-| 4 | `synthetic=true`인데 허용 옵션 없음 | `SYNTHETIC_REJECTED` |
+| 4 | `synthetic`과 `coverage.discoveryMethod=SYNTHETIC_FIXTURE` 분류가 불일치하거나, 픽스처인데 허용 옵션 없음 | `SYNTHETIC_REJECTED` |
 | 5 | `manifest.files[0]` 크기·해시 = `issues.json` | `ISSUES_CHECKSUM_MISMATCH` |
 | 6 | issues JSON Schema v2 (enum·format·자산 코드 `EQUITY/BOND/GOLD/CASH` 포함) | `ISSUES_SCHEMA_INVALID` |
 | 7 | `datasetVersion` = `issueDataVersion`, `generatedAt` 일치(같은 순간이면 Z·+09:00 등 표기 차이 허용), `rowCount` = 건수, `sourceReferences`가 중복 없이 이슈 출처와 ID·publisher·url·publishedAt·sourceType까지 일치 | `VERSION_MISMATCH` / `GENERATED_AT_MISMATCH` / `ROW_COUNT_MISMATCH` / `SOURCE_REFERENCE_MISMATCH` |
-| 8 | coverage 순서, 모든 사건 기간이 coverage 안 | `COVERAGE_INVALID` / `EVENT_OUTSIDE_COVERAGE` |
+| 8 | `coverage.complete=true`이면 `discoveryMethod=GDELT`, coverage 순서, 모든 사건 기간이 coverage 안 | `COVERAGE_INVALID` / `EVENT_OUTSIDE_COVERAGE` |
 | 9 | issueId 중복, 이슈 안 sourceId 중복, fact→source 참조 | `DUPLICATE_ISSUE_ID` / `FACT_SOURCE_REFERENCE_INVALID` |
 
 적재 단계:

@@ -65,6 +65,7 @@ CREATE TABLE economic_issue (
     publication_status     VARCHAR(20)  NOT NULL,
     extractor_version      VARCHAR(100) NOT NULL,
     semantic_review_passed BOOLEAN      NOT NULL,
+    verification_method    VARCHAR(40)  NOT NULL,
     confirmed_facts        JSONB        NOT NULL,
     sources                JSONB        NOT NULL,
     macro_variables        JSONB        NOT NULL,
@@ -85,6 +86,7 @@ COMMENT ON TABLE economic_issue IS '버전별 경제 이슈. issue_id는 데이�
 COMMENT ON COLUMN economic_issue.event_start_date IS '사건 시작일(Asia/Seoul 달력일, 양끝 포함). 구간 매칭 기준';
 COMMENT ON COLUMN economic_issue.score IS '게시 파이프라인 점수 0~1. 겹침 일수 동률 시 정렬에만 쓰고 API에는 노출하지 않는다. 자릿수 제한 없이 전달값 그대로 보존(반올림하면 동률 판정이 바뀔 수 있음)';
 COMMENT ON COLUMN economic_issue.publication_status IS 'verification.publicationStatus. 7.5·9.3은 PUBLISHED만 반환한다';
+COMMENT ON COLUMN economic_issue.verification_method IS 'verification.method (예: AUTOMATED_EVIDENCE_CHECK). 전달 계약의 verification 4필드를 모두 보존한다. API 비노출';
 COMMENT ON COLUMN economic_issue.confirmed_facts IS '[{text, sourceIds[]}] 전달 파일 그대로. API에는 text만 나간다 (v8 9.5)';
 COMMENT ON COLUMN economic_issue.sources IS '[{sourceId, publisher, title, url, publishedAt, sourceType}] 같은 이슈 행의 배열로 보존. 반입 검증·감사용이며 API·화면에 노출하지 않는다 (v8 9.5, 별도 출처 테이블 없음)';
 COMMENT ON COLUMN economic_issue.macro_variables IS '경제 채널 코드 배열 (9.2)';

@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 /**
  * 검증된 이슈 노드 → {@link EconomicIssue}. 배열 필드 7개는 각각 JSON 텍스트로 컬럼에 들어간다(v8 9.5).
  * 자산 코드는 여기서 {@code EQUITY→STOCK}으로 바꿔 저장한다. 그 외 배열({@code confirmedFacts}·{@code sources} 등)은
- * 전달 형태 그대로다. 컬럼으로 뺀 스칼라(제목·유형·기간·scope·score·verification)는 배열 컬럼에 다시 넣지 않는다.
+ * 전달 형태 그대로다. 컬럼으로 뺀 스칼라(제목·유형·기간·scope·score·verification 4필드)는 배열 컬럼에 다시 넣지 않는다.
  *
  * <p>{@code score}는 검증 단계가 {@code USE_BIG_DECIMAL_FOR_FLOATS}로 파싱한 {@code DecimalNode}라
  * {@code decimalValue()}가 전달 문자열의 자릿수를 그대로 갖는다.
@@ -47,6 +47,7 @@ public class IssuePayloadMapper {
                 verification.get("publicationStatus").asText(),
                 verification.get("extractorVersion").asText(),
                 verification.get("semanticReviewPassed").asBoolean(),
+                verification.get("method").asText(),
                 write(issue.get("confirmedFacts")),
                 write(issue.get("sources")),
                 write(issue.get("macroVariables")),

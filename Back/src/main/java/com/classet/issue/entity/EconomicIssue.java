@@ -59,6 +59,10 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
     @Column(name = "semantic_review_passed", nullable = false)
     private boolean semanticReviewPassed;
 
+    /** verification.method. 전달 계약의 verification 4필드(publicationStatus·extractorVersion·semanticReviewPassed·method) 보존 */
+    @Column(name = "verification_method", nullable = false, length = 40)
+    private String verificationMethod;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "confirmed_facts", nullable = false)
     private String confirmedFacts;
@@ -96,7 +100,7 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
     /** 배열 필드 7개는 JSON 텍스트다. {@code confirmedFacts}·{@code sources}는 전달 원문, 자산군 배열은 API 표기로 변환된 값 */
     public EconomicIssue(EconomicIssueId id, String title, String eventType, LocalDate eventStartDate,
                          LocalDate eventEndDate, String eventScope, BigDecimal score, String publicationStatus,
-                         String extractorVersion, boolean semanticReviewPassed,
+                         String extractorVersion, boolean semanticReviewPassed, String verificationMethod,
                          String confirmedFacts, String sources, String macroVariables, String affectedIndustries,
                          String relatedAssets, String possibleImpactPaths, String uncertainties) {
         this.id = id;
@@ -109,6 +113,7 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
         this.publicationStatus = publicationStatus;
         this.extractorVersion = extractorVersion;
         this.semanticReviewPassed = semanticReviewPassed;
+        this.verificationMethod = verificationMethod;
         this.confirmedFacts = confirmedFacts;
         this.sources = sources;
         this.macroVariables = macroVariables;
@@ -168,6 +173,10 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
 
     public boolean isSemanticReviewPassed() {
         return semanticReviewPassed;
+    }
+
+    public String getVerificationMethod() {
+        return verificationMethod;
     }
 
     /** {@code [{text, sourceIds[]}]} JSON. API에는 text만 나간다 */
