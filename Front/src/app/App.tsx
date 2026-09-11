@@ -5,6 +5,7 @@ import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
 import LearningPage from '@/pages/LearningPage';
 import RehearsalPage from '@/pages/RehearsalPage';
+import RehearsalResultPage from '@/pages/RehearsalResultPage';
 import FeaturePendingPage from '@/pages/FeaturePendingPage';
 import DiagnosisPage from '@/pages/DiagnosisPage';
 import DiagnosisResultPage from '@/pages/DiagnosisResultPage';
@@ -29,7 +30,7 @@ export default function App() {
           <Route path="rehearsal" element={<RehearsalPage />} />
           <Route
             path="rehearsal/result/:portfolioId"
-            element={<FeaturePendingPage title="리허설 결과" />}
+            element={<RehearsalResultPage />}
           />
           <Route
             path="mypage"

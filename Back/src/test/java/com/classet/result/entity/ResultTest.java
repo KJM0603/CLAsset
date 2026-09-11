@@ -18,6 +18,7 @@ class ResultTest {
                 1234, "financial-v1", "calculation-v1", null);
 
         assertThat(result.getIssueDataVersion()).isNull();
+        assertThat(result.getMatchingPolicyVersion()).isEqualTo("DATE_OVERLAP_V1");
 
         result.pinIssueDataVersion("issues-v1");
         result.pinIssueDataVersion("issues-v1");

@@ -44,6 +44,7 @@ export interface ArchiveLoadResponse {
   >;
 }
 export type AssetGroup = 'STOCK' | 'BOND' | 'GOLD' | 'CASH';
+export type IntervalType = 'MDD' | 'DOWN20' | 'UP20';
 export interface ExecutionResultResponse {
   portfolioId: number;
   resultId: number;
@@ -68,7 +69,7 @@ export interface ExecutionResultResponse {
   };
   intervals: Array<{
     intervalId: number;
-    types: string[];
+    types: IntervalType[];
     startDate: string;
     endDate: string;
     returnRate: number;
@@ -79,4 +80,61 @@ export interface ExecutionResultResponse {
       contribution: number;
     }>;
   }>;
+}
+
+export interface PossibleImpactPath {
+  type: AssetGroup;
+  text: string;
+}
+
+export interface EconomicIssue {
+  issueId: number;
+  title: string;
+  eventType: string;
+  eventStartDate: string;
+  eventEndDate: string;
+  eventScope: 'DAILY' | 'MULTI_DAY' | 'STRUCTURAL';
+  confirmedFacts: string[];
+  macroVariables: string[];
+  affectedIndustries: string[];
+  relatedAssets: AssetGroup[];
+  possibleImpactPaths: PossibleImpactPath[];
+  uncertainties: string[];
+  verification: {
+    extractorVersion: string;
+    semanticReviewPassed: boolean;
+  };
+}
+
+export interface MatchedEconomicIssue extends EconomicIssue {
+  rank: number;
+  overlapDays: number;
+}
+
+export interface ResultIssuesResponse {
+  portfolioId: number;
+  resultId: number;
+  issueDataVersion: string | null;
+  dataStatus: 'AVAILABLE' | 'NOT_AVAILABLE';
+  matchMode: 'DATE_OVERLAP';
+  matchingPolicyVersion: 'DATE_OVERLAP_V1';
+  maxIssuesPerInterval: number;
+  coverage: {
+    startDate: string | null;
+    endDate: string | null;
+    complete: boolean;
+    note: string;
+  };
+  intervals: Array<{
+    intervalId: number;
+    types: IntervalType[];
+    startDate: string;
+    endDate: string;
+    coverageStatus: 'COVERED' | 'PARTIAL' | 'OUT_OF_RANGE' | null;
+    issues: MatchedEconomicIssue[];
+  }>;
+}
+
+export interface IssueDetailResponse extends EconomicIssue {
+  issueDataVersion: string;
 }

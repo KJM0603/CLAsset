@@ -5,6 +5,7 @@ import type {
   ArchiveLoadResponse,
   BacktestRequest,
   ExecutionResultResponse,
+  ResultIssuesResponse,
 } from '@/features/rehearsal/types';
 import { isValidDate, validateForm } from '@/features/rehearsal/rehearsalForm';
 import type { MockScenario } from '@/mocks/scenario';
@@ -65,11 +66,87 @@ const fail = (code = 'INVALID_REQUEST', status = 400) =>
     { status },
   );
 
+export const mockResultIssues: ResultIssuesResponse = {
+  portfolioId: 1,
+  resultId: 1,
+  issueDataVersion: 'fixture-handoff.v2',
+  dataStatus: 'AVAILABLE',
+  matchMode: 'DATE_OVERLAP',
+  matchingPolicyVersion: 'DATE_OVERLAP_V1',
+  maxIssuesPerInterval: 3,
+  coverage: {
+    startDate: '2020-01-01',
+    endDate: '2025-12-31',
+    complete: false,
+    note: '이 데이터셋은 기간 내 모든 경제 이슈를 보장하지 않습니다.',
+  },
+  intervals: [
+    {
+      intervalId: 1,
+      types: ['MDD'],
+      startDate: '2020-02-19',
+      endDate: '2020-03-23',
+      coverageStatus: 'COVERED',
+      issues: [
+        {
+          rank: 1,
+          overlapDays: 13,
+          issueId: 202003110001,
+          title: 'WHO의 코로나19 팬데믹 선언',
+          eventType: 'ECONOMIC_EPISODE',
+          eventStartDate: '2020-03-11',
+          eventEndDate: '2020-03-31',
+          eventScope: 'MULTI_DAY',
+          confirmedFacts: [
+            '세계보건기구가 3월 11일 코로나19를 팬데믹으로 선언했다.',
+          ],
+          macroVariables: ['RISK_OFF'],
+          affectedIndustries: ['항공', '여행'],
+          relatedAssets: ['STOCK', 'GOLD'],
+          possibleImpactPaths: [
+            {
+              type: 'STOCK',
+              text: '공급망 변화가 생산과 비용을 통해 주식에 영향을 줄 수 있습니다.',
+            },
+          ],
+          uncertainties: ['봉쇄 조치의 범위와 기간은 확정되지 않았다.'],
+          verification: {
+            extractorVersion: 'v2.8',
+            semanticReviewPassed: true,
+          },
+        },
+      ],
+    },
+  ],
+};
+
 export async function handleRehearsalRequest(
   request: Request,
   scenario: MockScenario | null,
 ): Promise<Response | null> {
   const url = new URL(request.url);
+  if (request.method === 'GET' && url.pathname === '/api/result/issues') {
+    if (scenario === 'result-delay')
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (scenario === 'result-error') return fail('INTERNAL_SERVER_ERROR', 500);
+    const portfolioId = Number(url.searchParams.get('portfolioId'));
+    if (!Number.isSafeInteger(portfolioId) || portfolioId <= 0) return fail();
+    return Response.json({ ...mockResultIssues, portfolioId });
+  }
+  if (request.method === 'GET' && /^\/api\/issues\/\d+$/.test(url.pathname)) {
+    const issue = mockResultIssues.intervals[0]?.issues[0];
+    const issueId = Number(url.pathname.split('/').at(-1));
+    if (!issue || issue.issueId !== issueId)
+      return fail('ISSUE_NOT_FOUND', 404);
+    return Response.json({
+      ...issue,
+      issueDataVersion:
+        url.searchParams.get('issueDataVersion') ??
+        mockResultIssues.issueDataVersion,
+      rank: undefined,
+      overlapDays: undefined,
+    });
+  }
   const target =
     request.method === 'GET' && url.pathname === '/api/rehearsal/asset'
       ? 'asset'

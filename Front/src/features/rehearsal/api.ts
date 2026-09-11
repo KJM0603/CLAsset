@@ -6,6 +6,8 @@ import type {
   ArchiveLoadResponse,
   BacktestRequest,
   ExecutionResultResponse,
+  IssueDetailResponse,
+  ResultIssuesResponse,
 } from './types';
 
 export function getArchiveList(signal?: AbortSignal) {
@@ -37,5 +39,25 @@ export function runBacktest(body: BacktestRequest) {
   return apiRequest<ExecutionResultResponse>('/api/rehearsal/backtest', {
     method: 'POST',
     body,
+  });
+}
+
+export function getResultIssues(portfolioId: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ portfolioId: String(portfolioId) });
+  return apiRequest<ResultIssuesResponse>(`/api/result/issues?${query}`, {
+    signal,
+  });
+}
+
+export function getIssueDetail(
+  issueId: number,
+  issueDataVersion?: string,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams();
+  if (issueDataVersion) query.set('issueDataVersion', issueDataVersion);
+  const suffix = query.size > 0 ? `?${query}` : '';
+  return apiRequest<IssueDetailResponse>(`/api/issues/${issueId}${suffix}`, {
+    signal,
   });
 }

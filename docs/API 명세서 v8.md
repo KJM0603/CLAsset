@@ -1344,8 +1344,11 @@ Authorization: Bearer {accessToken}
   "issueDataVersion": "issues-2026.09.18-1",
   "dataStatus": "AVAILABLE",
   "matchMode": "DATE_OVERLAP",
+  "matchingPolicyVersion": "DATE_OVERLAP_V1",
   "maxIssuesPerInterval": 3,
   "coverage": {
+    "startDate": "2016-01-01",
+    "endDate": "2025-12-31",
     "complete": false,
     "note": "이슈 데이터셋은 기간 내 전체 뉴스를 보장하지 않습니다. 표시되지 않은 사건이 있을 수 있습니다."
   },
@@ -1355,6 +1358,7 @@ Authorization: Bearer {accessToken}
       "types": [ "MDD" ],
       "startDate": "2020-02-19",
       "endDate": "2020-03-23",
+      "coverageStatus": "COVERED",
       "issues": [
         {
           "rank": 1,
@@ -1389,6 +1393,7 @@ Authorization: Bearer {accessToken}
       "types": [ "UP20" ],
       "startDate": "2020-11-02",
       "endDate": "2020-11-30",
+      "coverageStatus": "COVERED",
       "issues": []
     }
   ]
@@ -1404,10 +1409,11 @@ Authorization: Bearer {accessToken}
   "issueDataVersion": null,
   "dataStatus": "NOT_AVAILABLE",
   "matchMode": "DATE_OVERLAP",
+  "matchingPolicyVersion": "DATE_OVERLAP_V1",
   "maxIssuesPerInterval": 3,
-  "coverage": { "complete": false, "note": "경제 이슈 데이터가 아직 준비되지 않았습니다." },
+  "coverage": { "startDate": null, "endDate": null, "complete": false, "note": "경제 이슈 데이터가 아직 준비되지 않았습니다." },
   "intervals": [
-    { "intervalId": 1, "types": [ "MDD" ], "startDate": "2020-02-19", "endDate": "2020-03-23", "issues": [] }
+    { "intervalId": 1, "types": [ "MDD" ], "startDate": "2020-02-19", "endDate": "2020-03-23", "coverageStatus": null, "issues": [] }
   ]
 }
 ```
@@ -1419,10 +1425,13 @@ Authorization: Bearer {accessToken}
 | `issueDataVersion` | String / null | 이 Result에 고정된 이슈 데이터셋 버전 |
 | `dataStatus` | String | `AVAILABLE` 또는 `NOT_AVAILABLE` |
 | `matchMode` | String | 항상 `DATE_OVERLAP`. 향후 설명 순위(`period_attribution`)가 추가되면 값이 늘어난다 |
+| `matchingPolicyVersion` | String | Result에 고정된 매칭 정책 버전. 현재 `DATE_OVERLAP_V1` |
 | `maxIssuesPerInterval` | Integer | 구간당 최대 이슈 수, 현재 `3` |
+| `coverage.startDate` / `endDate` | Date String / null | 고정된 데이터셋의 제공 날짜 범위. 데이터셋이 없으면 `null` |
 | `coverage.complete` | Boolean | 현재 생성기에서는 항상 `false` |
 | `coverage.note` | String | 사용자에게 표시할 완전성 안내 문구 |
 | `intervals[]` | Array | 7.1의 ResultInterval과 같은 `intervalId`·`types`·기간. 겹치는 이슈가 없으면 `issues: []` |
+| `intervals[].coverageStatus` | String / null | `COVERED` / `PARTIAL` / `OUT_OF_RANGE`. 데이터셋이 없으면 `null` |
 | `issues[].rank` | Integer | 구간 내 매칭 순위, 1부터 |
 | `issues[].overlapDays` | Integer | 구간과 사건 기간의 겹침 달력일 수 |
 | `issues[].issueId` | Long | 이슈 식별자. 버전이 바뀌어도 같은 사건은 같은 ID를 유지한다 |

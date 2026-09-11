@@ -177,7 +177,7 @@ class ClassetApplicationTest {
                         + "WHERE table_schema = 'public' AND table_name = 'result'", String.class))
                 .contains(
                         "calculation_ms", "financial_data_version",
-                        "calculation_policy_version", "issue_data_version")
+                        "calculation_policy_version", "issue_data_version", "matching_policy_version")
                 .doesNotContain("universe_version", "calculated_at", "return_policy", "Field", "field");
         // V7: 이슈 버전 문자열 길이를 issue_dataset_version.dataset_version(160)과 통일 (API v7.1 1.7)
         assertThat(jdbcTemplate.queryForObject(
