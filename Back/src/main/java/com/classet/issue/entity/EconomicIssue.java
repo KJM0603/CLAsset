@@ -38,7 +38,8 @@ public class EconomicIssue {
     @Column(name = "event_scope", nullable = false, length = 20)
     private String eventScope;
 
-    @Column(name = "score", nullable = false, precision = 9, scale = 8)
+    /** 전달값 그대로 보존(자릿수 제한 없는 NUMERIC). 정렬 동률 판정이 반올림으로 바뀌지 않도록 한다 */
+    @Column(name = "score", nullable = false)
     private BigDecimal score;
 
     @Column(name = "publication_status", nullable = false, length = 20)

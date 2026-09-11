@@ -188,6 +188,16 @@ class IssueImportIntegrationTest {
                 is -> is.put("issueDataVersion", "fixture-handoff.v9"));
         expectFailure(versionMismatch, true, Code.VERSION_MISMATCH);
 
+        // generatedAt 불일치 (HANDOFF_CONTRACT 4절 5단계)
+        Path generatedAtMismatch = BundleFixtures.derived(temp.resolve("gen-at"), null,
+                is -> is.put("generatedAt", "2025-09-05T00:00:00Z"));
+        expectFailure(generatedAtMismatch, true, Code.GENERATED_AT_MISMATCH);
+
+        // 출처 메타 불일치: manifest.sourceReferences의 publisher가 이슈 출처와 다름 (ID 집합은 같음)
+        Path sourceMetaMismatch = BundleFixtures.derived(temp.resolve("src-meta"),
+                m -> ((ObjectNode) m.get("sourceReferences").get(0)).put("publisher", "다른 기관"), null);
+        expectFailure(sourceMetaMismatch, true, Code.SOURCE_REFERENCE_MISMATCH);
+
         // 세 파일이 아닌 디렉터리
         Path extra = BundleFixtures.fixtureV2(temp.resolve("extra"));
         try {
@@ -203,7 +213,7 @@ class IssueImportIntegrationTest {
 
         assertThat(versions.count()).isZero();
         assertThat(issues.count()).isZero();
-        assertThat(attempts.count()).isEqualTo(7);
+        assertThat(attempts.count()).isEqualTo(9);
         assertThat(attempts.findAll()).allSatisfy(a -> assertThat(a.getAttemptStatus()).isEqualTo(IssueImportAttempt.Status.FAILED));
     }
 
@@ -241,6 +251,54 @@ class IssueImportIntegrationTest {
                 .isInstanceOf(IssueImportException.class)
                 .extracting(e -> ((IssueImportException) e).code())
                 .isEqualTo(Code.VERSION_NOT_FOUND);
+    }
+
+    @Test
+    void score는_반올림_없이_전달값_그대로_보존된다() {
+        Path bundle = BundleFixtures.derived(temp.resolve("score"),
+                m -> m.put("datasetVersion", "fixture-handoff.score"),
+                is -> {
+                    is.put("issueDataVersion", "fixture-handoff.score");
+                    ((ObjectNode) is.get("issues").get(0)).put("score", new java.math.BigDecimal("0.123456789012"));
+                    ((ObjectNode) is.get("issues").get(1)).put("score", new java.math.BigDecimal("0.123456789011"));
+                });
+        importService.importBundle(bundle, true);
+        Long versionId = versions.findByDatasetKindAndDatasetVersion("ECONOMIC_ISSUES", "fixture-handoff.score").orElseThrow().getId();
+
+        List<EconomicIssue> rows = issues.findByIdDatasetVersionIdOrderByIdIssueIdAsc(versionId);
+        assertThat(rows.get(0).getScore()).isEqualByComparingTo("0.123456789012");
+        assertThat(rows.get(1).getScore()).isEqualByComparingTo("0.123456789011");
+        // 소수 9자리 이상 차이가 반올림으로 동률이 되면 정렬(score 내림차순)이 흔들린다 — 그대로 보존돼야 순서가 결정적이다
+        assertThat(rows.get(0).getScore()).isGreaterThan(rows.get(1).getScore());
+    }
+
+    @Test
+    void 동시_활성화는_잠금으로_직렬화되어_둘_다_성공하고_활성은_하나만_남는다() throws Exception {
+        importService.importBundle(BundleFixtures.fixtureV2(temp.resolve("v2")), true);
+        importService.importBundle(BundleFixtures.derived(temp.resolve("v3"),
+                m -> m.put("datasetVersion", "fixture-handoff.v3"),
+                is -> is.put("issueDataVersion", "fixture-handoff.v3")), true);
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<IssueDatasetVersion>> futures = new java.util.ArrayList<>();
+        for (String v : List.of("fixture-handoff.v2", "fixture-handoff.v3")) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return activationService.activate(v);
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(30, java.util.concurrent.TimeUnit.SECONDS).getStatus())
+                    .as("잠금 없이는 둘째 활성화가 부분 유니크 인덱스 위반으로 실패한다")
+                    .isEqualTo(IssueDatasetStatus.ACTIVE);
+        }
+        pool.shutdown();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM issue_dataset_version WHERE status = 'ACTIVE'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM issue_dataset_version WHERE status = 'SUPERSEDED'", Integer.class)).isEqualTo(1);
+        assertThat(versions.findActiveEconomicIssues()).isPresent();
     }
 
     @Test

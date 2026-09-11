@@ -131,7 +131,7 @@ Spring Security/JWT는 아직 구현하지 않았다. 인증 필터를 추가할
 
 [V1__init_core_schema.sql](./src/main/resources/db/migration/V1__init_core_schema.sql)은 `users`, `learning_progress`, `portfolio`, `stock_asset`, `result` 5개만 생성한다. `learning_progress_detail`과 결과 상세·그래프용 테이블은 후속 범위다. 이미지·SQL 원본과 차이는 [ERD 초안 및 V1 범위](./docs/erd/README.md)를 참고한다.
 
-이후 V2 가격 데이터 계약(5개), V3 결과 상세(5개), V4 Result 버전 컬럼, V5 콜금리 컬럼명, V6 경제 이슈(3개, [반입기 문서](./docs/issue-importer-105.md))가 있다. 현재 테이블은 18개다.
+이후 V2 가격 데이터 계약(5개), V3 결과 상세(5개), V4 Result 버전 컬럼, V5 콜금리 컬럼명, V6 경제 이슈(3개), V7 `result.issue_data_version` 길이 160([반입기 문서](./docs/issue-importer-105.md))이 있다. 현재 테이블은 18개다.
 
 - 새 빈 DB에서 Spring을 시작하면 V1과 관리용 `flyway_schema_history`가 생성된다. 개발자가 V1 SQL을 DB 도구에서 따로 실행하지 않는다.
 - 다시 시작하면 적용 이력을 확인하고 이미 실행한 V1은 건너뛴다. 이후에는 팀원이 받은 새 V파일만 순서대로 적용한다.

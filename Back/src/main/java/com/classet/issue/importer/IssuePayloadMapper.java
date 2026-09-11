@@ -47,7 +47,7 @@ public class IssuePayloadMapper {
                 LocalDate.parse(issue.get("eventStartDate").asText()),
                 LocalDate.parse(issue.get("eventEndDate").asText()),
                 issue.get("eventScope").asText(),
-                issue.get("score").decimalValue().setScale(8, java.math.RoundingMode.HALF_UP),
+                issue.get("score").decimalValue(), // 반올림 없이 전달값 그대로 (정렬 동률 보존)
                 verification.get("publicationStatus").asText(),
                 verification.get("extractorVersion").asText(),
                 verification.get("semanticReviewPassed").asBoolean(),

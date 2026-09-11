@@ -57,7 +57,7 @@ public class Result {
     private String calculationPolicyVersion;
 
     /** 활성 이슈 버전이 없으면 null이며, 최초 이슈 조회 시 한 번만 고정한다. */
-    @Column(name = "issue_data_version", length = 100)
+    @Column(name = "issue_data_version", length = 160) // V7: issue_dataset_version.dataset_version(160)과 통일
     private String issueDataVersion;
 
     protected Result() {

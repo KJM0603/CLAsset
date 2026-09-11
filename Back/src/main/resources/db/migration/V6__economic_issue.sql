@@ -61,7 +61,7 @@ CREATE TABLE economic_issue (
     event_start_date       DATE         NOT NULL,
     event_end_date         DATE         NOT NULL,
     event_scope            VARCHAR(20)  NOT NULL,
-    score                  NUMERIC(9,8) NOT NULL,
+    score                  NUMERIC      NOT NULL,
     publication_status     VARCHAR(20)  NOT NULL,
     extractor_version      VARCHAR(100) NOT NULL,
     semantic_review_passed BOOLEAN      NOT NULL,
@@ -77,7 +77,7 @@ CREATE INDEX idx_economic_issue_version_dates ON economic_issue (dataset_version
 
 COMMENT ON TABLE economic_issue IS '버전별 경제 이슈. issue_id는 데이터 서버가 발급한 값을 그대로 보존한다(재발급 금지, 9.5)';
 COMMENT ON COLUMN economic_issue.event_start_date IS '사건 시작일(Asia/Seoul 달력일, 양끝 포함). 구간 매칭 기준';
-COMMENT ON COLUMN economic_issue.score IS '게시 파이프라인 점수 0~1. 겹침 일수 동률 시 정렬에만 쓰고 API에는 노출하지 않는다';
+COMMENT ON COLUMN economic_issue.score IS '게시 파이프라인 점수 0~1. 겹침 일수 동률 시 정렬에만 쓰고 API에는 노출하지 않는다. 자릿수 제한 없이 전달값 그대로 보존(반올림하면 동률 판정이 바뀔 수 있음)';
 COMMENT ON COLUMN economic_issue.publication_status IS 'verification.publicationStatus. 7.5·9.3은 PUBLISHED만 반환한다';
 COMMENT ON COLUMN economic_issue.payload IS 'confirmedFacts·sources·macroVariables·affectedIndustries·relatedAssets·possibleImpactPaths·uncertainties·verification. 자산군은 반입 시 EQUITY→STOCK으로 변환해 저장한다';
 

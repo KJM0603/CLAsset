@@ -1,6 +1,6 @@
-# S15P21A607-105 · 경제 이슈 반입기와 V6
+# S15P21A607-105 · 경제 이슈 반입기와 V6·V7
 
-API v6 9.5(이슈 데이터 반입·활성화 계약), `AI/docs/HANDOFF_CONTRACT.md`, `AI/docs/ISSUE_ERD_MINIMUM_REQUIREMENTS.md`를 구현했다.
+API v7.1 9.5(이슈 데이터 반입·활성화 계약), `AI/docs/HANDOFF_CONTRACT.md`, `AI/docs/ISSUE_ERD_MINIMUM_REQUIREMENTS.md`를 구현했다.
 데이터 서버가 만든 버전형 묶음을 서비스 DB에 넣고 활성 버전을 관리한다. 7.5·9.3 조회 API는 후속 티켓이다.
 
 ## 1. 테이블 (V6__economic_issue.sql)
@@ -12,7 +12,7 @@ API v6 9.5(이슈 데이터 반입·활성화 계약), `AI/docs/HANDOFF_CONTRACT
 | `issue_import_attempt` | 반입 시도 감사. 적재와 별도 트랜잭션 | manifest 파싱 전 실패는 버전 NULL |
 
 요구사항 문서가 제안한 `economic_issue_source`는 payload JSONB에 포함했다. 출처만 따로 조회하는 API가 없고, 조회는 항상 "고정 버전 + 사건 날짜 겹침"이기 때문이다.
-`result` 테이블은 바꾸지 않았다. V4의 `result.issue_data_version`(문자열)이 `issue_dataset_version.dataset_version`을 가리킨다.
+`result` 테이블 구조는 바꾸지 않았다. V4의 `result.issue_data_version`(문자열)이 `issue_dataset_version.dataset_version`을 가리키며, 길이만 V7(`V7__result_issue_version_length.sql`)에서 100→160자로 넓혀 전달 스키마 `datasetVersion` 패턴(최대 160자)과 맞췄다. `economic_issue.score`는 자릿수 제한 없는 `NUMERIC`으로 전달값을 그대로 보존한다(반올림하면 정렬 동률 판정이 바뀔 수 있음).
 
 자산군은 반입 시 전달 표기 `EQUITY`를 API 표기 `STOCK`으로 바꿔 저장한다. 입력에 `STOCK`이 오면 스키마 위반으로 거절한다.
 
@@ -56,7 +56,7 @@ Windows 체크아웃은 픽스처가 CRLF로 바뀌어 체크섬이 어긋날 �
 | 4 | `synthetic=true`인데 허용 옵션 없음 | `SYNTHETIC_REJECTED` |
 | 5 | `manifest.files[0]` 크기·해시 = `issues.json` | `ISSUES_CHECKSUM_MISMATCH` |
 | 6 | issues JSON Schema v2 (enum·format·자산 코드 포함) | `ISSUES_SCHEMA_INVALID` |
-| 7 | `datasetVersion` = `issueDataVersion`, `rowCount` = 건수, 출처 참조 집합 일치 | `VERSION_MISMATCH` / `ROW_COUNT_MISMATCH` / `SOURCE_REFERENCE_MISMATCH` |
+| 7 | `datasetVersion` = `issueDataVersion`, `generatedAt` 일치(같은 순간), `rowCount` = 건수, `sourceReferences`가 이슈 출처와 ID·publisher·url·publishedAt·sourceType까지 일치 | `VERSION_MISMATCH` / `GENERATED_AT_MISMATCH` / `ROW_COUNT_MISMATCH` / `SOURCE_REFERENCE_MISMATCH` |
 | 8 | coverage 순서, 모든 사건 기간이 coverage 안 | `COVERAGE_INVALID` / `EVENT_OUTSIDE_COVERAGE` |
 | 9 | issueId 중복, 이슈 안 sourceId 중복, fact→source 참조 | `DUPLICATE_ISSUE_ID` / `FACT_SOURCE_REFERENCE_INVALID` |
 | 10 | 자산 코드 `EQUITY/BOND/GOLD/CASH`만 | `UNKNOWN_ASSET_CODE` |
@@ -74,7 +74,7 @@ JSON Schema는 `Back/src/main/resources/handoff/`의 사본으로 검증한다. 
 
 ## 4. 활성화 규칙
 
-한 트랜잭션에서 기존 ACTIVE를 SUPERSEDED로 바꾸고 대상을 ACTIVE로 올린다. 실패하면 둘 다 롤백돼 기존 활성이 남는다.
+데이터셋 종류 단위 PostgreSQL advisory transaction lock(`pg_advisory_xact_lock(hashtext('issue-activation:ECONOMIC_ISSUES'))`)으로 활성 전환을 직렬화한다. 기존 ACTIVE가 없는 최초 활성화도 같은 잠금을 잡는다. 잠금을 얻은 뒤 한 트랜잭션에서 기존 ACTIVE를 SUPERSEDED로 바꾸고 대상을 ACTIVE로 올린다. 실패하면 둘 다 롤백돼 기존 활성이 남는다. 부분 유니크 인덱스는 잠금이 우회됐을 때의 최종 방어선이다.
 이전 버전의 행은 삭제하지 않는다. 과거 Result가 `issue_data_version`으로 그 버전을 고정하고 있기 때문이다.
 이미 활성인 버전을 다시 활성화하면 변경 없이 성공한다.
 
@@ -88,6 +88,6 @@ JSON Schema는 `Back/src/main/resources/handoff/`의 사본으로 검증한다. 
 ## 6. 테스트
 
 - `HandoffSchemaSyncTest`: 스키마 사본 = AI 원본
-- `IssueImportIntegrationTest`(Testcontainers): 정상 반입·STOCK 변환·payload 보존, NOOP·충돌, 실패 7종 전체 롤백과 감사 기록, 활성화 전환·단일성·DB 방어선, 구간 겹침 조회
+- `IssueImportIntegrationTest`(Testcontainers): 정상 반입·STOCK 변환·payload 보존, NOOP·충돌, 실패 9종 전체 롤백과 감사 기록, 활성화 전환·단일성·DB 방어선, 동시 활성화 직렬화, score 정밀도 보존, 구간 겹침 조회
 - `IssueImportCommandTest`: `prod,issue-import` 프로필로 웹 없이 기동해 픽스처 반입·활성화, 보안 필터 체인 미생성 확인
 - `ClassetApplicationTest`: 테이블 18개

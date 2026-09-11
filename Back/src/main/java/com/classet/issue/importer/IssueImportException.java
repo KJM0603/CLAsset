@@ -15,6 +15,7 @@ public class IssueImportException extends RuntimeException {
         ISSUES_CHECKSUM_MISMATCH,
         ISSUES_SCHEMA_INVALID,
         VERSION_MISMATCH,
+        GENERATED_AT_MISMATCH,
         ROW_COUNT_MISMATCH,
         SOURCE_REFERENCE_MISMATCH,
         COVERAGE_INVALID,
