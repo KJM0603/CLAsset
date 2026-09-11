@@ -6,22 +6,19 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * 검증된 이슈 노드 → {@link EconomicIssue}. 자산 코드는 여기서 {@code EQUITY→STOCK}으로 바꿔 저장한다(9.5).
- * 컬럼으로 뺀 스칼라(제목·유형·기간·scope·score·verification 요약)는 payload에 중복 저장하지 않는다.
+ * 검증된 이슈 노드 → {@link EconomicIssue}. 배열 필드 7개는 각각 JSON 텍스트로 컬럼에 들어간다(v8 9.5).
+ * 자산 코드는 여기서 {@code EQUITY→STOCK}으로 바꿔 저장한다. 그 외 배열({@code confirmedFacts}·{@code sources} 등)은
+ * 전달 형태 그대로다. 컬럼으로 뺀 스칼라(제목·유형·기간·scope·score·verification)는 배열 컬럼에 다시 넣지 않는다.
+ *
+ * <p>{@code score}는 검증 단계가 {@code USE_BIG_DECIMAL_FOR_FLOATS}로 파싱한 {@code DecimalNode}라
+ * {@code decimalValue()}가 전달 문자열의 자릿수를 그대로 갖는다.
  */
 @Component
 public class IssuePayloadMapper {
-
-    static final List<String> PAYLOAD_FIELDS = List.of(
-            "confirmedFacts", "sources", "macroVariables", "affectedIndustries",
-            "relatedAssets", "possibleImpactPaths", "uncertainties", "verification");
 
     private final ObjectMapper objectMapper;
 
@@ -31,12 +28,11 @@ public class IssuePayloadMapper {
 
     public EconomicIssue toEntity(Long datasetVersionId, JsonNode issue) {
         JsonNode verification = issue.get("verification");
-        ObjectNode payload = objectMapper.createObjectNode();
-        for (String field : PAYLOAD_FIELDS) {
-            payload.set(field, issue.get(field).deepCopy());
-        }
-        convertAssets((ArrayNode) payload.get("relatedAssets"));
-        for (JsonNode path : payload.get("possibleImpactPaths")) {
+
+        ArrayNode relatedAssets = issue.get("relatedAssets").deepCopy();
+        convertAssets(relatedAssets);
+        ArrayNode impactPaths = issue.get("possibleImpactPaths").deepCopy();
+        for (JsonNode path : impactPaths) {
             convertAssets((ArrayNode) path.get("relatedAssets"));
         }
 
@@ -47,14 +43,20 @@ public class IssuePayloadMapper {
                 LocalDate.parse(issue.get("eventStartDate").asText()),
                 LocalDate.parse(issue.get("eventEndDate").asText()),
                 issue.get("eventScope").asText(),
-                issue.get("score").decimalValue(), // 반올림 없이 전달값 그대로 (정렬 동률 보존)
+                issue.get("score").decimalValue(), // DecimalNode → 반올림 없이 전달값 그대로
                 verification.get("publicationStatus").asText(),
                 verification.get("extractorVersion").asText(),
                 verification.get("semanticReviewPassed").asBoolean(),
-                write(payload));
+                write(issue.get("confirmedFacts")),
+                write(issue.get("sources")),
+                write(issue.get("macroVariables")),
+                write(issue.get("affectedIndustries")),
+                write(relatedAssets),
+                write(impactPaths),
+                write(issue.get("uncertainties")));
     }
 
-    /** 전달 표기 {@code EQUITY} → API 표기 {@code STOCK}. 나머지 셋은 같다 */
+    /** 전달 표기 {@code EQUITY} → API 표기 {@code STOCK}. 나머지 셋은 같다 (v8 1.4·9.5) */
     static String toApiAssetCode(String input) {
         return "EQUITY".equals(input) ? "STOCK" : input;
     }
@@ -65,16 +67,11 @@ public class IssuePayloadMapper {
         }
     }
 
-    private String write(ObjectNode node) {
+    private String write(JsonNode node) {
         try {
             return objectMapper.writeValueAsString(node);
         } catch (JsonProcessingException e) {
-            throw new IssueImportException(IssueImportException.Code.PERSISTENCE_FAILED, "payload 직렬화 실패", e);
+            throw new IssueImportException(IssueImportException.Code.PERSISTENCE_FAILED, "이슈 배열 필드 직렬화 실패", e);
         }
-    }
-
-    /** 검증된 score를 BigDecimal로 보존한다는 사실을 테스트에서 확인하기 위한 도우미 */
-    static BigDecimal scoreOf(JsonNode issue) {
-        return issue.get("score").decimalValue();
     }
 }

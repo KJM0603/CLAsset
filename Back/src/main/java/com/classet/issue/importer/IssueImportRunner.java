@@ -13,6 +13,10 @@ import org.springframework.stereotype.Component;
 /**
  * {@code issue-import} 프로필 전용 일회성 명령. 웹 서버를 띄우지 않고({@code application-issue-import.yml})
  * 반입·활성화를 수행한 뒤 종료한다. 성공 exit 0, 실패 exit 1. 일반 API 서버 기동 시에는 등록되지 않는다.
+ *
+ * <p>옵션 조합: {@code path}(반입), {@code path + activate-after-import}(반입 후 그 버전 활성화),
+ * {@code activate-version}(기존 버전 활성화). {@code activate-after-import}와 {@code activate-version}을 함께 주면
+ * 방금 반입한 버전이 곧바로 다른 버전에 대체되는 모호한 실행이라 거절한다.
  */
 @Component
 @Profile("issue-import")
@@ -36,6 +40,13 @@ public class IssueImportRunner implements ApplicationRunner {
         if (!properties.hasImport() && !properties.hasActivation()) {
             throw new CommandFailed("issue-import.path 또는 issue-import.activate-version 중 하나는 필요합니다");
         }
+        if (properties.activateAfterImport() && properties.hasActivation()) {
+            throw new CommandFailed("issue-import.activate-after-import와 issue-import.activate-version은 함께 쓸 수 없습니다. "
+                    + "반입한 버전을 활성화하려면 activate-after-import만, 다른 버전을 활성화하려면 activate-version만 지정하세요");
+        }
+        if (properties.activateAfterImport() && !properties.hasImport()) {
+            throw new CommandFailed("issue-import.activate-after-import는 issue-import.path와 함께 써야 합니다");
+        }
         try {
             if (properties.hasImport()) {
                 IssueImportService.ImportResult result =
@@ -52,6 +63,9 @@ public class IssueImportRunner implements ApplicationRunner {
             }
         } catch (IssueImportException e) {
             throw new CommandFailed(e.code() + ": " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            // 서비스가 모든 실패를 IssueImportException으로 감싸지만, 그래도 새는 예외가 있으면 exit 1로 끝낸다
+            throw new CommandFailed("예기치 않은 오류: " + e, e);
         }
     }
 

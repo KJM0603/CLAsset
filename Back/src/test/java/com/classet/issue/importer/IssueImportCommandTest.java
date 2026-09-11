@@ -49,8 +49,7 @@ class IssueImportCommandTest {
         registry.add("app.database.name", postgres::getDatabaseName);
         registry.add("app.database.username", () -> "classet_app");
         registry.add("app.database.password", () -> "ephemeral-app-password");
-        registry.add("classet.jwt.secret", () -> "test-jwt-secret-value-with-at-least-32-bytes");
-        registry.add("classet.jwt.access-seconds", () -> 1800L);
+        // JWT 값은 등록하지 않는다. 반입 명령은 DB 접속값만으로 떠야 한다(application-issue-import.yml의 대체값)
 
         Path bundle;
         try {

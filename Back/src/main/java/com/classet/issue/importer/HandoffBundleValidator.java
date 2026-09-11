@@ -1,8 +1,10 @@
 package com.classet.issue.importer;
 
 import com.classet.issue.importer.IssueImportException.Code;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -17,32 +19,32 @@ import java.util.TreeSet;
 import org.springframework.stereotype.Component;
 
 /**
- * 묶음 검증 (HANDOFF_CONTRACT 4절, API v6 9.5 1항). 순서대로 검사하고 첫 위반에서 멈춘다.
+ * 묶음 검증 (HANDOFF_CONTRACT 4절, API v8 9.5 1항). 순서대로 검사하고 첫 위반에서 멈춘다.
  *
  * <ol>
  *   <li>manifest.sha256 = SHA-256(manifest.json)</li>
  *   <li>manifest JSON Schema</li>
  *   <li>synthetic 거절(허용 옵션이 없을 때)</li>
  *   <li>manifest.files[0]의 bytes·sha256 = issues.json</li>
- *   <li>issues JSON Schema</li>
+ *   <li>issues JSON Schema (enum·format·자산 코드 EQUITY/BOND/GOLD/CASH 포함)</li>
  *   <li>버전 일치, generatedAt 일치, 건수 일치, 출처 참조 집합·메타(publisher·url·publishedAt·sourceType) 일치</li>
  *   <li>coverage 날짜 순서, 모든 사건 기간이 coverage 안</li>
  *   <li>issueId 중복, 이슈 안 sourceId 중복, fact→source 참조</li>
- *   <li>자산 코드 EQUITY/BOND/GOLD/CASH만 (STOCK은 API 표기라 입력으로 거절)</li>
  * </ol>
+ *
+ * <p>issues.json은 {@code USE_BIG_DECIMAL_FOR_FLOATS}로 파싱해 {@code score}가 double을 거치지 않게 한다.
  */
 @Component
 public class HandoffBundleValidator {
 
-    static final Set<String> INPUT_ASSET_CODES = Set.of("EQUITY", "BOND", "GOLD", "CASH");
     /** manifest.sourceReferences와 이슈 sources가 값까지 일치해야 하는 필드 (title은 manifest에 없다) */
     static final List<String> SOURCE_META_FIELDS = List.of("publisher", "url", "publishedAt", "sourceType");
 
-    private final ObjectMapper objectMapper;
+    private final ObjectReader reader;
     private final HandoffSchemas schemas;
 
     public HandoffBundleValidator(ObjectMapper objectMapper, HandoffSchemas schemas) {
-        this.objectMapper = objectMapper;
+        this.reader = objectMapper.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
         this.schemas = schemas;
     }
 
@@ -82,7 +84,7 @@ public class HandoffBundleValidator {
 
     private JsonNode parse(byte[] bytes, String name, Code code) {
         try {
-            return objectMapper.readTree(bytes);
+            return reader.readTree(bytes);
         } catch (IOException e) {
             throw new IssueImportException(code, name + "이 올바른 JSON이 아닙니다: " + e.getMessage(), e);
         }
@@ -104,7 +106,7 @@ public class HandoffBundleValidator {
         }
         String manifestGeneratedAt = p.manifest().get("generatedAt").asText();
         String issuesGeneratedAt = p.issues().get("generatedAt").asText();
-        if (!sameInstant(manifestGeneratedAt, issuesGeneratedAt)) {
+        if (!sameInstant(manifestGeneratedAt, issuesGeneratedAt, Code.GENERATED_AT_MISMATCH, "generatedAt")) {
             throw new IssueImportException(Code.GENERATED_AT_MISMATCH,
                     "manifest.generatedAt(" + manifestGeneratedAt + ") ≠ issues.generatedAt(" + issuesGeneratedAt + ")");
         }
@@ -122,10 +124,14 @@ public class HandoffBundleValidator {
                     "coverage 종료일(" + coverageEnd + ")이 시작일(" + coverageStart + ")보다 앞섭니다");
         }
 
-        // manifest.sourceReferences: sourceId → 메타(publisher·url·publishedAt·sourceType). 이슈 출처와 값까지 같아야 한다
+        // manifest.sourceReferences: sourceId → 메타. 같은 sourceId가 두 번 나오면 어느 메타가 진짜인지 정할 수 없으므로 거절
         Map<String, JsonNode> manifestSources = new TreeMap<>();
         for (JsonNode ref : p.manifest().get("sourceReferences")) {
-            manifestSources.put(ref.get("sourceId").asText(), ref);
+            String sourceId = ref.get("sourceId").asText();
+            if (manifestSources.put(sourceId, ref) != null) {
+                throw new IssueImportException(Code.SOURCE_REFERENCE_MISMATCH,
+                        "manifest.sourceReferences에 sourceId 중복: " + sourceId);
+            }
         }
         Set<String> issueSourceIds = new TreeSet<>();
         Set<Long> seenIssueIds = new HashSet<>();
@@ -177,11 +183,6 @@ public class HandoffBundleValidator {
                     }
                 }
             }
-
-            checkAssetCodes(issueId, issue.get("relatedAssets"));
-            for (JsonNode path : issue.get("possibleImpactPaths")) {
-                checkAssetCodes(issueId, path.get("relatedAssets"));
-            }
         }
 
         if (!manifestSources.keySet().equals(issueSourceIds)) {
@@ -190,12 +191,16 @@ public class HandoffBundleValidator {
         }
     }
 
-    /** ISO 8601 시각 문자열을 같은 순간인지로 비교한다 ("...Z"와 "+00:00" 표기 차이는 허용) */
-    private static boolean sameInstant(String a, String b) {
+    /**
+     * ISO 8601 시각 문자열을 같은 순간인지로 비교한다 ("...Z"와 "+00:00" 표기 차이는 허용).
+     * 어느 쪽이든 파싱이 안 되면 통과시키지 않고 지정한 코드로 거절한다 — 뒤 단계(적재)의 파싱이 대신 터지지 않게.
+     */
+    private static boolean sameInstant(String a, String b, Code onUnparsable, String field) {
         try {
             return OffsetDateTime.parse(a).toInstant().equals(OffsetDateTime.parse(b).toInstant());
         } catch (DateTimeParseException e) {
-            return a.equals(b);
+            throw new IssueImportException(onUnparsable,
+                    field + " 시각을 ISO 8601(시간대 포함)로 해석할 수 없습니다: " + a + " / " + b, e);
         }
     }
 
@@ -203,15 +208,8 @@ public class HandoffBundleValidator {
         if (expected == null || actual == null) {
             return expected == null && actual == null;
         }
-        return "publishedAt".equals(field) ? sameInstant(expected, actual) : expected.equals(actual);
-    }
-
-    private static void checkAssetCodes(long issueId, JsonNode codes) {
-        for (JsonNode code : codes) {
-            if (!INPUT_ASSET_CODES.contains(code.asText())) {
-                throw new IssueImportException(Code.UNKNOWN_ASSET_CODE,
-                        "issueId " + issueId + " 에 허용되지 않은 자산 코드: " + code.asText() + " (허용: " + INPUT_ASSET_CODES + ")");
-            }
-        }
+        return "publishedAt".equals(field)
+                ? sameInstant(expected, actual, Code.SOURCE_REFERENCE_MISMATCH, "sources[].publishedAt")
+                : expected.equals(actual);
     }
 }

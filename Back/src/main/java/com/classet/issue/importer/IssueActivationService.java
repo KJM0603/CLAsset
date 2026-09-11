@@ -1,69 +1,70 @@
 package com.classet.issue.importer;
 
-import com.classet.issue.entity.IssueDatasetStatus;
 import com.classet.issue.entity.IssueDatasetVersion;
+import com.classet.issue.entity.IssueImportAttempt;
 import com.classet.issue.importer.IssueImportException.Code;
-import com.classet.issue.repository.IssueDatasetVersionRepository;
 import java.time.Instant;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 반입 완료 버전을 활성화한다 (API v7.1 9.5 4항). 한 트랜잭션에서 기존 ACTIVE를 SUPERSEDED로 바꾸고 대상을 ACTIVE로 올린다.
- *
- * <p>활성 전환은 데이터셋 종류 단위 PostgreSQL advisory transaction lock으로 직렬화한다. 종류별로 항상 잡을 수 있는
- * 잠금이라 기존 ACTIVE가 없는 최초 활성화도 보호한다. 부분 유니크 인덱스는 잠금이 우회됐을 때의 최종 방어선이다.
- * 실패하면 전부 롤백돼 기존 활성 버전이 그대로 남고, 이전 버전 행은 과거 Result가 참조하므로 삭제하지 않는다.
+ * 활성화 명령 (v8 9.5 4·5항). 트랜잭션 본체는 {@link IssueDatasetActivator}, 이 서비스는 결과가 확정된 뒤
+ * 성공·실패를 {@code issue_import_attempt}에 남긴다. 반입과 마찬가지로 실패 원인 코드가 감사 기록에 남는다.
  */
 @Service
 public class IssueActivationService {
 
     private static final Logger log = LoggerFactory.getLogger(IssueActivationService.class);
 
-    /** 종류 문자열의 해시를 키로 쓰는 트랜잭션 범위 advisory lock. 커밋·롤백 시 자동 해제 */
-    static final String LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtext(?))";
+    static final String OUTCOME_ACTIVATED = "ACTIVATED";
+    static final String OUTCOME_ALREADY_ACTIVE = "ALREADY_ACTIVE";
 
-    private final IssueDatasetVersionRepository versions;
-    private final JdbcTemplate jdbc;
+    private final IssueDatasetActivator activator;
+    private final IssueImportAttemptRecorder attempts;
 
-    public IssueActivationService(IssueDatasetVersionRepository versions, JdbcTemplate jdbc) {
-        this.versions = versions;
-        this.jdbc = jdbc;
+    public IssueActivationService(IssueDatasetActivator activator, IssueImportAttemptRecorder attempts) {
+        this.activator = activator;
+        this.attempts = attempts;
     }
 
     /**
      * @return 활성화된 버전. 이미 활성이면 변경 없이 그대로 반환
-     * @throws IssueImportException {@code VERSION_NOT_FOUND}
+     * @throws IssueImportException {@code VERSION_NOT_FOUND}, {@code ACTIVATION_FAILED}. 시도 기록은 이미 남긴 상태
      */
-    @Transactional
     public IssueDatasetVersion activate(String datasetVersion) {
-        return activate(IssueDatasetVersion.KIND_ECONOMIC_ISSUES, datasetVersion, Instant.now());
+        return activate(IssueDatasetVersion.KIND_ECONOMIC_ISSUES, datasetVersion);
     }
 
-    @Transactional
-    public IssueDatasetVersion activate(String datasetKind, String datasetVersion, Instant now) {
-        // 같은 종류의 활성 전환을 한 번에 하나만. 잠금을 얻은 뒤에 읽어야 직전 전환 결과가 보인다
-        jdbc.queryForObject(LOCK_SQL, Object.class, "issue-activation:" + datasetKind);
-
-        IssueDatasetVersion target = versions.findByDatasetKindAndDatasetVersion(datasetKind, datasetVersion)
-                .orElseThrow(() -> new IssueImportException(Code.VERSION_NOT_FOUND,
-                        "반입되지 않은 버전입니다: " + datasetKind + "/" + datasetVersion));
-        if (target.getStatus() == IssueDatasetStatus.ACTIVE) {
-            log.info("[issue-activate] {} 이미 활성", datasetVersion);
-            return target;
+    public IssueDatasetVersion activate(String datasetKind, String datasetVersion) {
+        Instant startedAt = Instant.now();
+        try {
+            IssueDatasetActivator.Activated result = activator.activate(datasetKind, datasetVersion, startedAt);
+            String outcome = result.changed() ? OUTCOME_ACTIVATED : OUTCOME_ALREADY_ACTIVE;
+            String detail = result.changed()
+                    ? "이전 활성: " + (result.previousVersion() == null ? "없음" : result.previousVersion())
+                    : "이미 활성 상태";
+            record(datasetKind, datasetVersion, IssueImportAttempt.Status.ACTIVATED, outcome, startedAt, detail);
+            log.info("[issue-activate] {} {} ({})", outcome, datasetVersion, detail);
+            return result.version();
+        } catch (RuntimeException e) {
+            IssueImportException failure = e instanceof IssueImportException ie
+                    ? ie
+                    : new IssueImportException(Code.ACTIVATION_FAILED, "활성화 중 예기치 않은 오류: " + e, e);
+            record(datasetKind, datasetVersion, IssueImportAttempt.Status.FAILED, failure.code().name(), startedAt,
+                    failure.getMessage());
+            log.error("[issue-activate] FAILED {} version={} : {}", failure.code(), datasetVersion, failure.getMessage(),
+                    failure == e ? null : e);
+            throw failure;
         }
+    }
 
-        Optional<IssueDatasetVersion> current = versions.findByDatasetKindAndStatus(datasetKind, IssueDatasetStatus.ACTIVE);
-        current.ifPresent(v -> v.supersede(now));
-        versions.flush(); // 부분 유니크 인덱스 때문에 대체를 먼저 반영한 뒤 활성화한다
-        target.activate(now);
-        versions.flush();
-        log.info("[issue-activate] {} ACTIVE (이전: {})", datasetVersion,
-                current.map(IssueDatasetVersion::getDatasetVersion).orElse("없음"));
-        return target;
+    private void record(String kind, String version, IssueImportAttempt.Status status, String outcome,
+                        Instant startedAt, String detail) {
+        try {
+            attempts.record(kind, version, status, outcome, null, null, startedAt, detail);
+        } catch (RuntimeException e) {
+            log.error("[issue-activate] 감사 기록 실패 (결과 {} {} 는 유효): {}", status, version, e.toString());
+        }
     }
 }

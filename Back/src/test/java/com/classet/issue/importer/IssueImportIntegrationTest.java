@@ -116,18 +116,22 @@ class IssueImportIntegrationTest {
         assertThat(first.getId().getIssueId()).isEqualTo(1L);
         assertThat(first.getPublicationStatus()).isEqualTo("PUBLISHED");
         assertThat(first.getScore()).isEqualByComparingTo("0.94");
-        JsonNode payload = objectMapper.readTree(first.getPayload());
-        assertThat(payload.get("relatedAssets")).extracting(JsonNode::asText)
+        // v8 9.5: 배열 필드는 각각 JSONB 컬럼. 출처는 같은 행의 sources 배열(별도 테이블 없음)
+        assertThat(objectMapper.readTree(first.getRelatedAssets())).extracting(JsonNode::asText)
                 .containsExactly("STOCK", "BOND", "GOLD", "CASH");
-        assertThat(payload.get("possibleImpactPaths").get(0).get("relatedAssets").get(0).asText()).isEqualTo("STOCK");
-        assertThat(payload.get("sources").get(0).get("sourceId").asText()).isEqualTo("FIXTURE-SOURCE-1");
-        assertThat(payload.get("confirmedFacts").get(0).get("sourceIds").get(0).asText()).isEqualTo("FIXTURE-SOURCE-1");
-        assertThat(payload.has("title")).as("컬럼으로 뺀 스칼라는 payload에 중복 저장하지 않는다").isFalse();
+        assertThat(objectMapper.readTree(first.getPossibleImpactPaths()).get(0).get("relatedAssets").get(0).asText()).isEqualTo("STOCK");
+        JsonNode sources = objectMapper.readTree(first.getSources());
+        assertThat(sources.get(0).get("sourceId").asText()).isEqualTo("FIXTURE-SOURCE-1");
+        assertThat(sources.get(0).get("url").asText()).startsWith("https://");
+        assertThat(objectMapper.readTree(first.getConfirmedFacts()).get(0).get("sourceIds").get(0).asText()).isEqualTo("FIXTURE-SOURCE-1");
+        assertThat(objectMapper.readTree(first.getMacroVariables()).isArray()).isTrue();
+        assertThat(objectMapper.readTree(first.getUncertainties()).isArray()).isTrue();
 
         // 원본 JSON에는 여전히 EQUITY. DB에는 API 표기 STOCK
         String rawIssues = java.nio.file.Files.readString(bundle.resolve("issues.json"));
         assertThat(rawIssues).contains("EQUITY").doesNotContain("\"STOCK\"");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM economic_issue WHERE payload::text LIKE '%EQUITY%'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM economic_issue WHERE related_assets::text LIKE '%EQUITY%' "
+                + "OR possible_impact_paths::text LIKE '%EQUITY%'", Integer.class)).isZero();
 
         List<IssueImportAttempt> log = attempts.findByDatasetVersionOrderByStartedAtAsc("fixture-handoff.v2");
         assertThat(log).hasSize(1);
@@ -198,6 +202,14 @@ class IssueImportIntegrationTest {
                 m -> ((ObjectNode) m.get("sourceReferences").get(0)).put("publisher", "다른 기관"), null);
         expectFailure(sourceMetaMismatch, true, Code.SOURCE_REFERENCE_MISMATCH);
 
+        // manifest.sourceReferences에 같은 sourceId가 다른 메타로 두 번 (객체 단위 uniqueItems는 통과) → 거절
+        Path duplicateSourceRef = BundleFixtures.derived(temp.resolve("dup-src"), m -> {
+            ObjectNode dup = m.get("sourceReferences").get(0).deepCopy();
+            dup.put("publisher", "모순된 기관");
+            ((com.fasterxml.jackson.databind.node.ArrayNode) m.get("sourceReferences")).add(dup);
+        }, null);
+        expectFailure(duplicateSourceRef, true, Code.SOURCE_REFERENCE_MISMATCH);
+
         // 세 파일이 아닌 디렉터리
         Path extra = BundleFixtures.fixtureV2(temp.resolve("extra"));
         try {
@@ -213,7 +225,7 @@ class IssueImportIntegrationTest {
 
         assertThat(versions.count()).isZero();
         assertThat(issues.count()).isZero();
-        assertThat(attempts.count()).isEqualTo(9);
+        assertThat(attempts.count()).isEqualTo(10);
         assertThat(attempts.findAll()).allSatisfy(a -> assertThat(a.getAttemptStatus()).isEqualTo(IssueImportAttempt.Status.FAILED));
     }
 
@@ -251,6 +263,33 @@ class IssueImportIntegrationTest {
                 .isInstanceOf(IssueImportException.class)
                 .extracting(e -> ((IssueImportException) e).code())
                 .isEqualTo(Code.VERSION_NOT_FOUND);
+
+        // 되돌리기: SUPERSEDED였던 v2를 다시 활성화할 수 있어야 잘못된 활성화를 복구할 수 있다
+        IssueDatasetVersion rolledBack = activationService.activate("fixture-handoff.v2");
+        assertThat(rolledBack.getStatus()).isEqualTo(IssueDatasetStatus.ACTIVE);
+        assertThat(rolledBack.getSupersededAt()).isNull();
+        assertThat(versions.findByDatasetKindAndDatasetVersion("ECONOMIC_ISSUES", "fixture-handoff.v3").orElseThrow().getStatus())
+                .isEqualTo(IssueDatasetStatus.SUPERSEDED);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM issue_dataset_version WHERE status = 'ACTIVE'", Integer.class)).isEqualTo(1);
+
+        // 활성화 명령도 감사 기록에 남는다: v2 활성 → v2 재활성(ALREADY_ACTIVE) → v3 활성 → 없는 버전 실패 → v2 복구
+        List<IssueImportAttempt> log = attempts.findAll().stream()
+                .filter(a -> a.getAttemptStatus() != IssueImportAttempt.Status.IMPORTED)
+                .sorted(java.util.Comparator.comparing(IssueImportAttempt::getId)).toList();
+        assertThat(log).extracting(IssueImportAttempt::getOutcomeCode)
+                .containsExactly("ACTIVATED", "ALREADY_ACTIVE", "ACTIVATED", "VERSION_NOT_FOUND", "ACTIVATED");
+        assertThat(log.get(3).getAttemptStatus()).isEqualTo(IssueImportAttempt.Status.FAILED);
+        assertThat(log.get(3).getDatasetVersion()).isEqualTo("never-imported");
+    }
+
+    @Test
+    void generatedAt은_표기가_달라도_같은_순간이면_일치로_본다() {
+        // manifest는 +00:00, issues는 Z(소문자 표기 포함). 같은 순간이므로 반입돼야 한다
+        Path bundle = BundleFixtures.derived(temp.resolve("ts-notation"),
+                m -> m.put("generatedAt", "2025-09-04T09:00:00+09:00"),
+                is -> is.put("generatedAt", "2025-09-04t00:00:00z"));
+
+        assertThat(importService.importBundle(bundle, true).status()).isEqualTo(IssueImportAttempt.Status.IMPORTED);
     }
 
     @Test
@@ -259,17 +298,21 @@ class IssueImportIntegrationTest {
                 m -> m.put("datasetVersion", "fixture-handoff.score"),
                 is -> {
                     is.put("issueDataVersion", "fixture-handoff.score");
-                    ((ObjectNode) is.get("issues").get(0)).put("score", new java.math.BigDecimal("0.123456789012"));
-                    ((ObjectNode) is.get("issues").get(1)).put("score", new java.math.BigDecimal("0.123456789011"));
+                    // double(약 17자리)로는 구분되지 않는 두 값. BigDecimal 파싱이어야 순서가 보존된다
+                    ((ObjectNode) is.get("issues").get(0)).put("score", new java.math.BigDecimal("0.94000000000000000002"));
+                    ((ObjectNode) is.get("issues").get(1)).put("score", new java.math.BigDecimal("0.94000000000000000001"));
                 });
         importService.importBundle(bundle, true);
         Long versionId = versions.findByDatasetKindAndDatasetVersion("ECONOMIC_ISSUES", "fixture-handoff.score").orElseThrow().getId();
 
         List<EconomicIssue> rows = issues.findByIdDatasetVersionIdOrderByIdIssueIdAsc(versionId);
-        assertThat(rows.get(0).getScore()).isEqualByComparingTo("0.123456789012");
-        assertThat(rows.get(1).getScore()).isEqualByComparingTo("0.123456789011");
-        // 소수 9자리 이상 차이가 반올림으로 동률이 되면 정렬(score 내림차순)이 흔들린다 — 그대로 보존돼야 순서가 결정적이다
+        assertThat(rows.get(0).getScore()).isEqualByComparingTo("0.94000000000000000002");
+        assertThat(rows.get(1).getScore()).isEqualByComparingTo("0.94000000000000000001");
+        // 반올림·double 경유로 동률이 되면 정렬(score 내림차순)이 흔들린다 — 그대로 보존돼야 순서가 결정적이다
         assertThat(rows.get(0).getScore()).isGreaterThan(rows.get(1).getScore());
+        assertThat(jdbc.queryForObject(
+                "SELECT score::text FROM economic_issue WHERE dataset_version_id = ? AND issue_id = 1", String.class, versionId))
+                .isEqualTo("0.94000000000000000002");
     }
 
     @Test

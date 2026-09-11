@@ -112,16 +112,17 @@ public class IssueDatasetVersion {
         this.importedAt = importedAt;
     }
 
-    /** IMPORTED → ACTIVE. 이미 활성이면 그대로 둔다(재시도 허용) */
+    /**
+     * IMPORTED 또는 SUPERSEDED → ACTIVE. 이미 활성이면 그대로 둔다(재시도 허용).
+     * SUPERSEDED에서 되살리는 것은 잘못된 버전을 활성화한 뒤 이전 버전으로 되돌리는 경로다.
+     */
     public void activate(Instant at) {
         if (status == IssueDatasetStatus.ACTIVE) {
             return;
         }
-        if (status != IssueDatasetStatus.IMPORTED) {
-            throw new IllegalStateException("활성화할 수 없는 상태입니다: " + datasetVersion + " " + status);
-        }
         this.status = IssueDatasetStatus.ACTIVE;
         this.activatedAt = at;
+        this.supersededAt = null;
     }
 
     /** ACTIVE → SUPERSEDED */

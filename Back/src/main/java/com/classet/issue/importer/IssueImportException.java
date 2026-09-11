@@ -1,12 +1,12 @@
 package com.classet.issue.importer;
 
 /**
- * 반입 검증·적재 실패. {@code outcomeCode}가 {@code issue_import_attempt.outcome_code}에 기록된다.
+ * 반입·활성화 검증·적재 실패. {@code outcomeCode}가 {@code issue_import_attempt.outcome_code}에 기록된다.
  * 메시지는 운영 로그용이며 사용자 API 응답으로 나가지 않는다.
  */
 public class IssueImportException extends RuntimeException {
 
-    /** 반입 실패 원인 코드 */
+    /** 실패 원인 코드 */
     public enum Code {
         BUNDLE_LAYOUT_INVALID,
         MANIFEST_CHECKSUM_MISMATCH,
@@ -22,9 +22,9 @@ public class IssueImportException extends RuntimeException {
         EVENT_OUTSIDE_COVERAGE,
         DUPLICATE_ISSUE_ID,
         FACT_SOURCE_REFERENCE_INVALID,
-        UNKNOWN_ASSET_CODE,
         IMMUTABLE_VERSION_CONFLICT,
         VERSION_NOT_FOUND,
+        ACTIVATION_FAILED,
         PERSISTENCE_FAILED
     }
 

@@ -24,7 +24,9 @@ public class IssueImportAttempt {
         IMPORTED,
         /** 같은 버전·같은 바이트의 재시도. DB 변화 없음 */
         NOOP,
-        /** 검증 또는 적재 실패. 전체 롤백 */
+        /** 활성화 명령 성공 (outcome_code: ACTIVATED 또는 ALREADY_ACTIVE) */
+        ACTIVATED,
+        /** 검증·적재·활성화 실패. 본 작업은 전체 롤백 */
         FAILED
     }
 

@@ -48,7 +48,12 @@ public record HandoffBundle(Path directory, byte[] manifestBytes, String manifes
                     "묶음은 정확히 " + EXPECTED_FILES + " 세 파일이어야 합니다. 실제: " + names);
         }
         try {
-            String shaText = Files.readString(directory.resolve(MANIFEST_SHA256), StandardCharsets.UTF_8).trim();
+            String shaText = Files.readString(directory.resolve(MANIFEST_SHA256), StandardCharsets.UTF_8);
+            // Windows 도구가 붙이는 UTF-8 BOM은 trim()이 지우지 못한다
+            if (shaText.startsWith("﻿")) {
+                shaText = shaText.substring(1);
+            }
+            shaText = shaText.trim();
             // "해시  manifest.json" 형식(sha256sum 출력)도 받는다
             int space = shaText.indexOf(' ');
             if (space > 0) {
