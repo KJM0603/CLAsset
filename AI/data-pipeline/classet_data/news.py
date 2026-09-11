@@ -21,6 +21,7 @@ import trafilatura
 
 from .news_contract import VERSION, contract, finalize_and_validate, validate_relevance_input, REVIEW_SCHEMA, REVIEW_PROMPT, review_valid
 from .network import FetchError, fetch
+from .resources import news_resource
 from .storage import digest, write_json
 
 NEWS_ROOT = Path(__file__).resolve().parents[2] / "news-pipeline"
