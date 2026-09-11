@@ -16,6 +16,8 @@ def main():
     collect.add_argument("--start-date", required=True)
     collect.add_argument("--end-date", required=True)
     collect.add_argument("--news-timestamp", help="생략하면 최신 GDELT 15분 아카이브")
+    collect.add_argument("--spark-intake-export", type=Path, help="Spark가 만든 spark-intake-export.v1 경로; 지정하면 GDELT 직접 수집 대신 이 후보 묶음을 사용")
+    collect.add_argument("--spark-per-day-cap", type=int, help="Spark 후보를 Python 추출기로 넘길 때의 일별 최대 후보 수; 기본값은 --article-limit")
     collect.add_argument("--article-limit", type=int, default=5)
     collect.add_argument("--collect-only", action="store_true", help="GMS를 호출하지 않고 뉴스 후보까지만 수집")
     collect.add_argument("--finance-manifest", type=Path, help="같은 기간의 기존 금융 수집 보고서 재사용; 금융 외부 호출 생략")
@@ -26,7 +28,8 @@ def main():
         serve(args.output, args.port)
         return
     result = run(args.output, args.start_date, args.end_date, timestamp=args.news_timestamp,
-                 article_limit=args.article_limit, extract=not args.collect_only, finance_manifest=args.finance_manifest)
+                 article_limit=args.article_limit, extract=not args.collect_only, finance_manifest=args.finance_manifest,
+                 spark_intake_export=args.spark_intake_export, spark_per_day_cap=args.spark_per_day_cap)
     print(json.dumps({"runId": result["runId"], "status": result["status"],
                       "financeRecords": result["finance"].get("recordCount", 0),
                       "newsCandidates": result["news"].get("candidateCount", 0),

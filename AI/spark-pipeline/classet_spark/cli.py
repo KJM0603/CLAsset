@@ -12,12 +12,14 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark.intake_export import export_intake
 from classet_spark.jobs.parse_filter import (
     build_candidates,
     build_daily_tables,
     cluster_candidates,
     deduplicate_articles,
     detect_theme_bursts,
+    detect_theme_burst_observations,
     normalize_gkg,
     read_archive_lines,
 )
@@ -37,6 +39,11 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--baseline-days", type=int, default=28)
     result.add_argument("--minimum-baseline-days", type=int, default=7)
     result.add_argument("--top-per-interval", type=int, default=20)
+    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v1 artifact")
+    result.add_argument(
+        "--intake-export-writer", choices=["SPARK_DISTRIBUTED", "DRIVER_LOCAL"], default="SPARK_DISTRIBUTED",
+        help="DRIVER_LOCAL is a bounded Windows verification writer",
+    )
     result.add_argument(
         "--policy-diff-report",
         type=Path,
@@ -69,8 +76,9 @@ def main(argv: list[str] | None = None) -> None:
             )
         article_index = deduplicate_articles(article_index).persist()
         daily_totals, daily_themes, daily_geos = build_daily_tables(article_index)
-        bursts = detect_theme_bursts(daily_themes, args.baseline_days, args.minimum_baseline_days).persist()
-        candidates = build_candidates(article_index, bursts).persist()
+        observations = detect_theme_burst_observations(daily_themes, args.baseline_days, args.minimum_baseline_days).persist()
+        bursts = observations.filter("isBurst").persist()
+        candidates = build_candidates(article_index, bursts, observations).persist()
         clusters = cluster_candidates(candidates).persist()
 
         root = args.output.rstrip("/") + f"/run_id={run_id}"
@@ -81,8 +89,20 @@ def main(argv: list[str] | None = None) -> None:
             daily_themes.write.mode("overwrite").parquet(root + "/daily_theme_counts")
             daily_geos.write.mode("overwrite").parquet(root + "/daily_geo_counts")
             bursts.write.mode("overwrite").parquet(root + "/theme_bursts")
+            observations.write.mode("overwrite").parquet(root + "/theme_burst_observations")
             candidates.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/candidates")
             clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/clusters")
+
+        intake_manifest = None
+        if args.intake_export:
+            archives = [
+                {"name": item["sourceArchive"], "checksum": item["sourceChecksum"]}
+                for item in lines.select("sourceArchive", "sourceChecksum").distinct().collect()
+            ]
+            intake_manifest = export_intake(
+                clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
+                cluster_version=CLUSTER_VERSION, writer_mode=args.intake_export_writer, archives=archives,
+            )
 
         counters = {
             "runId": run_id,
@@ -101,6 +121,8 @@ def main(argv: list[str] | None = None) -> None:
             "output": root,
             "dataWriteSkipped": args.skip_data_write,
         }
+        if intake_manifest is not None:
+            counters["intakeExport"] = {"path": args.intake_export, "artifactHash": intake_manifest["artifactHash"], "recordCount": intake_manifest["recordCount"]}
         if args.intervals:
             report = build_interval_report(
                 article_index,

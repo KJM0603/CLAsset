@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 from .contract import parse_utc, require_list, require_object, require_string
+from .issue_family import finalize_drafts, preflight_source_ids
 from .validation import validate_issue
 
 
@@ -89,3 +91,75 @@ def publish_snapshot(draft: dict[str, Any]) -> tuple[dict[str, Any], dict[str, A
         "rejected": rejected,
     }
     return snapshot, report
+
+
+def _family_merge_candidate(issue: dict[str, Any]) -> bool:
+    """Avoid making the additive finalizer stricter than the legacy publisher.
+
+    Some downstream-only fields (notably ``eventType`` and ``eventScope``)
+    are not checked by ``validate_issue``.  Such drafts must keep their
+    current publisher/handoff behaviour instead of crashing family analysis.
+    """
+    bridge = issue.get("economicBridge")
+    return (
+        isinstance(issue.get("eventType"), str)
+        and isinstance(issue.get("eventScope"), str)
+        and isinstance(bridge, dict)
+        and isinstance(bridge.get("channels"), list)
+        and bool(bridge["channels"])
+        and isinstance(bridge["channels"][0], str)
+    )
+
+
+def _final_document_sort_key(issue: dict[str, Any]) -> tuple[str, str, str, str, str, int]:
+    """Sort valid and invalid drafts without assuming invalid field types."""
+    def text(value: Any) -> str:
+        return value if isinstance(value, str) else ""
+
+    issue_id = issue.get("issueId")
+    return (
+        text(issue.get("eventStartDate")), text(issue.get("eventEndDate")), text(issue.get("eventScope")),
+        text(issue.get("eventType")), text(issue.get("issueKey")), issue_id if isinstance(issue_id, int) and not isinstance(issue_id, bool) else -1,
+    )
+
+
+def finalize_for_publication(draft_document: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Apply issue-family consolidation, then use the established publisher.
+
+    The legacy :func:`publish_snapshot` remains intentionally unchanged for
+    callers that need validation only.  Production entry points use this
+    function so the public snapshot and handoff draft come from the same
+    finalized document.
+    """
+    draft = require_object(draft_document, "draft")
+    generated_at_text = require_string(draft.get("generatedAt"), "generatedAt")
+    generated_at = parse_utc(generated_at_text, "generatedAt")
+    issues = require_list(draft.get("issues"), "issues")
+
+    valid_issues: list[dict[str, Any]] = []
+    untouched_issues: list[dict[str, Any]] = []
+    for index, raw_issue in enumerate(issues):
+        issue = require_object(raw_issue, f"issues[{index}]")
+        if validate_issue(issue, generated_at) or not _family_merge_candidate(issue):
+            untouched_issues.append(deepcopy(issue))
+        else:
+            valid_issues.append(deepcopy(issue))
+
+    # This is deliberately before merge selection.  A collision is a global
+    # snapshot contract failure, not a condition that family splitting fixes.
+    preflight_source_ids(valid_issues)
+    finalized_valid, semantic_report = finalize_drafts(valid_issues, generated_at)
+    finalized_document = {
+        **deepcopy(draft),
+        "issues": sorted(finalized_valid + untouched_issues, key=_final_document_sort_key),
+    }
+    snapshot, publisher_report = publish_snapshot(finalized_document)
+    publication_report = {
+        **publisher_report,
+        "semanticDeduplication": {
+            **semantic_report,
+            "inputValidCount": len(valid_issues),
+            "inputInvalidCount": len(untouched_issues),
+        },
+    }
+    return finalized_document, snapshot, publication_report

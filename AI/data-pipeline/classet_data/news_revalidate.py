@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from . import news
 from .storage import write_json, digest
-from classet_news.publisher import publish_snapshot
+from classet_news.publisher import finalize_for_publication
 
 ROOT = Path(__file__).resolve().parents[1] / 'output' / 'backtest-validation'
 
@@ -43,10 +43,11 @@ def replay(folder, workers=3):
             drafts.extend(json.loads(file.read_text(encoding='utf-8'))['issues'])
     generated_at = news.utc_now()
     version = folder + '-' + news.VERSION + '-' + generated_at.replace(':','').replace('-','') + '-' + digest(json.dumps(drafts, ensure_ascii=False, sort_keys=True).encode())[:10]
-    snapshot, report = publish_snapshot({'issueDataVersion':version, 'generatedAt':generated_at, 'issues':drafts})
+    finalized_draft, snapshot, report = finalize_for_publication({'issueDataVersion':version, 'generatedAt':generated_at, 'issues':drafts})
     write_json(destination / 'snapshots' / (version + '.json'), snapshot)
     write_json(destination / 'issue-snapshot.json', snapshot)
     write_json(destination / 'validation-report.json', report)
+    write_json(destination / 'semantic-dedup-report.json', report['semanticDeduplication'])
     write_json(destination / 'result.json', {'extractorVersion':news.VERSION, 'issueDataVersion':snapshot['issueDataVersion'], 'snapshotSha256':digest((destination / 'issue-snapshot.json').read_bytes()), 'coverage':'PRESERVED_WEB_SEARCH_SAMPLE', 'completeHistoricalCoverage':False, 'sources':provenance,'results':results, 'publishedCount':len(snapshot['issues'])})
     write_json(destination / 'revalidation-state.json', {'status':'COMPLETE','finishedAt':news.utc_now(),'extractorVersion':news.VERSION,'issueDataVersion':snapshot['issueDataVersion']})
     return snapshot
