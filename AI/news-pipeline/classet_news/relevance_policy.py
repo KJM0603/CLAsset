@@ -38,6 +38,7 @@ def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
 def finalize_relevance_output(
     raw: dict[str, Any],
     period_context: dict[str, Any] | None = None,
+    analysis_mode: str | None = None,
 ) -> dict[str, Any]:
     """Derive decision/connection and normalize non-publishable extraction."""
     output = deepcopy(raw)
@@ -140,11 +141,7 @@ def finalize_relevance_output(
     elif decision == "NEEDS_REVIEW":
         market_selection = "NEEDS_REVIEW"
     elif (
-        (
-            output.get("periodImportance") == "HIGH"
-            or (period_context or {}).get("eventDayRank")
-            in {"LARGEST_POSITIVE", "LARGEST_NEGATIVE"}
-        )
+        _period_core_allowed(output, period_context, analysis_mode)
         and output.get("marketScope") == "BROAD_MARKET"
         and output.get("causalEvidence") in {"STRONG", "MODERATE"}
     ):
@@ -185,3 +182,20 @@ def finalize_relevance_output(
             "marketSelection": "EXCLUDE",
         })
     return output
+
+
+def _period_core_allowed(
+    output: dict[str, Any], period_context: dict[str, Any] | None, analysis_mode: str | None,
+) -> bool:
+    """Apply mode constraints without changing callers that omit the new mode."""
+    if analysis_mode is None:
+        return bool(
+            output.get("periodImportance") == "HIGH"
+            or (period_context or {}).get("eventDayRank") in {"LARGEST_POSITIVE", "LARGEST_NEGATIVE"}
+        )
+    if analysis_mode != "RETROSPECTIVE_BACKTEST" or not period_context:
+        return False
+    rank = period_context.get("eventDayRank")
+    if rank in {"NON_TRADING_DAY", "OUTSIDE_INTERVAL"}:
+        return False
+    return bool(output.get("periodImportance") == "HIGH" or rank in {"LARGEST_POSITIVE", "LARGEST_NEGATIVE"})

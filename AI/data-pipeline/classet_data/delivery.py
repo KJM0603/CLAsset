@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl, urlsplit
 import uuid
 
 from jsonschema import Draft202012Validator, FormatChecker
-from classet_news.publisher import publish_snapshot
+from classet_news.publisher import finalize_for_publication
 from .storage import digest
 
 NAMES = {'manifest.json', 'manifest.sha256', 'issues.json'}
@@ -204,10 +204,13 @@ def _commit(parent, name, contents, *, allow_fixtures):
 def export_issues(draft_path, destination, *, start, end, discovery, synthetic=False):
     raw = Path(draft_path).read_bytes()
     draft = read_json(raw)
+    requested_range = draft.get('requestedRange')
+    if requested_range is not None:
+        require(requested_range == {'start': start, 'end': end}, 'COVERAGE_RANGE_MISMATCH')
     require(bool(draft.get('synthetic', False)) == synthetic, 'FIXTURE_CLASSIFICATION_MISMATCH')
-    published_snapshot, report = publish_snapshot(draft)
+    finalized_draft, published_snapshot, report = finalize_for_publication(draft)
     require(report['rejectedCount'] == 0, 'DRAFT_CONTAINS_REJECTED_ISSUES')
-    snapshot = handoff_snapshot(draft, published_snapshot)
+    snapshot = handoff_snapshot(finalized_draft, published_snapshot)
     sources = public_snapshot(snapshot)
     version = snapshot['issueDataVersion']
     require(re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]{0,159}',version), 'INVALID_DATASET_VERSION')
@@ -221,7 +224,18 @@ def export_issues(draft_path, destination, *, start, end, discovery, synthetic=F
     manifest_bytes = encoded(manifest)
     contents = {'manifest.json':manifest_bytes,'manifest.sha256':(digest(manifest_bytes)+'\n').encode('ascii'),'issues.json':payload}
     path, created = _commit(destination,version,contents,allow_fixtures=synthetic)
-    return {'status':'EXPORTED' if created else 'ALREADY_EXPORTED','path':str(path),'rowCount':manifest['rowCount'],'serviceActivated':False}
+    deduplication = report['semanticDeduplication']
+    return {
+        'status':'EXPORTED' if created else 'ALREADY_EXPORTED', 'path':str(path), 'rowCount':manifest['rowCount'],
+        'serviceActivated':False,
+        # Kept outside the immutable three-file handoff contract, but returned
+        # to the caller so an export has observable consolidation behaviour.
+        'semanticDeduplication': {
+            'mergedFamilyCount': deduplication['mergedFamilyCount'],
+            'nearMissCount': len(deduplication['nearMisses']),
+            'structuralNearMissCount': len(deduplication['structuralNearMisses']),
+        },
+    }
 
 
 def receive(directory, root, *, allow_fixtures=False):

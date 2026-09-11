@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .clustering import cluster_articles
-from .publisher import publish_snapshot
+from .publisher import finalize_for_publication
 from .query import build_issue_response
 
 
@@ -54,7 +54,7 @@ def main() -> None:
         print(json.dumps({"articles": result["inputCount"], "clusters": result["clusterCount"]}, ensure_ascii=False))
         return
     if args.command == "publish":
-        snapshot, report = publish_snapshot(_read_json(args.input))
+        _, snapshot, report = finalize_for_publication(_read_json(args.input))
         _write_json(args.snapshot, snapshot)
         _write_json(args.report, report)
         print(json.dumps({"published": report["publishedCount"], "rejected": report["rejectedCount"]}, ensure_ascii=False))

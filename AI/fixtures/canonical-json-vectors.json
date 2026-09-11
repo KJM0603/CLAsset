@@ -1,0 +1,14 @@
+{
+  "canonicalizationVersion": "canonical-json.v1",
+  "vectors": [
+    {
+      "input": {
+        "timestamp": "2024-01-02T03:04:05Z",
+        "nested": {"한글": "값", "a": null},
+        "empty": [],
+        "whole": 9007199254740991
+      },
+      "sha256": "d06069a485d32c24a5f2cc9fa39427eca7bce4ce2268b2d90e6c84619118424e"
+    }
+  ]
+}

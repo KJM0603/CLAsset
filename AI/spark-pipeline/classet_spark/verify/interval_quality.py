@@ -83,6 +83,13 @@ def build_interval_report(
             F.array_contains("candidateReasons", "DIRECT_KOREA")
             | F.array_contains("candidateReasons", "GLOBAL_TRANSMISSION")
         )
+        # The legacy count intentionally follows the representative row.  The
+        # intake exporter instead uses all member signals, so expose that
+        # denominator explicitly rather than silently changing past reports.
+        publishable_clusters_union = clusters_in.filter(
+            F.array_contains("candidateReasonsUnion", "DIRECT_KOREA")
+            | F.array_contains("candidateReasonsUnion", "GLOBAL_TRANSMISSION")
+        )
         context_only_clusters = clusters_in.filter(
             F.array_contains("candidateReasons", "CONTEXT_WATCH")
             & ~F.array_contains("candidateReasons", "DIRECT_KOREA")
@@ -132,6 +139,7 @@ def build_interval_report(
             "candidateReductionPct": round((1 - candidate_count / article_count) * 100, 3) if article_count else None,
             "clusterCount": cluster_count,
             "publishableClusterCount": publishable_clusters.count(),
+            "publishableClusterCountUnion": publishable_clusters_union.count(),
             "contextWatchOnlyClusterCount": context_only_clusters.count(),
             "burstClusterCount": burst_clusters.count(),
             "burstOnlyClusterCount": burst_only_clusters.count(),

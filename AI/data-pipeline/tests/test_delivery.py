@@ -115,6 +115,30 @@ class DeliveryTests(unittest.TestCase):
         snapshot=json.loads((bundle/'issues.json').read_bytes())
         self.assertEqual('RESEARCH',snapshot['issues'][0]['sources'][0]['sourceType'])
 
+    def test_handoff_uses_the_same_finalized_draft_as_the_public_snapshot(self):
+        data=json.loads(FIXTURE.read_bytes())
+        first=data['issues'][0]
+        fact='한국은행이 기준금리를 동결했습니다.'
+        first['sources'][0].update(title='Bank of Korea holds policy interest rate',content=fact)
+        first['confirmedFacts'][0].update(text=fact,evidence=[{'sourceId':'FIXTURE-SOURCE-1','quote':fact}])
+        duplicate=copy.deepcopy(first)
+        duplicate.update(issueId=4,issueKey='fixture-event-4',title='한국은행 기준금리 동결',deduplication={'storyKey':'fixture-event-4','sourceVariants':[]})
+        duplicate['selection']['score']=.95
+        duplicate['sources'][0].update(sourceId='FIXTURE-SOURCE-4',title='Bank of Korea holds interest rate steady',url='https://example.org/fixtures/event-4')
+        duplicate['confirmedFacts'][0]['evidence']=[{'sourceId':'FIXTURE-SOURCE-4','quote':fact}]
+        data['issues'].append(duplicate)
+        draft=self.root/'mergeable.json';draft.write_bytes(encoded(data))
+
+        result=export_issues(draft,self.root/'mergeable-out',start='2025-09-01',end='2025-09-03',discovery='SYNTHETIC_FIXTURE',synthetic=True)
+
+        snapshot=json.loads((Path(result['path'])/'issues.json').read_bytes())
+        merged=next(item for item in snapshot['issues'] if item['issueId']==4)
+        self.assertEqual(3,len(snapshot['issues']))
+        self.assertEqual(1,result['semanticDeduplication']['mergedFamilyCount'])
+        self.assertEqual(.95,merged['score'])
+        self.assertEqual(['FIXTURE-SOURCE-4','FIXTURE-SOURCE-1'],[item['sourceId'] for item in merged['sources']])
+        self.assertEqual(['FIXTURE-SOURCE-4','FIXTURE-SOURCE-1'],merged['confirmedFacts'][0]['sourceIds'])
+
     def test_same_version_different_content_cannot_overwrite(self):
         receive(self.bundle,self.root/'receiver',allow_fixtures=True)
         data=json.loads(FIXTURE.read_bytes());data['issues'][0]['title']='다른 합성 제목'

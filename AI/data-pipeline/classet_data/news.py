@@ -1,7 +1,7 @@
 """GDELT candidates -> source bodies -> replaceable extractor -> verified snapshot."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import md5
 from html.parser import HTMLParser
 from io import BytesIO
@@ -14,12 +14,12 @@ from classet_news.clustering import canonicalize_url, normalize_title
 from classet_news.gdelt_probe import row_candidate
 from classet_news.gms_client import GMSClient
 from classet_news.market_policy import derive_market_fields
-from classet_news.publisher import publish_snapshot
+from classet_news.publisher import finalize_for_publication
 from classet_news.settings import GMSSettings
 from jsonschema import Draft202012Validator, FormatChecker
 import trafilatura
 
-from .news_contract import VERSION, contract, finalize_and_validate, REVIEW_SCHEMA, REVIEW_PROMPT, review_valid
+from .news_contract import VERSION, contract, finalize_and_validate, validate_relevance_input, REVIEW_SCHEMA, REVIEW_PROMPT, review_valid
 from .network import FetchError, fetch
 from .storage import digest, write_json
 
@@ -128,13 +128,15 @@ def source_from_candidate(candidate: dict, output: Path) -> dict:
     if not content or len(content.strip()) < 250:
         raise ValueError("ARTICLE_BODY_UNAVAILABLE")
     published_at = publication_time(html)
+    selected_language = candidate.get("sourceLanguage")
+    selected_language = selected_language.strip().casefold() if isinstance(selected_language, str) else ""
     return {"sourceId": source_id, "sourceType": "PRESS", "publisher": candidate["domain"],
             "title": candidate["title"], "url": candidate["url"], "publishedAt": published_at,
-            "language": "und", "contentStatus": "TRUNCATED" if len(content) > 24_000 else "AVAILABLE",
+            "language": selected_language if len(selected_language) >= 2 and selected_language != "unknown" else "und", "contentStatus": "TRUNCATED" if len(content) > 24_000 else "AVAILABLE",
             "content": content[:24_000]}
 
 
-def to_draft(source: dict, output: dict, *, translated_title: str | None = None) -> dict:
+def to_draft(source: dict, output: dict, *, translated_title: str | None = None, selection_extra: dict | None = None, requested_range: dict | None = None) -> dict:
     # Stable event identity across runs and representative-article URL variants.
     story_key = digest((output["eventStartDate"] + "|" + output["eventType"] + "|" + normalize_title(source["title"])).encode())
     facts = []
@@ -149,19 +151,28 @@ def to_draft(source: dict, output: dict, *, translated_title: str | None = None)
                 quote = quote[min(position for position, _ in positions):max(position + size for position, size in positions)]
             evidence = [{"sourceId": source["sourceId"], "quote": quote}]
         facts.append({"text": fact["text"], "evidence": evidence})
+    selection = {"score": output["confidence"], "minimumScore": .8}
+    if selection_extra:
+        if {"score", "minimumScore"} & set(selection_extra):
+            raise ValueError("SELECTION_RESERVED_KEY")
+        selection.update(selection_extra)
     return {"issueId": int(story_key[:13], 16) + 1, "issueKey": story_key,
             "title": translated_title or source["title"], "eventType": output["eventType"],
             "eventStartDate": output["eventStartDate"], "eventEndDate": output["eventEndDate"], "eventScope": output["eventScope"],
             "extractorVersion": VERSION, "semanticReviewPassed": True,
             "economicBridge": {"status": "PASS", "channels": output["economicChannels"]},
-            "selection": {"score": output["confidence"], "minimumScore": .8},
+            "selection": selection,
             "sources": [source], "confirmedFacts": facts,
             "macroVariables": output["economicChannels"], "affectedIndustries": [],
             **derive_market_fields(output), "uncertainties": output["uncertainties"],
+            **({"requestedRange": requested_range} if requested_range else {}),
             "deduplication": {"storyKey": story_key, "sourceVariants": []}}
 
 
-def collect(output: Path, version: str, *, timestamp=None, limit=5, extract=True, candidates=None, prepared_sources=None, period_context=None) -> dict:
+def collect(
+    output: Path, version: str, *, timestamp=None, limit=5, extract=True, candidates=None, prepared_sources=None,
+    period_context=None, analysis_mode="REALTIME_PROBE", cluster_id=None, selection_extra=None, requested_range=None,
+) -> dict:
     if not 1 <= limit <= 50:
         raise ValueError("News article limit must be between 1 and 50")
     collected = collect_candidates(output, timestamp) if candidates is None else {"candidates": candidates, "coverage": "EXPLICIT_CANDIDATE_SAMPLE", "completeHistoricalCoverage": False}
@@ -171,12 +182,13 @@ def collect(output: Path, version: str, *, timestamp=None, limit=5, extract=True
         result["status"] = "EXTRACTION_PENDING"
         return result
     if result["candidateCount"] == 0:
-        snapshot, report = publish_snapshot({"issueDataVersion": version, "generatedAt": utc_now(), "issues": []})
+        finalized_draft, snapshot, report = finalize_for_publication({"issueDataVersion": version, "generatedAt": utc_now(), "issues": []})
         write_json(output / "issue-snapshot.json", snapshot)
         write_json(output / "validation-report.json", report)
+        write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
         result.update({"status": "PROCESSED", "snapshot": snapshot, "issueDataVersion": version,
                        "processedCount": 0, "attemptedCount": 0, "publicationScope": "LOCAL_PREVIEW_ONLY",
-                       "semanticDeduplicationComplete": False})
+                       "semanticDeduplicationComplete": True})
         return result
     try:
         settings = GMSSettings()
@@ -201,11 +213,17 @@ def collect(output: Path, version: str, *, timestamp=None, limit=5, extract=True
         source_id = "SRC-" + digest(candidate["url"].encode())[:20]
         try:
             source = (prepared_sources or {}).get(candidate["url"]) or source_from_candidate(candidate, output)
-            payload = {"clusterId": source_id, "marketTimezone": "Asia/Seoul", "sources": [source]}
+            payload = {"clusterId": cluster_id or source_id, "marketTimezone": "Asia/Seoul", "analysisMode": analysis_mode, "sources": [source]}
             if period_context is not None:
                 payload["periodContext"] = period_context
-            cache_key = digest(json.dumps({"input": payload, "prompt": prompt, "schema": schema,
-                                          "model": settings.model}, ensure_ascii=False, sort_keys=True).encode())
+            input_errors = validate_relevance_input(payload)
+            if input_errors:
+                result["failures"].append({"sourceId": source_id, "code": "INPUT_CONTRACT_INVALID", "details": input_errors})
+                continue
+            input_schema = json.loads(news_resource('schemas', 'relevance-input-v2.8.schema.json').read_text(encoding='utf-8'))
+            final_schema = json.loads(news_resource('schemas', 'relevance-output-v2.8.schema.json').read_text(encoding='utf-8'))
+            cache_key = digest(json.dumps({"input": payload, "prompt": prompt, "inputSchema": input_schema, "outputSchema": schema,
+                                          "finalSchema": final_schema, "model": settings.model, "extractorVersion": VERSION}, ensure_ascii=False, sort_keys=True).encode())
             prediction_path = output / "predictions" / (cache_key + ".json")
             if prediction_path.exists():
                 prediction = json.loads(prediction_path.read_text(encoding="utf-8"))["rawOutput"]
@@ -232,6 +250,11 @@ def collect(output: Path, version: str, *, timestamp=None, limit=5, extract=True
             completed += 1
             if finalized["decision"] != "PUBLISH_CANDIDATE":
                 result["failures"].append({"sourceId": source_id, "code": finalized["decision"]})
+                continue
+            if requested_range and not (
+                requested_range["start"] <= finalized["eventStartDate"] <= finalized["eventEndDate"] <= requested_range["end"]
+            ):
+                result["failures"].append({"sourceId": source_id, "code": "EVENT_OUTSIDE_REQUESTED_RANGE"})
                 continue
             if finalized["eventStartDate"] > utc_now()[:10] or finalized["eventEndDate"] > utc_now()[:10]:
                 raise ValueError("EVENT_DATE_IN_FUTURE")
@@ -268,15 +291,16 @@ def collect(output: Path, version: str, *, timestamp=None, limit=5, extract=True
             if not review_valid(title_review, 1):
                 result['failures'].append({'sourceId':source_id, 'code':'TITLE_REVIEW_FAILED', 'details':title_review.get('findings',[])})
                 continue
-            drafts.append(to_draft(source, finalized, translated_title=translated['titleKo']))
+            drafts.append(to_draft(source, finalized, translated_title=translated['titleKo'], selection_extra=selection_extra, requested_range=requested_range))
         except Exception as exc:
             # GMS/provider exception bodies can include input or credentials; record bounded codes only.
             code = str(exc) if isinstance(exc, (ValueError, FetchError)) and re.fullmatch(r"[A-Z0-9_]+", str(exc)) else type(exc).__name__
             result["failures"].append({"sourceId": source_id, "code": code})
     draft = {"issueDataVersion": version, "generatedAt": utc_now(), "issues": drafts}
-    snapshot, report = publish_snapshot(draft)
-    write_json(output / "drafts.json", draft)
+    finalized_draft, snapshot, report = finalize_for_publication(draft)
+    write_json(output / "drafts.json", finalized_draft)
     write_json(output / "validation-report.json", report)
+    write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
     write_json(output / "issue-snapshot.json", snapshot)
     processed = completed > 0 or result["candidateCount"] == 0
     result.update({"status": "PROCESSED" if processed else "EXTRACTION_UNAVAILABLE",
@@ -284,5 +308,145 @@ def collect(output: Path, version: str, *, timestamp=None, limit=5, extract=True
                    "rejectedCount": len(result["failures"]) + report["rejectedCount"], "issues": snapshot["issues"],
                    "publicationRejections": report["rejected"],
                    "snapshot": snapshot if processed else None, "issueDataVersion": version if processed else None,
-                   "publicationScope": "LOCAL_PREVIEW_ONLY", "semanticDeduplicationComplete": False})
+                   "publicationScope": "LOCAL_PREVIEW_ONLY", "semanticDeduplicationComplete": True})
     return result
+
+
+def _historical_period_context(source: dict, market_context: dict, context_hash: str) -> tuple[dict | None, str | None]:
+    """Use the chosen article's publication instant, never Spark observedAt."""
+    published = datetime.fromisoformat(source["publishedAt"].replace("Z", "+00:00"))
+    as_of = datetime.fromisoformat(market_context["analysisAsOfAt"].replace("Z", "+00:00"))
+    if published.tzinfo is None or as_of.tzinfo is None:
+        return None, "PUBLICATION_TIMESTAMP_UNVERIFIED"
+    if published.astimezone(timezone.utc) > as_of.astimezone(timezone.utc):
+        return None, "SOURCE_AFTER_ANALYSIS_AS_OF"
+    article_date = published.astimezone(timezone(timedelta(hours=9))).date().isoformat()
+    coverage, interval = market_context["coverage"], market_context["interval"]
+    if not coverage["startDate"] <= article_date <= coverage["endDate"]:
+        return None, None
+    day = next((item for item in market_context["days"] if item["date"] == article_date), None)
+    if day is None:
+        return None, "MARKET_CONTEXT_INVALID"
+    rank = day["eventDayRank"]
+    if not interval["startDate"] <= article_date <= interval["endDate"]:
+        rank = "OUTSIDE_INTERVAL"
+    return {
+        "schemaVersion": "period-context.v1", "analysisAsOfAt": market_context["analysisAsOfAt"],
+        "marketContextSha256": context_hash, "articleDate": article_date, "eventDayRank": rank,
+        "interval": interval, "marketEvidence": {"date": article_date, "movePct": day.get("movePct"), "eventDayRank": rank},
+    }, None
+
+
+def collect_historical(
+    output: Path, version: str, *, candidates_path: Path, analysis_mode: str, market_context_path: Path | None = None,
+) -> dict:
+    """Run the model only through a verified Spark candidate artifact.
+
+    The ordinary real-time ``collect`` path remains independent; this entry
+    point is intentionally small and does not call ``pipeline.run`` or finance
+    collection.
+    """
+    from .candidate_intake import load_candidate_bundle, load_market_context
+
+    if analysis_mode not in {"CATALOG", "RETROSPECTIVE_BACKTEST"}:
+        raise ValueError("ANALYSIS_MODE_INVALID")
+    envelope, intake_manifest = load_candidate_bundle(candidates_path, market_context=market_context_path)
+    if envelope["analysisMode"] != analysis_mode:
+        raise ValueError("CANDIDATES_MANIFEST_MISMATCH")
+    requested_range = envelope["requestedRange"]
+    market_context = None
+    context_hash = None
+    if analysis_mode == "RETROSPECTIVE_BACKTEST":
+        market_context, context_hash = load_market_context(market_context_path, start=requested_range["start"], end=requested_range["end"])
+        if context_hash != envelope["marketContextSha256"]:
+            raise ValueError("MARKET_CONTEXT_HASH_MISMATCH")
+    output.mkdir(parents=True, exist_ok=True)
+    drafts, failures, source_attempts, collection_entries = [], [], [], []
+    allowed_fallback = {"FetchError", "ARTICLE_BODY_UNAVAILABLE", "PUBLICATION_TIMESTAMP_UNVERIFIED", "SOURCE_AFTER_ANALYSIS_AS_OF"}
+    for entry in envelope["candidates"]:
+        story_key, selected_source, period_context = entry["storyKey"], None, None
+        attempts = []
+        for index, option in enumerate(entry["sourceOptions"], start=1):
+            candidate = {"url": option["url"], "domain": option["domain"], "title": option["title"], "sourceLanguage": option.get("sourceLanguage", "und")}
+            source_id = "SRC-" + digest(candidate["url"].encode())[:20]
+            try:
+                source = source_from_candidate(candidate, output / "raw")
+                context, code = (None, None)
+                if analysis_mode == "RETROSPECTIVE_BACKTEST":
+                    context, code = _historical_period_context(source, market_context, context_hash)
+                if code:
+                    attempts.append({"attemptIndex": index, "sourceId": source_id, "urlSha256": digest(candidate["url"].encode()), "code": code})
+                    if code == "SOURCE_AFTER_ANALYSIS_AS_OF":
+                        continue
+                    raise ValueError(code)
+                selected_source, period_context = source, context
+                attempts.append({"attemptIndex": index, "sourceId": source_id, "urlSha256": digest(candidate["url"].encode()), "code": "SELECTED"})
+                break
+            except Exception as exc:
+                code = str(exc) if isinstance(exc, ValueError) and re.fullmatch(r"[A-Z0-9_]+", str(exc)) else type(exc).__name__
+                if not attempts or attempts[-1].get("attemptIndex") != index:
+                    attempts.append({"attemptIndex": index, "sourceId": source_id, "urlSha256": digest(candidate["url"].encode()), "code": code})
+                if code not in allowed_fallback:
+                    break
+        source_attempts.extend({"storyKey": story_key, **item} for item in attempts)
+        if selected_source is None:
+            failures.append({"storyKey": story_key, "code": attempts[-1]["code"] if attempts else "SOURCE_UNAVAILABLE"})
+            continue
+        story_output = output / "stories" / story_key
+        result = collect(
+            story_output, version, limit=1, candidates=[{"url": selected_source["url"], "title": selected_source["title"], "domain": selected_source["publisher"]}],
+            prepared_sources={selected_source["url"]: selected_source}, period_context=period_context, analysis_mode=analysis_mode,
+            cluster_id=story_key, selection_extra={"sparkStoryKey": story_key, "intakeRank": entry["selection"]["rank"]}, requested_range=requested_range,
+        )
+        for failure in result.get("failures", []):
+            failures.append({"storyKey": story_key, "sourceId": failure.get("sourceId"), "code": failure.get("code")})
+        draft_path = story_output / "drafts.json"
+        if draft_path.exists():
+            drafts.extend(json.loads(draft_path.read_text(encoding="utf-8")).get("issues", []))
+        collection_entries.append({"storyKey": story_key, "sourceId": selected_source["sourceId"], "sourceUrl": selected_source["url"], "cacheHit": False})
+    draft = {"issueDataVersion": version, "generatedAt": utc_now(), "issues": drafts, "requestedRange": requested_range}
+    finalized_draft, snapshot, report = finalize_for_publication(draft)
+    result = {
+        "schemaVersion": "historical-news-collection-result.v1", "status": "PROCESSED", "analysisMode": analysis_mode,
+        "candidateCount": len(envelope["candidates"]), "publishedCount": len(snapshot["issues"]), "failures": failures,
+        "sourceAttempts": source_attempts, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
+    }
+    manifest = {
+        "schemaVersion": "historical-news-collection-manifest.v1", "analysisMode": analysis_mode,
+        "requestedRange": requested_range, "candidateManifestSha256": envelope["intakeManifestSha256"],
+        "marketContextSha256": context_hash, "inputSchemaSha256": digest(news_resource('schemas', 'relevance-input-v2.8.schema.json').read_bytes()),
+        "outputSchemaSha256": digest(news_resource('schemas', 'relevance-model-output-v2.8.schema.json').read_bytes()),
+        "promptSha256": digest(contract()[0].encode()), "extractorVersion": VERSION, "sources": collection_entries,
+        "skipped": failures, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
+    }
+    write_json(output / "drafts.json", finalized_draft)
+    write_json(output / "issue-snapshot.json", snapshot)
+    write_json(output / "validation-report.json", report)
+    write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
+    write_json(output / "collection-result.json", result)
+    write_json(output / "collection-manifest.json", manifest)
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Historical collection from a verified Spark candidate artifact")
+    commands = parser.add_subparsers(dest="command", required=True)
+    collect_command = commands.add_parser("collect")
+    collect_command.add_argument("--candidates", type=Path, required=True)
+    collect_command.add_argument("--market-context", type=Path)
+    collect_command.add_argument("--analysis-mode", choices=["CATALOG", "RETROSPECTIVE_BACKTEST"], required=True)
+    collect_command.add_argument("--output", type=Path, required=True)
+    collect_command.add_argument("--version", required=True)
+    args = parser.parse_args(argv)
+    try:
+        result = collect_historical(args.output, args.version, candidates_path=args.candidates, analysis_mode=args.analysis_mode, market_context_path=args.market_context)
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
