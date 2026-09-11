@@ -5,6 +5,7 @@ import com.classet.learning.dto.LearningProgressRequest;
 import com.classet.learning.dto.LearningProgressResponse;
 import com.classet.learning.entity.LearningProgress;
 import com.classet.learning.exception.LearningErrorCode;
+import com.classet.learning.provider.LearningChapterMetadataProvider;
 import com.classet.learning.repository.LearningProgressRepository;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -15,17 +16,17 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LearningProgressService {
 
-    private static final int MIN_CHAPTER_ID = 1;
-    private static final int MAX_CHAPTER_ID = 3;
+    private static final int DEFAULT_CHAPTER_ID = 1;
 
     private final LearningProgressRepository learningProgressRepository;
+    private final LearningChapterMetadataProvider learningChapterMetadataProvider;
 
     @Transactional(readOnly = true)
     public LearningProgressResponse getProgress(Long userId) {
         return learningProgressRepository.findByUserId(userId)
                 .map(this::toResponse)
                 .orElseGet(() -> LearningProgressResponse.builder()
-                        .chapterId(MIN_CHAPTER_ID)
+                        .chapterId(DEFAULT_CHAPTER_ID)
                         .bundleId(null)
                         .pageId(null)
                         .build());
@@ -51,12 +52,12 @@ public class LearningProgressService {
     private void validateLocation(LearningProgressRequest request) {
         if (request == null
                 || request.getChapterId() == null
-                || request.getChapterId() < MIN_CHAPTER_ID
-                || request.getChapterId() > MAX_CHAPTER_ID
                 || request.getBundleId() == null
                 || request.getBundleId().isBlank()
                 || request.getPageId() == null
-                || request.getPageId().isBlank()) {
+                || request.getPageId().isBlank()
+                || !learningChapterMetadataProvider.isValidLocation(
+                        request.getChapterId(), request.getBundleId(), request.getPageId())) {
             throw new BusinessException(LearningErrorCode.INVALID_LOCATION);
         }
     }

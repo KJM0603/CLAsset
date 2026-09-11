@@ -12,6 +12,7 @@ import com.classet.learning.dto.LearningProgressRequest;
 import com.classet.learning.dto.LearningProgressResponse;
 import com.classet.learning.entity.LearningProgress;
 import com.classet.learning.exception.LearningErrorCode;
+import com.classet.learning.provider.LearningChapterMetadataProvider;
 import com.classet.learning.repository.LearningProgressRepository;
 import java.time.Instant;
 import java.util.Optional;
@@ -31,11 +32,15 @@ class LearningProgressServiceTest {
     @Mock
     private LearningProgressRepository learningProgressRepository;
 
+    @Mock
+    private LearningChapterMetadataProvider learningChapterMetadataProvider;
+
     private LearningProgressService learningProgressService;
 
     @BeforeEach
     void setUp() {
-        learningProgressService = new LearningProgressService(learningProgressRepository);
+        learningProgressService = new LearningProgressService(
+                learningProgressRepository, learningChapterMetadataProvider);
     }
 
     @Test
@@ -65,6 +70,8 @@ class LearningProgressServiceTest {
 
     @Test
     void firstSaveCreatesProgressWithAccessTimestamp() {
+        when(learningChapterMetadataProvider.isValidLocation(1, "C1-B03", "C1-12"))
+                .thenReturn(true);
         when(learningProgressRepository.findByUserId(1L)).thenReturn(Optional.empty());
         Instant beforeSave = Instant.now();
 
@@ -80,6 +87,8 @@ class LearningProgressServiceTest {
         assertThat(saved.getCurrentBundleId()).isEqualTo("C1-B03");
         assertThat(saved.getCurrentPageId()).isEqualTo("C1-12");
         assertThat(saved.getLastAccessedAt()).isBetween(beforeSave, afterSave);
+        verify(learningChapterMetadataProvider)
+                .isValidLocation(1, "C1-B03", "C1-12");
     }
 
     @Test
@@ -87,14 +96,16 @@ class LearningProgressServiceTest {
         Instant previousAccess = Instant.parse("2026-09-09T00:00:00Z");
         LearningProgress progress = new LearningProgress(
                 1L, 1, "C1-B01", "C1-01", previousAccess);
+        when(learningChapterMetadataProvider.isValidLocation(1, "C1-B07", "C1-31"))
+                .thenReturn(true);
         when(learningProgressRepository.findByUserId(1L)).thenReturn(Optional.of(progress));
 
         learningProgressService.saveProgress(
-                1L, new LearningProgressRequest(3, "C3-B02", "C3-07"));
+                1L, new LearningProgressRequest(1, "C1-B07", "C1-31"));
 
-        assertThat(progress.getCurrentChapter()).isEqualTo(3);
-        assertThat(progress.getCurrentBundleId()).isEqualTo("C3-B02");
-        assertThat(progress.getCurrentPageId()).isEqualTo("C3-07");
+        assertThat(progress.getCurrentChapter()).isEqualTo(1);
+        assertThat(progress.getCurrentBundleId()).isEqualTo("C1-B07");
+        assertThat(progress.getCurrentPageId()).isEqualTo("C1-31");
         assertThat(progress.getLastAccessedAt()).isAfter(previousAccess);
         verify(learningProgressRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
@@ -103,6 +114,8 @@ class LearningProgressServiceTest {
     void laterSaveUpdatesLastPageId() {
         LearningProgress progress = new LearningProgress(
                 1L, 1, "C1-B03", "C1-11", Instant.parse("2026-09-09T00:00:00Z"));
+        when(learningChapterMetadataProvider.isValidLocation(1, "C1-B03", "C1-12"))
+                .thenReturn(true);
         when(learningProgressRepository.findByUserId(1L)).thenReturn(Optional.of(progress));
 
         learningProgressService.saveProgress(
@@ -113,8 +126,8 @@ class LearningProgressServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 4})
-    void rejectsChapterOutsideTemporaryRange(int chapterId) {
+    @ValueSource(ints = {0, 2, 3, 4})
+    void rejectsChapterNotLoadedFromMetadata(int chapterId) {
         assertInvalid(new LearningProgressRequest(chapterId, "C1-B01", "C1-01"));
     }
 
@@ -135,6 +148,21 @@ class LearningProgressServiceTest {
     @ValueSource(strings = {"", " ", "\t"})
     void rejectsNullOrBlankPage(String pageId) {
         assertInvalid(new LearningProgressRequest(1, "C1-B01", pageId));
+    }
+
+    @Test
+    void rejectsBundleNotFoundInLocations() {
+        assertInvalid(new LearningProgressRequest(1, "C1-B08", "C1-01"));
+    }
+
+    @Test
+    void rejectsPageNotFoundInLocations() {
+        assertInvalid(new LearningProgressRequest(1, "C1-B01", "C1-32"));
+    }
+
+    @Test
+    void rejectsPageThatBelongsToAnotherBundle() {
+        assertInvalid(new LearningProgressRequest(1, "C1-B03", "C1-30"));
     }
 
     private void assertInvalid(LearningProgressRequest request) {

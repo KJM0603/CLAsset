@@ -7,7 +7,11 @@ public enum LearningErrorCode implements ErrorCode {
     INVALID_LOCATION(
             HttpStatus.BAD_REQUEST,
             "INVALID_REQUEST",
-            "유효하지 않은 학습 위치입니다.");
+            "유효하지 않은 학습 위치입니다."),
+    CHAPTER_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "CHAPTER_NOT_FOUND",
+            "학습 챕터를 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;
