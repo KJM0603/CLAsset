@@ -6,6 +6,7 @@ import HomePage from '@/pages/HomePage';
 import LearningPage from '@/pages/LearningPage';
 import RehearsalPage from '@/pages/RehearsalPage';
 import RehearsalResultPage from '@/pages/RehearsalResultPage';
+import IssueDetailPage from '@/pages/IssueDetailPage';
 import FeaturePendingPage from '@/pages/FeaturePendingPage';
 import DiagnosisPage from '@/pages/DiagnosisPage';
 import DiagnosisResultPage from '@/pages/DiagnosisResultPage';
@@ -31,6 +32,10 @@ export default function App() {
           <Route
             path="rehearsal/result/:portfolioId"
             element={<RehearsalResultPage />}
+          />
+          <Route
+            path="rehearsal/result/:portfolioId/issues/:issueId"
+            element={<IssueDetailPage />}
           />
           <Route
             path="mypage"

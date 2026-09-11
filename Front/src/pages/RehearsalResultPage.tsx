@@ -8,6 +8,11 @@ import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { getResultIssues } from '@/features/rehearsal/api';
+import {
+  assetGroupNames,
+  eventPeriod,
+  eventTypeName,
+} from '@/features/rehearsal/issueLabels';
 import type {
   ExecutionResultResponse,
   IntervalType,
@@ -20,13 +25,6 @@ const intervalNames: Record<IntervalType, string> = {
   DOWN20: '20거래일 최대 하락',
   UP20: '20거래일 최대 상승',
 };
-
-const assetNames = {
-  STOCK: '주식',
-  BOND: '채권',
-  GOLD: '금',
-  CASH: '현금',
-} as const;
 
 function isExecution(value: unknown): value is ExecutionResultResponse {
   if (typeof value !== 'object' || value === null) return false;
@@ -48,19 +46,33 @@ function won(value: number) {
   return `${new Intl.NumberFormat('ko-KR').format(value)}원`;
 }
 
-function IssueCard({ issue }: { issue: MatchedEconomicIssue }) {
+interface IssueCardProps {
+  issue: MatchedEconomicIssue;
+  detailTo: { pathname: string; search: string };
+  detailState: unknown;
+}
+
+function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
   return (
     <article className="rounded-panel border border-border bg-surface-1 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="progress">{issue.rank}순위</Badge>
+        <Badge variant="locked">{eventTypeName(issue.eventType)}</Badge>
         <span className="text-caption text-text-3">
-          {issue.eventStartDate}
-          {issue.eventEndDate !== issue.eventStartDate &&
-            ` ~ ${issue.eventEndDate}`}{' '}
-          · {issue.overlapDays}일 겹침
+          {eventPeriod(issue)} · {issue.overlapDays}일 겹침
         </span>
       </div>
-      <h3 className="mt-3 text-subtitle text-text-1">{issue.title}</h3>
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <h3 className="text-subtitle text-text-1">{issue.title}</h3>
+        <Link
+          to={detailTo}
+          state={detailState}
+          className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+          aria-label={`${issue.title} 상세 보기`}
+        >
+          상세 보기
+        </Link>
+      </div>
       {issue.confirmedFacts.length > 0 && (
         <ul className="mt-2 space-y-1 text-body text-text-2">
           {issue.confirmedFacts.map((fact) => (
@@ -76,7 +88,9 @@ function IssueCard({ issue }: { issue: MatchedEconomicIssue }) {
           <ul className="mt-2 space-y-1 text-caption text-text-3">
             {issue.possibleImpactPaths.map((path, index) => (
               <li key={`${path.type}-${index}`}>
-                <strong className="text-text-2">{assetNames[path.type]}</strong>{' '}
+                <strong className="text-text-2">
+                  {assetGroupNames[path.type]}
+                </strong>{' '}
                 · {path.text}
               </li>
             ))}
@@ -92,7 +106,15 @@ function IssueCard({ issue }: { issue: MatchedEconomicIssue }) {
   );
 }
 
-function IssuesSection({ response }: { response: ResultIssuesResponse }) {
+interface IssuesSectionProps {
+  response: ResultIssuesResponse;
+  detailState: unknown;
+}
+
+function IssuesSection({ response, detailState }: IssuesSectionProps) {
+  const detailSearch = response.issueDataVersion
+    ? `?${new URLSearchParams({ issueDataVersion: response.issueDataVersion })}`
+    : '';
   if (response.dataStatus === 'NOT_AVAILABLE') {
     return (
       <Card className="mt-6">
@@ -150,7 +172,15 @@ function IssuesSection({ response }: { response: ResultIssuesResponse }) {
                 <div className="mt-3 space-y-3">
                   {interval.issues.length > 0 ? (
                     interval.issues.map((issue) => (
-                      <IssueCard key={issue.issueId} issue={issue} />
+                      <IssueCard
+                        key={issue.issueId}
+                        issue={issue}
+                        detailTo={{
+                          pathname: `/rehearsal/result/${response.portfolioId}/issues/${issue.issueId}`,
+                          search: detailSearch,
+                        }}
+                        detailState={detailState}
+                      />
                     ))
                   ) : (
                     <p className="rounded-control bg-surface-2 p-3 text-body text-text-3">
@@ -297,7 +327,9 @@ export default function RehearsalResultPage() {
           action={<Button onClick={reload}>다시 불러오기</Button>}
         />
       )}
-      {!loading && !error && issues && <IssuesSection response={issues} />}
+      {!loading && !error && issues && (
+        <IssuesSection response={issues} detailState={{ execution }} />
+      )}
     </main>
   );
 }

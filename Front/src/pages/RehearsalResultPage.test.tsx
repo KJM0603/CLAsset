@@ -56,6 +56,13 @@ it('수익 결과와 인과를 단정하지 않는 구간 이슈 카드를 표�
   expect(screen.getByText(/원인을 단정하지 않아요/)).toBeTruthy();
   expect(screen.getByText(/13일 겹침/)).toBeTruthy();
   expect(getResultIssues).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+
+  const detail = screen.getByRole('link', {
+    name: 'WHO의 코로나19 팬데믹 선언 상세 보기',
+  });
+  expect(detail.getAttribute('href')).toBe(
+    '/rehearsal/result/1/issues/202003110001?issueDataVersion=fixture-handoff.v2',
+  );
 });
 
 it('이슈 데이터가 없으면 백테스트 결과는 유지하고 준비 중으로 표시한다', async () => {
