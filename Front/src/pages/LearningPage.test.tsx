@@ -15,12 +15,22 @@ import {
   useNavigate,
 } from 'react-router';
 import LearningPage from './LearningPage';
-import { getChapter1Content } from '@/features/learning/api';
+import {
+  getChapter1Content,
+  getLearningProgress,
+  saveLearningProgress,
+} from '@/features/learning/api';
 import { mockLearningContent } from '@/mocks/data/learning';
 
 vi.mock('@/features/learning/api');
 beforeEach(() => {
   vi.mocked(getChapter1Content).mockResolvedValue(mockLearningContent);
+  vi.mocked(getLearningProgress).mockResolvedValue({
+    chapterId: 1,
+    bundleId: null,
+    pageId: null,
+  });
+  vi.mocked(saveLearningProgress).mockResolvedValue(undefined);
   vi.stubGlobal('scrollTo', vi.fn());
 });
 afterEach(() => {
@@ -166,6 +176,16 @@ describe('Chapter 1 탐색', () => {
     expect(screen.getByLabelText('주소').textContent).toBe(
       '/learning/chapters/1/C1-01?mockScenario=learning-content-delay',
     );
+    expect(saveLearningProgress).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await waitFor(() =>
+      expect(saveLearningProgress).toHaveBeenCalledWith({
+        chapterId: 1,
+        bundleId: mockLearningContent.bundles[0].bundleId,
+        pageId: 'C1-02',
+      }),
+    );
   });
   it('목록 이동과 뒤로·앞으로 이동이 화면과 일치한다', async () => {
     setup('/learning/chapters/1/C1-04');
@@ -203,5 +223,105 @@ describe('Chapter 1 탐색', () => {
         name: '학습 내용을 불러오지 못했어요',
       }),
     ).toBeTruthy();
+  });
+});
+describe('학습 진도', () => {
+  it('저장된 위치로 복원하고 없거나 조회에 실패하면 첫 페이지로 간다', async () => {
+    vi.mocked(getLearningProgress).mockResolvedValueOnce({
+      chapterId: 1,
+      bundleId: 'C1-B03',
+      pageId: 'C1-12',
+    });
+    const resumed = setup();
+    await screen.findByRole('heading', { name: pages[11].title });
+    resumed.unmount();
+    vi.mocked(getLearningProgress).mockResolvedValueOnce({
+      chapterId: 1,
+      bundleId: 'C9-B01',
+      pageId: 'C9-01',
+    });
+    const stale = setup();
+    await screen.findByRole('heading', { name: pages[0].title });
+    stale.unmount();
+    vi.mocked(getLearningProgress).mockRejectedValueOnce(
+      new Error('일시 오류'),
+    );
+    setup();
+    await screen.findByRole('heading', { name: pages[0].title });
+    expect(getLearningProgress).toHaveBeenCalledTimes(3);
+  });
+  it('페이지마다 위치를 저장하고 정리 화면에서는 저장하지 않는다', async () => {
+    setup('/learning/chapters/1/C1-31');
+    await screen.findByRole('heading', { name: pages[30].title });
+    await waitFor(() =>
+      expect(saveLearningProgress).toHaveBeenCalledWith({
+        chapterId: 1,
+        bundleId: mockLearningContent.bundles[6].bundleId,
+        pageId: 'C1-31',
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chapter 1 정리 보기' }),
+    );
+    await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' });
+    expect(saveLearningProgress).toHaveBeenCalledTimes(1);
+    expect(getLearningProgress).not.toHaveBeenCalled();
+  });
+  it('저장 중 빠르게 넘기면 중간 위치를 버리고 최신 위치만 보낸다', async () => {
+    const started: string[] = [];
+    const release: (() => void)[] = [];
+    vi.mocked(saveLearningProgress).mockImplementation((body) => {
+      started.push(String(body.pageId));
+      return new Promise<void>((resolve) => release.push(resolve));
+    });
+    setup('/learning/chapters/1/C1-01');
+    await screen.findByRole('heading', { name: pages[0].title });
+    await waitFor(() => expect(started).toEqual(['C1-01']));
+
+    // 첫 저장이 끝나기 전에 두 페이지를 더 넘긴다.
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: pages[1].title });
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: pages[2].title });
+    expect(started).toEqual(['C1-01']);
+
+    release[0]();
+    await waitFor(() => expect(started).toEqual(['C1-01', 'C1-03']));
+  });
+  it('진도를 읽지 못하면 첫 페이지로 열되 서버 위치를 덮어쓰지 않는다', async () => {
+    vi.mocked(getLearningProgress).mockRejectedValue(new Error('일시 오류'));
+    setup();
+    await screen.findByRole('heading', { name: pages[0].title });
+    // 떨어진 화면을 저장하면 서버에 남은 실제 진도가 첫 페이지로 지워진다.
+    await waitFor(() => expect(getLearningProgress).toHaveBeenCalled());
+    expect(saveLearningProgress).not.toHaveBeenCalled();
+
+    // 사용자가 직접 넘긴 위치부터는 다시 저장한다.
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: pages[1].title });
+    await waitFor(() =>
+      expect(saveLearningProgress).toHaveBeenCalledWith({
+        chapterId: 1,
+        bundleId: mockLearningContent.bundles[0].bundleId,
+        pageId: 'C1-02',
+      }),
+    );
+  });
+  it('진도 조회가 늦으면 기다리지 않고 첫 페이지를 연다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(getLearningProgress).mockReturnValue(new Promise(() => {}));
+      setup();
+      expect(
+        screen.getByText('Chapter 1 학습 내용을 불러오는 중이에요'),
+      ).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(
+        await screen.findByRole('heading', { name: pages[0].title }),
+      ).toBeTruthy();
+      expect(saveLearningProgress).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -12,16 +12,30 @@ import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { getChapter1Content } from '@/features/learning/api';
+import {
+  getChapter1Content,
+  getLearningProgress,
+  saveLearningProgress,
+} from '@/features/learning/api';
 import { flattenPages, learningPath } from '@/features/learning/learningFlow';
 import LearningContent from '@/features/learning/LearningContent';
-import type { ChapterContentResponse } from '@/features/learning/types';
+import type {
+  ChapterContentResponse,
+  LearningProgressRequest,
+} from '@/features/learning/types';
 import type { LearningAnswers } from '@/features/learning/LearningQuestion';
+
+/** 진도 조회를 기다리는 한계. 넘기면 첫 페이지로 열고 기존 진도는 건드리지 않는다. */
+const PROGRESS_WAIT_MS = 5000;
 
 export default function LearningPage() {
   const { pageId } = useParams();
-  const { search } = useLocation();
+  const { search, key: entryKey, state: entryState } = useLocation();
   const navigate = useNavigate();
+  // 자동으로 교정된 화면인지. 이때는 서버의 기존 위치를 덮어쓰지 않는다.
+  const skipProgressSave =
+    (entryState as { skipProgressSave?: boolean } | null)?.skipProgressSave ===
+    true;
   const [content, setContent] = useState<ChapterContentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -30,7 +44,65 @@ export default function LearningPage() {
     choices: {},
     matching: {},
   });
+  // pageId 없는 진입마다 저장 위치를 다시 조회한다. key가 현재 진입과 다르면 조회 전이다.
+  const [saved, setSaved] = useState<{
+    key: string;
+    pageId: string | null;
+    unknown: boolean;
+  }>();
   const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (pageId !== undefined) return;
+    const controller = new AbortController();
+    let settled = false;
+    const land = (pageId: string | null, unknown: boolean) => {
+      if (settled || controller.signal.aborted) return;
+      settled = true;
+      setSaved({ key: entryKey, pageId, unknown });
+    };
+    // 진도는 부가 정보다. 응답이 늦어도 학습 진입을 막지 않고 첫 페이지를 연다.
+    const timer = setTimeout(() => land(null, true), PROGRESS_WAIT_MS);
+    getLearningProgress(controller.signal)
+      .then((progress) => land(progress.pageId, false))
+      .catch(() => land(null, true));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pageId, entryKey]);
+  // 요청 하나만 보내고, 기다리는 동안에는 가장 최근 위치만 남긴다.
+  const savingProgress = useRef(false);
+  const pendingProgress = useRef<LearningProgressRequest | null>(null);
+  useEffect(() => {
+    if (!content || pageId === undefined || pageId === 'complete') return;
+    if (skipProgressSave) return;
+    const bundle = content.bundles.find((b) =>
+      b.pages.some((p) => p.pageId === pageId),
+    );
+    if (!bundle) return;
+    pendingProgress.current = {
+      chapterId: 1,
+      bundleId: bundle.bundleId,
+      pageId,
+    };
+    if (savingProgress.current) return;
+    savingProgress.current = true;
+    void (async () => {
+      try {
+        while (pendingProgress.current) {
+          const next = pendingProgress.current;
+          pendingProgress.current = null;
+          try {
+            await saveLearningProgress(next);
+          } catch {
+            // 진도 저장 실패는 학습 진행을 막지 않고 다음 최신 위치를 시도한다.
+          }
+        }
+      } finally {
+        savingProgress.current = false;
+      }
+    })();
+  }, [content, pageId, skipProgressSave]);
   useEffect(() => {
     const controller = new AbortController();
     getChapter1Content(controller.signal)
@@ -71,7 +143,8 @@ export default function LearningPage() {
         }
       />
     );
-  if (!content)
+  const resuming = pageId === undefined;
+  if (!content || (resuming && saved?.key !== entryKey))
     return (
       <div className="space-y-4 py-20 text-center">
         <Spinner label="Chapter 1 학습 내용 조회 중" className="mx-auto" />
@@ -81,8 +154,21 @@ export default function LearningPage() {
   const pages = flattenPages(content);
   const complete = pageId === 'complete';
   const index = pages.findIndex((p) => p.page.pageId === pageId);
-  if (!complete && index < 0)
-    return <Navigate to={target(pages[0].page.pageId)} replace />;
+  if (!complete && index < 0) {
+    // 잘못된 pageId로 들어온 경우는 저장 위치를 보지 않고 첫 페이지로 간다.
+    const resume =
+      (resuming && pages.find((p) => p.page.pageId === saved?.pageId)) ||
+      pages[0];
+    const skipRedirectSave =
+      !resuming || saved?.unknown === true || saved?.pageId != null;
+    return (
+      <Navigate
+        to={target(resume.page.pageId)}
+        replace
+        state={skipRedirectSave ? { skipProgressSave: true } : null}
+      />
+    );
+  }
   const current = pages[complete ? pages.length - 1 : index];
   return (
     <section

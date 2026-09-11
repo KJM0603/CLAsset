@@ -37,7 +37,7 @@ describe('test API handlers', () => {
 
   it('leaves requests it does not handle to the real proxy', async () => {
     const unknownPath = await handleMockRequest(
-      new Request(`${apiOrigin}/api/learning/progress`),
+      new Request(`${apiOrigin}/api/learning/unknown`),
       '',
     );
     const wrongMethod = await handleMockRequest(

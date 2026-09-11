@@ -48,3 +48,15 @@ export interface ChapterContentResponse {
   bundles: LearningBundle[];
   completion: { message: string; reviewItems: string[] };
 }
+/** 미시작 사용자는 bundleId와 pageId가 null이다. 저장 시에는 둘 다 필수다. */
+export interface LearningProgress {
+  chapterId: number;
+  bundleId: string | null;
+  pageId: string | null;
+}
+
+export interface LearningProgressRequest {
+  chapterId: number;
+  bundleId: string;
+  pageId: string;
+}
