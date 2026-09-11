@@ -93,6 +93,7 @@ class TestServiceTest {
                     assertThat(concept.getConceptTag()).isNotBlank();
                     assertThat(concept.getChapter()).isPositive();
                     assertThat(concept.getBundle()).isPositive();
+                    assertThat(concept.getPageId()).isNotBlank();
                 });
     }
 
