@@ -42,4 +42,20 @@ public interface PortfolioRepository extends JpaRepository<Portfolio, Long> {
             @Param("userId") Long userId,
             @Param("title") String title,
             @Param("savedAt") Instant savedAt);
+
+    /** 저장된 일반 Portfolio의 보관함 노출만 해제한다. 동시 요청 중 하나만 1을 반환한다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Portfolio p
+               set p.saved = false,
+                   p.updatedAt = :updatedAt
+             where p.id = :portfolioId
+               and p.userId = :userId
+               and p.parentPortfolioId is null
+               and p.saved = true
+            """)
+    int removeFromArchiveIfSaved(
+            @Param("portfolioId") Long portfolioId,
+            @Param("userId") Long userId,
+            @Param("updatedAt") Instant updatedAt);
 }
