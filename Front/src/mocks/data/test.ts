@@ -212,11 +212,13 @@ export const mockTestResult: TestResultResponse = {
       conceptTag: '수익률과 최대 낙폭은 다른 얘기',
       chapter: 1,
       bundle: 7,
+      pageId: 'C1-29',
     },
     {
       conceptTag: '돈의 숫자와 살 수 있는 양은 다르다',
       chapter: 1,
       bundle: 1,
+      pageId: 'C1-01',
     },
   ],
 };
