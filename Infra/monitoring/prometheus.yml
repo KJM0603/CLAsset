@@ -1,0 +1,24 @@
+# Prometheus 수집 대상 (01 §4, S15P21A607-65). docker-compose.monitoring.yml 이 ro 마운트한다. 레포가 정본.
+# 대상 주소는 전부 classet-net 안의 compose 서비스 이름이다. 호스트 포트를 거치지 않는다.
+
+global:
+  # 15초마다 긁는다. Micrometer 기본 히스토그램과 짝이 맞는 값
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Spring Boot Actuator. Security 가 /actuator/prometheus 를 permitAll 하므로 토큰 없이 읽는다 (SecurityConfig)
+  - job_name: backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:8080"]
+
+  # 호스트 CPU·메모리·디스크·네트워크
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # 수집기 자신. 이 job 이 down 이면 Prometheus 문제다
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
