@@ -45,6 +45,10 @@ assessment:
     question-path: classpath:data/assessment/question.json
     result-path: classpath:data/assessment/result.json
 
+learning:
+  json:
+    chapter1-path: classpath:data/learning/chapter1-content.json
+
 server:
   port: 8080
   error:
