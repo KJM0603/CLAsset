@@ -51,7 +51,7 @@ public record ResultComparisonResponse(
     ) {
     }
 
-    /** API v4에서 사용하는 비교 전략 유형. */
+    /** 비교 전략 유형. 이번 API에서는 시스템 생성 세 유형만 응답한다. */
     public enum Type {
         /** 같은 조건에서 누적 수익률이 가장 높은 전략. */
         MAX_RETURN,

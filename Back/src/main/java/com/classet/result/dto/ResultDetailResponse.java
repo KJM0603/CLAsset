@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 비교 및 보관함 상세에서 사용하는 ID 포함 성과 요약이다.
  *
- * <p>API v4는 이 응답의 result 내부에 resultId를 요구하므로,
+ * <p>이 응답의 result 내부에 resultId가 있으므로,
  * ID가 바깥에 있는 {@link ResultSummaryResponse}와 구분한다.
  *
  * @param resultId 저장된 계산 결과 ID
@@ -17,6 +17,7 @@ import java.util.List;
  * @param returnRate 누적 소수 수익률
  * @param maxDrawdown 최대 낙폭의 소수 비율, 0 또는 음수
  * @param endAssetRatios 종료 시점의 자산군별 소수 비중
+ * @param versions 실행 당시 데이터와 계산 정책 버전
  */
 public record ResultDetailResponse(
         Long resultId,
@@ -25,6 +26,7 @@ public record ResultDetailResponse(
         Long finalValue,
         BigDecimal returnRate,
         BigDecimal maxDrawdown,
-        List<AssetRatioResponse> endAssetRatios
+        List<AssetRatioResponse> endAssetRatios,
+        ResultVersionResponse versions
 ) {
 }

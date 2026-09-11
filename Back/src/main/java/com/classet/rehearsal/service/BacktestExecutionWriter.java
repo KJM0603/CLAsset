@@ -11,19 +11,13 @@ import com.classet.engine.api.Holding;
 import com.classet.engine.api.IntervalReport;
 import com.classet.engine.core.Rounding;
 import com.classet.marketdata.entity.AssetMaster;
-import com.classet.rehearsal.dto.PortfolioAssetResponse;
-import com.classet.rehearsal.dto.PortfolioResponse;
 import com.classet.rehearsal.entity.ComparisonType;
 import com.classet.rehearsal.entity.Portfolio;
 import com.classet.rehearsal.entity.StockAsset;
 import com.classet.rehearsal.entity.StockAssetType;
 import com.classet.rehearsal.repository.PortfolioRepository;
 import com.classet.rehearsal.repository.StockAssetRepository;
-import com.classet.result.dto.AssetRatioResponse;
 import com.classet.result.dto.ExecutionResultResponse;
-import com.classet.result.dto.IntervalAssetResponse;
-import com.classet.result.dto.ResultIntervalResponse;
-import com.classet.result.dto.ResultSummaryResponse;
 import com.classet.result.entity.AssetType;
 import com.classet.result.entity.IntervalType;
 import com.classet.result.entity.Result;
@@ -38,16 +32,16 @@ import com.classet.result.repository.ResultIntervalAssetRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
+import com.classet.result.service.ResultResponseAssembler;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
 
-/** 엔진 실행 결과를 Portfolio와 Result 하위 테이블 전체에 저장하고 최초 응답을 조립한다. */
+/** 엔진 실행 결과를 Portfolio와 Result 하위 테이블 전체에 저장한다. */
 @Component
 public class BacktestExecutionWriter {
 
@@ -61,6 +55,7 @@ public class BacktestExecutionWriter {
     private final ResultIntervalRepository resultIntervalRepository;
     private final ResultIntervalTypeRepository resultIntervalTypeRepository;
     private final ResultIntervalAssetRepository resultIntervalAssetRepository;
+    private final ResultResponseAssembler resultResponseAssembler;
 
     public BacktestExecutionWriter(
             PortfolioRepository portfolioRepository,
@@ -70,7 +65,8 @@ public class BacktestExecutionWriter {
             ResultDailyValueRepository resultDailyValueRepository,
             ResultIntervalRepository resultIntervalRepository,
             ResultIntervalTypeRepository resultIntervalTypeRepository,
-            ResultIntervalAssetRepository resultIntervalAssetRepository) {
+            ResultIntervalAssetRepository resultIntervalAssetRepository,
+            ResultResponseAssembler resultResponseAssembler) {
         this.portfolioRepository = portfolioRepository;
         this.stockAssetRepository = stockAssetRepository;
         this.resultRepository = resultRepository;
@@ -79,6 +75,7 @@ public class BacktestExecutionWriter {
         this.resultIntervalRepository = resultIntervalRepository;
         this.resultIntervalTypeRepository = resultIntervalTypeRepository;
         this.resultIntervalAssetRepository = resultIntervalAssetRepository;
+        this.resultResponseAssembler = resultResponseAssembler;
     }
 
     /** 부모 실행과 모든 비교 자식을 저장한다. 호출자는 하나의 쓰기 트랜잭션을 열어야 한다. */
@@ -91,7 +88,7 @@ public class BacktestExecutionWriter {
             String financialDataVersion,
             String issueDataVersion) {
         Portfolio parent = savePortfolio(userId, userSpec, null, null);
-        saveStockAssets(parent.getId(), userSpec, assetsById);
+        List<StockAsset> parentStockAssets = saveStockAssets(parent.getId(), userSpec, assetsById);
         StoredResult storedUser = saveResult(
                 parent.getId(), run.user(), calculationMs,
                 financialDataVersion, run.calculationPolicyVersion(), issueDataVersion);
@@ -105,7 +102,14 @@ public class BacktestExecutionWriter {
                     financialDataVersion, run.calculationPolicyVersion(), issueDataVersion);
         }
 
-        return toExecutionResponse(parent, userSpec, assetsById, storedUser);
+        return resultResponseAssembler.assembleExecution(
+                parent,
+                storedUser.result(),
+                parentStockAssets,
+                storedUser.endAssetRatios(),
+                storedUser.intervals(),
+                storedUser.intervalTypes(),
+                storedUser.intervalAssets());
     }
 
     private Portfolio savePortfolio(
@@ -119,7 +123,8 @@ public class BacktestExecutionWriter {
         return portfolioRepository.saveAndFlush(portfolio);
     }
 
-    private void saveStockAssets(Long portfolioId, BacktestSpec spec, Map<String, AssetMaster> assetsById) {
+    private List<StockAsset> saveStockAssets(
+            Long portfolioId, BacktestSpec spec, Map<String, AssetMaster> assetsById) {
         List<StockAsset> stockAssets = new ArrayList<>(
                 spec.etfHoldings().size() + spec.stockHoldings().size());
         addStockAssets(stockAssets, portfolioId, StockAssetType.ETF, spec.etfHoldings(), assetsById);
@@ -127,6 +132,7 @@ public class BacktestExecutionWriter {
         if (!stockAssets.isEmpty()) {
             stockAssetRepository.saveAll(stockAssets);
         }
+        return List.copyOf(stockAssets);
     }
 
     private static void addStockAssets(
@@ -163,13 +169,18 @@ public class BacktestExecutionWriter {
                 calculationPolicyVersion,
                 issueDataVersion));
 
-        saveEndAssetRatios(result.getId(), engineResult);
+        List<ResultAssetRatio> endAssetRatios = saveEndAssetRatios(result.getId(), engineResult);
         saveDailyValues(result.getId(), engineResult);
-        List<StoredInterval> intervals = saveIntervals(result.getId(), engineResult.intervals());
-        return new StoredResult(result, intervals, engineResult);
+        StoredIntervals intervals = saveIntervals(result.getId(), engineResult.intervals());
+        return new StoredResult(
+                result,
+                endAssetRatios,
+                intervals.intervals(),
+                intervals.types(),
+                intervals.assets());
     }
 
-    private void saveEndAssetRatios(Long resultId, BacktestResult engineResult) {
+    private List<ResultAssetRatio> saveEndAssetRatios(Long resultId, BacktestResult engineResult) {
         List<ResultAssetRatio> ratios = new ArrayList<>(AssetClass.values().length);
         for (AssetClass assetClass : AssetClass.values()) {
             AssetOutcome outcome = Objects.requireNonNull(
@@ -183,6 +194,7 @@ public class BacktestExecutionWriter {
                     outcome.endValue()));
         }
         resultAssetRatioRepository.saveAll(ratios);
+        return List.copyOf(ratios);
     }
 
     private void saveDailyValues(Long resultId, BacktestResult engineResult) {
@@ -197,15 +209,15 @@ public class BacktestExecutionWriter {
         resultDailyValueRepository.saveAll(dailyValues);
     }
 
-    private List<StoredInterval> saveIntervals(Long resultId, List<IntervalReport> reports) {
-        List<StoredInterval> stored = new ArrayList<>(reports.size());
+    private StoredIntervals saveIntervals(Long resultId, List<IntervalReport> reports) {
+        List<ResultInterval> intervals = new ArrayList<>(reports.size());
         List<ResultIntervalType> types = new ArrayList<>();
         List<ResultIntervalAsset> assets = new ArrayList<>();
 
         for (IntervalReport report : reports) {
             ResultInterval interval = resultIntervalRepository.saveAndFlush(new ResultInterval(
                     resultId, report.start(), report.end(), decimal(report.returnRate())));
-            stored.add(new StoredInterval(interval, report));
+            intervals.add(interval);
 
             for (com.classet.engine.api.IntervalType type : report.types()) {
                 types.add(new ResultIntervalType(interval.getId(), IntervalType.valueOf(type.name())));
@@ -225,83 +237,10 @@ public class BacktestExecutionWriter {
         if (!assets.isEmpty()) {
             resultIntervalAssetRepository.saveAll(assets);
         }
-        return List.copyOf(stored);
-    }
-
-    private static ExecutionResultResponse toExecutionResponse(
-            Portfolio portfolio,
-            BacktestSpec spec,
-            Map<String, AssetMaster> assetsById,
-            StoredResult stored) {
-        return new ExecutionResultResponse(
-                portfolio.getId(),
-                stored.result().getId(),
-                new PortfolioResponse(
-                        spec.totalAmount(),
-                        spec.requestedStart(),
-                        spec.requestedEnd(),
-                        portfolioAssets(spec, assetsById)),
-                new ResultSummaryResponse(
-                        stored.result().getActualStartDate(),
-                        stored.result().getActualEndDate(),
-                        stored.result().getFinalValue(),
-                        stored.result().getReturnRate(),
-                        stored.result().getMaxDrawdown(),
-                        endAssetRatios(stored.engineResult())),
-                intervalResponses(stored.intervals()));
-    }
-
-    private static List<PortfolioAssetResponse> portfolioAssets(
-            BacktestSpec spec, Map<String, AssetMaster> assetsById) {
-        List<PortfolioAssetResponse> assets = new ArrayList<>();
-        addPortfolioAssets(assets, PortfolioAssetResponse.Type.ETF, spec.etfHoldings(), assetsById);
-        addPortfolioAssets(assets, PortfolioAssetResponse.Type.STOCK, spec.stockHoldings(), assetsById);
-        assets.add(new PortfolioAssetResponse(PortfolioAssetResponse.Type.BOND, null, null, spec.bondAmount()));
-        assets.add(new PortfolioAssetResponse(PortfolioAssetResponse.Type.GOLD, null, null, spec.goldAmount()));
-        assets.add(new PortfolioAssetResponse(PortfolioAssetResponse.Type.CASH, null, null, spec.cashAmount()));
-        return List.copyOf(assets);
-    }
-
-    private static void addPortfolioAssets(
-            List<PortfolioAssetResponse> target,
-            PortfolioAssetResponse.Type type,
-            List<Holding> holdings,
-            Map<String, AssetMaster> assetsById) {
-        for (Holding holding : holdings) {
-            AssetMaster master = Objects.requireNonNull(assetsById.get(holding.assetId()));
-            target.add(new PortfolioAssetResponse(
-                    type, master.getSymbol(), master.getName(), holding.amount()));
-        }
-    }
-
-    private static List<AssetRatioResponse> endAssetRatios(BacktestResult result) {
-        List<AssetRatioResponse> ratios = new ArrayList<>(AssetClass.values().length);
-        for (AssetClass assetClass : AssetClass.values()) {
-            AssetOutcome outcome = Objects.requireNonNull(result.endAssets().get(assetClass));
-            ratios.add(new AssetRatioResponse(
-                    AssetRatioResponse.Type.valueOf(assetClass.name()), decimal(outcome.endRatio())));
-        }
-        return List.copyOf(ratios);
-    }
-
-    private static List<ResultIntervalResponse> intervalResponses(List<StoredInterval> storedIntervals) {
-        return storedIntervals.stream()
-                .map(stored -> new ResultIntervalResponse(
-                        stored.entity().getId(),
-                        stored.report().types().stream()
-                                .map(type -> ResultIntervalResponse.Type.valueOf(type.name()))
-                                .toList(),
-                        stored.entity().getStartDate(),
-                        stored.entity().getEndDate(),
-                        stored.entity().getReturnRate(),
-                        stored.report().assets().stream()
-                                .map(asset -> new IntervalAssetResponse(
-                                        AssetRatioResponse.Type.valueOf(asset.assetClass().name()),
-                                        decimal(asset.startWeight()),
-                                        nullableDecimal(asset.intervalReturn()),
-                                        decimal(asset.contribution())))
-                                .toList()))
-                .toList();
+        return new StoredIntervals(
+                List.copyOf(intervals),
+                List.copyOf(types),
+                List.copyOf(assets));
     }
 
     private static BigDecimal decimal(double value) {
@@ -317,10 +256,15 @@ public class BacktestExecutionWriter {
 
     private record StoredResult(
             Result result,
-            List<StoredInterval> intervals,
-            BacktestResult engineResult) {
+            List<ResultAssetRatio> endAssetRatios,
+            List<ResultInterval> intervals,
+            List<ResultIntervalType> intervalTypes,
+            List<ResultIntervalAsset> intervalAssets) {
     }
 
-    private record StoredInterval(ResultInterval entity, IntervalReport report) {
+    private record StoredIntervals(
+            List<ResultInterval> intervals,
+            List<ResultIntervalType> types,
+            List<ResultIntervalAsset> assets) {
     }
 }

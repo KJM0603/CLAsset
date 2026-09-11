@@ -28,14 +28,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("test")
 @JsonTest
-class ApiV4ResponseContractTest {
+class ApiV6ResponseContractTest {
 
     @Autowired
     private ObjectMapper objectMapper;
 
     @ParameterizedTest
     @MethodSource("contracts")
-    void roundTripsV4FixturesWithExactlyTheDocumentedFields(String fixture, Class<?> type) throws Exception {
+    void roundTripsV6FixturesWithExactlyTheDocumentedFields(String fixture, Class<?> type) throws Exception {
         String json = fixture(fixture);
         Object response = objectMapper.readValue(json, type);
         JSONAssert.assertEquals(json, objectMapper.writeValueAsString(response), JSONCompareMode.STRICT);
