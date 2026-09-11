@@ -1,0 +1,36 @@
+package com.classet.learning.exception;
+
+import com.classet.global.exception.ErrorCode;
+import org.springframework.http.HttpStatus;
+
+public enum LearningErrorCode implements ErrorCode {
+    INVALID_LOCATION(
+            HttpStatus.BAD_REQUEST,
+            "INVALID_REQUEST",
+            "유효하지 않은 학습 위치입니다.");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+
+    LearningErrorCode(HttpStatus status, String code, String message) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+    }
+
+    @Override
+    public HttpStatus status() {
+        return status;
+    }
+
+    @Override
+    public String code() {
+        return code;
+    }
+
+    @Override
+    public String message() {
+        return message;
+    }
+}
