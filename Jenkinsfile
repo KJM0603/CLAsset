@@ -115,13 +115,13 @@ pipeline {
           }
           def all = changed == 'ALL'
           def files = all ? [] : changed.split('\n').toList()
-          // BE 이미지 재빌드: 앱 소스, 또는 backend 컨테이너 정의(compose)·환경변수 계약이 바뀐 경우
-          env.BE_CHANGED = (all || files.any { it.startsWith('Back/') || (it.startsWith('Infra/docker-compose') && it.endsWith('.yml')) || it == 'Infra/.env.example' }) ? 'true' : 'false'
+          // BE 이미지 재빌드: 앱 소스, 또는 backend 컨테이너 정의(compose)·환경변수 계약이 바뀐 경우. 모니터링 compose 는 본 서비스와 무관 (01 §4)
+          env.BE_CHANGED = (all || files.any { it.startsWith('Back/') || (it.startsWith('Infra/docker-compose') && it.endsWith('.yml') && it != 'Infra/docker-compose.monitoring.yml') || it == 'Infra/.env.example' }) ? 'true' : 'false'
           env.FE_CHANGED = (all || files.any { it.startsWith('Front/') }) ? 'true' : 'false'
           // nginx conf 만 자동 반영(reload). compose 의 nginx 서비스 정의·db/init·jenkins 는 사람이 반영한다 (05 §13.3, §14.6)
           env.NGINX_CHANGED = (!all && files.any { it.startsWith('Infra/nginx/') }) ? 'true' : 'false'
-          def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') }
-          if (manual) { echo "수동 반영 필요 (파이프라인이 다루지 않음): ${manual.join(', ')} → 05 §13.3 / §14.6" }
+          def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') || it == 'Infra/docker-compose.monitoring.yml' || it.startsWith('Infra/monitoring/') }
+          if (manual) { echo "수동 반영 필요 (파이프라인이 다루지 않음): ${manual.join(', ')} → 05 §13.3 / §14.6 / 모니터링은 §15" }
           echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED}"
 
           // 운영 변경 전 상태를 먼저 기록한다. 8·9단계가 실패해도 이 기록이 수동 롤백의 입력이 된다

@@ -39,6 +39,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/actuator/health",
+                                "/actuator/prometheus",
                                 "/error")
                         .permitAll()
                         .anyRequest().authenticated())
