@@ -10,12 +10,16 @@ import uuid
 from dotenv import dotenv_values
 
 from . import finance, news
+from .candidate_intake import create_candidates
 from .storage import Store, write_json
 
 AI_ROOT = Path(__file__).resolve().parents[2]
 
 
-def run(root: Path, start: str, end: str, *, timestamp=None, article_limit=5, extract=True, finance_manifest: Path | None = None) -> dict:
+def run(
+    root: Path, start: str, end: str, *, timestamp=None, article_limit=5, extract=True,
+    finance_manifest: Path | None = None, spark_intake_export: Path | None = None, spark_per_day_cap: int | None = None,
+) -> dict:
     start_day, end_day = date.fromisoformat(start), date.fromisoformat(end)
     if end_day < start_day or (end_day - start_day).days > 30:
         raise ValueError("금융 수집 기간은 시작일 이상, 최대 31일이어야 합니다.")
@@ -49,8 +53,32 @@ def run(root: Path, start: str, end: str, *, timestamp=None, article_limit=5, ex
         result["errors"].append({"stage": "finance", "code": type(exc).__name__})
     store.save_run(result)
     try:
-        collected = news.collect(root / "cache" / "news" / (timestamp or "latest"), "gdelt-preview-" + run_id,
-                                 timestamp=timestamp, limit=article_limit, extract=extract)
+        if spark_intake_export is None:
+            collected = news.collect(root / "cache" / "news" / (timestamp or "latest"), "gdelt-preview-" + run_id,
+                                     timestamp=timestamp, limit=article_limit, extract=extract)
+        else:
+            if timestamp is not None:
+                raise ValueError("SPARK_INTAKE_AND_GDELT_TIMESTAMP_CONFLICT")
+            candidate_directory = directory / "spark-candidates"
+            intake = create_candidates(
+                spark_intake_export, candidate_directory, analysis_mode="CATALOG", start=start, end=end,
+                market_context=None, limit=article_limit, per_day_cap=spark_per_day_cap or article_limit,
+            )
+            intake_summary = {
+                "source": "SPARK_INTAKE", "selectedCount": intake["selectedCount"],
+                "intakeManifestSha256": intake["intakeManifestSha256"], "path": intake["path"],
+            }
+            if extract:
+                collected = news.collect_historical(
+                    root / "cache" / "news" / "spark" / run_id, "spark-preview-" + run_id,
+                    candidates_path=candidate_directory / "candidates.json", analysis_mode="CATALOG",
+                )
+            else:
+                collected = {
+                    "status": "EXTRACTION_PENDING", "candidateCount": intake["selectedCount"], "publishedCount": 0,
+                    "issues": [], "publicationScope": "LOCAL_PREVIEW_ONLY",
+                }
+            collected["candidateIntake"] = intake_summary
         snapshot = collected.pop("snapshot", None)
         if snapshot is not None:
             store.publish_issues(snapshot)
