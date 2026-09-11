@@ -1,7 +1,7 @@
 # S15P21A607-105 · 경제 이슈 반입기와 V6·V7
 
 API v8 9.5(이슈 데이터 반입·활성화 계약), `AI/docs/HANDOFF_CONTRACT.md`, `AI/docs/ISSUE_ERD_MINIMUM_REQUIREMENTS.md`를 구현했다.
-데이터 서버가 만든 버전형 묶음을 서비스 DB에 넣고 활성 버전을 관리한다. 7.5·9.3 조회 API는 후속 티켓이다.
+데이터 서버가 만든 버전형 묶음을 서비스 DB에 넣고 활성 버전을 관리한다. 7.5 구간 매칭과 9.3 상세 조회 API도 같은 버전 고정 계약으로 연결했다.
 
 ## 1. 테이블 (V6__economic_issue.sql)
 
@@ -80,7 +80,7 @@ JSON Schema는 `Back/src/main/resources/handoff/`의 사본으로 검증한다. 
 ## 5. 다른 담당자에게
 
 - **6.2 실행 서비스(유선경, 78)**: Result 생성 시 `IssueDatasetVersionRepository.findActiveEconomicIssues()`로 활성 버전을 읽어 원본과 비교 자식 Result 모두에 같은 `issue_data_version`을 넣는다(요구사항 문서 규칙 1). 활성 버전이 없으면 NULL로 두면 7.5 최초 조회 때 고정한다. 이렇게 하면 가족(원본+비교) 버전 불일치가 정상 경로에서 생기지 않는다.
-- **7.5·9.3 조회(후속 티켓)**: `EconomicIssueRepository.findPublishedOverlapping(versionId, start, end)`가 구간 후보를 주고, 정렬·3건 제한은 엔진 `IssueMatcher`가 한다. `related_assets`·`possible_impact_paths`의 자산 코드는 이미 API 표기다. v8대로 `sources`·`sourceIds`는 응답에 넣지 않고 `confirmed_facts`는 `text`만 돌려준다.
+- **7.5·9.3 조회**: `EconomicIssueRepository.findPublishedOverlapping(versionId, start, end)`가 구간 후보를 주고, 정렬·3건 제한은 엔진 `IssueMatcher`가 한다. `ResultIssueService`는 가족 Result의 버전을 한 번만 고정하고 `COVERED/PARTIAL/OUT_OF_RANGE`를 구분한다. `sources`·`sourceIds`는 응답에 넣지 않고 `confirmed_facts`는 `text`만 돌려준다.
 - **인프라(서현식)**: 묶음 전달 위치와 컨테이너 실행 절차. `prod,issue-import` 프로필은 DB 접속값만 있으면 되고 포트를 열지 않는다(JWT 환경변수는 프로필 대체값으로 대신하므로 불필요).
 - **AI/데이터(이정훈)**: 실데이터 묶음은 `synthetic=false`여야 하고, `sourceReferences`는 이슈 출처 집합과 정확히 같아야 한다(7번 검사). 다르면 `SOURCE_REFERENCE_MISMATCH`로 거절된다.
 
