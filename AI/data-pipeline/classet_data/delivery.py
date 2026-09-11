@@ -204,6 +204,9 @@ def _commit(parent, name, contents, *, allow_fixtures):
 def export_issues(draft_path, destination, *, start, end, discovery, synthetic=False):
     raw = Path(draft_path).read_bytes()
     draft = read_json(raw)
+    requested_range = draft.get('requestedRange')
+    if requested_range is not None:
+        require(requested_range == {'start': start, 'end': end}, 'COVERAGE_RANGE_MISMATCH')
     require(bool(draft.get('synthetic', False)) == synthetic, 'FIXTURE_CLASSIFICATION_MISMATCH')
     published_snapshot, report = publish_snapshot(draft)
     require(report['rejectedCount'] == 0, 'DRAFT_CONTAINS_REJECTED_ISSUES')

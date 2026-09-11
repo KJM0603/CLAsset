@@ -19,12 +19,28 @@ def contract():
     schema['$defs']['evidenceStatements']['items']['properties']['text']['pattern'] = '[\uac00-\ud7a3]'
     return prompt, schema
 
+def validate_relevance_input(payload):
+    """Validate the mode/context half of the relevance contract before GMS use.
+
+    Legacy callers intentionally omit ``analysisMode`` and retain the v2.8
+    behaviour. New collection paths always provide it and are fail-closed.
+    """
+    if "analysisMode" not in payload:
+        return []
+    schema = json.loads(news_resource('schemas', 'relevance-input-v2.8.schema.json').read_text(encoding='utf-8'))
+    errors = ['INPUT_SCHEMA: ' + e.json_path + ': ' + e.message for e in Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(payload)]
+    mode, context = payload.get('analysisMode'), payload.get('periodContext')
+    return errors
+
+
 def finalize_and_validate(payload, raw):
     _, model_schema = contract()
     errors = ['MODEL_SCHEMA: ' + e.json_path + ': ' + e.message for e in Draft202012Validator(model_schema, format_checker=FormatChecker()).iter_errors(raw)]
+    errors.extend(validate_relevance_input(payload))
     if errors:
         return None, errors
-    output = finalize_relevance_output(raw)
+    mode, context = payload.get('analysisMode'), payload.get('periodContext')
+    output = finalize_relevance_output(raw, period_context=context, analysis_mode=mode)
     # Do not let a different date mentioned in another fact silently replace the event date.
     if output['decision'] != 'REJECT':
         output['eventStartDate'] = raw['eventStartDate']
@@ -58,6 +74,11 @@ def finalize_and_validate(payload, raw):
             errors.append('FACTS_REQUIRED')
     if not payload.get('periodContext') and raw['periodImportance'] != 'UNKNOWN':
         errors.append('PERIOD_CONTEXT_REQUIRED')
+    if mode in {'CATALOG', 'REALTIME_PROBE'} and raw['periodImportance'] != 'UNKNOWN':
+        errors.append('MODE_PERIOD_IMPORTANCE_FORBIDDEN')
+    if mode == 'RETROSPECTIVE_BACKTEST' and context:
+        if context.get('eventDayRank') in {'NON_TRADING_DAY', 'OUTSIDE_INTERVAL'} and raw['periodImportance'] != 'UNKNOWN':
+            errors.append('MODE_PERIOD_IMPORTANCE_FORBIDDEN')
     return output, errors
 
 REVIEW_SCHEMA = {'type':'object','additionalProperties':False,'required':['passed','findings'], 'properties':{

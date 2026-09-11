@@ -228,6 +228,7 @@ def add_policy_columns(frame: DataFrame) -> DataFrame:
         .withColumn("transmissionChannels", channels)
         .withColumn("candidateReasons", reasons)
         .withColumn("candidateScore", score.cast("int"))
+        .withColumn("isTrustedDomain", trusted)
         .withColumn("parserVersion", F.lit(PARSER_VERSION))
         .withColumn("filterRuleVersion", F.lit(FILTER_RULE_VERSION))
     )
@@ -272,8 +273,15 @@ def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, 
     return totals, themes, geos
 
 
-def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7) -> DataFrame:
-    """Build a deliberately labelled short-window robust-baseline pilot."""
+def detect_theme_burst_observations(
+    theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7,
+) -> DataFrame:
+    """Evaluate every observed theme/day, including insufficient baselines.
+
+    ``detect_theme_bursts`` remains the compatibility projection of this
+    observation table.  Keeping the two outputs separate means a candidate
+    can distinguish "not a burst" from "we did not have enough history".
+    """
     dimensions = ["stream", "theme", "koreaScope"]
     current = theme_counts.select(
         *dimensions,
@@ -295,7 +303,7 @@ def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimu
             F.date_sub(F.col("current.eventDate"), 1),
         )
     )
-    first = current.join(history, condition, "inner").groupBy(
+    first = current.join(history, condition, "left").groupBy(
         F.col("current.eventDate").alias("eventDate"),
         *[F.col(f"current.{item}").alias(item) for item in dimensions],
         F.col("current.currentUniqueUrlCount").alias("currentUniqueUrlCount"),
@@ -313,7 +321,7 @@ def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimu
             F.date_sub(F.col("baseline.eventDate"), 1),
         )
     )
-    with_mad = first.join(history, condition2, "inner").groupBy(
+    with_mad = first.join(history, condition2, "left").groupBy(
         *[F.col(f"baseline.{item}").alias(item) for item in ["eventDate", *dimensions, "currentUniqueUrlCount", "currentPublisherCount", "baselineDays", "baselineMedian"]]
     ).agg(
         F.expr("percentile_approx(abs(historyUniqueUrlCount - baselineMedian), 0.5, 1000)").alias("baselineMad")
@@ -333,16 +341,24 @@ def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimu
     )
     return (
         with_mad
+        .withColumn("baselineDays", F.coalesce("baselineDays", F.lit(0)).cast("int"))
         .withColumn("robustZ", robust_z)
         .withColumn("zeroVarianceBaseline", F.col("baselineMad") == 0)
-        .withColumn("baselineAdequacy", F.when(F.col("baselineDays") >= 28, "MEDIUM").otherwise("LOW"))
+        .withColumn("baselineAdequacy", F.when(F.col("baselineDays") >= minimum_baseline_days, "ADEQUATE").otherwise("INSUFFICIENT"))
         .withColumn("burstMethod", F.lit("PILOT_ROBUST_BASELINE"))
         .withColumn("thresholdVersion", F.lit("pilot-v1"))
-        .filter(burst)
+        .withColumn("isBurst", F.coalesce(burst, F.lit(False)))
     )
 
 
-def build_candidates(article_index: DataFrame, bursts: DataFrame) -> DataFrame:
+def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7) -> DataFrame:
+    """Compatibility projection containing only confirmed burst observations."""
+    return detect_theme_burst_observations(theme_counts, baseline_days, minimum_baseline_days).filter("isBurst")
+
+
+def build_candidates(
+    article_index: DataFrame, bursts: DataFrame, observations: DataFrame | None = None,
+) -> DataFrame:
     burst_keys = bursts.filter(_is_economy_theme(F.col("theme"))).select(
         "eventDate", "stream", "koreaScope", "theme"
     )
@@ -370,13 +386,34 @@ def build_candidates(article_index: DataFrame, bursts: DataFrame) -> DataFrame:
         F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
     ).withColumn(
         "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
-    )
+    ).withColumn(
+        "burstEvidence", F.when(F.size("burstThemes") > 0, F.lit("CONFIRMED")).otherwise(F.lit("NOT_EVALUATED")),
+    ).withColumn("baselineDaysMax", F.lit(None).cast("int"))
+    if observations is not None:
+        observation_columns = set(observations.columns)
+        if {"eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays"} <= observation_columns:
+            evidence = observations.filter(_is_economy_theme(F.col("theme"))).select(
+                "eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays",
+            )
+            article_observations = article_index.select(
+                "articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"),
+            ).join(evidence, ["eventDate", "stream", "koreaScope", "theme"], "left").groupBy("articleKey").agg(
+                F.max(F.when(F.col("isBurst"), F.lit(3)).when(F.col("baselineDays") >= 7, F.lit(2)).when(F.col("baselineDays").isNotNull(), F.lit(1)).otherwise(F.lit(0))).alias("_burstState"),
+                F.max("baselineDays").cast("int").alias("_baselineDaysMax"),
+            )
+            enriched = enriched.drop("burstEvidence", "baselineDaysMax").join(article_observations, "articleKey", "left").withColumn(
+                "burstEvidence",
+                F.when(F.size("burstThemes") > 0, "CONFIRMED")
+                .when(F.col("_burstState") == 1, "INSUFFICIENT_BASELINE")
+                .when(F.col("_burstState") == 2, "NOT_CONFIRMED")
+                .otherwise("NOT_EVALUATED"),
+            ).withColumn("baselineDaysMax", F.col("_baselineDaysMax")).drop("_burstState", "_baselineDaysMax")
     return enriched.filter(F.size("candidateReasons") > 0).select(
         "articleKey", "observedAt", "eventDate", "domain", "url", "canonicalUrl", "title",
         "sourceArchive", "sourceChecksum", "stream", "sourceLanguage", "koreaScope", "themes",
         "titleKoreaSignal", "koreanSourceSignal", "explicitEconomySignal", "themeEconomySignal",
         "globalImpactSignal", "hardNegativeSignal", "currentEventSignal",
-        "transmissionChannels", "candidateReasons", "burstThemes", "candidateScore",
+        "transmissionChannels", "candidateReasons", "burstThemes", "burstEvidence", "baselineDaysMax", "candidateScore", "isTrustedDomain",
         "parserVersion", "filterRuleVersion",
     )
 
@@ -391,9 +428,35 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
         F.col("candidateScore").desc(), F.col("observedAt").asc(), F.col("canonicalUrl").asc(),
     )
     representatives = staged.withColumn("_rank", F.row_number().over(rank)).filter(F.col("_rank") == 1).drop("_rank")
+    source_rank = Window.partitionBy("storyKey", "canonicalUrl").orderBy(
+        F.col("isTrustedDomain").desc(), F.col("candidateScore").desc(), F.col("observedAt").asc(),
+    )
+    source_options = staged.withColumn("_sourceRank", F.row_number().over(source_rank)).filter("_sourceRank = 1").select(
+        "storyKey",
+        F.struct(
+            F.col("isTrustedDomain").alias("isTrustedDomain"), F.col("candidateScore").alias("candidateScore"),
+            F.col("observedAt").alias("observedAt"), F.col("canonicalUrl").alias("canonicalUrl"),
+            F.col("url").alias("url"), F.col("domain").alias("domain"), F.col("title").alias("title"),
+            F.col("sourceLanguage").alias("sourceLanguage"), F.col("sourceArchive").alias("sourceArchive"),
+            F.col("sourceChecksum").alias("sourceChecksum"),
+        ).alias("sourceOption"),
+    ).groupBy("storyKey").agg(F.collect_list("sourceOption").alias("sourceOptions"))
     summary = staged.groupBy("storyKey").agg(
         F.count("*").alias("articleCount"),
         F.countDistinct("domain").alias("publisherCount"),
-        F.sort_array(F.collect_set("canonicalUrl")).alias("sourceUrls"),
+        F.max("candidateScore").alias("maxCandidateScore"),
+        F.sort_array(F.array_distinct(F.flatten(F.collect_list("candidateReasons")))).alias("candidateReasonsUnion"),
+        F.sort_array(F.array_distinct(F.flatten(F.collect_list("transmissionChannels")))).alias("transmissionChannelsUnion"),
+        F.sort_array(F.array_distinct(F.flatten(F.collect_list("burstThemes")))).alias("burstThemesUnion"),
+        F.sort_array(F.collect_set("stream")).alias("streams"),
+        F.sort_array(F.collect_set("koreaScope")).alias("koreaScopes"),
+        F.max("baselineDaysMax").cast("int").alias("baselineDaysMax"),
+        F.max(F.when(F.col("burstEvidence") == "CONFIRMED", 3).when(F.col("burstEvidence") == "INSUFFICIENT_BASELINE", 2).when(F.col("burstEvidence") == "NOT_CONFIRMED", 1).otherwise(0)).alias("_burstState"),
     )
-    return representatives.join(summary, "storyKey").withColumn("clusterVersion", F.lit(CLUSTER_VERSION))
+    representative = representatives.drop("burstEvidence", "baselineDaysMax")
+    return representative.join(summary, "storyKey").join(source_options, "storyKey").withColumn(
+        "candidateScore", F.col("maxCandidateScore"),
+    ).withColumn(
+        "burstEvidence",
+        F.when(F.col("_burstState") == 3, "CONFIRMED").when(F.col("_burstState") == 2, "INSUFFICIENT_BASELINE").when(F.col("_burstState") == 1, "NOT_CONFIRMED").otherwise("NOT_EVALUATED"),
+    ).drop("_burstState").withColumn("clusterVersion", F.lit(CLUSTER_VERSION))
