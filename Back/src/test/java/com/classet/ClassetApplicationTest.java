@@ -495,6 +495,19 @@ class ClassetApplicationTest {
         assertThat(saved.getTitle()).isEqualTo("첫 제목");
         assertThat(saved.getSavedAt()).isEqualTo(firstSavedAt);
         assertThat(saved.getUpdatedAt()).isEqualTo(firstSavedAt);
+
+        int firstRemoval = portfolioRepository.removeFromArchiveIfSaved(
+                portfolio.getId(), userId, secondSavedAt);
+        int secondRemoval = portfolioRepository.removeFromArchiveIfSaved(
+                portfolio.getId(), userId, secondSavedAt.plusSeconds(1));
+
+        assertThat(firstRemoval).isEqualTo(1);
+        assertThat(secondRemoval).isZero();
+        Portfolio removed = portfolioRepository.findById(portfolio.getId()).orElseThrow();
+        assertThat(removed.isSaved()).isFalse();
+        assertThat(removed.getTitle()).isEqualTo("첫 제목");
+        assertThat(removed.getSavedAt()).isEqualTo(firstSavedAt);
+        assertThat(removed.getUpdatedAt()).isEqualTo(secondSavedAt);
     }
 
     @Test
