@@ -14,7 +14,7 @@ from classet_news.clustering import canonicalize_url, normalize_title
 from classet_news.gdelt_probe import row_candidate
 from classet_news.gms_client import GMSClient
 from classet_news.market_policy import derive_market_fields
-from classet_news.publisher import publish_snapshot
+from classet_news.publisher import finalize_for_publication
 from classet_news.settings import GMSSettings
 from jsonschema import Draft202012Validator, FormatChecker
 import trafilatura
@@ -182,12 +182,13 @@ def collect(
         result["status"] = "EXTRACTION_PENDING"
         return result
     if result["candidateCount"] == 0:
-        snapshot, report = publish_snapshot({"issueDataVersion": version, "generatedAt": utc_now(), "issues": []})
+        finalized_draft, snapshot, report = finalize_for_publication({"issueDataVersion": version, "generatedAt": utc_now(), "issues": []})
         write_json(output / "issue-snapshot.json", snapshot)
         write_json(output / "validation-report.json", report)
+        write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
         result.update({"status": "PROCESSED", "snapshot": snapshot, "issueDataVersion": version,
                        "processedCount": 0, "attemptedCount": 0, "publicationScope": "LOCAL_PREVIEW_ONLY",
-                       "semanticDeduplicationComplete": False})
+                       "semanticDeduplicationComplete": True})
         return result
     try:
         settings = GMSSettings()
@@ -296,9 +297,10 @@ def collect(
             code = str(exc) if isinstance(exc, (ValueError, FetchError)) and re.fullmatch(r"[A-Z0-9_]+", str(exc)) else type(exc).__name__
             result["failures"].append({"sourceId": source_id, "code": code})
     draft = {"issueDataVersion": version, "generatedAt": utc_now(), "issues": drafts}
-    snapshot, report = publish_snapshot(draft)
-    write_json(output / "drafts.json", draft)
+    finalized_draft, snapshot, report = finalize_for_publication(draft)
+    write_json(output / "drafts.json", finalized_draft)
     write_json(output / "validation-report.json", report)
+    write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
     write_json(output / "issue-snapshot.json", snapshot)
     processed = completed > 0 or result["candidateCount"] == 0
     result.update({"status": "PROCESSED" if processed else "EXTRACTION_UNAVAILABLE",
@@ -306,7 +308,7 @@ def collect(
                    "rejectedCount": len(result["failures"]) + report["rejectedCount"], "issues": snapshot["issues"],
                    "publicationRejections": report["rejected"],
                    "snapshot": snapshot if processed else None, "issueDataVersion": version if processed else None,
-                   "publicationScope": "LOCAL_PREVIEW_ONLY", "semanticDeduplicationComplete": False})
+                   "publicationScope": "LOCAL_PREVIEW_ONLY", "semanticDeduplicationComplete": True})
     return result
 
 
@@ -403,7 +405,7 @@ def collect_historical(
             drafts.extend(json.loads(draft_path.read_text(encoding="utf-8")).get("issues", []))
         collection_entries.append({"storyKey": story_key, "sourceId": selected_source["sourceId"], "sourceUrl": selected_source["url"], "cacheHit": False})
     draft = {"issueDataVersion": version, "generatedAt": utc_now(), "issues": drafts, "requestedRange": requested_range}
-    snapshot, report = publish_snapshot(draft)
+    finalized_draft, snapshot, report = finalize_for_publication(draft)
     result = {
         "schemaVersion": "historical-news-collection-result.v1", "status": "PROCESSED", "analysisMode": analysis_mode,
         "candidateCount": len(envelope["candidates"]), "publishedCount": len(snapshot["issues"]), "failures": failures,
@@ -417,9 +419,10 @@ def collect_historical(
         "promptSha256": digest(contract()[0].encode()), "extractorVersion": VERSION, "sources": collection_entries,
         "skipped": failures, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
     }
-    write_json(output / "drafts.json", draft)
+    write_json(output / "drafts.json", finalized_draft)
     write_json(output / "issue-snapshot.json", snapshot)
     write_json(output / "validation-report.json", report)
+    write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
     write_json(output / "collection-result.json", result)
     write_json(output / "collection-manifest.json", manifest)
     return result
