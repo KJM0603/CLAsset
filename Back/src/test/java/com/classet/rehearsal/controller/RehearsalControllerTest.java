@@ -23,6 +23,7 @@ import com.classet.rehearsal.service.AssetQueryService;
 import com.classet.rehearsal.service.BacktestService;
 import com.classet.result.dto.ExecutionResultResponse;
 import com.classet.result.dto.ResultSummaryResponse;
+import com.classet.result.dto.ResultVersionResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -130,7 +131,8 @@ class RehearsalControllerTest {
                         LocalDate.of(2025, 1, 1), List.of()),
                 new ResultSummaryResponse(
                         LocalDate.of(2020, 1, 2), LocalDate.of(2024, 12, 30),
-                        1_100_000L, new BigDecimal("0.10000000"), new BigDecimal("-0.05000000"), List.of()),
+                        1_100_000L, new BigDecimal("0.10000000"), new BigDecimal("-0.05000000"),
+                        List.of(), new ResultVersionResponse("financial-v1", "policy-v1", null)),
                 List.of());
         when(backtestService.run(eq(7L), any())).thenReturn(response);
 
@@ -150,7 +152,10 @@ class RehearsalControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.portfolioId").value(1))
-                .andExpect(jsonPath("$.resultId").value(2));
+                .andExpect(jsonPath("$.resultId").value(2))
+                .andExpect(jsonPath("$.result.versions.financialDataVersion").value("financial-v1"))
+                .andExpect(jsonPath("$.result.versions.calculationPolicyVersion").value("policy-v1"))
+                .andExpect(jsonPath("$.result.versions.issueDataVersion").isEmpty());
 
         verify(backtestService).run(eq(7L), any());
     }

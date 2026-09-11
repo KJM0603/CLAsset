@@ -56,7 +56,12 @@
         "type": "CASH",
         "ratio": 0.09
       }
-    ]
+    ],
+    "versions": {
+      "financialDataVersion": "financial-total-return-2026-09-07.v1",
+      "calculationPolicyVersion": "buy-and-hold-total-return.v2",
+      "issueDataVersion": "gdelt-20150301-20260731.v1"
+    }
   },
   "intervals": [
     {

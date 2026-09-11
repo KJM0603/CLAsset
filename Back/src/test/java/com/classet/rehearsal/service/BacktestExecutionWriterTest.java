@@ -31,6 +31,7 @@ import com.classet.result.repository.ResultIntervalAssetRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
+import com.classet.result.service.ResultResponseAssembler;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -95,7 +96,8 @@ class BacktestExecutionWriterTest {
                 resultDailyValueRepository,
                 resultIntervalRepository,
                 resultIntervalTypeRepository,
-                resultIntervalAssetRepository);
+                resultIntervalAssetRepository,
+                new ResultResponseAssembler());
     }
 
     @Test
@@ -161,6 +163,9 @@ class BacktestExecutionWriterTest {
 
         assertThat(response.portfolioId()).isEqualTo(portfolios.get(0).getId());
         assertThat(response.resultId()).isEqualTo(results.get(0).getId());
+        assertThat(response.result().versions().financialDataVersion()).isEqualTo("financial-v1");
+        assertThat(response.result().versions().calculationPolicyVersion()).isEqualTo("calc-v1.1");
+        assertThat(response.result().versions().issueDataVersion()).isEqualTo("issues-v1");
         assertThat(response.portfolio().assets())
                 .extracting("code")
                 .contains("069500", "005930");

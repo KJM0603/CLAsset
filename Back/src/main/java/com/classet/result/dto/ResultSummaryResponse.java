@@ -16,6 +16,7 @@ import java.util.List;
  * @param returnRate 누적 소수 수익률, 예: 0.32는 32%
  * @param maxDrawdown 최대 낙폭의 소수 비율, 0 또는 음수
  * @param endAssetRatios 종료 시점의 자산군별 소수 비중
+ * @param versions 실행 당시 데이터와 계산 정책 버전
  */
 public record ResultSummaryResponse(
         LocalDate actualStartDate,
@@ -23,6 +24,7 @@ public record ResultSummaryResponse(
         Long finalValue,
         BigDecimal returnRate,
         BigDecimal maxDrawdown,
-        List<AssetRatioResponse> endAssetRatios
+        List<AssetRatioResponse> endAssetRatios,
+        ResultVersionResponse versions
 ) {
 }
