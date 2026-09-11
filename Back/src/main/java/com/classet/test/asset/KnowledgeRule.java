@@ -5,6 +5,7 @@ public record KnowledgeRule(
         String correctResponseId,
         String conceptTag,
         int chapter,
-        int bundle
+        int bundle,
+        String pageId
 ) {
 }
