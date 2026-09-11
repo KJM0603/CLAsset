@@ -1,10 +1,61 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '@/features/auth/AuthProvider';
+import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import { getLearningProgress } from '@/features/learning/api';
 import mapImage from '@/assets/home/world-map-egg-v2.png';
 import styles from './HomePage.module.css';
 
-// ponytail: 진도 계약 확정 후 서버 학습 상태로 초기 상태를 교체한다.
+/** Chapter 1의 묶음 수. 서버에 Chapter 완료 개념이 없어 잠금 상태는 아직 고정이다. */
+const CHAPTER1_BUNDLES = 7;
+
+/**
+ * "C1-B03" 형태의 Chapter 1 Bundle ID에서 묶음 번호를 읽는다.
+ * 다른 Chapter나 알 수 없는 형식은 Chapter 1 카드에 표시할 수 없어 null로 둔다.
+ */
+function bundleNumber(bundleId: string | null) {
+  const parsed = Number(/^C1-B(\d+)$/.exec(bundleId ?? '')?.[1]);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= CHAPTER1_BUNDLES
+    ? parsed
+    : null;
+}
+
+const RESUME_CACHE_KEY = 'classet.home.resume';
+
+/**
+ * 진도 응답을 기다리는 동안 "시작해볼까요?"를 보여줬다가 뒤집히지 않도록
+ * 마지막으로 확인한 묶음을 사용자별로 캐시한다. 캐시가 없으면 응답 후 한 번 갱신된다.
+ */
+function readCachedBundle(userId: number | undefined): number | null {
+  if (typeof window === 'undefined' || userId === undefined) return null;
+  try {
+    const cached: unknown = JSON.parse(
+      window.localStorage.getItem(RESUME_CACHE_KEY) ?? 'null',
+    );
+    if (typeof cached !== 'object' || cached === null) return null;
+    const entry = cached as { userId?: unknown; bundle?: unknown };
+    return entry.userId === userId && typeof entry.bundle === 'number'
+      ? entry.bundle
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedBundle(userId: number | undefined, bundle: number | null) {
+  if (typeof window === 'undefined' || userId === undefined) return;
+  try {
+    window.localStorage.setItem(
+      RESUME_CACHE_KEY,
+      JSON.stringify({ userId, bundle }),
+    );
+  } catch {
+    // 저장소를 막아 둔 브라우저에서는 첫 렌더 문구만 한 번 늦게 맞춰진다.
+  }
+}
+
+// ponytail: Chapter 2·3 잠금은 서버에 완료 개념이 생기면 학습 상태로 교체한다.
 const chapters = [
   {
     id: 1,
@@ -50,7 +101,14 @@ const rehearsal = {
 
 type MapSpot = (typeof chapters)[number] | typeof rehearsal;
 
-function ChapterContent({ chapter }: { chapter: MapSpot }) {
+interface SpotProps {
+  chapter: MapSpot;
+  /** Chapter 1에서 이어서 볼 묶음 번호. 학습 이력이 없으면 null */
+  resumeBundle: number | null;
+}
+
+function ChapterContent({ chapter, resumeBundle }: SpotProps) {
+  const resuming = chapter.id === 1 && resumeBundle !== null;
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -58,11 +116,25 @@ function ChapterContent({ chapter }: { chapter: MapSpot }) {
           {chapter.id === 0 ? '리허설' : `CHAPTER ${chapter.id}`}
         </span>
         <span className={styles.badge}>
-          {chapter.note ? '잠김' : chapter.id === 0 ? '언제든' : '시작 가능'}
+          {chapter.note
+            ? '잠김'
+            : chapter.id === 0
+              ? '언제든'
+              : resuming
+                ? '학습 중'
+                : '시작 가능'}
         </span>
       </div>
       <h2 className={styles.title}>{chapter.title}</h2>
       <p className={styles.description}>{chapter.description}</p>
+      {resuming && (
+        <Progress
+          value={resumeBundle}
+          max={CHAPTER1_BUNDLES}
+          label={`묶음 ${resumeBundle} / ${CHAPTER1_BUNDLES}`}
+          showValue={false}
+        />
+      )}
       {chapter.note ? (
         <p className="rounded-control bg-surface-1 p-3 text-caption">
           {chapter.note}
@@ -72,30 +144,34 @@ function ChapterContent({ chapter }: { chapter: MapSpot }) {
           to={chapter.id === 0 ? '/rehearsal' : '/learning'}
           className={styles.cta}
         >
-          {chapter.id === 0 ? '리허설 시작하기' : '학습 시작하기'}
+          {chapter.id === 0
+            ? '리허설 시작하기'
+            : resuming
+              ? '이어서 학습하기'
+              : '학습 시작하기'}
         </Link>
       )}
     </>
   );
 }
 
-function MapMarker({ spot }: { spot: MapSpot }) {
+function MapMarker({ chapter, resumeBundle }: SpotProps) {
   return (
     <div
       className={styles.marker}
-      style={{ left: spot.left, top: spot.top }}
-      data-locked={Boolean(spot.note)}
-      data-spot={spot.id}
+      style={{ left: chapter.left, top: chapter.top }}
+      data-locked={Boolean(chapter.note)}
+      data-spot={chapter.id}
     >
       <div className={styles.pill}>
         <span className={styles.number} aria-hidden="true">
-          {spot.id === 0 ? '▶' : spot.id}
+          {chapter.id === 0 ? '▶' : chapter.id}
         </span>
-        {spot.name}
+        {chapter.name}
       </div>
       <div className={styles.tipWrap}>
         <div className={styles.tip}>
-          <ChapterContent chapter={spot} />
+          <ChapterContent chapter={chapter} resumeBundle={resumeBundle} />
         </div>
       </div>
     </div>
@@ -104,12 +180,30 @@ function MapMarker({ spot }: { spot: MapSpot }) {
 
 export default function HomePage() {
   const { session } = useAuth();
+  const userId = session?.userId;
+  const [resumeBundle, setResumeBundle] = useState<number | null>(() =>
+    readCachedBundle(userId),
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    // 진도는 부가 정보라 실패하면 마지막으로 확인한 화면을 그대로 보여준다.
+    getLearningProgress(controller.signal)
+      .then((progress) => {
+        if (controller.signal.aborted) return;
+        const bundle = bundleNumber(progress.bundleId);
+        setResumeBundle(bundle);
+        writeCachedBundle(userId, bundle);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [userId]);
   return (
     <section className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
           <h1 className="text-display text-text-1">
-            {session?.nickname.trim() || '회원'}님, 투자 공부를 시작해볼까요?
+            {session?.nickname.trim() || '회원'}님, 투자 공부를{' '}
+            {resumeBundle === null ? '시작해볼까요?' : '이어가볼까요?'}
           </h1>
 
           <p className="hidden text-caption text-text-3 lg:block">
@@ -136,7 +230,11 @@ export default function HomePage() {
         />
         <div className="hidden lg:block">
           {[...chapters, rehearsal].map((spot) => (
-            <MapMarker key={spot.id} spot={spot} />
+            <MapMarker
+              key={spot.id}
+              chapter={spot}
+              resumeBundle={resumeBundle}
+            />
           ))}
         </div>
       </div>
@@ -147,7 +245,7 @@ export default function HomePage() {
             className={styles.mobileCard}
             data-locked={Boolean(chapter.note)}
           >
-            <ChapterContent chapter={chapter} />
+            <ChapterContent chapter={chapter} resumeBundle={resumeBundle} />
           </article>
         ))}
       </div>
