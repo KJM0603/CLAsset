@@ -125,7 +125,7 @@ class BacktestExecutionWriterTest {
                 "STOCK-ID", asset("005930", "삼성전자"));
 
         ExecutionResultResponse response = writer.persist(
-                7L, userSpec, assets, run, 321, "financial-v1");
+                7L, userSpec, assets, run, 321, "financial-v1", "issues-v1");
 
         ArgumentCaptor<Portfolio> portfolioCaptor = ArgumentCaptor.forClass(Portfolio.class);
         verify(portfolioRepository, times(2)).saveAndFlush(portfolioCaptor.capture());
@@ -155,7 +155,7 @@ class BacktestExecutionWriterTest {
         assertThat(results).extracting(Result::getCalculationPolicyVersion)
                 .containsOnly("calc-v1.1");
         assertThat(results).extracting(Result::getIssueDataVersion)
-                .containsOnlyNulls();
+                .containsOnly("issues-v1");
         assertThat(results.get(0).getCalculationMs()).isEqualTo(321);
         assertThat(results.get(1).getCalculationMs()).isNull();
 

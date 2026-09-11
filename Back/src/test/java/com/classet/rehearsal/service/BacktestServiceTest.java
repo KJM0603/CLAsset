@@ -17,6 +17,8 @@ import com.classet.engine.api.BacktestSpec;
 import com.classet.engine.api.EngineException;
 import com.classet.engine.api.ErrorCode;
 import com.classet.global.exception.BusinessException;
+import com.classet.issue.entity.IssueDatasetVersion;
+import com.classet.issue.repository.IssueDatasetVersionRepository;
 import com.classet.marketdata.entity.AssetMaster;
 import com.classet.marketdata.entity.AssetMasterType;
 import com.classet.marketdata.entity.DataVersion;
@@ -45,6 +47,8 @@ class BacktestServiceTest {
     @Mock
     private DataVersionRepository dataVersionRepository;
     @Mock
+    private IssueDatasetVersionRepository issueDatasetVersionRepository;
+    @Mock
     private BacktestEngineFactory engineFactory;
     @Mock
     private BacktestExecutionWriter executionWriter;
@@ -56,7 +60,8 @@ class BacktestServiceTest {
     @BeforeEach
     void setUp() {
         service = new BacktestService(
-                requestValidator, assetMasterRepository, dataVersionRepository, engineFactory, executionWriter);
+                requestValidator, assetMasterRepository, dataVersionRepository, issueDatasetVersionRepository,
+                engineFactory, executionWriter);
     }
 
     @Test
@@ -72,11 +77,14 @@ class BacktestServiceTest {
         DataVersion dataVersion = org.mockito.Mockito.mock(DataVersion.class);
         when(dataVersion.getFinancialDataVersion()).thenReturn("financial-v1");
         when(dataVersionRepository.findById((short) 1)).thenReturn(Optional.of(dataVersion));
+        IssueDatasetVersion issueVersion = org.mockito.Mockito.mock(IssueDatasetVersion.class);
+        when(issueVersion.getDatasetVersion()).thenReturn("issues-v1");
+        when(issueDatasetVersionRepository.findActiveEconomicIssues()).thenReturn(Optional.of(issueVersion));
         when(engineFactory.create()).thenReturn(engine);
         BacktestRun run = new BacktestRun(null, List.of(), "calc-v1");
         when(engine.runWithComparisons(any())).thenReturn(run);
         ExecutionResultResponse expected = org.mockito.Mockito.mock(ExecutionResultResponse.class);
-        when(executionWriter.persist(any(), any(), any(), any(), any(Integer.class), any()))
+        when(executionWriter.persist(any(), any(), any(), any(), any(Integer.class), any(), any()))
                 .thenReturn(expected);
 
         ExecutionResultResponse actual = service.run(7L, request);
@@ -94,7 +102,9 @@ class BacktestServiceTest {
                         .containsAll(List.of("ETF-069500", "STOCK-005930"))),
                 org.mockito.ArgumentMatchers.eq(run),
                 any(Integer.class),
-                org.mockito.ArgumentMatchers.eq("financial-v1"));
+                org.mockito.ArgumentMatchers.eq("financial-v1"),
+                org.mockito.ArgumentMatchers.eq("issues-v1"));
+        verify(issueDatasetVersionRepository).findActiveEconomicIssues();
     }
 
     @Test
@@ -107,7 +117,8 @@ class BacktestServiceTest {
         assertThatThrownBy(() -> service.run(7L, request))
                 .isInstanceOf(BusinessException.class);
 
-        verifyNoInteractions(assetMasterRepository, dataVersionRepository, engineFactory, executionWriter);
+        verifyNoInteractions(assetMasterRepository, dataVersionRepository, issueDatasetVersionRepository,
+                engineFactory, executionWriter);
     }
 
     @Test
@@ -143,7 +154,7 @@ class BacktestServiceTest {
                     assertThat(business.getCause()).isInstanceOf(EngineException.class);
                 });
 
-        verify(executionWriter, never()).persist(any(), any(), any(), any(), any(Integer.class), any());
+        verify(executionWriter, never()).persist(any(), any(), any(), any(), any(Integer.class), any(), any());
     }
 
     @Test
@@ -156,7 +167,7 @@ class BacktestServiceTest {
 
         assertThatThrownBy(() -> service.run(7L, request)).isSameAs(unavailable);
 
-        verify(executionWriter, never()).persist(any(), any(), any(), any(), any(Integer.class), any());
+        verify(executionWriter, never()).persist(any(), any(), any(), any(), any(Integer.class), any(), any());
     }
 
     @Test
@@ -167,6 +178,26 @@ class BacktestServiceTest {
                 .isInstanceOf(MarketDataUnavailableException.class);
 
         verifyNoInteractions(engineFactory, executionWriter);
+    }
+
+    @Test
+    void 활성_이슈_버전이_없으면_Result_저장에_null을_전달한다() {
+        DataVersion dataVersion = org.mockito.Mockito.mock(DataVersion.class);
+        when(dataVersion.getFinancialDataVersion()).thenReturn("financial-v1");
+        when(dataVersionRepository.findById((short) 1)).thenReturn(Optional.of(dataVersion));
+        when(issueDatasetVersionRepository.findActiveEconomicIssues()).thenReturn(Optional.empty());
+        when(engineFactory.create()).thenReturn(engine);
+        BacktestRun run = new BacktestRun(null, List.of(), "calc-v1");
+        when(engine.runWithComparisons(any())).thenReturn(run);
+
+        service.run(7L, cashOnlyRequest());
+
+        verify(issueDatasetVersionRepository).findActiveEconomicIssues();
+        verify(executionWriter).persist(
+                org.mockito.ArgumentMatchers.eq(7L),
+                any(), any(), org.mockito.ArgumentMatchers.eq(run), any(Integer.class),
+                org.mockito.ArgumentMatchers.eq("financial-v1"),
+                org.mockito.ArgumentMatchers.isNull());
     }
 
     private static BacktestRequest request(

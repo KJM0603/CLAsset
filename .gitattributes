@@ -15,3 +15,9 @@ eslint.config.mjs text eol=lf
 # 서버에 bind mount 되거나 리눅스 컨테이너가 읽는 Jenkins 정의 파일도 LF.
 Infra/jenkins/** text eol=lf
 Jenkinsfile* text eol=lf
+
+# 경제 이슈 전달 묶음 픽스처·스키마는 manifest의 SHA-256이 바이트 단위로 맞아야 한다.
+# Windows(core.autocrlf=true)에서 CRLF로 체크아웃되면 반입기 체크섬 검증이 깨지므로 LF 고정.
+AI/fixtures/handoff/** text eol=lf
+AI/data-pipeline/classet_data/*.json text eol=lf
+Back/src/main/resources/handoff/*.json text eol=lf

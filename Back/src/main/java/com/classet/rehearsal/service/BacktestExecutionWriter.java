@@ -88,12 +88,13 @@ public class BacktestExecutionWriter {
             Map<String, AssetMaster> assetsById,
             BacktestRun run,
             int calculationMs,
-            String financialDataVersion) {
+            String financialDataVersion,
+            String issueDataVersion) {
         Portfolio parent = savePortfolio(userId, userSpec, null, null);
         saveStockAssets(parent.getId(), userSpec, assetsById);
         StoredResult storedUser = saveResult(
                 parent.getId(), run.user(), calculationMs,
-                financialDataVersion, run.calculationPolicyVersion());
+                financialDataVersion, run.calculationPolicyVersion(), issueDataVersion);
 
         for (ComparisonResult comparison : run.comparisons()) {
             BacktestSpec comparisonSpec = comparison.spec();
@@ -101,7 +102,7 @@ public class BacktestExecutionWriter {
             Portfolio child = savePortfolio(userId, comparisonSpec, parent.getId(), comparisonType);
             saveStockAssets(child.getId(), comparisonSpec, assetsById);
             saveResult(child.getId(), comparison.result(), null,
-                    financialDataVersion, run.calculationPolicyVersion());
+                    financialDataVersion, run.calculationPolicyVersion(), issueDataVersion);
         }
 
         return toExecutionResponse(parent, userSpec, assetsById, storedUser);
@@ -148,7 +149,8 @@ public class BacktestExecutionWriter {
             BacktestResult engineResult,
             Integer calculationMs,
             String financialDataVersion,
-            String calculationPolicyVersion) {
+            String calculationPolicyVersion,
+            String issueDataVersion) {
         Result result = resultRepository.saveAndFlush(new Result(
                 portfolioId,
                 engineResult.actualStart(),
@@ -159,7 +161,7 @@ public class BacktestExecutionWriter {
                 calculationMs,
                 financialDataVersion,
                 calculationPolicyVersion,
-                null));
+                issueDataVersion));
 
         saveEndAssetRatios(result.getId(), engineResult);
         saveDailyValues(result.getId(), engineResult);

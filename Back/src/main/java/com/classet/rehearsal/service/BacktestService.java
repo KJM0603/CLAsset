@@ -9,6 +9,8 @@ import com.classet.engine.api.EngineException;
 import com.classet.engine.api.Holding;
 import com.classet.global.exception.BusinessException;
 import com.classet.global.exception.CommonErrorCode;
+import com.classet.issue.entity.IssueDatasetVersion;
+import com.classet.issue.repository.IssueDatasetVersionRepository;
 import com.classet.marketdata.entity.AssetMaster;
 import com.classet.marketdata.entity.AssetMasterType;
 import com.classet.marketdata.entity.DataVersion;
@@ -36,6 +38,7 @@ public class BacktestService {
     private final BacktestRequestValidator requestValidator;
     private final AssetMasterRepository assetMasterRepository;
     private final DataVersionRepository dataVersionRepository;
+    private final IssueDatasetVersionRepository issueDatasetVersionRepository;
     private final BacktestEngineFactory engineFactory;
     private final BacktestExecutionWriter executionWriter;
 
@@ -43,11 +46,13 @@ public class BacktestService {
             BacktestRequestValidator requestValidator,
             AssetMasterRepository assetMasterRepository,
             DataVersionRepository dataVersionRepository,
+            IssueDatasetVersionRepository issueDatasetVersionRepository,
             BacktestEngineFactory engineFactory,
             BacktestExecutionWriter executionWriter) {
         this.requestValidator = requestValidator;
         this.assetMasterRepository = assetMasterRepository;
         this.dataVersionRepository = dataVersionRepository;
+        this.issueDatasetVersionRepository = issueDatasetVersionRepository;
         this.engineFactory = engineFactory;
         this.executionWriter = executionWriter;
     }
@@ -60,6 +65,10 @@ public class BacktestService {
         DataVersion dataVersion = dataVersionRepository.findById(CURRENT_DATA_VERSION_ID)
                 .orElseThrow(() -> new MarketDataUnavailableException(
                         "현재 금융 데이터 버전이 없습니다. data_version 반입 상태를 확인하세요."));
+        // 한 실행의 원본·비교 Result가 서로 다른 이슈 버전을 갖지 않도록 엔진 실행 전에 한 번만 읽는다.
+        String issueDataVersion = issueDatasetVersionRepository.findActiveEconomicIssues()
+                .map(IssueDatasetVersion::getDatasetVersion)
+                .orElse(null);
 
         long startedAt = System.nanoTime();
         BacktestRun run;
@@ -76,7 +85,8 @@ public class BacktestService {
                 resolved.assetsById(),
                 run,
                 calculationMs,
-                dataVersion.getFinancialDataVersion());
+                dataVersion.getFinancialDataVersion(),
+                issueDataVersion);
     }
 
     private ResolvedSpec resolveSpec(BacktestRequest request) {

@@ -158,7 +158,7 @@ class ClassetApplicationTest {
 
     @Test
     void schemaContainsExactlyTheAgreedTables() {
-        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5
+        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5 + V6 경제 이슈 3
         assertThat(jdbcTemplate.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
                         + "AND tablename <> 'flyway_schema_history'", String.class))
@@ -166,7 +166,8 @@ class ClassetApplicationTest {
                         "users", "learning_progress", "portfolio", "stock_asset", "result",
                         "asset_master", "daily_price", "trading_calendar", "cash_rate", "data_version",
                         "result_interval", "result_interval_type", "result_interval_asset",
-                        "result_asset_ratio", "result_daily_value");
+                        "result_asset_ratio", "result_daily_value",
+                        "issue_dataset_version", "economic_issue", "issue_import_attempt");
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'learning_progress'", String.class))
@@ -178,6 +179,11 @@ class ClassetApplicationTest {
                         "calculation_ms", "financial_data_version",
                         "calculation_policy_version", "issue_data_version")
                 .doesNotContain("universe_version", "calculated_at", "return_policy", "Field", "field");
+        // V7: 이슈 버전 문자열 길이를 issue_dataset_version.dataset_version(160)과 통일 (API v7.1 1.7)
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT character_maximum_length FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'result' AND column_name = 'issue_data_version'",
+                Integer.class)).isEqualTo(160);
         // V5: 현금 기준을 CD91 → 콜금리로 바꾸면서 컬럼명을 소스 중립으로 교체했다 (API v6 10.2)
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
