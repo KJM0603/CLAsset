@@ -7,6 +7,7 @@ import type {
   BacktestRequest,
   ExecutionResultResponse,
   IssueDetailResponse,
+  ResultGraphResponse,
   ResultIssuesResponse,
 } from './types';
 
@@ -39,6 +40,20 @@ export function runBacktest(body: BacktestRequest) {
   return apiRequest<ExecutionResultResponse>('/api/rehearsal/backtest', {
     method: 'POST',
     body,
+  });
+}
+
+export function loadRehearsalResult(portfolioId: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ portfolioId: String(portfolioId) });
+  return apiRequest<ExecutionResultResponse>(`/api/result/load?${query}`, {
+    signal,
+  });
+}
+
+export function getResultGraph(portfolioId: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ portfolioId: String(portfolioId) });
+  return apiRequest<ResultGraphResponse>(`/api/result/graph?${query}`, {
+    signal,
   });
 }
 

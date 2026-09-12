@@ -66,6 +66,11 @@ export interface ExecutionResultResponse {
     returnRate: number;
     maxDrawdown: number;
     endAssetRatios: Array<{ type: AssetGroup; ratio: number }>;
+    versions: {
+      financialDataVersion: string;
+      calculationPolicyVersion: string;
+      issueDataVersion: string | null;
+    };
   };
   intervals: Array<{
     intervalId: number;
@@ -79,6 +84,18 @@ export interface ExecutionResultResponse {
       returnRate: number | null;
       contribution: number;
     }>;
+  }>;
+}
+
+export interface ResultGraphResponse {
+  portfolioId: number;
+  resultId: number;
+  currency: 'KRW';
+  actualStartDate: string;
+  actualEndDate: string;
+  points: Array<{
+    date: string;
+    value: number;
   }>;
 }
 

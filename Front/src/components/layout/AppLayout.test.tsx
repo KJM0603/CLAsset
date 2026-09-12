@@ -53,4 +53,31 @@ describe('서비스 내비게이션', () => {
     );
     expect(bottomNav).not.toContain('aria-current="page"');
   });
+  it('데스크톱 주요 메뉴는 와이어프레임의 세 메뉴만 표시한다', () => {
+    const markup = renderLayout('/rehearsal');
+    const navStart = markup.indexOf('aria-label="주요 메뉴"');
+    const primaryNav = markup.slice(
+      navStart,
+      markup.indexOf('</nav>', navStart),
+    );
+
+    expect(primaryNav).toContain('>학습<');
+    expect(primaryNav).toContain('>리허설<');
+    expect(primaryNav).toContain('>마이페이지<');
+    expect(primaryNav).not.toContain('>홈<');
+  });
+  it.each([
+    ['/login', '아직 계정이 없나요?', '/signup', '회원가입'],
+    ['/signup', '이미 계정이 있나요?', '/login', '로그인'],
+  ])(
+    '%s에서는 인증 화면 전용 헤더를 표시한다',
+    (path, prompt, target, label) => {
+      const markup = renderLayout(path, false);
+
+      expect(markup).toContain(prompt);
+      expect(markup).toContain(`href="${target}"`);
+      expect(markup).toContain(`>${label}<`);
+      expect(markup).not.toContain('>진단<');
+    },
+  );
 });

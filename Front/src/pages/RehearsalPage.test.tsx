@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalPage from './RehearsalPage';
+import { getLearningProgress } from '@/features/learning/api';
 import {
   getArchiveList,
   getRehearsalAssets,
@@ -24,6 +25,7 @@ import type {
   ExecutionResultResponse,
 } from '@/features/rehearsal/types';
 vi.mock('@/features/rehearsal/api');
+vi.mock('@/features/learning/api');
 const stock = [{ code: '005930', name: '삼성전자' }];
 const execution = { portfolioId: 7 } as ExecutionResultResponse;
 afterEach(() => {
@@ -41,7 +43,13 @@ function Destination() {
 function setup(
   portfolios: ArchivePortfolioSummary[] = [],
   assetItems: AssetResponse[] = stock,
+  chapterId = 1,
 ) {
+  vi.mocked(getLearningProgress).mockResolvedValue({
+    chapterId,
+    bundleId: null,
+    pageId: null,
+  });
   vi.mocked(getArchiveList).mockResolvedValue({ portfolios });
   vi.mocked(getRehearsalAssets).mockResolvedValue(assetItems);
   vi.mocked(runBacktest).mockResolvedValue(execution);
@@ -93,6 +101,17 @@ async function fill() {
   );
 }
 describe('리허설 실행 화면', () => {
+  it('학습 단계에 맞는 보관함·직접 입력 캐릭터를 표시한다', async () => {
+    setup([], stock, 4);
+    expect(
+      await screen.findByAltText(
+        '여왕개미 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByAltText('여왕개미 캐릭터가 비중을 직접 나누는 그림'),
+    ).toBeTruthy();
+  });
   it('실행 대기 중에는 연속 제출을 차단한다', async () => {
     setup();
     let finish!: (value: ExecutionResultResponse) => void;

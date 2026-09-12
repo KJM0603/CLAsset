@@ -8,8 +8,15 @@ import Input from '@/components/ui/Input';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
-import archiveCharacter from '@/assets/landing/char-little-v2.png';
-import manualCharacter from '@/assets/landing/char-worker-v2.png';
+import stage1Manual from '@/assets/rehearsal/reh-stage1-manual.png';
+import stage1Vault from '@/assets/rehearsal/reh-stage1-vault.png';
+import stage2Manual from '@/assets/rehearsal/reh-stage2-manual.png';
+import stage2Vault from '@/assets/rehearsal/reh-stage2-vault.png';
+import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
+import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
+import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
+import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
+import { getLearningProgress } from '@/features/learning/api';
 import {
   getArchiveList,
   loadArchivePortfolio,
@@ -37,6 +44,14 @@ import type {
 } from '@/features/rehearsal/types';
 
 const money = new Intl.NumberFormat('ko-KR');
+const STAGE_CHARACTERS = [
+  { name: '알', manual: stage1Manual, vault: stage1Vault },
+  { name: '작은 개미', manual: stage2Manual, vault: stage2Vault },
+  { name: '일개미', manual: stage3Manual, vault: stage3Vault },
+  { name: '여왕개미', manual: stage4Manual, vault: stage4Vault },
+] as const;
+// ponytail: 별도 성장 단계 API가 생기면 chapterId 임시 매핑을 그 값으로 교체한다.
+
 function StepTitle({ number, children }: { number: number; children: string }) {
   return (
     <div className="flex items-center gap-3">
@@ -64,6 +79,7 @@ export default function RehearsalPage() {
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
+  const [stageNumber, setStageNumber] = useState(1);
   const lock = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -71,6 +87,20 @@ export default function RehearsalPage() {
     return () => {
       mounted.current = false;
     };
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    getLearningProgress(controller.signal)
+      .then(({ chapterId }) => {
+        if (!controller.signal.aborted)
+          setStageNumber(
+            Number.isInteger(chapterId) && chapterId >= 1 && chapterId <= 4
+              ? chapterId
+              : 1,
+          );
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -92,6 +122,7 @@ export default function RehearsalPage() {
     return () => controller.abort();
   }, [archiveRetry]);
   const navigate = useNavigate();
+  const stageCharacter = STAGE_CHARACTERS[stageNumber - 1];
   const assets = useRehearsalAssets(form.startDate);
   const validation = validateForm(form);
   const amountOf = (value: string) => parseAmount(value) ?? 0;
@@ -432,8 +463,8 @@ export default function RehearsalPage() {
               onClick={() => setArchiveOpen(true)}
             >
               <img
-                src={archiveCharacter}
-                alt="보관함 전략을 꺼내는 캐릭터"
+                src={stageCharacter.vault}
+                alt={`${stageCharacter.name} 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림`}
                 className="mb-3 h-24 w-auto object-contain sm:mb-4 sm:h-32"
               />
               <strong className="block text-subtitle">보관함 전략</strong>
@@ -457,8 +488,8 @@ export default function RehearsalPage() {
               }}
             >
               <img
-                src={manualCharacter}
-                alt="자산 배분을 직접 입력하는 캐릭터"
+                src={stageCharacter.manual}
+                alt={`${stageCharacter.name} 캐릭터가 비중을 직접 나누는 그림`}
                 className="mb-3 h-24 w-auto object-contain sm:mb-4 sm:h-32"
               />
               <strong className="block text-subtitle">직접 입력하기</strong>
@@ -568,7 +599,9 @@ export default function RehearsalPage() {
                 종목은 시작일 기준으로 조회하며, 종료일까지 계산 가능한지는
                 실행할 때 다시 확인해요.
                 <br />
-                최소 분석 기간 1년 · 지원 기간 1995.01.02 – 2025.12.31
+                최소 분석 기간 1년 · 지원 기간{' '}
+                {REHEARSAL_POLICY.supportStart.replaceAll('-', '.')} –{' '}
+                {REHEARSAL_POLICY.supportEnd.replaceAll('-', '.')}
               </div>
             </Card>
             <Card className="space-y-4 p-5 sm:p-6">

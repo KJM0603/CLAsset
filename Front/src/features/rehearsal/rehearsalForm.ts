@@ -18,8 +18,8 @@ export interface RehearsalForm {
 }
 
 export const REHEARSAL_POLICY = {
-  supportStart: '1995-01-02',
-  supportEnd: '2025-12-31',
+  supportStart: '2015-03-01',
+  supportEnd: '2026-07-31',
   minTotalManwon: 10,
   maxTotalManwon: 100_000,
   wonPerManwon: 10_000,
