@@ -47,10 +47,10 @@ describe('리허설 입력 계약', () => {
       validateForm({ ...form, endDate: '2020-12-30' }).errors.endDate,
     ).toBeTruthy();
     expect(
-      validateForm({ ...form, startDate: '1995-01-01' }).errors.startDate,
+      validateForm({ ...form, startDate: '2015-02-28' }).errors.startDate,
     ).toBeTruthy();
     expect(
-      validateForm({ ...form, endDate: '2026-01-01' }).errors.endDate,
+      validateForm({ ...form, endDate: '2026-08-01' }).errors.endDate,
     ).toBeTruthy();
     expect(validateForm({ ...form, totalAmount: '9' }).valid).toBe(false);
     expect(validateForm({ ...form, totalAmount: '100001' }).valid).toBe(false);
@@ -70,7 +70,10 @@ describe('리허설 입력 계약', () => {
         endDate: '2021-02-28',
       }).errors.endDate,
     ).toBeUndefined();
-    expect(REHEARSAL_POLICY.supportEnd).toBe('2025-12-31');
+    expect(REHEARSAL_POLICY).toMatchObject({
+      supportStart: '2015-03-01',
+      supportEnd: '2026-07-31',
+    });
   });
   it('종목 코드와 금액을 보존하고 중복을 거절한다', () => {
     const row = {

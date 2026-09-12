@@ -5,6 +5,7 @@ import type {
   ArchiveLoadResponse,
   BacktestRequest,
   ExecutionResultResponse,
+  ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
 import { isValidDate, validateForm } from '@/features/rehearsal/rehearsalForm';
@@ -66,6 +67,85 @@ const fail = (code = 'INVALID_REQUEST', status = 400) =>
     { status },
   );
 
+export const mockExecutionResult: ExecutionResultResponse = {
+  portfolioId: 1,
+  resultId: 1,
+  portfolio: {
+    totalAmount: 10_000_000,
+    startDate: '2020-01-01',
+    endDate: '2020-12-31',
+    assets: [
+      { type: 'ETF', code: '069500', name: 'KODEX 200', amount: 4_000_000 },
+      { type: 'BOND', amount: 3_000_000 },
+      { type: 'GOLD', amount: 2_000_000 },
+      { type: 'CASH', amount: 1_000_000 },
+    ],
+  },
+  result: {
+    actualStartDate: '2020-01-02',
+    actualEndDate: '2020-12-30',
+    finalValue: 11_000_000,
+    returnRate: 0.1,
+    maxDrawdown: -0.2,
+    endAssetRatios: [
+      { type: 'STOCK', ratio: 0.45 },
+      { type: 'BOND', ratio: 0.28 },
+      { type: 'GOLD', ratio: 0.18 },
+      { type: 'CASH', ratio: 0.09 },
+    ],
+    versions: {
+      financialDataVersion: 'fixture-financial.v1',
+      calculationPolicyVersion: 'BUY_AND_HOLD_V1',
+      issueDataVersion: 'fixture-handoff.v2',
+    },
+  },
+  intervals: [
+    {
+      intervalId: 1,
+      types: ['MDD', 'DOWN20'],
+      startDate: '2020-02-19',
+      endDate: '2020-03-23',
+      returnRate: -0.2,
+      assets: [
+        { type: 'STOCK', ratio: 0.38, returnRate: -0.28, contribution: -0.12 },
+        { type: 'BOND', ratio: 0.32, returnRate: 0.03, contribution: 0.01 },
+        { type: 'GOLD', ratio: 0.2, returnRate: -0.04, contribution: -0.01 },
+        { type: 'CASH', ratio: 0.1, returnRate: 0, contribution: 0 },
+      ],
+    },
+    {
+      intervalId: 2,
+      types: ['UP20'],
+      startDate: '2020-03-23',
+      endDate: '2020-04-20',
+      returnRate: 0.17,
+      assets: [],
+    },
+  ],
+};
+
+export const mockResultGraph: ResultGraphResponse = {
+  portfolioId: 1,
+  resultId: 1,
+  currency: 'KRW',
+  actualStartDate: '2020-01-02',
+  actualEndDate: '2020-12-30',
+  points: [
+    { date: '2020-01-02', value: 10_000_000 },
+    { date: '2020-02-19', value: 10_400_000 },
+    { date: '2020-03-23', value: 8_320_000 },
+    { date: '2020-04-20', value: 9_734_400 },
+    { date: '2020-08-03', value: 10_620_000 },
+    { date: '2020-12-30', value: 11_000_000 },
+  ],
+};
+
+const executionResults = new Map([
+  [mockExecutionResult.portfolioId, mockExecutionResult],
+]);
+const resultGraphs = new Map([[mockResultGraph.portfolioId, mockResultGraph]]);
+let nextPortfolioId = 2;
+
 export const mockResultIssues: ResultIssuesResponse = {
   portfolioId: 1,
   resultId: 1,
@@ -125,13 +205,38 @@ export async function handleRehearsalRequest(
   scenario: MockScenario | null,
 ): Promise<Response | null> {
   const url = new URL(request.url);
+  if (
+    request.method === 'GET' &&
+    (url.pathname === '/api/result/load' ||
+      url.pathname === '/api/result/graph')
+  ) {
+    const isGraph = url.pathname.endsWith('/graph');
+    if (scenario === (isGraph ? 'result-graph-delay' : 'result-load-delay'))
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (scenario === (isGraph ? 'result-graph-error' : 'result-load-error'))
+      return fail('INTERNAL_SERVER_ERROR', 500);
+    const portfolioId = Number(url.searchParams.get('portfolioId'));
+    if (!Number.isSafeInteger(portfolioId) || portfolioId <= 0) return fail();
+    if (portfolioId === 403) return fail('PORTFOLIO_ACCESS_DENIED', 403);
+    if (portfolioId === 404) return fail('RESULT_NOT_FOUND', 404);
+    const result = (isGraph ? resultGraphs : executionResults).get(portfolioId);
+    return result ? Response.json(result) : fail('RESULT_NOT_FOUND', 404);
+  }
   if (request.method === 'GET' && url.pathname === '/api/result/issues') {
     if (scenario === 'result-delay')
       await new Promise((resolve) => setTimeout(resolve, 2000));
     if (scenario === 'result-error') return fail('INTERNAL_SERVER_ERROR', 500);
     const portfolioId = Number(url.searchParams.get('portfolioId'));
     if (!Number.isSafeInteger(portfolioId) || portfolioId <= 0) return fail();
-    return Response.json({ ...mockResultIssues, portfolioId });
+    const execution = executionResults.get(portfolioId);
+    if (!execution) return fail('RESULT_NOT_FOUND', 404);
+    return Response.json({
+      ...mockResultIssues,
+      portfolioId,
+      resultId: execution.resultId,
+      intervals:
+        execution.intervals.length > 0 ? mockResultIssues.intervals : [],
+    });
   }
   if (request.method === 'GET' && /^\/api\/issues\/\d+$/.test(url.pathname)) {
     const issue = mockResultIssues.intervals[0]?.issues[0];
@@ -251,20 +356,23 @@ export async function handleRehearsalRequest(
   )
     return fail('ASSET_NOT_AVAILABLE_AT_START_DATE');
   // 목 결과는 실행 흐름 시연용이며 실제 시장 수익을 계산하지 않는다.
+  const portfolioId = nextPortfolioId++;
   const result: ExecutionResultResponse = {
-    portfolioId: 1,
-    resultId: 1,
+    portfolioId,
+    resultId: portfolioId,
     portfolio: {
       totalAmount: body.totalAmount,
       startDate: body.startDate,
       endDate: body.endDate,
       assets: [
-        ...rows.map((row) => ({
-          type: row.type,
-          code: row.code,
-          name: assets[row.type].find((a) => a.code === row.code)!.name,
-          amount: Number(row.amountInput),
-        })),
+        ...(['ETF', 'STOCK'] as const).flatMap((type) =>
+          (type === 'ETF' ? body.etf : body.stocks).map((asset) => ({
+            type,
+            code: asset.code,
+            name: assets[type].find((item) => item.code === asset.code)!.name,
+            amount: asset.amount,
+          })),
+        ),
         { type: 'BOND', amount: body.bondAmount },
         { type: 'GOLD', amount: body.goldAmount },
         { type: 'CASH', amount: body.cashAmount },
@@ -289,8 +397,25 @@ export async function handleRehearsalRequest(
         { type: 'GOLD', ratio: body.goldAmount / body.totalAmount },
         { type: 'CASH', ratio: body.cashAmount / body.totalAmount },
       ],
+      versions: {
+        financialDataVersion: 'fixture-financial.v1',
+        calculationPolicyVersion: 'BUY_AND_HOLD_V1',
+        issueDataVersion: 'fixture-handoff.v2',
+      },
     },
     intervals: [],
   };
+  executionResults.set(portfolioId, result);
+  resultGraphs.set(portfolioId, {
+    portfolioId,
+    resultId: result.resultId,
+    currency: 'KRW',
+    actualStartDate: result.result.actualStartDate,
+    actualEndDate: result.result.actualEndDate,
+    points: [
+      { date: result.result.actualStartDate, value: body.totalAmount },
+      { date: result.result.actualEndDate, value: result.result.finalValue },
+    ],
+  });
   return Response.json(result);
 }

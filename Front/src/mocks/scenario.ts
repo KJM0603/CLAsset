@@ -16,6 +16,10 @@ const mockScenarios = [
   'content-error',
   'result-delay',
   'result-error',
+  'result-load-delay',
+  'result-load-error',
+  'result-graph-delay',
+  'result-graph-error',
 ] as const;
 
 export type MockScenario = (typeof mockScenarios)[number];
