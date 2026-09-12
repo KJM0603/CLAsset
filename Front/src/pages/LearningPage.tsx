@@ -243,6 +243,9 @@ export default function LearningPage() {
               >
                 홈으로 돌아가기
               </Link>
+              <Link to="/learning/chapters/2" className={buttonClassName()}>
+                Chapter 2 시작하기
+              </Link>
               <Link
                 to="/rehearsal"
                 className={buttonClassName({ variant: 'secondary' })}

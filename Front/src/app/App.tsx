@@ -4,6 +4,7 @@ import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
 import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
 import LearningPage from '@/pages/LearningPage';
+import Chapter2AllocationPage from '@/pages/Chapter2AllocationPage';
 import RehearsalPage from '@/pages/RehearsalPage';
 import RehearsalResultPage from '@/pages/RehearsalResultPage';
 import IssueDetailPage from '@/pages/IssueDetailPage';
@@ -27,6 +28,14 @@ export default function App() {
           <Route
             path="learning/chapters/1/:pageId?"
             element={<LearningPage />}
+          />
+          <Route
+            path="learning/chapters/2"
+            element={<Chapter2AllocationPage />}
+          />
+          <Route
+            path="learning/chapters/2/compare"
+            element={<FeaturePendingPage title="자산 배분 결과 비교" />}
           />
           <Route path="rehearsal" element={<RehearsalPage />} />
           <Route

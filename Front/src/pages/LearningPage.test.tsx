@@ -158,7 +158,14 @@ describe('Chapter 1 탐색', () => {
       await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' }),
     ).toBeTruthy();
     expect(getChapter1Content).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('link', { name: /Chapter 2/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Chapter 2 시작하기' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Chapter 2 시작하기' })
+        .getAttribute('href'),
+    ).toBe('/learning/chapters/2');
   });
   it('직접 진입과 재마운트에서 URL의 페이지를 유지한다', async () => {
     const view = setup('/learning/chapters/1/C1-12');
