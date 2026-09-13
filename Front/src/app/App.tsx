@@ -5,6 +5,7 @@ import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
 import LearningPage from '@/pages/LearningPage';
 import Chapter2AllocationPage from '@/pages/Chapter2AllocationPage';
+import Chapter2ComparePage from '@/pages/Chapter2ComparePage';
 import RehearsalPage from '@/pages/RehearsalPage';
 import RehearsalResultPage from '@/pages/RehearsalResultPage';
 import IssueDetailPage from '@/pages/IssueDetailPage';
@@ -35,7 +36,11 @@ export default function App() {
           />
           <Route
             path="learning/chapters/2/compare"
-            element={<FeaturePendingPage title="자산 배분 결과 비교" />}
+            element={<Chapter2ComparePage />}
+          />
+          <Route
+            path="learning/chapters/3"
+            element={<FeaturePendingPage title="Chapter 3 전략 확정" />}
           />
           <Route path="rehearsal" element={<RehearsalPage />} />
           <Route

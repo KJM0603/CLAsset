@@ -15,15 +15,21 @@ import {
   useNavigate,
 } from 'react-router';
 import LearningPage from './LearningPage';
+import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
   getChapter1Content,
   getLearningProgress,
   saveLearningProgress,
 } from '@/features/learning/api';
+import { markChapterCompleted } from '@/features/learning/completion';
 import { mockLearningContent } from '@/mocks/data/learning';
 
 vi.mock('@/features/learning/api');
 beforeEach(() => {
+  localStorage.setItem(
+    'classet.auth',
+    JSON.stringify({ userId: 1, nickname: '지은', accessToken: 'token' }),
+  );
   vi.mocked(getChapter1Content).mockResolvedValue(mockLearningContent);
   vi.mocked(getLearningProgress).mockResolvedValue({
     chapterId: 1,
@@ -37,6 +43,8 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+  localStorage.clear();
+  sessionStorage.clear();
 });
 function Location() {
   const location = useLocation();
@@ -55,18 +63,36 @@ function Location() {
 function setup(url = '/learning') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <Location />
-      <Routes>
-        <Route path="/learning" element={<LearningPage />} />
-        <Route
-          path="/learning/chapters/1/:pageId?"
-          element={<LearningPage />}
-        />
-      </Routes>
+      <AuthProvider>
+        <Location />
+        <Routes>
+          <Route path="/learning" element={<LearningPage />} />
+          <Route
+            path="/learning/chapters/1/:pageId?"
+            element={<LearningPage />}
+          />
+        </Routes>
+      </AuthProvider>
     </MemoryRouter>,
   );
 }
 const pages = mockLearningContent.bundles.flatMap((b) => b.pages);
+
+function answerQuestionsOn(page: (typeof pages)[number]) {
+  for (const element of page.elements) {
+    if (element.type === 'QUIZ') {
+      document
+        .querySelector<HTMLInputElement>(`input[name="${element.questionId}"]`)
+        ?.click();
+    }
+    if (element.type === 'MATCHING') {
+      for (const item of element.items)
+        fireEvent.change(screen.getByLabelText(item.text), {
+          target: { value: element.options[0].optionId },
+        });
+    }
+  }
+}
 describe('확인 문제', () => {
   it('오답·정답 피드백과 재선택을 지원하고 페이지를 돌아와도 선택을 보존한다', async () => {
     setup('/learning/chapters/1/C1-04');
@@ -134,7 +160,7 @@ describe('확인 문제', () => {
   });
 });
 describe('Chapter 1 탐색', () => {
-  it('31페이지와 묶음 경계를 조회 한 번으로 탐색한다', async () => {
+  it('모든 확인 문제에 응답하면 31페이지 뒤 수료 팝업과 Chapter 2 진입을 제공한다', async () => {
     setup();
     for (let i = 0; i < pages.length; i++) {
       expect(
@@ -148,14 +174,16 @@ describe('Chapter 1 탐색', () => {
           (screen.getByRole('button', { name: '이전' }) as HTMLButtonElement)
             .disabled,
         ).toBe(true);
+      answerQuestionsOn(pages[i]);
       fireEvent.click(
         screen.getByRole('button', {
-          name: i === 30 ? 'Chapter 1 정리 보기' : '다음',
+          name: i === 30 ? 'Chapter 1 수료하고 Chapter 2 열기' : '다음',
         }),
       );
     }
+    expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(
-      await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' }),
+      screen.getByRole('heading', { name: /작은 개미로 진화했습니다/ }),
     ).toBeTruthy();
     expect(getChapter1Content).toHaveBeenCalledTimes(1);
     expect(
@@ -166,6 +194,12 @@ describe('Chapter 1 탐색', () => {
         .getByRole('link', { name: 'Chapter 2 시작하기' })
         .getAttribute('href'),
     ).toBe('/learning/chapters/2');
+  });
+  it('미응답 상태로 수료 주소에 직접 진입하면 첫 확인 문제로 돌려보낸다', async () => {
+    setup('/learning/chapters/1/complete');
+    await screen.findByRole('heading', { name: pages[3].title });
+    expect(screen.getByLabelText('주소').textContent).toContain('C1-04');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('직접 진입과 재마운트에서 URL의 페이지를 유지한다', async () => {
     const view = setup('/learning/chapters/1/C1-12');
@@ -257,8 +291,8 @@ describe('학습 진도', () => {
     await screen.findByRole('heading', { name: pages[0].title });
     expect(getLearningProgress).toHaveBeenCalledTimes(3);
   });
-  it('페이지마다 위치를 저장하고 정리 화면에서는 저장하지 않는다', async () => {
-    setup('/learning/chapters/1/C1-31');
+  it('페이지마다 위치를 저장하고 수료 팝업에서는 저장하지 않는다', async () => {
+    const view = setup('/learning/chapters/1/C1-31');
     await screen.findByRole('heading', { name: pages[30].title });
     await waitFor(() =>
       expect(saveLearningProgress).toHaveBeenCalledWith({
@@ -267,10 +301,10 @@ describe('학습 진도', () => {
         pageId: 'C1-31',
       }),
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Chapter 1 정리 보기' }),
-    );
-    await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' });
+    view.unmount();
+    markChapterCompleted(1, 1);
+    setup('/learning/chapters/1/complete');
+    await screen.findByRole('dialog');
     expect(saveLearningProgress).toHaveBeenCalledTimes(1);
     expect(getLearningProgress).not.toHaveBeenCalled();
   });

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { getLearningProgress } from '@/features/learning/api';
+import { markChapterCompleted } from '@/features/learning/completion';
 import HomePage from '@/pages/HomePage';
 
 vi.mock('@/features/learning/api');
@@ -152,5 +153,30 @@ describe('HomePage', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByText('묶음 1 / 7')).toBeNull();
+  });
+
+  it('Chapter 1 수료 사용자는 Chapter 2를 시작할 수 있다', () => {
+    signIn(7);
+    markChapterCompleted(7, 1);
+    setup();
+    expect(screen.queryByText('Chapter 1을 완료하면 열려요.')).toBeNull();
+    expect(
+      screen
+        .getAllByRole('link', { name: '학습 시작하기' })
+        .filter((link) => link.getAttribute('href') === '/learning/chapters/2'),
+    ).toHaveLength(2);
+  });
+
+  it('Chapter 2까지 수료한 사용자는 Chapter 3을 시작할 수 있다', () => {
+    signIn(7);
+    markChapterCompleted(7, 1);
+    markChapterCompleted(7, 2);
+    setup();
+    expect(screen.queryByText('Chapter 2를 완료하면 열려요.')).toBeNull();
+    expect(
+      screen
+        .getAllByRole('link', { name: '학습 시작하기' })
+        .filter((link) => link.getAttribute('href') === '/learning/chapters/3'),
+    ).toHaveLength(2);
   });
 });

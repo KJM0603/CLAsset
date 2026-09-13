@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Chapter2AllocationPage from './Chapter2AllocationPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { markChapterCompleted } from '@/features/learning/completion';
 
 beforeEach(() => {
   window.localStorage.setItem(
@@ -15,6 +16,7 @@ beforeEach(() => {
     }),
   );
   window.sessionStorage.clear();
+  markChapterCompleted(1, 1);
   vi.stubGlobal('scrollTo', vi.fn());
 });
 afterEach(() => {
