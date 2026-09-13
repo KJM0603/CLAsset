@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
-import { buttonClassName } from '@/components/ui/buttonStyles';
+import { useAuth } from '@/features/auth/AuthProvider';
+import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
+import {
+  markChapterCompleted,
+  readCompletedChapters,
+} from '@/features/learning/completion';
 import {
   getChapter1Content,
   getLearningProgress,
@@ -24,11 +23,82 @@ import type {
   LearningProgressRequest,
 } from '@/features/learning/types';
 import type { LearningAnswers } from '@/features/learning/LearningQuestion';
+import littleAntPop from '@/assets/learning/char-little-pop.png';
 
 /** 진도 조회를 기다리는 한계. 넘기면 첫 페이지로 열고 기존 진도는 건드리지 않는다. */
 const PROGRESS_WAIT_MS = 5000;
+const ANSWERS_KEY_PREFIX = 'classet.learning.chapter1-answers';
+
+function answerKey(userId: number) {
+  return `${ANSWERS_KEY_PREFIX}.${userId}`;
+}
+
+function emptyAnswers(): LearningAnswers {
+  return { choices: {}, matching: {} };
+}
+
+function readAnswers(userId: number | undefined): LearningAnswers {
+  if (userId === undefined || typeof window === 'undefined')
+    return emptyAnswers();
+  try {
+    const value: unknown = JSON.parse(
+      window.sessionStorage.getItem(answerKey(userId)) ?? 'null',
+    );
+    if (typeof value !== 'object' || value === null) return emptyAnswers();
+    const answers = value as Partial<LearningAnswers>;
+    if (
+      typeof answers.choices !== 'object' ||
+      answers.choices === null ||
+      typeof answers.matching !== 'object' ||
+      answers.matching === null
+    )
+      return emptyAnswers();
+    return answers as LearningAnswers;
+  } catch {
+    return emptyAnswers();
+  }
+}
+
+function writeAnswers(userId: number | undefined, answers: LearningAnswers) {
+  if (userId === undefined || typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(answerKey(userId), JSON.stringify(answers));
+  } catch {
+    // 응답 이력 API가 생기기 전까지만 현재 브라우저 탭에 보존한다.
+  }
+}
+
+function questionProgress(
+  pages: ReturnType<typeof flattenPages>,
+  answers: LearningAnswers,
+) {
+  const questions = pages
+    .map(({ page }) => {
+      const elements = page.elements.filter(
+        (element) => element.type === 'QUIZ' || element.type === 'MATCHING',
+      );
+      if (elements.length === 0) return null;
+      const answered = elements.every((element) =>
+        element.type === 'QUIZ'
+          ? Boolean(answers.choices[element.questionId])
+          : element.items.every((item) =>
+              Boolean(answers.matching[element.matchingId]?.[item.itemId]),
+            ),
+      );
+      return { pageId: page.pageId, answered };
+    })
+    .filter((question) => question !== null);
+  const completed = questions.filter((question) => question.answered).length;
+  return {
+    completed,
+    total: questions.length,
+    firstUnanswered: questions.find((question) => !question.answered)?.pageId,
+    complete: completed === questions.length,
+  };
+}
 
 export default function LearningPage() {
+  const { session } = useAuth();
   const { pageId } = useParams();
   const { search, key: entryKey, state: entryState } = useLocation();
   const navigate = useNavigate();
@@ -40,10 +110,9 @@ export default function LearningPage() {
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   // 응답은 이 화면에 머무는 동안만 보존한다. 서버 응답 이력 API는 아직 없다.
-  const [answers, setAnswers] = useState<LearningAnswers>({
-    choices: {},
-    matching: {},
-  });
+  const [answers, setAnswers] = useState<LearningAnswers>(() =>
+    readAnswers(session?.userId),
+  );
   // pageId 없는 진입마다 저장 위치를 다시 조회한다. key가 현재 진입과 다르면 조회 전이다.
   const [saved, setSaved] = useState<{
     key: string;
@@ -51,6 +120,9 @@ export default function LearningPage() {
     unknown: boolean;
   }>();
   const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    writeAnswers(session?.userId, answers);
+  }, [answers, session?.userId]);
   useEffect(() => {
     if (pageId !== undefined) return;
     const controller = new AbortController();
@@ -169,7 +241,28 @@ export default function LearningPage() {
       />
     );
   }
+  const answered = questionProgress(pages, answers);
+  const chapterCompleted = readCompletedChapters(session?.userId).includes(1);
+  if (complete && !answered.complete && !chapterCompleted)
+    return (
+      <Navigate
+        to={target(answered.firstUnanswered ?? pages[0].page.pageId)}
+        replace
+      />
+    );
   const current = pages[complete ? pages.length - 1 : index];
+  const moveNext = () => {
+    if (index < pages.length - 1) {
+      void navigate(target(pages[index + 1].page.pageId));
+      return;
+    }
+    if (!answered.complete) {
+      void navigate(target(answered.firstUnanswered ?? pages[0].page.pageId));
+      return;
+    }
+    markChapterCompleted(session?.userId, 1);
+    void navigate(target('complete'));
+  };
   return (
     <section
       className="mx-auto max-w-4xl space-y-5 pb-24 lg:pb-0"
@@ -222,94 +315,88 @@ export default function LearningPage() {
         >
           {complete ? 'Chapter 1 핵심 내용 정리' : current.page.title}
         </h1>
-        {complete ? (
-          <div className="space-y-5">
-            <p>{content.completion.message}</p>
-            <ul className="list-disc space-y-3 pl-5">
-              {content.completion.reviewItems.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to={target(pages[0].page.pageId)}
-                className={buttonClassName()}
-              >
-                처음부터 복습하기
-              </Link>
-              <Link
-                to="/home"
-                className={buttonClassName({ variant: 'secondary' })}
-              >
-                홈으로 돌아가기
-              </Link>
-              <Link to="/learning/chapters/2" className={buttonClassName()}>
-                Chapter 2 시작하기
-              </Link>
-              <Link
-                to="/rehearsal"
-                className={buttonClassName({ variant: 'secondary' })}
-              >
-                리허설 해보기
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <LearningContent
-            page={current.page}
-            answers={answers}
-            onChoice={(questionId, optionId) =>
-              setAnswers((previous) => ({
-                ...previous,
-                choices: { ...previous.choices, [questionId]: optionId },
-              }))
-            }
-            onMatch={(matchingId, itemId, optionId) =>
-              setAnswers((previous) => ({
-                ...previous,
-                matching: {
-                  ...previous.matching,
-                  [matchingId]: {
-                    ...previous.matching[matchingId],
-                    [itemId]: optionId,
-                  },
+        <LearningContent
+          page={current.page}
+          answers={answers}
+          onChoice={(questionId, optionId) =>
+            setAnswers((previous) => ({
+              ...previous,
+              choices: { ...previous.choices, [questionId]: optionId },
+            }))
+          }
+          onMatch={(matchingId, itemId, optionId) =>
+            setAnswers((previous) => ({
+              ...previous,
+              matching: {
+                ...previous.matching,
+                [matchingId]: {
+                  ...previous.matching[matchingId],
+                  [itemId]: optionId,
                 },
-              }))
-            }
-          />
-        )}
+              },
+            }))
+          }
+        />
       </Card>
-      <nav
-        aria-label="학습 페이지 이동"
-        className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
-      >
-        <div className="mx-auto flex max-w-4xl justify-between gap-3">
-          <Button
-            variant="secondary"
-            disabled={!complete && index === 0}
-            onClick={() =>
-              void navigate(
-                target(
-                  pages[complete ? pages.length - 1 : index - 1].page.pageId,
-                ),
-              )
-            }
-          >
-            이전
-          </Button>
-          {!complete && (
+      {!complete && (
+        <nav
+          aria-label="학습 페이지 이동"
+          className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
+        >
+          <div className="mx-auto flex max-w-4xl justify-between gap-3">
             <Button
+              variant="secondary"
+              disabled={index === 0}
               onClick={() =>
-                void navigate(
-                  target(pages[index + 1]?.page.pageId ?? 'complete'),
-                )
+                void navigate(target(pages[index - 1].page.pageId))
               }
             >
-              {index === pages.length - 1 ? 'Chapter 1 정리 보기' : '다음'}
+              이전
             </Button>
-          )}
-        </div>
-      </nav>
+            <Button onClick={moveNext}>
+              {index !== pages.length - 1
+                ? '다음'
+                : answered.complete
+                  ? 'Chapter 1 수료하고 Chapter 2 열기'
+                  : '미응답 확인 문제 보기'}
+            </Button>
+          </div>
+        </nav>
+      )}
+      {complete && (
+        <ChapterCompletionDialog
+          badge="CHAPTER 1 수료"
+          image={littleAntPop}
+          imageAlt="작은 개미 캐릭터"
+          title={
+            <>
+              짝짝짝! 끝까지 해냈군요! 👏 👏
+              {'\n'}작은 개미로 진화했습니다!
+            </>
+          }
+          description="돈의 가치와 금리에서 시작해 채권, 네 자산, ETF와 종목, 분산, 최대 낙폭까지 일곱 묶음을 마쳤어요."
+          rows={[
+            { label: '마친 학습 묶음', value: '7 / 7 묶음 · 31화면' },
+            {
+              label: '응답한 확인 문제',
+              value: `${answered.total} / ${answered.total} 문제`,
+            },
+            {
+              label: '다음 학습',
+              value: 'Chapter 2 · 단순화된 시장에서 나누어 보기',
+            },
+          ]}
+          primary={{
+            label: 'Chapter 2 시작하기',
+            to: '/learning/chapters/2',
+          }}
+          secondary={{ label: '나중에 하기', to: '/home' }}
+          disclaimer="캐릭터 단계는 학습 진행을 보여주는 장식이며 금융지식 수준이나 예상 수익을 평가하지 않아요."
+          onClose={() =>
+            void navigate(target(pages.at(-1)!.page.pageId), { replace: true })
+          }
+        />
+      )}
     </section>
   );
 }

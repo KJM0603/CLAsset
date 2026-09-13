@@ -4,10 +4,14 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { getLearningProgress } from '@/features/learning/api';
+import {
+  readCompletedChapters,
+  type CompletedChapter,
+} from '@/features/learning/completion';
 import mapImage from '@/assets/home/world-map-egg-v2.png';
 import styles from './HomePage.module.css';
 
-/** Chapter 1의 묶음 수. 서버에 Chapter 완료 개념이 없어 잠금 상태는 아직 고정이다. */
+/** Chapter 1의 묶음 수. */
 const CHAPTER1_BUNDLES = 7;
 
 /**
@@ -55,7 +59,6 @@ function writeCachedBundle(userId: number | undefined, bundle: number | null) {
   }
 }
 
-// ponytail: Chapter 2·3 잠금은 서버에 완료 개념이 생기면 학습 상태로 교체한다.
 const chapters = [
   {
     id: 1,
@@ -105,10 +108,36 @@ interface SpotProps {
   chapter: MapSpot;
   /** Chapter 1에서 이어서 볼 묶음 번호. 학습 이력이 없으면 null */
   resumeBundle: number | null;
+  completedChapters: CompletedChapter[];
 }
 
-function ChapterContent({ chapter, resumeBundle }: SpotProps) {
+function chapterPath(chapter: MapSpot) {
+  if (chapter.id === 0) return '/rehearsal';
+  if (chapter.id === 1) return '/learning';
+  return `/learning/chapters/${chapter.id}`;
+}
+
+function requiredChapter(chapter: MapSpot): CompletedChapter | null {
+  if (chapter.id === 2) return 1;
+  if (chapter.id === 3) return 2;
+  return null;
+}
+
+function isLocked(chapter: MapSpot, completedChapters: CompletedChapter[]) {
+  const required = requiredChapter(chapter);
+  return required !== null && !completedChapters.includes(required);
+}
+
+function ChapterContent({
+  chapter,
+  resumeBundle,
+  completedChapters,
+}: SpotProps) {
   const resuming = chapter.id === 1 && resumeBundle !== null;
+  const locked = isLocked(chapter, completedChapters);
+  const completed =
+    (chapter.id === 1 || chapter.id === 2) &&
+    completedChapters.includes(chapter.id);
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -116,13 +145,15 @@ function ChapterContent({ chapter, resumeBundle }: SpotProps) {
           {chapter.id === 0 ? '리허설' : `CHAPTER ${chapter.id}`}
         </span>
         <span className={styles.badge}>
-          {chapter.note
+          {locked
             ? '잠김'
             : chapter.id === 0
               ? '언제든'
-              : resuming
-                ? '학습 중'
-                : '시작 가능'}
+              : completed
+                ? '수료'
+                : resuming
+                  ? '학습 중'
+                  : '시작 가능'}
         </span>
       </div>
       <h2 className={styles.title}>{chapter.title}</h2>
@@ -135,32 +166,31 @@ function ChapterContent({ chapter, resumeBundle }: SpotProps) {
           showValue={false}
         />
       )}
-      {chapter.note ? (
+      {locked ? (
         <p className="rounded-control bg-surface-1 p-3 text-caption">
           {chapter.note}
         </p>
       ) : (
-        <Link
-          to={chapter.id === 0 ? '/rehearsal' : '/learning'}
-          className={styles.cta}
-        >
+        <Link to={chapterPath(chapter)} className={styles.cta}>
           {chapter.id === 0
             ? '리허설 시작하기'
-            : resuming
-              ? '이어서 학습하기'
-              : '학습 시작하기'}
+            : completed
+              ? '다시 학습하기'
+              : resuming
+                ? '이어서 학습하기'
+                : '학습 시작하기'}
         </Link>
       )}
     </>
   );
 }
 
-function MapMarker({ chapter, resumeBundle }: SpotProps) {
+function MapMarker({ chapter, resumeBundle, completedChapters }: SpotProps) {
   return (
     <div
       className={styles.marker}
       style={{ left: chapter.left, top: chapter.top }}
-      data-locked={Boolean(chapter.note)}
+      data-locked={isLocked(chapter, completedChapters)}
       data-spot={chapter.id}
     >
       <div className={styles.pill}>
@@ -171,7 +201,11 @@ function MapMarker({ chapter, resumeBundle }: SpotProps) {
       </div>
       <div className={styles.tipWrap}>
         <div className={styles.tip}>
-          <ChapterContent chapter={chapter} resumeBundle={resumeBundle} />
+          <ChapterContent
+            chapter={chapter}
+            resumeBundle={resumeBundle}
+            completedChapters={completedChapters}
+          />
         </div>
       </div>
     </div>
@@ -181,6 +215,7 @@ function MapMarker({ chapter, resumeBundle }: SpotProps) {
 export default function HomePage() {
   const { session } = useAuth();
   const userId = session?.userId;
+  const completedChapters = readCompletedChapters(userId);
   const [resumeBundle, setResumeBundle] = useState<number | null>(() =>
     readCachedBundle(userId),
   );
@@ -234,6 +269,7 @@ export default function HomePage() {
               key={spot.id}
               chapter={spot}
               resumeBundle={resumeBundle}
+              completedChapters={completedChapters}
             />
           ))}
         </div>
@@ -243,9 +279,13 @@ export default function HomePage() {
           <article
             key={chapter.id}
             className={styles.mobileCard}
-            data-locked={Boolean(chapter.note)}
+            data-locked={isLocked(chapter, completedChapters)}
           >
-            <ChapterContent chapter={chapter} resumeBundle={resumeBundle} />
+            <ChapterContent
+              chapter={chapter}
+              resumeBundle={resumeBundle}
+              completedChapters={completedChapters}
+            />
           </article>
         ))}
       </div>
