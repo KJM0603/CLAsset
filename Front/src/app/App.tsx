@@ -4,6 +4,7 @@ import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
 import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
 import LearningPage from '@/pages/LearningPage';
+import LearningOverviewPage from '@/pages/LearningOverviewPage';
 import Chapter2AllocationPage from '@/pages/Chapter2AllocationPage';
 import Chapter2ComparePage from '@/pages/Chapter2ComparePage';
 import RehearsalPage from '@/pages/RehearsalPage';
@@ -25,7 +26,7 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route element={<AuthenticatedRoute />}>
           <Route path="home" element={<HomePage />} />
-          <Route path="learning" element={<LearningPage />} />
+          <Route path="learning" element={<LearningOverviewPage />} />
           <Route
             path="learning/chapters/1/:pageId?"
             element={<LearningPage />}

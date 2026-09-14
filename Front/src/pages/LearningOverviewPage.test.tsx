@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import {
+  emptyChapter1Answers,
+  writeChapter1Answers,
+} from '@/features/learning/chapter1Answers';
+import {
+  getChapter1Content,
+  getLearningProgress,
+} from '@/features/learning/api';
+import { markChapterCompleted } from '@/features/learning/completion';
+import { mockLearningContent } from '@/mocks/data/learning';
+import LearningOverviewPage from './LearningOverviewPage';
+
+vi.mock('@/features/learning/api');
+
+beforeEach(() => {
+  localStorage.setItem(
+    'classet.auth',
+    JSON.stringify({ userId: 7, nickname: '지은', accessToken: 'token' }),
+  );
+  vi.mocked(getChapter1Content).mockResolvedValue(mockLearningContent);
+  vi.mocked(getLearningProgress).mockResolvedValue({
+    chapterId: 1,
+    bundleId: null,
+    pageId: null,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+function setup() {
+  return render(
+    <MemoryRouter>
+      <AuthProvider>
+        <LearningOverviewPage />
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('LearningOverviewPage', () => {
+  it('학습 콘텐츠와 진도 API를 연결해 초기 과정을 보여준다', async () => {
+    setup();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '나의 투자 학습' }),
+    ).toBeTruthy();
+    expect(getChapter1Content).toHaveBeenCalledOnce();
+    expect(getLearningProgress).toHaveBeenCalledOnce();
+    expect(screen.getByAltText('알 캐릭터')).toBeTruthy();
+    expect(screen.getAllByText('잠김')).toHaveLength(2);
+    expect(
+      screen
+        .getAllByRole('link', { name: '학습 시작하기' })
+        .every(
+          (link) => link.getAttribute('href') === '/learning/chapters/1/C1-01',
+        ),
+    ).toBe(true);
+  });
+
+  it('서버의 마지막 Chapter 1 위치로 이어간다', async () => {
+    vi.mocked(getLearningProgress).mockResolvedValue({
+      chapterId: 1,
+      bundleId: 'C1-B02',
+      pageId: 'C1-09',
+    });
+    setup();
+
+    const links = await screen.findAllByRole('link', {
+      name: '이어서 학습하기',
+    });
+    expect(links).toHaveLength(2);
+    expect(
+      links.every(
+        (link) => link.getAttribute('href') === '/learning/chapters/1/C1-09',
+      ),
+    ).toBe(true);
+    expect(
+      screen.getByText(/금리와 채권 · 확인: 금리와 채권 가격 읽기/),
+    ).toBeTruthy();
+  });
+
+  it('진도 조회에 실패해도 첫 학습 화면으로 진입할 수 있다', async () => {
+    vi.mocked(getLearningProgress).mockRejectedValue(new Error('일시 오류'));
+    setup();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '나의 투자 학습' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen
+        .getAllByRole('link', { name: '학습 시작하기' })[0]
+        .getAttribute('href'),
+    ).toBe('/learning/chapters/1');
+  });
+
+  it('진도 조회가 늦으면 안전한 이어가기 경로로 연다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(getLearningProgress).mockReturnValue(new Promise(() => {}));
+      setup();
+
+      expect(
+        screen.getByText('나의 학습 과정을 불러오는 중이에요'),
+      ).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(5000);
+      await screen.findByRole('heading', { level: 1, name: '나의 투자 학습' });
+      expect(
+        screen
+          .getAllByRole('link', { name: '학습 시작하기' })[0]
+          .getAttribute('href'),
+      ).toBe('/learning/chapters/1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Chapter 1 응답 묶음 수를 표시한다', async () => {
+    const answers = emptyChapter1Answers();
+    answers.choices['C1-04-Q01'] = 'C1-04-Q01-O01';
+    writeChapter1Answers(7, answers);
+    setup();
+
+    expect(await screen.findByText('1 / 7 묶음')).toBeTruthy();
+    expect(screen.getByText('1. 돈의 가치·물가·금리')).toBeTruthy();
+  });
+
+  it('수료 상태에 따라 다음 챕터와 캐릭터 단계를 연다', async () => {
+    markChapterCompleted(7, 1);
+    setup();
+
+    expect(await screen.findByAltText('작은 개미 캐릭터')).toBeTruthy();
+    expect(
+      screen.getAllByRole('link', { name: 'Chapter 2 시작하기' }),
+    ).toHaveLength(2);
+    cleanup();
+
+    markChapterCompleted(7, 2);
+    setup();
+    expect(await screen.findByAltText('일개미 캐릭터')).toBeTruthy();
+    expect(
+      screen.getAllByRole('link', { name: 'Chapter 3 시작하기' }),
+    ).toHaveLength(2);
+  });
+
+  it('선행 챕터가 빠진 수료 데이터로 다음 챕터를 열지 않는다', async () => {
+    localStorage.setItem(
+      'classet.learning.completed-chapters.7',
+      JSON.stringify([2]),
+    );
+    setup();
+
+    expect(await screen.findByAltText('알 캐릭터')).toBeTruthy();
+    expect(screen.getAllByText('잠김')).toHaveLength(2);
+    expect(
+      screen.queryByRole('link', { name: 'Chapter 3 시작하기' }),
+    ).toBeNull();
+  });
+
+  it('콘텐츠 조회 실패를 안내하고 다시 시도한다', async () => {
+    vi.mocked(getChapter1Content).mockRejectedValueOnce(
+      new Error('콘텐츠 서버 오류'),
+    );
+    setup();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: '학습 과정을 불러오지 못했어요',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('콘텐츠 서버 오류')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    await screen.findByRole('heading', { level: 1, name: '나의 투자 학습' });
+    await waitFor(() => expect(getChapter1Content).toHaveBeenCalledTimes(2));
+  });
+});
