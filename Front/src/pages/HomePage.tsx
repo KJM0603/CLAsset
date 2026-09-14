@@ -113,7 +113,7 @@ interface SpotProps {
 
 function chapterPath(chapter: MapSpot) {
   if (chapter.id === 0) return '/rehearsal';
-  if (chapter.id === 1) return '/learning';
+  if (chapter.id === 1) return '/learning/chapters/1';
   return `/learning/chapters/${chapter.id}`;
 }
 

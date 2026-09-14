@@ -53,6 +53,7 @@ describe('HomePage', () => {
     expect(markup).toContain('Chapter 2를 완료하면 열려요.');
     expect(markup).toContain('href="/rehearsal"');
     expect(markup).toContain('href="/learning"');
+    expect(markup).toContain('href="/learning/chapters/1"');
     expect(markup).not.toContain('role="progressbar"');
     expect(markup.match(/<h1\b/g)).toHaveLength(1);
   });
@@ -178,5 +179,22 @@ describe('HomePage', () => {
         .getAllByRole('link', { name: '학습 시작하기' })
         .filter((link) => link.getAttribute('href') === '/learning/chapters/3'),
     ).toHaveLength(2);
+  });
+
+  it('선행 챕터가 빠진 수료 데이터로 Chapter 3을 열지 않는다', () => {
+    signIn(7);
+    localStorage.setItem(
+      'classet.learning.completed-chapters.7',
+      JSON.stringify([2]),
+    );
+    setup();
+
+    expect(screen.getAllByText('Chapter 1을 완료하면 열려요.')).toHaveLength(2);
+    expect(screen.getAllByText('Chapter 2를 완료하면 열려요.')).toHaveLength(2);
+    expect(
+      screen
+        .queryAllByRole('link')
+        .some((link) => link.getAttribute('href') === '/learning/chapters/3'),
+    ).toBe(false);
   });
 });

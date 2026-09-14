@@ -8,6 +8,11 @@ import Spinner from '@/components/ui/Spinner';
 import { useAuth } from '@/features/auth/AuthProvider';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
 import {
+  getChapter1AnswerProgress,
+  readChapter1Answers,
+  writeChapter1Answers,
+} from '@/features/learning/chapter1Answers';
+import {
   markChapterCompleted,
   readCompletedChapters,
 } from '@/features/learning/completion';
@@ -27,75 +32,6 @@ import littleAntPop from '@/assets/learning/char-little-pop.png';
 
 /** 진도 조회를 기다리는 한계. 넘기면 첫 페이지로 열고 기존 진도는 건드리지 않는다. */
 const PROGRESS_WAIT_MS = 5000;
-const ANSWERS_KEY_PREFIX = 'classet.learning.chapter1-answers';
-
-function answerKey(userId: number) {
-  return `${ANSWERS_KEY_PREFIX}.${userId}`;
-}
-
-function emptyAnswers(): LearningAnswers {
-  return { choices: {}, matching: {} };
-}
-
-function readAnswers(userId: number | undefined): LearningAnswers {
-  if (userId === undefined || typeof window === 'undefined')
-    return emptyAnswers();
-  try {
-    const value: unknown = JSON.parse(
-      window.sessionStorage.getItem(answerKey(userId)) ?? 'null',
-    );
-    if (typeof value !== 'object' || value === null) return emptyAnswers();
-    const answers = value as Partial<LearningAnswers>;
-    if (
-      typeof answers.choices !== 'object' ||
-      answers.choices === null ||
-      typeof answers.matching !== 'object' ||
-      answers.matching === null
-    )
-      return emptyAnswers();
-    return answers as LearningAnswers;
-  } catch {
-    return emptyAnswers();
-  }
-}
-
-function writeAnswers(userId: number | undefined, answers: LearningAnswers) {
-  if (userId === undefined || typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.setItem(answerKey(userId), JSON.stringify(answers));
-  } catch {
-    // 응답 이력 API가 생기기 전까지만 현재 브라우저 탭에 보존한다.
-  }
-}
-
-function questionProgress(
-  pages: ReturnType<typeof flattenPages>,
-  answers: LearningAnswers,
-) {
-  const questions = pages
-    .map(({ page }) => {
-      const elements = page.elements.filter(
-        (element) => element.type === 'QUIZ' || element.type === 'MATCHING',
-      );
-      if (elements.length === 0) return null;
-      const answered = elements.every((element) =>
-        element.type === 'QUIZ'
-          ? Boolean(answers.choices[element.questionId])
-          : element.items.every((item) =>
-              Boolean(answers.matching[element.matchingId]?.[item.itemId]),
-            ),
-      );
-      return { pageId: page.pageId, answered };
-    })
-    .filter((question) => question !== null);
-  const completed = questions.filter((question) => question.answered).length;
-  return {
-    completed,
-    total: questions.length,
-    firstUnanswered: questions.find((question) => !question.answered)?.pageId,
-    complete: completed === questions.length,
-  };
-}
 
 export default function LearningPage() {
   const { session } = useAuth();
@@ -111,7 +47,7 @@ export default function LearningPage() {
   const [retry, setRetry] = useState(0);
   // 응답은 이 화면에 머무는 동안만 보존한다. 서버 응답 이력 API는 아직 없다.
   const [answers, setAnswers] = useState<LearningAnswers>(() =>
-    readAnswers(session?.userId),
+    readChapter1Answers(session?.userId),
   );
   // pageId 없는 진입마다 저장 위치를 다시 조회한다. key가 현재 진입과 다르면 조회 전이다.
   const [saved, setSaved] = useState<{
@@ -121,7 +57,7 @@ export default function LearningPage() {
   }>();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    writeAnswers(session?.userId, answers);
+    writeChapter1Answers(session?.userId, answers);
   }, [answers, session?.userId]);
   useEffect(() => {
     if (pageId !== undefined) return;
@@ -241,7 +177,7 @@ export default function LearningPage() {
       />
     );
   }
-  const answered = questionProgress(pages, answers);
+  const answered = getChapter1AnswerProgress(content, answers);
   const chapterCompleted = readCompletedChapters(session?.userId).includes(1);
   if (complete && !answered.complete && !chapterCompleted)
     return (

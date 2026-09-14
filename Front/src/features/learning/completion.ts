@@ -15,9 +15,11 @@ export function readCompletedChapters(
       window.localStorage.getItem(completionKey(userId)) ?? '[]',
     );
     if (!Array.isArray(value)) return [];
-    return value.filter(
+    const completed = value.filter(
       (chapter): chapter is CompletedChapter => chapter === 1 || chapter === 2,
     );
+    if (!completed.includes(1)) return [];
+    return completed.includes(2) ? [1, 2] : [1];
   } catch {
     return [];
   }
@@ -30,6 +32,7 @@ export function markChapterCompleted(
   if (userId === undefined || typeof window === 'undefined') return;
   try {
     const completed = readCompletedChapters(userId);
+    if (chapter === 2 && !completed.includes(1)) return;
     if (!completed.includes(chapter)) completed.push(chapter);
     window.localStorage.setItem(
       completionKey(userId),
