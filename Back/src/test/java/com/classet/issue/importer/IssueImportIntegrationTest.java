@@ -252,6 +252,22 @@ class IssueImportIntegrationTest {
     }
 
     @Test
+    void 공개_출처_URL은_Spring_반입_경계에서도_안전해야_한다() {
+        Path unsafeScheme = BundleFixtures.derived(temp.resolve("unsafe-scheme"), null,
+                is -> ((ObjectNode) is.get("issues").get(0).get("sources").get(0))
+                        .put("url", "javascript:alert(1)"));
+        expectFailure(unsafeScheme, true, Code.UNSAFE_SOURCE_URL);
+
+        Path secretParameter = BundleFixtures.derived(temp.resolve("secret-parameter"), null,
+                is -> ((ObjectNode) is.get("issues").get(0).get("sources").get(0))
+                        .put("url", "https://example.org/article?api_key=should-not-be-public"));
+        expectFailure(secretParameter, true, Code.SECRET_QUERY_PARAMETER);
+
+        assertThat(versions.count()).isZero();
+        assertThat(issues.count()).isZero();
+    }
+
+    @Test
     void 활성화는_한_트랜잭션에서_이전_활성을_대체하고_활성_버전은_항상_하나다() {
         importService.importBundle(BundleFixtures.fixtureV2(temp.resolve("v2")), true);
         Path v3 = BundleFixtures.derived(temp.resolve("v3"),

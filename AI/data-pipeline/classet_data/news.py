@@ -22,6 +22,7 @@ import trafilatura
 from .news_contract import VERSION, contract, finalize_and_validate, validate_relevance_input, REVIEW_SCHEMA, REVIEW_PROMPT, review_valid
 from .network import FetchError, fetch
 from .resources import news_resource
+from .source_classification import classify_source_type
 from .storage import digest, write_json
 
 NEWS_ROOT = Path(__file__).resolve().parents[2] / "news-pipeline"
@@ -131,7 +132,7 @@ def source_from_candidate(candidate: dict, output: Path) -> dict:
     published_at = publication_time(html)
     selected_language = candidate.get("sourceLanguage")
     selected_language = selected_language.strip().casefold() if isinstance(selected_language, str) else ""
-    return {"sourceId": source_id, "sourceType": "PRESS", "publisher": candidate["domain"],
+    return {"sourceId": source_id, "sourceType": classify_source_type(candidate["url"]), "publisher": candidate["domain"],
             "title": candidate["title"], "url": candidate["url"], "publishedAt": published_at,
             "language": selected_language if len(selected_language) >= 2 and selected_language != "unknown" else "und", "contentStatus": "TRUNCATED" if len(content) > 24_000 else "AVAILABLE",
             "content": content[:24_000]}

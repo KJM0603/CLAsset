@@ -101,6 +101,9 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
   expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
   expect(await screen.findByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
   expect(screen.getByText(/원인을 단정하지 않아요/)).toBeTruthy();
+  const source = screen.getByRole('link', { name: /공식 원문:/ });
+  expect(source.getAttribute('href')).toContain('who.int');
+  expect(source.getAttribute('rel')).toBe('noopener noreferrer');
 
   expect(loadRehearsalResult).toHaveBeenCalledWith(1, expect.any(AbortSignal));
   expect(getResultGraph).toHaveBeenCalledWith(1, expect.any(AbortSignal));

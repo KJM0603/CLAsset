@@ -1,6 +1,8 @@
 package com.classet.issue.service;
 
 import com.classet.issue.dto.IssueDetailResponse;
+import com.classet.issue.dto.FactSourceLinkResponse;
+import com.classet.issue.dto.IssueSourceLinkResponse;
 import com.classet.issue.dto.IssueVerificationResponse;
 import com.classet.issue.dto.PossibleImpactPathResponse;
 import com.classet.issue.entity.EconomicIssue;
@@ -11,7 +13,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /** 반입 원문의 JSONB 필드에서 공개 API 필드만 추출한다. */
@@ -30,7 +34,7 @@ public class EconomicIssueResponseMapper {
         return new MatchedIssueResponse(rank, overlapDays(issue, intervalStart, intervalEnd),
                 issue.getId().getIssueId(), issue.getTitle(), issue.getEventType(),
                 issue.getEventStartDate(), issue.getEventEndDate(), issue.getEventScope(),
-                f.confirmedFacts(), f.macroVariables(), f.affectedIndustries(), f.relatedAssets(),
+                f.confirmedFacts(), f.factSourceLinks(), f.macroVariables(), f.affectedIndustries(), f.relatedAssets(),
                 f.possibleImpactPaths(), f.uncertainties(), verification(issue));
     }
 
@@ -38,13 +42,15 @@ public class EconomicIssueResponseMapper {
         PublicFields f = fields(issue);
         return new IssueDetailResponse(version, issue.getId().getIssueId(), issue.getTitle(), issue.getEventType(),
                 issue.getEventStartDate(), issue.getEventEndDate(), issue.getEventScope(),
-                f.confirmedFacts(), f.macroVariables(), f.affectedIndustries(), f.relatedAssets(),
+                f.confirmedFacts(), f.factSourceLinks(), f.macroVariables(), f.affectedIndustries(), f.relatedAssets(),
                 f.possibleImpactPaths(), f.uncertainties(), verification(issue));
     }
 
     private PublicFields fields(EconomicIssue issue) {
+        JsonNode facts = array(issue.getConfirmedFacts());
         return new PublicFields(
-                factTexts(issue.getConfirmedFacts()),
+                factTexts(facts),
+                factSourceLinks(facts, sourceLinks(issue.getSources())),
                 strings(issue.getMacroVariables()),
                 strings(issue.getAffectedIndustries()),
                 strings(issue.getRelatedAssets()),
@@ -56,10 +62,44 @@ public class EconomicIssueResponseMapper {
         return new IssueVerificationResponse(issue.getExtractorVersion(), issue.isSemanticReviewPassed());
     }
 
-    private List<String> factTexts(String json) {
+    private List<String> factTexts(JsonNode facts) {
         List<String> values = new ArrayList<>();
-        for (JsonNode node : array(json)) {
+        for (JsonNode node : facts) {
             values.add(node.path("text").asText());
+        }
+        return List.copyOf(values);
+    }
+
+    private Map<String, IssueSourceLinkResponse> sourceLinks(String json) {
+        Map<String, IssueSourceLinkResponse> values = new HashMap<>();
+        for (JsonNode source : array(json)) {
+            String sourceId = source.path("sourceId").asText();
+            if (sourceId.isBlank() || values.put(sourceId, new IssueSourceLinkResponse(
+                    source.path("publisher").asText(), source.path("title").asText(),
+                    source.path("url").asText(), source.path("publishedAt").asText(),
+                    source.path("sourceType").asText())) != null) {
+                throw new IllegalStateException("검증된 이슈의 출처 ID가 유효하지 않습니다.");
+            }
+        }
+        return values;
+    }
+
+    private List<FactSourceLinkResponse> factSourceLinks(JsonNode facts,
+                                                          Map<String, IssueSourceLinkResponse> sourceById) {
+        List<FactSourceLinkResponse> values = new ArrayList<>();
+        for (int index = 0; index < facts.size(); index++) {
+            List<IssueSourceLinkResponse> links = new ArrayList<>();
+            for (JsonNode sourceId : facts.get(index).path("sourceIds")) {
+                IssueSourceLinkResponse link = sourceById.get(sourceId.asText());
+                if (link == null) {
+                    throw new IllegalStateException("검증된 이슈의 사실-출처 참조가 유효하지 않습니다.");
+                }
+                links.add(link);
+            }
+            if (links.isEmpty()) {
+                throw new IllegalStateException("검증된 이슈의 사실에 출처가 없습니다.");
+            }
+            values.add(new FactSourceLinkResponse(index, List.copyOf(links)));
         }
         return List.copyOf(values);
     }
@@ -103,6 +143,7 @@ public class EconomicIssueResponseMapper {
 
     private record PublicFields(
             List<String> confirmedFacts,
+            List<FactSourceLinkResponse> factSourceLinks,
             List<String> macroVariables,
             List<String> affectedIndustries,
             List<String> relatedAssets,

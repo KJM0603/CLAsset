@@ -18,7 +18,8 @@ import org.springframework.data.domain.Persistable;
  *
  * <p>구간 매칭에 쓰는 사건 기간·score·게시 상태는 컬럼이고, 전달 파일의 배열 필드는 각각 JSONB 컬럼에
  * 전달 형태 그대로 보존한다(문자열로 매핑). 출처 {@code sources}는 별도 테이블 없이 같은 행의 배열이며
- * 반입 검증·감사용으로만 쓰고 API·화면에는 나가지 않는다. 자산군은 반입 시 {@code EQUITY→STOCK}으로
+ * 반입 검증·감사용으로 보존한다. API v11은 사실별로 연결된 출처의 안전한 공개 projection만 반환한다.
+ * 자산군은 반입 시 {@code EQUITY→STOCK}으로
  * 변환된 API 표기다. 반입 후 수정하지 않는다(버전 불변).
  *
  * <p>{@link Persistable}: 애플리케이션이 부여하는 복합 PK라 이를 구현하지 않으면 {@code saveAll}이 행마다
@@ -179,12 +180,12 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
         return verificationMethod;
     }
 
-    /** {@code [{text, sourceIds[]}]} JSON. API에는 text만 나간다 */
+    /** {@code [{text, sourceIds[]}]} JSON. API는 text와 v11 사실별 출처 projection만 반환한다 */
     public String getConfirmedFacts() {
         return confirmedFacts;
     }
 
-    /** {@code [{sourceId, publisher, title, url, publishedAt, sourceType}]} JSON. 감사용, API 비노출 */
+    /** {@code [{sourceId, publisher, title, url, publishedAt, sourceType}]} JSON. v11은 사실에 연결된 항목만 공개 projection한다 */
     public String getSources() {
         return sources;
     }

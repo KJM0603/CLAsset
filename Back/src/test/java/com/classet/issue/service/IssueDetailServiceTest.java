@@ -43,6 +43,13 @@ class IssueDetailServiceTest {
         assertThat(response.issueDataVersion()).isEqualTo("issues-v1");
         assertThat(response.issueId()).isEqualTo(9L);
         assertThat(response.confirmedFacts()).containsExactly("확인 사실");
+        assertThat(response.factSourceLinks()).singleElement().satisfies(link -> {
+            assertThat(link.factIndex()).isZero();
+            assertThat(link.sources()).singleElement().satisfies(source -> {
+                assertThat(source.url()).isEqualTo("https://www.bok.or.kr/news");
+                assertThat(source.sourceType()).isEqualTo("OFFICIAL");
+            });
+        });
     }
 
     @Test
@@ -77,6 +84,8 @@ class IssueDetailServiceTest {
         return new EconomicIssue(new EconomicIssueId(3L, 9L), "이슈", "MONETARY_POLICY",
                 LocalDate.of(2020, 2, 1), LocalDate.of(2020, 2, 1), "DAILY", BigDecimal.ONE,
                 "PUBLISHED", "v2.8", true, "AUTOMATED_EVIDENCE_CHECK",
-                "[{\"text\":\"확인 사실\",\"sourceIds\":[]}]", "[]", "[]", "[]", "[]", "[]", "[]");
+                "[{\"text\":\"확인 사실\",\"sourceIds\":[\"S1\"]}]",
+                "[{\"sourceId\":\"S1\",\"publisher\":\"한국은행\",\"title\":\"금리 발표\",\"url\":\"https://www.bok.or.kr/news\",\"publishedAt\":\"2020-02-01T00:00:00Z\",\"sourceType\":\"OFFICIAL\"}]",
+                "[]", "[]", "[]", "[]", "[]");
     }
 }
