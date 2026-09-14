@@ -267,7 +267,7 @@ def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, 
         F.avg("tone").alias("avgTone"),
     )
     geo_codes = F.array_distinct(F.filter(
-        F.transform(F.split("v2Locations", ";"), lambda item: F.element_at(F.split(item, "#"), 3)),
+        F.transform(F.split("v2Locations", ";"), lambda item: F.try_element_at(F.split(item, "#"), F.lit(3))),
         lambda item: F.length(item) > 0,
     ))
     article_geo = article_index.select(
