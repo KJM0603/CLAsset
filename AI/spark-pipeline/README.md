@@ -13,6 +13,8 @@ GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하
 - `candidates`: 세 그물 통과 기사와 선택 이유
 - `clusters`: 날짜+정규화 제목 기준의 보수적 군집
 
+GDELT 원본의 `DATE`는 UTC지만, Spark의 `eventDate`와 그 파티션·intake export는 모두 **Asia/Seoul(KST) 달력일**이다. 예를 들어 `2024-12-02T15:00:00Z`부터 `2024-12-03T14:59:59Z`까지의 행은 `eventDate=2024-12-03`으로 처리한다. 원본 시각 자체는 `observedAt`에 UTC 기준으로 보존한다.
+
 원본 행 파싱은 ZIP 해제까지만 Python `mapPartitions`를 사용하고, 이후 필드 분리·정규화·필터·집계는 Spark SQL 표현식으로 수행한다.
 
 ## 실행 예시

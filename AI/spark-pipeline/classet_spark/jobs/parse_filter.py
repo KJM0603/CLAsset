@@ -105,7 +105,17 @@ def normalize_gkg(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
         .withColumn("seenAtRaw", F.when(F.col("fieldCount") >= 2, F.col("fields").getItem(1)))
         .withColumn("domain", F.lower(F.when(F.col("fieldCount") >= 4, F.col("fields").getItem(3))))
         .withColumn("url", F.when(F.col("fieldCount") >= 5, F.col("fields").getItem(4)))
-        .withColumn("eventDate", F.to_date(F.substring("seenAtRaw", 1, 8), "yyyyMMdd"))
+        # GDELT's DATE value is UTC.  Keep it as a timestamp without a session
+        # timezone, then derive every date-partitioned artifact in the
+        # product's KST day.  This must not depend on the JVM/session timezone.
+        .withColumn(
+            "observedAt",
+            F.to_timestamp_ntz(F.substring("seenAtRaw", 1, 14), F.lit("yyyyMMddHHmmss")),
+        )
+        .withColumn(
+            "eventDate",
+            F.to_date(F.convert_timezone(F.lit("UTC"), F.lit("Asia/Seoul"), F.col("observedAt"))),
+        )
         .withColumn(
             "parseError",
             F.when(F.length("archiveError") > 0, F.col("archiveError"))
@@ -142,7 +152,6 @@ def normalize_gkg(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
         valid
         .withColumn("stream", stream)
         .withColumn("sourceLanguage", F.when(F.length(extracted_language) > 0, extracted_language).when(stream == "ENGLISH", F.lit("eng")).otherwise(F.lit("unknown")))
-        .withColumn("observedAt", F.to_timestamp(F.substring("seenAtRaw", 1, 14), "yyyyMMddHHmmss"))
         .withColumn("title", title)
         .withColumn("canonicalUrl", canonical_url)
         .withColumn("articleKey", F.sha2("canonicalUrl", 256))
