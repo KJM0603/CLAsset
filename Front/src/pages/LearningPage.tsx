@@ -8,9 +8,9 @@ import Spinner from '@/components/ui/Spinner';
 import { useAuth } from '@/features/auth/AuthProvider';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
 import {
+  answersFromContent,
+  emptyChapter1Answers,
   getChapter1AnswerProgress,
-  readChapter1Answers,
-  writeChapter1Answers,
 } from '@/features/learning/chapter1Answers';
 import {
   markChapterCompleted,
@@ -20,12 +20,14 @@ import {
   getChapter1Content,
   getLearningProgress,
   saveLearningProgress,
+  saveLearningResponse,
 } from '@/features/learning/api';
 import { flattenPages, learningPath } from '@/features/learning/learningFlow';
 import LearningContent from '@/features/learning/LearningContent';
 import type {
   ChapterContentResponse,
   LearningProgressRequest,
+  LearningResponseRequest,
 } from '@/features/learning/types';
 import type { LearningAnswers } from '@/features/learning/LearningQuestion';
 import littleAntPop from '@/assets/learning/char-little-pop.png';
@@ -45,10 +47,8 @@ export default function LearningPage() {
   const [content, setContent] = useState<ChapterContentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  // 응답은 이 화면에 머무는 동안만 보존한다. 서버 응답 이력 API는 아직 없다.
-  const [answers, setAnswers] = useState<LearningAnswers>(() =>
-    readChapter1Answers(session?.userId),
-  );
+  // 서버가 콘텐츠에 합쳐 준 답안으로 시작하고, 선택할 때마다 서버에 저장한다.
+  const [answers, setAnswers] = useState<LearningAnswers>(emptyChapter1Answers);
   // pageId 없는 진입마다 저장 위치를 다시 조회한다. key가 현재 진입과 다르면 조회 전이다.
   const [saved, setSaved] = useState<{
     key: string;
@@ -56,9 +56,27 @@ export default function LearningPage() {
     unknown: boolean;
   }>();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    writeChapter1Answers(session?.userId, answers);
-  }, [answers, session?.userId]);
+  // 문제별로 요청 하나만 보내고, 기다리는 동안에는 가장 최근 답안만 남긴다.
+  const savingResponses = useRef(new Set<string>());
+  const pendingResponses = useRef(new Map<string, LearningResponseRequest>());
+  const flushResponse = (elementId: string) => {
+    const body = pendingResponses.current.get(elementId);
+    if (!body || savingResponses.current.has(elementId)) return;
+    pendingResponses.current.delete(elementId);
+    savingResponses.current.add(elementId);
+    saveLearningResponse(1, elementId, body)
+      .catch(() => {
+        // 답안 저장 실패는 학습 진행을 막지 않는다. 화면 선택은 그대로 둔다.
+      })
+      .finally(() => {
+        savingResponses.current.delete(elementId);
+        flushResponse(elementId);
+      });
+  };
+  const queueResponse = (elementId: string, body: LearningResponseRequest) => {
+    pendingResponses.current.set(elementId, body);
+    flushResponse(elementId);
+  };
   useEffect(() => {
     if (pageId !== undefined) return;
     const controller = new AbortController();
@@ -116,7 +134,9 @@ export default function LearningPage() {
     getChapter1Content(controller.signal)
       .then((data) => {
         flattenPages(data);
-        if (!controller.signal.aborted) setContent(data);
+        if (controller.signal.aborted) return;
+        setAnswers(answersFromContent(data));
+        setContent(data);
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted)
@@ -266,24 +286,27 @@ export default function LearningPage() {
           <LearningContent
             page={current.page}
             answers={answers}
-            onChoice={(questionId, optionId) =>
+            onChoice={(questionId, optionId) => {
               setAnswers((previous) => ({
                 ...previous,
                 choices: { ...previous.choices, [questionId]: optionId },
-              }))
-            }
-            onMatch={(matchingId, itemId, optionId) =>
+              }));
+              queueResponse(questionId, {
+                type: 'QUIZ',
+                selectedOptionId: optionId,
+              });
+            }}
+            onMatch={(matchingId, itemId, optionId) => {
+              // 연결형은 항목 하나가 아니라 현재 선택 전체를 저장한다.
+              const selections = { ...answers.matching[matchingId] };
+              if (optionId) selections[itemId] = optionId;
+              else delete selections[itemId];
               setAnswers((previous) => ({
                 ...previous,
-                matching: {
-                  ...previous.matching,
-                  [matchingId]: {
-                    ...previous.matching[matchingId],
-                    [itemId]: optionId,
-                  },
-                },
-              }))
-            }
+                matching: { ...previous.matching, [matchingId]: selections },
+              }));
+              queueResponse(matchingId, { type: 'MATCHING', selections });
+            }}
           />
         )}
       </Card>

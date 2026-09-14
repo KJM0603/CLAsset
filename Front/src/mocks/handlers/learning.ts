@@ -1,9 +1,117 @@
-import type { LearningProgress } from '@/features/learning/types';
+import type {
+  ChapterContentResponse,
+  LearningProgress,
+  LearningResponseRequest,
+} from '@/features/learning/types';
 import { mockLearningContent } from '@/mocks/data/learning';
 import type { MockScenario } from '@/mocks/scenario';
 
 // 개발 서버가 살아 있는 동안만 유지되는 진도. 서버와 같은 미시작 초기값이다.
 let progress: LearningProgress = { chapterId: 1, bundleId: null, pageId: null };
+// 확인 문제 답안. 키는 questionId 또는 matchingId다.
+const responses = new Map<string, LearningResponseRequest>();
+
+const RESPONSE_PATH = /^\/api\/learning\/chapters\/(\d+)\/responses\/([^/]+)$/;
+const COMPLETE_PATH = /^\/api\/learning\/chapters\/(\d+)\/complete$/;
+
+const error = (status: number, code: string, message: string) =>
+  Response.json({ status, code, message }, { status });
+
+const questions = mockLearningContent.bundles
+  .flatMap((b) => b.pages)
+  .flatMap((p) => p.elements)
+  .filter((e) => e.type === 'QUIZ' || e.type === 'MATCHING');
+
+/** 저장된 답안을 서버처럼 콘텐츠 응답에 합친다. */
+function withResponses(
+  content: ChapterContentResponse,
+): ChapterContentResponse {
+  return {
+    ...content,
+    bundles: content.bundles.map((bundle) => ({
+      ...bundle,
+      pages: bundle.pages.map((page) => ({
+        ...page,
+        elements: page.elements.map((element) => {
+          if (element.type === 'QUIZ') {
+            const saved = responses.get(element.questionId);
+            return {
+              ...element,
+              selectedOptionId:
+                saved?.type === 'QUIZ' ? saved.selectedOptionId : null,
+            };
+          }
+          if (element.type === 'MATCHING') {
+            const saved = responses.get(element.matchingId);
+            return {
+              ...element,
+              selections: saved?.type === 'MATCHING' ? saved.selections : {},
+            };
+          }
+          return element;
+        }),
+      })),
+    })),
+  };
+}
+
+async function handleResponseSave(
+  request: Request,
+  chapterId: number,
+  elementId: string,
+) {
+  if (chapterId !== 1)
+    return error(404, 'LEARNING_CHAPTER_NOT_FOUND', '해당 Chapter가 없습니다.');
+  const element = questions.find((e) =>
+    e.type === 'QUIZ' ? e.questionId === elementId : e.matchingId === elementId,
+  );
+  if (!element)
+    return error(404, 'LEARNING_CONTENT_NOT_FOUND', '확인 문제가 없습니다.');
+  // 검증 전이라 형태를 믿지 않는다.
+  const body = (await request.json().catch(() => null)) as {
+    type?: unknown;
+    selectedOptionId?: unknown;
+    selections?: unknown;
+  } | null;
+  const invalid = () =>
+    error(400, 'INVALID_REQUEST', '유효하지 않은 답안입니다.');
+  if (element.type === 'QUIZ') {
+    const selected = body?.selectedOptionId;
+    if (
+      body?.type !== 'QUIZ' ||
+      typeof selected !== 'string' ||
+      !element.options.some((o) => o.optionId === selected)
+    )
+      return invalid();
+    responses.set(elementId, { type: 'QUIZ', selectedOptionId: selected });
+  } else {
+    const selections = body?.selections;
+    if (
+      body?.type !== 'MATCHING' ||
+      typeof selections !== 'object' ||
+      selections === null ||
+      Object.entries(selections).some(
+        ([itemId, optionId]) =>
+          !element.items.some((i) => i.itemId === itemId) ||
+          !element.options.some((o) => o.optionId === optionId),
+      )
+    )
+      return invalid();
+    const next = selections as Record<string, string>;
+    if (Object.keys(next).length === 0) responses.delete(elementId);
+    else responses.set(elementId, { type: 'MATCHING', selections: next });
+  }
+  // 빈 selections로 삭제한 뒤에는 빈 선택 상태를 그대로 돌려준다.
+  const saved: LearningResponseRequest = responses.get(elementId) ?? {
+    type: 'MATCHING',
+    selections: {},
+  };
+  return Response.json({
+    elementId,
+    ...saved,
+    updatedAt: new Date().toISOString(),
+  });
+}
 
 export async function handleLearningRequest(
   request: Request,
@@ -15,6 +123,27 @@ export async function handleLearningRequest(
     if (request.method !== 'PUT') return null;
     progress = (await request.json()) as LearningProgress;
     return new Response(null, { status: 204 });
+  }
+  const completeMatch = COMPLETE_PATH.exec(pathname);
+  if (completeMatch) {
+    if (request.method !== 'POST') return null;
+    const chapterId = Number(completeMatch[1]);
+    if (chapterId < 1 || chapterId > 3)
+      return error(
+        404,
+        'LEARNING_CHAPTER_NOT_FOUND',
+        '해당 Chapter가 없습니다.',
+      );
+    return Response.json({ chapterId, completed: true });
+  }
+  const responseMatch = RESPONSE_PATH.exec(pathname);
+  if (responseMatch) {
+    if (request.method !== 'PUT') return null;
+    return handleResponseSave(
+      request,
+      Number(responseMatch[1]),
+      decodeURIComponent(responseMatch[2]),
+    );
   }
   if (request.method !== 'GET' || pathname !== '/api/learning/chapters/1')
     return null;
@@ -29,5 +158,5 @@ export async function handleLearningRequest(
       },
       { status: 500 },
     );
-  return Response.json(mockLearningContent);
+  return Response.json(withResponses(mockLearningContent));
 }
