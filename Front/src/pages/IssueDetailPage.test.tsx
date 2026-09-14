@@ -36,6 +36,7 @@ afterEach(() => {
 
 function renderPage(
   path = '/rehearsal/result/1/issues/202003110001?issueDataVersion=fixture-handoff.v2',
+  state: unknown = { execution },
 ) {
   render(
     <MemoryRouter
@@ -43,7 +44,7 @@ function renderPage(
         {
           pathname: path.split('?')[0],
           search: path.includes('?') ? `?${path.split('?')[1]}` : '',
-          state: { execution },
+          state,
         },
       ]}
     >
@@ -104,4 +105,16 @@ it('이슈 식별자가 잘못되면 조회하지 않고 안내한다', () => {
 
   expect(screen.getByText('확인할 경제 이슈가 없어요')).toBeTruthy();
   expect(getIssueDetail).not.toHaveBeenCalled();
+});
+
+it('학습 결과에서 들어왔으면 결과로 돌아가기가 학습 결과 경로를 가리킨다', () => {
+  vi.mocked(getIssueDetail).mockResolvedValue(detail);
+  renderPage(undefined, {
+    execution,
+    backTo: '/learning/chapters/3/result/1',
+  });
+
+  expect(
+    screen.getByRole('link', { name: '결과로 돌아가기' }).getAttribute('href'),
+  ).toBe('/learning/chapters/3/result/1');
 });

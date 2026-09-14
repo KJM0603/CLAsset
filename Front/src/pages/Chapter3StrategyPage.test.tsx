@@ -58,7 +58,7 @@ function setup() {
           />
           <Route path="/home" element={<Destination />} />
           <Route
-            path="/rehearsal/result/:portfolioId"
+            path="/learning/chapters/3/result/:portfolioId"
             element={<Destination />}
           />
         </Routes>
@@ -157,7 +157,7 @@ describe('Chapter 3 전략 확정', () => {
     });
     await waitFor(() => {
       expect(screen.getByLabelText('현재 주소').textContent).toBe(
-        '/rehearsal/result/7',
+        '/learning/chapters/3/result/7',
       );
     });
     expect(readCompletedChapters(1)).toEqual([1, 2, 3]);

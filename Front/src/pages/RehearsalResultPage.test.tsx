@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalResultPage from './RehearsalResultPage';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { markChapterCompleted } from '@/features/learning/completion';
 import {
   getResultComparison,
   getResultGraph,
@@ -30,6 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.resetAllMocks();
 });
 
@@ -44,6 +47,11 @@ function ResultRoutes() {
           path="/rehearsal/result/:portfolioId"
           element={<RehearsalResultPage />}
         />
+        <Route
+          path="/learning/chapters/3/result/:portfolioId"
+          element={<RehearsalResultPage mode="learning" />}
+        />
+        <Route path="/home" element={<p>홈 화면</p>} />
       </Routes>
     </>
   );
@@ -51,10 +59,27 @@ function ResultRoutes() {
 
 function renderPage(path = '/rehearsal/result/1') {
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <ResultRoutes />
-    </MemoryRouter>,
+    <AuthProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <ResultRoutes />
+      </MemoryRouter>
+    </AuthProvider>,
   );
+}
+
+/** 학습 모드는 로그인 세션과 Chapter 3 수료 기록을 전제로 한다. */
+function completeChapter3() {
+  window.localStorage.setItem(
+    'classet.auth',
+    JSON.stringify({
+      userId: 1,
+      nickname: '테스트 사용자',
+      accessToken: 'test-token',
+    }),
+  );
+  markChapterCompleted(1, 1);
+  markChapterCompleted(1, 2);
+  markChapterCompleted(1, 3);
 }
 
 it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복원한다', async () => {
@@ -486,4 +511,83 @@ it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를
       .getByRole('img', { name: /일별 평가금액 그래프/ })
       .querySelectorAll('polyline'),
   ).toHaveLength(1);
+});
+
+it('학습 모드는 같은 결과를 Chapter 3 문구로 보여주고 저장 버튼을 감춘다', async () => {
+  completeChapter3();
+  renderPage('/learning/chapters/3/result/1');
+
+  expect(
+    await screen.findByRole('heading', {
+      name: '당시 정보만 보고 정한 전략은 이렇게 움직였어요',
+    }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      /결정 기준 시각 2020년 2월 14일 16:00 KST · 학습용 평가 기간 2020\.01\.02 – 2020\.12\.30 \(고정\)/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('출처').nextElementSibling?.textContent).toBe(
+    'Chapter 3',
+  );
+  expect(screen.getAllByText('1,100만원').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: '이 전략 저장하기' })).toBeNull();
+  expect(
+    screen
+      .getByRole('link', { name: '리허설로 이어가기' })
+      .getAttribute('href'),
+  ).toBe('/rehearsal');
+  expect(
+    screen
+      .getAllByRole('link', { name: '홈으로 이동' })[0]
+      ?.getAttribute('href'),
+  ).toBe('/home');
+});
+
+it('Chapter 3을 수료하지 않았으면 학습 결과 대신 홈으로 보낸다', () => {
+  renderPage('/learning/chapters/3/result/1');
+
+  expect(screen.getByText('홈 화면')).toBeTruthy();
+  expect(loadRehearsalResult).not.toHaveBeenCalled();
+});
+
+it('학습 모드에서 결과가 없으면 전략 확정 화면으로 안내한다', async () => {
+  completeChapter3();
+  vi.mocked(loadRehearsalResult).mockRejectedValue(
+    new ApiError({
+      status: 404,
+      code: 'RESULT_NOT_FOUND',
+      message: '결과를 찾을 수 없습니다.',
+    }),
+  );
+  renderPage('/learning/chapters/3/result/1');
+
+  expect(
+    await screen.findByText('저장된 학습 결과를 찾지 못했어요'),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: '전략 확정 화면으로' })
+      .getAttribute('href'),
+  ).toBe('/learning/chapters/3');
+});
+
+it('학습 완료를 누르면 확정한 전략과 함께 전 과정 수료 팝업을 연다', async () => {
+  completeChapter3();
+  renderPage('/learning/chapters/3/result/1');
+  await screen.findByText('1,100만원');
+
+  await userEvent.click(screen.getByRole('button', { name: '학습 완료' }));
+
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.textContent).toContain('여왕개미가 되었습니다!');
+  expect(dialog.textContent).toContain('주식 40 · 채권 30 · 금 20 · 현금 10');
+  expect(
+    screen
+      .getByRole('link', { name: '리허설로 넘어가기' })
+      .getAttribute('href'),
+  ).toBe('/rehearsal');
+
+  await userEvent.click(screen.getByRole('button', { name: '수료 팝업 닫기' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
