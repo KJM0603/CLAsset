@@ -167,7 +167,8 @@ class ClassetApplicationTest {
                         "asset_master", "daily_price", "trading_calendar", "cash_rate", "data_version",
                         "result_interval", "result_interval_type", "result_interval_asset",
                         "result_asset_ratio", "result_daily_value",
-                        "issue_dataset_version", "economic_issue", "issue_import_attempt");
+                        "issue_dataset_version", "economic_issue", "issue_import_attempt",
+                        "learning_response", "learning_response_item");
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'learning_progress'", String.class))

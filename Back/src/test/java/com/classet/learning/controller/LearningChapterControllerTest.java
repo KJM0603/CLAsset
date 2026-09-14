@@ -51,7 +51,7 @@ class LearningChapterControllerTest {
     @Test
     void authenticatedRequestReturnsChapterContent() throws Exception {
         when(jwtTokenProvider.getUserId("valid-token")).thenReturn(7L);
-        when(learningChapterContentService.getChapter(1)).thenReturn(
+        when(learningChapterContentService.getChapter(7L, 1)).thenReturn(
                 LearningChapterResponse.builder()
                         .chapterId(1)
                         .title("Chapter 1")
@@ -66,13 +66,13 @@ class LearningChapterControllerTest {
                 .andExpect(jsonPath("$.title").value("Chapter 1"))
                 .andExpect(jsonPath("$.locations").doesNotExist());
 
-        verify(learningChapterContentService).getChapter(1);
+        verify(learningChapterContentService).getChapter(7L, 1);
     }
 
     @Test
     void unsupportedChapterUsesNotFoundResponse() throws Exception {
         when(jwtTokenProvider.getUserId("valid-token")).thenReturn(7L);
-        when(learningChapterContentService.getChapter(2))
+        when(learningChapterContentService.getChapter(7L, 2))
                 .thenThrow(new BusinessException(LearningErrorCode.CHAPTER_NOT_FOUND));
 
         mvc.perform(get("/api/learning/chapters/2")
@@ -90,6 +90,6 @@ class LearningChapterControllerTest {
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
-        verify(learningChapterContentService, never()).getChapter(1);
+        verify(learningChapterContentService, never()).getChapter(7L, 1);
     }
 }
