@@ -294,6 +294,21 @@ export const mockResultIssues: ResultIssuesResponse = {
           confirmedFacts: [
             '세계보건기구가 3월 11일 코로나19를 팬데믹으로 선언했다.',
           ],
+          factSourceLinks: [
+            {
+              factIndex: 0,
+              sources: [
+                {
+                  publisher: 'World Health Organization',
+                  title:
+                    "WHO Director-General's opening remarks at the media briefing on COVID-19 - 11 March 2020",
+                  url: 'https://www.who.int/director-general/speeches/detail/who-director-general-s-opening-remarks-at-the-media-briefing-on-covid-19---11-march-2020',
+                  publishedAt: '2020-03-11T00:00:00Z',
+                  sourceType: 'OFFICIAL',
+                },
+              ],
+            },
+          ],
           macroVariables: ['RISK_OFF'],
           affectedIndustries: ['항공', '여행'],
           relatedAssets: ['STOCK', 'GOLD'],
