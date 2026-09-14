@@ -11,11 +11,11 @@ import Chapter3StrategyPage from '@/pages/Chapter3StrategyPage';
 import RehearsalPage from '@/pages/RehearsalPage';
 import RehearsalResultPage from '@/pages/RehearsalResultPage';
 import IssueDetailPage from '@/pages/IssueDetailPage';
-import FeaturePendingPage from '@/pages/FeaturePendingPage';
 import DiagnosisPage from '@/pages/DiagnosisPage';
 import DiagnosisResultPage from '@/pages/DiagnosisResultPage';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
+import MyPage from '@/pages/MyPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import SignupPage from '@/pages/SignupPage';
 import UiDemoPage from '@/pages/UiDemoPage';
@@ -57,10 +57,7 @@ export default function App() {
             path="rehearsal/result/:portfolioId/issues/:issueId"
             element={<IssueDetailPage />}
           />
-          <Route
-            path="mypage"
-            element={<FeaturePendingPage title="마이페이지" />}
-          />
+          <Route path="mypage" element={<MyPage />} />
         </Route>
         <Route element={<GuestOnlyRoute />}>
           <Route path="login" element={<LoginPage />} />

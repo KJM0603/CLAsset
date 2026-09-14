@@ -43,6 +43,11 @@ export interface ArchiveLoadResponse {
     ) & { amount: number }
   >;
 }
+/** 보관함 제외는 soft delete라 Portfolio는 남고 노출 상태만 false가 된다. */
+export interface ArchiveDeleteResponse {
+  portfolioId: number;
+  isSaved: boolean;
+}
 export type AssetGroup = 'STOCK' | 'BOND' | 'GOLD' | 'CASH';
 export type IntervalType = 'MDD' | 'DOWN20' | 'UP20';
 export interface ExecutionResultResponse {

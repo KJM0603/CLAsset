@@ -10,6 +10,8 @@ export interface QuizElement {
   correctOptionId: string;
   correctFeedback: string;
   wrongFeedback: string;
+  /** 로그인 사용자가 저장한 선택. 없으면 null이며, 구버전 서버는 필드를 생략한다. */
+  selectedOptionId?: string | null;
 }
 export interface MatchingElement {
   type: 'MATCHING';
@@ -19,6 +21,8 @@ export interface MatchingElement {
   options: LearningOption[];
   answers: { itemId: string; optionId: string }[];
   feedback: string;
+  /** 로그인 사용자가 저장한 항목별 선택. 일부 항목만 있을 수 있다. */
+  selections?: Record<string, string>;
 }
 export type LearningElement =
   | {
@@ -59,4 +63,19 @@ export interface LearningProgressRequest {
   chapterId: number;
   bundleId: string;
   pageId: string;
+}
+
+/** 확인 문제 답안 저장 요청. MATCHING은 현재 선택 전체를 보내며 빈 객체는 삭제다. */
+export type LearningResponseRequest =
+  | { type: 'QUIZ'; selectedOptionId: string }
+  | { type: 'MATCHING'; selections: Record<string, string> };
+
+export type LearningResponseResult = LearningResponseRequest & {
+  elementId: string;
+  updatedAt: string;
+};
+
+export interface ChapterCompletion {
+  chapterId: number;
+  completed: boolean;
 }

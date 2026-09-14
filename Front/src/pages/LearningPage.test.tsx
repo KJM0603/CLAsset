@@ -20,6 +20,7 @@ import {
   getChapter1Content,
   getLearningProgress,
   saveLearningProgress,
+  saveLearningResponse,
 } from '@/features/learning/api';
 import { markChapterCompleted } from '@/features/learning/completion';
 import { mockLearningContent } from '@/mocks/data/learning';
@@ -37,6 +38,12 @@ beforeEach(() => {
     pageId: null,
   });
   vi.mocked(saveLearningProgress).mockResolvedValue(undefined);
+  vi.mocked(saveLearningResponse).mockResolvedValue({
+    elementId: '',
+    type: 'QUIZ',
+    selectedOptionId: '',
+    updatedAt: '',
+  });
   vi.stubGlobal('scrollTo', vi.fn());
 });
 afterEach(() => {
@@ -44,7 +51,6 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
-  sessionStorage.clear();
 });
 function Location() {
   const location = useLocation();
@@ -157,6 +163,93 @@ describe('확인 문제', () => {
     expect(screen.getByRole('img').getAttribute('alt')).toBe(
       pages[1].image!.alt,
     );
+  });
+});
+describe('확인 문제 저장', () => {
+  const quiz = pages[3].elements.find((e) => e.type === 'QUIZ')!;
+  const matching = pages[13].elements.find((e) => e.type === 'MATCHING')!;
+  it('선택하면 문제 ID와 선택지를 서버에 저장하고, 연결형은 선택 전체를 보낸다', async () => {
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    fireEvent.click(screen.getByRole('radio', { name: quiz.options[0].text }));
+    expect(saveLearningResponse).toHaveBeenCalledWith(1, quiz.questionId, {
+      type: 'QUIZ',
+      selectedOptionId: quiz.options[0].optionId,
+    });
+    fireEvent.change(screen.getByLabelText('학습 페이지 선택'), {
+      target: { value: 'C1-14' },
+    });
+    await screen.findByRole('heading', { name: pages[13].title });
+    const [first, second] = matching.items;
+    fireEvent.change(screen.getByLabelText(first.text), {
+      target: { value: matching.options[0].optionId },
+    });
+    fireEvent.change(screen.getByLabelText(second.text), {
+      target: { value: matching.options[1].optionId },
+    });
+    // 첫 항목 저장이 끝난 뒤 두 항목이 모두 담긴 요청이 이어진다.
+    await waitFor(() =>
+      expect(saveLearningResponse).toHaveBeenLastCalledWith(
+        1,
+        matching.matchingId,
+        {
+          type: 'MATCHING',
+          selections: {
+            [first.itemId]: matching.options[0].optionId,
+            [second.itemId]: matching.options[1].optionId,
+          },
+        },
+      ),
+    );
+  });
+  it('저장 중 빠르게 바꾸면 중간 선택을 버리고 마지막 선택만 보낸다', async () => {
+    let finish!: () => void;
+    vi.mocked(saveLearningResponse).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            elementId: '',
+            type: 'QUIZ',
+            selectedOptionId: '',
+            updatedAt: '',
+          });
+      }),
+    );
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    for (const option of quiz.options.slice(0, 3))
+      fireEvent.click(screen.getByRole('radio', { name: option.text }));
+    expect(saveLearningResponse).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(saveLearningResponse).toHaveBeenCalledTimes(2));
+    expect(saveLearningResponse).toHaveBeenLastCalledWith(1, quiz.questionId, {
+      type: 'QUIZ',
+      selectedOptionId: quiz.options[2].optionId,
+    });
+  });
+  it('서버가 준 답안으로 선택을 복원하고, 저장에 실패해도 선택을 유지한다', async () => {
+    const content: typeof mockLearningContent = JSON.parse(
+      JSON.stringify(mockLearningContent),
+    );
+    const saved = content.bundles[0].pages[3].elements.find(
+      (e) => e.type === 'QUIZ',
+    )!;
+    saved.selectedOptionId = quiz.correctOptionId;
+    vi.mocked(getChapter1Content).mockResolvedValue(content);
+    vi.mocked(saveLearningResponse).mockRejectedValue(new Error('down'));
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    expect(screen.getByText(quiz.correctFeedback)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: quiz.options[0].text }));
+    await waitFor(() => expect(saveLearningResponse).toHaveBeenCalled());
+    expect(
+      (
+        screen.getByRole('radio', {
+          name: quiz.options[0].text,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(screen.getByText(quiz.wrongFeedback)).toBeTruthy();
   });
 });
 describe('Chapter 1 탐색', () => {

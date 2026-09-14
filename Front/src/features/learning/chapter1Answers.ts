@@ -2,49 +2,23 @@ import type { LearningAnswers } from './LearningQuestion';
 import type { ChapterContentResponse } from './types';
 import { flattenPages } from './learningFlow';
 
-const ANSWERS_KEY_PREFIX = 'classet.learning.chapter1-answers';
-
-const answerKey = (userId: number) => `${ANSWERS_KEY_PREFIX}.${userId}`;
-
 export function emptyChapter1Answers(): LearningAnswers {
   return { choices: {}, matching: {} };
 }
 
-export function readChapter1Answers(
-  userId: number | undefined,
+/** 서버가 콘텐츠에 합쳐 준 사용자 답안을 화면 상태로 옮긴다. 답안 필드가 없는 응답은 빈 상태다. */
+export function answersFromContent(
+  content: ChapterContentResponse,
 ): LearningAnswers {
-  if (userId === undefined || typeof window === 'undefined')
-    return emptyChapter1Answers();
-  try {
-    const value: unknown = JSON.parse(
-      window.sessionStorage.getItem(answerKey(userId)) ?? 'null',
-    );
-    if (typeof value !== 'object' || value === null)
-      return emptyChapter1Answers();
-    const answers = value as Partial<LearningAnswers>;
-    if (
-      typeof answers.choices !== 'object' ||
-      answers.choices === null ||
-      typeof answers.matching !== 'object' ||
-      answers.matching === null
-    )
-      return emptyChapter1Answers();
-    return answers as LearningAnswers;
-  } catch {
-    return emptyChapter1Answers();
-  }
-}
-
-export function writeChapter1Answers(
-  userId: number | undefined,
-  answers: LearningAnswers,
-) {
-  if (userId === undefined || typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.setItem(answerKey(userId), JSON.stringify(answers));
-  } catch {
-    // ponytail: 응답 이력 API가 생기면 이 임시 탭 저장을 교체한다.
-  }
+  const answers = emptyChapter1Answers();
+  for (const { page } of flattenPages(content))
+    for (const element of page.elements) {
+      if (element.type === 'QUIZ' && element.selectedOptionId)
+        answers.choices[element.questionId] = element.selectedOptionId;
+      if (element.type === 'MATCHING' && element.selections)
+        answers.matching[element.matchingId] = { ...element.selections };
+    }
+  return answers;
 }
 
 function isQuestionPageAnswered(

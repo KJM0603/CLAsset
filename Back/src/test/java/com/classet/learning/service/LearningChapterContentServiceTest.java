@@ -16,11 +16,15 @@ import com.classet.learning.content.model.element.TextElement;
 import com.classet.learning.content.store.LearningChapterContentStore;
 import com.classet.learning.dto.LearningChapterResponse;
 import com.classet.learning.exception.LearningErrorCode;
+import com.classet.learning.repository.LearningResponseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class LearningChapterContentServiceTest {
 
@@ -31,12 +35,14 @@ class LearningChapterContentServiceTest {
         LearningChapterContentStore contentStore = new LearningChapterContentStore(
                 new ObjectMapper(),
                 new ClassPathResource("data/learning/chapter1-content.json"));
-        service = new LearningChapterContentService(contentStore);
+        LearningResponseRepository repository = mock(LearningResponseRepository.class);
+        when(repository.findChapterResponses(7L, 1)).thenReturn(List.of());
+        service = new LearningChapterContentService(contentStore, repository);
     }
 
     @Test
     void loadsChapterOneContentFromJson() {
-        LearningChapterResponse chapter = service.getChapter(1);
+        LearningChapterResponse chapter = service.getChapter(7L, 1);
 
         assertThat(chapter.getChapterId()).isEqualTo(1);
         assertThat(chapter.getBundles()).hasSize(7);
@@ -48,7 +54,7 @@ class LearningChapterContentServiceTest {
 
     @Test
     void mapsEveryElementTypePolymorphically() {
-        List<LearningElementContent> elements = service.getChapter(1).getBundles().stream()
+        List<LearningElementContent> elements = service.getChapter(7L, 1).getBundles().stream()
                 .flatMap(bundle -> bundle.pages().stream())
                 .flatMap(page -> page.elements().stream())
                 .toList();
@@ -65,7 +71,7 @@ class LearningChapterContentServiceTest {
 
     @Test
     void rejectsUnsupportedChapter() {
-        assertThatThrownBy(() -> service.getChapter(2))
+        assertThatThrownBy(() -> service.getChapter(7L, 2))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(exception -> assertThat(((BusinessException) exception).getErrorCode())
                         .isEqualTo(LearningErrorCode.CHAPTER_NOT_FOUND));
