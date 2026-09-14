@@ -366,3 +366,32 @@ describe('학습 진도', () => {
     }
   });
 });
+
+describe('Chapter 1 정리', () => {
+  it('정리 화면은 마지막 학습 페이지가 아니라 서버가 준 정리 내용을 보여준다', async () => {
+    markChapterCompleted(1, 1);
+    setup('/learning/chapters/1/complete');
+
+    await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' });
+    expect(
+      screen.getByText(mockLearningContent.completion.message),
+    ).toBeTruthy();
+    for (const item of mockLearningContent.completion.reviewItems) {
+      expect(screen.getByText(item)).toBeTruthy();
+    }
+    // 마지막 학습 페이지 제목이 본문으로 다시 나오지 않는다
+    expect(screen.queryByRole('heading', { name: pages[30].title })).toBeNull();
+  });
+
+  it('수료 팝업의 묶음·화면 수를 학습 콘텐츠에서 계산한다', async () => {
+    markChapterCompleted(1, 1);
+    setup('/learning/chapters/1/complete');
+
+    await screen.findByRole('dialog');
+    expect(
+      screen.getByText(
+        `${mockLearningContent.bundles.length} / ${mockLearningContent.bundles.length} 묶음 · ${pages.length}화면`,
+      ),
+    ).toBeTruthy();
+  });
+});

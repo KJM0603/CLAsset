@@ -10,7 +10,10 @@ import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
-import { readCompletedChapters } from '@/features/learning/completion';
+import {
+  markChapterCompleted,
+  readCompletedChapters,
+} from '@/features/learning/completion';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
 import { runBacktest } from '@/features/rehearsal/api';
 import {
@@ -208,6 +211,8 @@ export default function Chapter3StrategyPage() {
         execution.portfolioId <= 0
       )
         throw new Error('실행 결과를 확인할 수 없습니다.');
+      // 전략을 확정해 실행한 시점이 Chapter 3 수료다.
+      markChapterCompleted(session?.userId, 3);
       await navigate(`/rehearsal/result/${execution.portfolioId}`, {
         state: { execution },
       });

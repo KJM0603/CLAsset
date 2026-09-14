@@ -228,3 +228,33 @@ describe('리허설 목 API', () => {
     },
   );
 });
+
+describe('전략 저장 목 API', () => {
+  const save = (body: unknown) =>
+    handleRehearsalRequest(
+      new Request('http://localhost/api/result/save', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+      null,
+    );
+
+  it('저장에 성공하고 같은 Portfolio의 재저장은 409로 막는다', async () => {
+    const first = (await save({ portfolioId: 1, title: '안정형 전략' }))!;
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({
+      portfolioId: 1,
+      title: '안정형 전략',
+      isSaved: true,
+    });
+    expect((await save({ portfolioId: 1, title: '안정형 전략' }))!.status).toBe(
+      409,
+    );
+  });
+
+  it('전략명이 비면 400, 없는 Portfolio는 404다', async () => {
+    expect((await save({ portfolioId: 999, title: '   ' }))!.status).toBe(400);
+    expect((await save({ portfolioId: 999, title: '전략' }))!.status).toBe(404);
+    expect((await save({ portfolioId: 403, title: '전략' }))!.status).toBe(403);
+  });
+});

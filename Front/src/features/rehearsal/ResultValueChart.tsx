@@ -5,6 +5,7 @@ import {
   type PointerEvent,
 } from 'react';
 import type { ExecutionResultResponse, ResultGraphResponse } from './types';
+import { dottedDate, manwon, percent, valueTone } from './format';
 
 type Range = 'all' | '1y' | '3y';
 
@@ -18,31 +19,6 @@ function dateValue(date: string) {
   return Date.parse(`${date}T00:00:00Z`);
 }
 
-function dottedDate(date: string) {
-  return date.replaceAll('-', '.');
-}
-
-function manwon(value: number) {
-  const amount = value / 10_000;
-  return `${new Intl.NumberFormat('ko-KR', {
-    maximumFractionDigits: Number.isInteger(amount) ? 0 : 1,
-  }).format(amount)}만원`;
-}
-
-function percent(value: number) {
-  if (value === 0) return '0.0%';
-  const sign = value > 0 ? '+' : '−';
-  return `${sign}${Math.abs(value * 100).toFixed(1)}%`;
-}
-
-function tone(value: number) {
-  return value > 0
-    ? 'text-error-text'
-    : value < 0
-      ? 'text-primary-hover'
-      : 'text-text-2';
-}
-
 function intervalColor(types: string[]) {
   if (types.includes('MDD')) return 'var(--color-primary)';
   if (types.includes('DOWN20')) return 'var(--color-text-4)';
@@ -53,12 +29,15 @@ interface ResultValueChartProps {
   graph: ResultGraphResponse;
   intervals: ExecutionResultResponse['intervals'];
   initialAmount: number;
+  /** 같은 기간에 겹쳐 그릴 비교 배분. 선택하지 않았으면 없다. */
+  overlay?: { label: string; points: ResultGraphResponse['points'] };
 }
 
 export default function ResultValueChart({
   graph,
   intervals,
   initialAmount,
+  overlay,
 }: ResultValueChartProps) {
   const [range, setRange] = useState<Range>('all');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -73,11 +52,26 @@ export default function ResultValueChart({
     return filtered.length > 1 ? filtered : graph.points.slice(-2);
   }, [graph, range]);
 
+  // 겹쳐 그리는 비교선은 기준선과 같은 날짜 창만 쓴다. 축이 어긋나면 비교가 아니라 착시다.
+  const overlayPoints = useMemo(() => {
+    if (!overlay) return [];
+    const from = dateValue(points[0]?.date ?? graph.actualStartDate);
+    const to = dateValue(points.at(-1)?.date ?? graph.actualEndDate);
+    return overlay.points.filter((point) => {
+      const value = dateValue(point.date);
+      return value >= from && value <= to;
+    });
+  }, [graph, overlay, points]);
+
   const selected = points[selectedIndex ?? points.length - 1];
   const width = 760;
   const height = 300;
   const plot = { left: 18, right: 18, top: 22, bottom: 34 };
-  const values = [...points.map((point) => point.value), initialAmount];
+  const values = [
+    ...points.map((point) => point.value),
+    ...overlayPoints.map((point) => point.value),
+    initialAmount,
+  ];
   const rawMin = Math.min(...values);
   const rawMax = Math.max(...values);
   const padding = Math.max((rawMax - rawMin) * 0.12, rawMax * 0.01, 1);
@@ -93,6 +87,9 @@ export default function ResultValueChart({
     plot.top +
     ((max - value) / (max - min)) * (height - plot.top - plot.bottom);
   const line = points
+    .map((point) => `${x(point.date)},${y(point.value)}`)
+    .join(' ');
+  const overlayLine = overlayPoints
     .map((point) => `${x(point.date)},${y(point.value)}`)
     .join(' ');
   const selectedX = selected ? x(selected.date) : plot.left;
@@ -186,7 +183,7 @@ export default function ResultValueChart({
           </strong>
           <span className="text-caption text-text-3">
             {dottedDate(selected.date)} · 시작금 대비{' '}
-            <span className={tone(selected.value / initialAmount - 1)}>
+            <span className={valueTone(selected.value / initialAmount - 1)}>
               {percent(selected.value / initialAmount - 1)}
             </span>
           </span>
@@ -197,7 +194,11 @@ export default function ResultValueChart({
         className="mt-2 h-auto w-full touch-pan-y"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="일별 평가금액 그래프. 좌우 방향키로 날짜를 이동할 수 있습니다."
+        aria-label={
+          overlay
+            ? `일별 평가금액 그래프. 내 전략과 ${overlay.label}을 함께 보여줍니다. 좌우 방향키로 날짜를 이동할 수 있습니다.`
+            : '일별 평가금액 그래프. 좌우 방향키로 날짜를 이동할 수 있습니다.'
+        }
         tabIndex={0}
         onPointerMove={handlePointer}
         onPointerDown={handlePointer}
@@ -250,6 +251,17 @@ export default function ResultValueChart({
           stroke="var(--color-text-4)"
           strokeDasharray="6 5"
         />
+        {overlayLine && (
+          <polyline
+            points={overlayLine}
+            fill="none"
+            stroke="var(--color-text-3)"
+            strokeWidth="2"
+            strokeDasharray="7 5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        )}
         <polyline
           points={line}
           fill="none"
@@ -292,6 +304,25 @@ export default function ResultValueChart({
         </text>
       </svg>
 
+      {overlay && (
+        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-caption text-text-3">
+          <li className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-0.5 w-6 rounded-full bg-primary"
+            />
+            내 전략
+          </li>
+          <li className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-0 w-6 border-t-2 border-dashed border-text-3"
+            />
+            {overlay.label}
+          </li>
+        </ul>
+      )}
+
       <div className="mt-4 border-t border-border pt-4">
         <h3 className="text-subtitle text-text-1">연도별 마지막 평가금액</h3>
         <div className="mt-3 overflow-hidden rounded-panel border border-border">
@@ -308,7 +339,7 @@ export default function ResultValueChart({
               </span>
               <span className="text-right text-body text-text-2">
                 {manwon(point.value)}{' '}
-                <small className={tone(returnRate)}>
+                <small className={valueTone(returnRate)}>
                   {percent(returnRate)}
                 </small>
               </span>

@@ -43,7 +43,7 @@ export interface LearningBundle {
   pages: LearningPage[];
 }
 export interface ChapterContentResponse {
-  chapterId: 1;
+  chapterId: number;
   title: string;
   bundles: LearningBundle[];
   completion: { message: string; reviewItems: string[] };

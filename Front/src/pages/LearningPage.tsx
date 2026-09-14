@@ -251,28 +251,41 @@ export default function LearningPage() {
         >
           {complete ? 'Chapter 1 핵심 내용 정리' : current.page.title}
         </h1>
-        <LearningContent
-          page={current.page}
-          answers={answers}
-          onChoice={(questionId, optionId) =>
-            setAnswers((previous) => ({
-              ...previous,
-              choices: { ...previous.choices, [questionId]: optionId },
-            }))
-          }
-          onMatch={(matchingId, itemId, optionId) =>
-            setAnswers((previous) => ({
-              ...previous,
-              matching: {
-                ...previous.matching,
-                [matchingId]: {
-                  ...previous.matching[matchingId],
-                  [itemId]: optionId,
+        {complete ? (
+          <div className="space-y-5">
+            <p className="text-body text-text-2">
+              {content.completion.message}
+            </p>
+            <ul className="list-disc space-y-3 pl-5 text-body text-text-2">
+              {content.completion.reviewItems.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <LearningContent
+            page={current.page}
+            answers={answers}
+            onChoice={(questionId, optionId) =>
+              setAnswers((previous) => ({
+                ...previous,
+                choices: { ...previous.choices, [questionId]: optionId },
+              }))
+            }
+            onMatch={(matchingId, itemId, optionId) =>
+              setAnswers((previous) => ({
+                ...previous,
+                matching: {
+                  ...previous.matching,
+                  [matchingId]: {
+                    ...previous.matching[matchingId],
+                    [itemId]: optionId,
+                  },
                 },
-              },
-            }))
-          }
-        />
+              }))
+            }
+          />
+        )}
       </Card>
       {!complete && (
         <nav
@@ -312,7 +325,10 @@ export default function LearningPage() {
           }
           description="돈의 가치와 금리에서 시작해 채권, 네 자산, ETF와 종목, 분산, 최대 낙폭까지 일곱 묶음을 마쳤어요."
           rows={[
-            { label: '마친 학습 묶음', value: '7 / 7 묶음 · 31화면' },
+            {
+              label: '마친 학습 묶음',
+              value: `${content.bundles.length} / ${content.bundles.length} 묶음 · ${pages.length}화면`,
+            },
             {
               label: '응답한 확인 문제',
               value: `${answered.total} / ${answered.total} 문제`,

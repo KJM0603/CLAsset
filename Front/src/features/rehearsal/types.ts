@@ -90,7 +90,8 @@ export interface ExecutionResultResponse {
 export interface ResultGraphResponse {
   portfolioId: number;
   resultId: number;
-  currency: 'KRW';
+  /** 계약상 현재는 KRW뿐이지만 서버는 문자열로 준다. */
+  currency: string;
   actualStartDate: string;
   actualEndDate: string;
   points: Array<{
@@ -100,7 +101,7 @@ export interface ResultGraphResponse {
 }
 
 export interface PossibleImpactPath {
-  type: AssetGroup;
+  type: string;
   text: string;
 }
 
@@ -110,11 +111,11 @@ export interface EconomicIssue {
   eventType: string;
   eventStartDate: string;
   eventEndDate: string;
-  eventScope: 'DAILY' | 'MULTI_DAY' | 'STRUCTURAL';
+  eventScope: string;
   confirmedFacts: string[];
   macroVariables: string[];
   affectedIndustries: string[];
-  relatedAssets: AssetGroup[];
+  relatedAssets: string[];
   possibleImpactPaths: PossibleImpactPath[];
   uncertainties: string[];
   verification: {
@@ -134,7 +135,7 @@ export interface ResultIssuesResponse {
   issueDataVersion: string | null;
   dataStatus: 'AVAILABLE' | 'NOT_AVAILABLE';
   matchMode: 'DATE_OVERLAP';
-  matchingPolicyVersion: 'DATE_OVERLAP_V1';
+  matchingPolicyVersion: string;
   maxIssuesPerInterval: number;
   coverage: {
     startDate: string | null;
@@ -154,4 +155,50 @@ export interface ResultIssuesResponse {
 
 export interface IssueDetailResponse extends EconomicIssue {
   issueDataVersion: string;
+}
+
+export interface SavePortfolioRequest {
+  portfolioId: number;
+  title: string;
+}
+
+export interface SavePortfolioResponse {
+  portfolioId: number;
+  title: string;
+  isSaved: boolean;
+  savedAt: string;
+}
+
+export type PortfolioAsset = (
+  | { type: AssetType; code: string; name: string }
+  | { type: 'BOND' | 'GOLD' | 'CASH' }
+) & { amount: number };
+
+/** 시스템이 만든 비교 전략의 종류. SAVED는 사용자의 저장 전략이다. */
+export type ComparisonType = 'MAX_RETURN' | 'MIN_MDD' | 'MDD_DEFENSE' | 'SAVED';
+
+export interface ResultComparison {
+  comparisonType: ComparisonType;
+  portfolio: {
+    portfolioId: number;
+    totalAmount: number;
+    startDate: string;
+    endDate: string;
+    assets: PortfolioAsset[];
+  };
+  result: {
+    resultId: number;
+    actualStartDate: string;
+    actualEndDate: string;
+    finalValue: number;
+    returnRate: number;
+    maxDrawdown: number;
+    endAssetRatios: Array<{ type: AssetGroup; ratio: number }>;
+  };
+  intervals: ExecutionResultResponse['intervals'];
+}
+
+export interface ResultComparisonResponse {
+  portfolioId: number;
+  comparisons: ResultComparison[];
 }
