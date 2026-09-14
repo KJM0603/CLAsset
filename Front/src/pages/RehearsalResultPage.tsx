@@ -16,6 +16,7 @@ import queenAnt from '@/assets/landing/char-queen-v4.png';
 import queenAntPop from '@/assets/learning/char-queen-pop.png';
 import AllocationList from '@/features/rehearsal/AllocationList';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
+import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
 import { comparisonName } from '@/features/rehearsal/comparisonLabels';
 import {
@@ -188,8 +189,14 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
       </div>
       {issue.confirmedFacts.length > 0 && (
         <ul className="mt-2 space-y-1 text-body text-text-2">
-          {issue.confirmedFacts.map((fact) => (
-            <li key={fact}>· {fact}</li>
+          {issue.confirmedFacts.map((fact, index) => (
+            <li key={`${index}-${fact}`}>
+              · {fact}
+              <FactSourceLinks
+                factIndex={index}
+                factSourceLinks={issue.factSourceLinks}
+              />
+            </li>
           ))}
         </ul>
       )}

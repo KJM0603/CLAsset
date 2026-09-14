@@ -110,6 +110,20 @@ export interface PossibleImpactPath {
   text: string;
 }
 
+export interface IssueSourceLink {
+  publisher: string;
+  title: string;
+  url: string;
+  publishedAt: string;
+  sourceType: 'OFFICIAL' | 'PRESS' | 'RESEARCH';
+}
+
+export interface FactSourceLink {
+  /** `confirmedFacts`의 0부터 시작하는 인덱스 */
+  factIndex: number;
+  sources: IssueSourceLink[];
+}
+
 export interface EconomicIssue {
   issueId: number;
   title: string;
@@ -118,6 +132,7 @@ export interface EconomicIssue {
   eventEndDate: string;
   eventScope: string;
   confirmedFacts: string[];
+  factSourceLinks: FactSourceLink[];
   macroVariables: string[];
   affectedIndustries: string[];
   relatedAssets: string[];

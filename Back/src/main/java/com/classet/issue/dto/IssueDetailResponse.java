@@ -12,6 +12,7 @@ public record IssueDetailResponse(
         LocalDate eventEndDate,
         String eventScope,
         List<String> confirmedFacts,
+        List<FactSourceLinkResponse> factSourceLinks,
         List<String> macroVariables,
         List<String> affectedIndustries,
         List<String> relatedAssets,

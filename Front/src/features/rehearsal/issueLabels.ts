@@ -61,6 +61,12 @@ export function assetGroupName(code: string) {
   return (assetGroupNames as Record<string, string>)[code] ?? code;
 }
 
+export function sourceLinkLabel(code: string) {
+  if (code === 'OFFICIAL') return '공식 원문';
+  if (code === 'RESEARCH') return '연구 원문';
+  return '보도 원문';
+}
+
 export function eventPeriod(
   issue: Pick<EconomicIssue, 'eventStartDate' | 'eventEndDate'>,
 ) {

@@ -8,10 +8,19 @@ from unittest.mock import patch
 
 from classet_data.news import publication_time, to_draft, collect
 from classet_data.network import public_url, FetchError
+from classet_data.source_classification import classify_source_type
 from classet_news.validation import validate_issue
 
 
 class NewsTests(unittest.TestCase):
+    def test_source_type_is_a_conservative_domain_classification(self):
+        self.assertEqual("OFFICIAL", classify_source_type("https://www.bok.or.kr/portal/main/main.do"))
+        self.assertEqual("OFFICIAL", classify_source_type("https://www.federalreserve.gov/monetarypolicy.htm"))
+        self.assertEqual("RESEARCH", classify_source_type("https://www.nber.org/papers/w12345"))
+        self.assertEqual("RESEARCH", classify_source_type("https://www.kiep.go.kr/research"))
+        self.assertEqual("PRESS", classify_source_type("https://www.reuters.com/world/"))
+        self.assertEqual("PRESS", classify_source_type("https://not-who.int/news"))
+
     def test_observation_and_modified_times_never_substitute_publication(self):
         with self.assertRaises(ValueError):
             publication_time('<meta property="article:modified_time" content="2024-08-05T10:00:00Z">')

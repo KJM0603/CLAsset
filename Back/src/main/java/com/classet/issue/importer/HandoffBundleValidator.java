@@ -6,6 +6,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -41,6 +44,8 @@ public class HandoffBundleValidator {
 
     /** manifest.sourceReferences와 이슈 sources가 값까지 일치해야 하는 필드 (title은 manifest에 없다) */
     static final List<String> SOURCE_META_FIELDS = List.of("publisher", "url", "publishedAt", "sourceType");
+    private static final Set<String> SECRET_QUERY_PARAMETERS = Set.of(
+            "api_key", "apikey", "key", "token", "access_token", "crtfc_key", "authkey", "authorization", "signature");
 
     private final ObjectReader reader;
     private final HandoffSchemas schemas;
@@ -184,6 +189,7 @@ public class HandoffBundleValidator {
             Set<String> ownSourceIds = new HashSet<>();
             for (JsonNode source : issue.get("sources")) {
                 String sourceId = source.get("sourceId").asText();
+                validatePublicSourceUrl(source.path("url").asText(), issueId, sourceId);
                 if (!ownSourceIds.add(sourceId)) {
                     throw new IssueImportException(Code.FACT_SOURCE_REFERENCE_INVALID,
                             "issueId " + issueId + " 안에 sourceId 중복: " + sourceId);
@@ -240,5 +246,41 @@ public class HandoffBundleValidator {
         return "publishedAt".equals(field)
                 ? sameInstant(expected, actual, Code.SOURCE_REFERENCE_MISMATCH, "sources[].publishedAt")
                 : expected.equals(actual);
+    }
+
+    /**
+     * The service returns source URLs to browsers in API v11, so it independently enforces the
+     * data pipeline's public-link boundary instead of trusting a producer-side check alone.
+     */
+    private static void validatePublicSourceUrl(String value, long issueId, String sourceId) {
+        final URI uri;
+        try {
+            uri = new URI(value);
+        } catch (URISyntaxException e) {
+            throw new IssueImportException(Code.UNSAFE_SOURCE_URL,
+                    "issueId " + issueId + " 출처 " + sourceId + " URL 형식이 안전하지 않습니다", e);
+        }
+        if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                || uri.getHost() == null || uri.getUserInfo() != null) {
+            throw new IssueImportException(Code.UNSAFE_SOURCE_URL,
+                    "issueId " + issueId + " 출처 " + sourceId + " URL은 인증 정보 없는 http/https여야 합니다");
+        }
+        String rawQuery = uri.getRawQuery();
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return;
+        }
+        try {
+            for (String parameter : rawQuery.split("[&;]")) {
+                String rawKey = parameter.substring(0, parameter.indexOf('=') >= 0 ? parameter.indexOf('=') : parameter.length());
+                String key = URLDecoder.decode(rawKey, StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT);
+                if (SECRET_QUERY_PARAMETERS.contains(key)) {
+                    throw new IssueImportException(Code.SECRET_QUERY_PARAMETER,
+                            "issueId " + issueId + " 출처 " + sourceId + " URL에 비밀 쿼리 파라미터가 있습니다");
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            throw new IssueImportException(Code.UNSAFE_SOURCE_URL,
+                    "issueId " + issueId + " 출처 " + sourceId + " URL 쿼리를 해석할 수 없습니다", e);
+        }
     }
 }

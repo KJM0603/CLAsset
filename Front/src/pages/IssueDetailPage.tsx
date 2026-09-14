@@ -9,6 +9,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { getIssueDetail } from '@/features/rehearsal/api';
+import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import {
   assetGroupName,
   eventPeriod,
@@ -64,8 +65,14 @@ function IssueDetail({ issue }: { issue: IssueDetailResponse }) {
         <h3 className="text-subtitle text-text-1">확인된 사실</h3>
         {issue.confirmedFacts.length > 0 ? (
           <ul className="mt-2 space-y-1 text-body text-text-2">
-            {issue.confirmedFacts.map((fact) => (
-              <li key={fact}>· {fact}</li>
+            {issue.confirmedFacts.map((fact, index) => (
+              <li key={`${index}-${fact}`}>
+                · {fact}
+                <FactSourceLinks
+                  factIndex={index}
+                  factSourceLinks={issue.factSourceLinks}
+                />
+              </li>
             ))}
           </ul>
         ) : (

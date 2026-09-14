@@ -104,6 +104,14 @@ class ResultIssueServiceTest {
                 .containsExactly("긴 이슈", "짧은 이슈");
         assertThat(response.intervals().getFirst().issues().getFirst().confirmedFacts())
                 .containsExactly("확인된 사실");
+        assertThat(response.intervals().getFirst().issues().getFirst().factSourceLinks())
+                .singleElement().satisfies(link -> {
+                    assertThat(link.factIndex()).isZero();
+                    assertThat(link.sources()).singleElement().satisfies(source -> {
+                        assertThat(source.publisher()).isEqualTo("한국은행");
+                        assertThat(source.url()).isEqualTo("https://www.bok.or.kr/news");
+                    });
+                });
         assertThat(response.intervals().getFirst().issues().getFirst().possibleImpactPaths().getFirst().type())
                 .isEqualTo("STOCK");
         assertThat(response.intervals().get(2).issues()).isEmpty();
@@ -176,7 +184,9 @@ class ResultIssueServiceTest {
         return new EconomicIssue(new EconomicIssueId(31L, id), title, "MONETARY_POLICY",
                 LocalDate.parse(start), LocalDate.parse(end), "DAILY", new BigDecimal(score), "PUBLISHED",
                 "v2.8", true, "AUTOMATED_EVIDENCE_CHECK",
-                "[{\"text\":\"확인된 사실\",\"sourceIds\":[\"S1\"]}]", "[]", "[\"RISK_OFF\"]",
+                "[{\"text\":\"확인된 사실\",\"sourceIds\":[\"S1\"]}]",
+                "[{\"sourceId\":\"S1\",\"publisher\":\"한국은행\",\"title\":\"금리 발표\",\"url\":\"https://www.bok.or.kr/news\",\"publishedAt\":\"2020-02-01T00:00:00Z\",\"sourceType\":\"OFFICIAL\"}]",
+                "[\"RISK_OFF\"]",
                 "[\"항공\"]", "[\"STOCK\"]",
                 "[{\"text\":\"주식 영향 가능 경로\",\"relatedAssets\":[\"STOCK\"]}]", "[]");
     }

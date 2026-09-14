@@ -21,6 +21,8 @@ public class IssueImportException extends RuntimeException {
         GENERATED_AT_MISMATCH,
         ROW_COUNT_MISMATCH,
         SOURCE_REFERENCE_MISMATCH,
+        UNSAFE_SOURCE_URL,
+        SECRET_QUERY_PARAMETER,
         COVERAGE_INVALID,
         EVENT_OUTSIDE_COVERAGE,
         DUPLICATE_ISSUE_ID,

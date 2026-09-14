@@ -20,6 +20,7 @@ const detail: IssueDetailResponse = {
   eventEndDate: matched.eventEndDate,
   eventScope: matched.eventScope,
   confirmedFacts: matched.confirmedFacts,
+  factSourceLinks: matched.factSourceLinks,
   macroVariables: matched.macroVariables,
   affectedIndustries: matched.affectedIndustries,
   relatedAssets: matched.relatedAssets,
@@ -77,6 +78,10 @@ it('7.5 응답의 버전을 고정해 상세를 조회하고 공개 필드를 �
   expect(screen.getByText(/fixture-handoff\.v2/)).toBeTruthy();
   expect(screen.getByText(/의미 검수 통과/)).toBeTruthy();
   expect(screen.queryByText(/순위/)).toBeNull();
+  const source = screen.getByRole('link', { name: /공식 원문:/ });
+  expect(source.getAttribute('href')).toContain('who.int');
+  expect(source.getAttribute('target')).toBe('_blank');
+  expect(source.getAttribute('rel')).toBe('noopener noreferrer');
 
   const back = screen.getByRole('link', { name: '결과로 돌아가기' });
   expect(back.getAttribute('href')).toBe('/rehearsal/result/1');
