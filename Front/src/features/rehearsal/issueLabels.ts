@@ -14,7 +14,7 @@ const eventTypeNames: Record<string, string> = {
   ECONOMIC_EPISODE: '경제 진행 사건',
 };
 
-const eventScopeNames: Record<EconomicIssue['eventScope'], string> = {
+const eventScopeNames: Record<string, string> = {
   DAILY: '하루 사건',
   MULTI_DAY: '여러 날 진행',
   STRUCTURAL: '구조적 변화',
@@ -49,7 +49,7 @@ export function eventTypeName(code: string) {
   return eventTypeNames[code] ?? code;
 }
 
-export function eventScopeName(code: EconomicIssue['eventScope']) {
+export function eventScopeName(code: string) {
   return eventScopeNames[code] ?? code;
 }
 

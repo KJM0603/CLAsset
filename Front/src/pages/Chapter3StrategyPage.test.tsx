@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Chapter3StrategyPage from './Chapter3StrategyPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { markChapterCompleted } from '@/features/learning/completion';
+import {
+  markChapterCompleted,
+  readCompletedChapters,
+} from '@/features/learning/completion';
 import { getRehearsalAssets, runBacktest } from '@/features/rehearsal/api';
 import type { ExecutionResultResponse } from '@/features/rehearsal/types';
 
@@ -157,5 +160,25 @@ describe('Chapter 3 전략 확정', () => {
         '/rehearsal/result/7',
       );
     });
+    expect(readCompletedChapters(1)).toEqual([1, 2, 3]);
+  });
+
+  it('실행이 실패하면 Chapter 3을 수료로 기록하지 않는다', async () => {
+    markChapterCompleted(1, 1);
+    markChapterCompleted(1, 2);
+    vi.mocked(runBacktest).mockRejectedValue(new Error('실행 실패'));
+    const user = userEvent.setup();
+    setup();
+
+    await pickEtf(user);
+    await user.clear(screen.getByLabelText('KODEX 200 투자금'));
+    await user.type(screen.getByLabelText('KODEX 200 투자금'), '1000');
+    await waitFor(() => {
+      expect(runButton().disabled).toBe(false);
+    });
+    await user.click(runButton());
+
+    expect(await screen.findByText('전략을 실행하지 못했어요')).toBeTruthy();
+    expect(readCompletedChapters(1)).toEqual([1, 2]);
   });
 });

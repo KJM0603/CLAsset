@@ -408,3 +408,31 @@ describe('리허설 실행 화면', () => {
     expect(screen.getByRole('dialog', { name: 'ETF를 골라요' })).toBeTruthy();
   });
 });
+
+it('보관함 목록에 저장 전략의 성과와 자산 비중을 함께 보여준다', async () => {
+  setup([
+    {
+      portfolioId: 11,
+      title: '안정형 전략',
+      startDate: '2020-01-01',
+      endDate: '2025-01-01',
+      totalAmount: 10_000_000,
+      assetRatios: [
+        { type: 'STOCK', ratio: 0.4 },
+        { type: 'BOND', ratio: 0.3 },
+        { type: 'GOLD', ratio: 0.2 },
+        { type: 'CASH', ratio: 0.1 },
+      ],
+      returnRate: 0.32,
+      maxDrawdown: -0.186,
+    },
+  ]);
+  await userEvent.click(
+    await screen.findByRole('button', { name: /보관함 전략/ }),
+  );
+
+  const card = await screen.findByRole('button', { name: /안정형 전략/ });
+  expect(card.textContent).toContain('+32.0%');
+  expect(card.textContent).toContain('−18.6%');
+  expect(card.textContent).toContain('주식 40% · 채권 30% · 금 20% · 현금 10%');
+});

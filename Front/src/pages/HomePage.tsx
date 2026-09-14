@@ -8,8 +8,22 @@ import {
   readCompletedChapters,
   type CompletedChapter,
 } from '@/features/learning/completion';
-import mapImage from '@/assets/home/world-map-egg-v2.png';
+import mapEgg from '@/assets/home/world-map-egg-v2.png';
+import mapLittleAnt from '@/assets/home/world-map-little-ant-v2.png';
+import mapQueenAnt from '@/assets/home/world-map-queen-ant-v2.png';
+import mapWorkerAnt from '@/assets/home/world-map-worker-ant-v2.png';
 import styles from './HomePage.module.css';
+
+/**
+ * 수료한 챕터 수가 그대로 지도 위 캐릭터의 성장 단계다.
+ * 0개면 Chapter 1을 보는 중이라 알, 3개를 모두 마치면 여왕개미다.
+ */
+const stageMaps = [
+  { src: mapEgg, name: '알' },
+  { src: mapLittleAnt, name: '작은 개미' },
+  { src: mapWorkerAnt, name: '일개미' },
+  { src: mapQueenAnt, name: '여왕개미' },
+] as const;
 
 /** Chapter 1의 묶음 수. */
 const CHAPTER1_BUNDLES = 7;
@@ -135,9 +149,7 @@ function ChapterContent({
 }: SpotProps) {
   const resuming = chapter.id === 1 && resumeBundle !== null;
   const locked = isLocked(chapter, completedChapters);
-  const completed =
-    (chapter.id === 1 || chapter.id === 2) &&
-    completedChapters.includes(chapter.id);
+  const completed = chapter.id !== 0 && completedChapters.includes(chapter.id);
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -216,6 +228,7 @@ export default function HomePage() {
   const { session } = useAuth();
   const userId = session?.userId;
   const completedChapters = readCompletedChapters(userId);
+  const stageMap = stageMaps[completedChapters.length]!;
   const [resumeBundle, setResumeBundle] = useState<number | null>(() =>
     readCachedBundle(userId),
   );
@@ -257,8 +270,8 @@ export default function HomePage() {
       </div>
       <div className="relative">
         <img
-          src={mapImage}
-          alt=""
+          src={stageMap.src}
+          alt={`${stageMap.name} 단계의 학습 지도`}
           width={1340}
           height={754}
           className="w-full"

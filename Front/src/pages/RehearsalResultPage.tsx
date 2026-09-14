@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import Badge from '@/components/ui/Badge';
@@ -8,22 +8,37 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import ResultValueChart from '@/features/rehearsal/ResultValueChart';
+import AllocationList from '@/features/rehearsal/AllocationList';
+import ComparisonSection from '@/features/rehearsal/ComparisonSection';
+import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
+import { comparisonName } from '@/features/rehearsal/comparisonLabels';
 import {
+  dottedDate,
+  manwon,
+  percent,
+  percentPoint,
+  valueTone,
+} from '@/features/rehearsal/format';
+import ResultValueChart from '@/features/rehearsal/ResultValueChart';
+import SaveStrategyDialog from '@/features/rehearsal/SaveStrategyDialog';
+import {
+  getResultComparison,
   getResultGraph,
   getResultIssues,
   loadRehearsalResult,
+  saveRehearsalResult,
 } from '@/features/rehearsal/api';
 import {
+  assetGroupName,
   assetGroupNames,
   eventPeriod,
   eventTypeName,
 } from '@/features/rehearsal/issueLabels';
 import type {
   ExecutionResultResponse,
-  AssetGroup,
   IntervalType,
   MatchedEconomicIssue,
+  ResultComparison,
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
@@ -33,55 +48,6 @@ const intervalNames: Record<IntervalType, string> = {
   DOWN20: '20거래일 최대 하락',
   UP20: '20거래일 최대 상승',
 };
-
-function percent(value: number) {
-  if (value === 0) return '0.0%';
-  return `${value > 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(1)}%`;
-}
-
-function manwon(value: number) {
-  const amount = value / 10_000;
-  return `${new Intl.NumberFormat('ko-KR', {
-    maximumFractionDigits: Number.isInteger(amount) ? 0 : 1,
-  }).format(amount)}만원`;
-}
-
-function dottedDate(value: string) {
-  return value.replaceAll('-', '.');
-}
-
-function valueTone(value: number) {
-  return value > 0
-    ? 'text-error-text'
-    : value < 0
-      ? 'text-primary-hover'
-      : 'text-text-2';
-}
-
-const assetGroups: Array<{
-  type: AssetGroup;
-  color: string;
-}> = [
-  { type: 'STOCK', color: 'var(--color-asset-stock)' },
-  { type: 'BOND', color: 'var(--color-asset-bond)' },
-  { type: 'GOLD', color: 'var(--color-asset-gold)' },
-  { type: 'CASH', color: 'var(--color-asset-cash)' },
-];
-
-function initialRatios(execution: ExecutionResultResponse) {
-  return assetGroups.map(({ type }) => ({
-    type,
-    ratio:
-      execution.portfolio.assets
-        .filter((asset) =>
-          type === 'STOCK'
-            ? asset.type === 'ETF' || asset.type === 'STOCK'
-            : asset.type === type,
-        )
-        .reduce((sum, asset) => sum + asset.amount, 0) /
-      execution.portfolio.totalAmount,
-  }));
-}
 
 function validGraph(
   graph: ResultGraphResponse,
@@ -104,6 +70,88 @@ function validGraph(
     )
   );
 }
+
+function IntervalAssets({
+  assets,
+}: {
+  assets: ExecutionResultResponse['intervals'][number]['assets'];
+}) {
+  // 막대는 구간 안에서 기여 크기를 견주기만 한다. 절대 크기를 나타내지 않는다.
+  const largest = Math.max(...assets.map((a) => Math.abs(a.contribution)), 0);
+  return (
+    <div className="mt-4 border-t border-border pt-3">
+      <p className="text-caption font-semibold text-text-2">
+        자산별 구간 수익률과 성과 기여
+      </p>
+      <p className="mt-1 text-caption text-text-4">
+        기여는 자산의 구간 수익률에 당시 비중을 곱한 값이에요.
+      </p>
+      <ul className="mt-3 space-y-3">
+        {assets.map((asset) => {
+          const color =
+            assetGroups.find((group) => group.type === asset.type)?.color ??
+            'var(--color-text-4)';
+          return (
+            <li key={asset.type}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-caption">
+                <span className="flex items-center gap-2 text-text-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-xs"
+                    style={{ background: color }}
+                  />
+                  {assetGroupNames[asset.type]}
+                  <span className="text-text-3">
+                    비중 {(asset.ratio * 100).toFixed(0)}%
+                  </span>
+                </span>
+                <span className="font-semibold text-text-1">
+                  {asset.returnRate === null
+                    ? '수익률 —'
+                    : percent(asset.returnRate)}{' '}
+                  <span className="font-semibold text-text-3">
+                    · 기여 {percentPoint(asset.contribution)}
+                  </span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${largest > 0 ? (Math.abs(asset.contribution) / largest) * 100 : 0}%`,
+                    background: color,
+                  }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+interface OverlayState {
+  portfolioId: number;
+  label: string;
+  graph: ResultGraphResponse | null;
+  error: string | null;
+}
+
+interface SaveState {
+  portfolioId: number;
+  open: boolean;
+  saving: boolean;
+  error: string | null;
+  notice: string | null;
+}
+
+const emptySave = {
+  open: false,
+  saving: false,
+  error: null,
+  notice: null,
+} satisfies Omit<SaveState, 'portfolioId'>;
 
 interface IssueCardProps {
   issue: MatchedEconomicIssue;
@@ -148,7 +196,7 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
             {issue.possibleImpactPaths.map((path, index) => (
               <li key={`${path.type}-${index}`}>
                 <strong className="text-text-2">
-                  {assetGroupNames[path.type]}
+                  {assetGroupName(path.type)}
                 </strong>{' '}
                 · {path.text}
               </li>
@@ -261,46 +309,6 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
   );
 }
 
-function AllocationList({
-  ratios,
-}: {
-  ratios: Array<{ type: AssetGroup; ratio: number }>;
-}) {
-  return (
-    <ul className="space-y-3">
-      {assetGroups.map(({ type, color }) => {
-        const ratio = ratios.find((item) => item.type === type)?.ratio ?? 0;
-        return (
-          <li key={type}>
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-body text-text-2">
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ background: color }}
-                  aria-hidden="true"
-                />
-                {assetGroupNames[type]}
-              </span>
-              <strong className="text-body text-text-1">
-                {(ratio * 100).toFixed(1)}%
-              </strong>
-            </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${Math.max(0, Math.min(100, ratio * 100))}%`,
-                  background: color,
-                }}
-              />
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function IntervalSection({
   intervals,
 }: {
@@ -347,6 +355,9 @@ function IntervalSection({
                 {dottedDate(interval.startDate)} ~{' '}
                 {dottedDate(interval.endDate)}
               </p>
+              {interval.assets.length > 0 && (
+                <IntervalAssets assets={interval.assets} />
+              )}
             </li>
           ))}
         </ol>
@@ -390,6 +401,31 @@ function RehearsalResultPageContent({
   const [issuesLoading, setIssuesLoading] = useState(false);
   const [issuesError, setIssuesError] = useState<string | null>(null);
   const [issuesRetry, setIssuesRetry] = useState(0);
+  const [comparisons, setComparisons] = useState<ResultComparison[] | null>(
+    null,
+  );
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState<string | null>(null);
+  const [comparisonRetry, setComparisonRetry] = useState(0);
+  // 겹쳐 보기는 비교 Portfolio의 그래프를 따로 조회한다. 화면에 머무는 동안만 유지한다.
+  const [overlay, setOverlay] = useState<OverlayState | null>(null);
+  const overlayRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => overlayRequest.current?.abort(), []);
+  // 저장 상태는 결과 조회 응답에 없다. 이번 화면에서 저장했거나 서버가 중복이라고 답한 경우만 안다.
+  // portfolioId를 함께 들고 있어야 다른 결과로 이동했을 때 이전 안내가 남지 않는다.
+  const [saveState, setSaveState] = useState<SaveState | null>(null);
+  const save = saveState?.portfolioId === portfolioId ? saveState : null;
+  const patchSave = useCallback(
+    (patch: Partial<Omit<SaveState, 'portfolioId'>>) => {
+      setSaveState((current) => ({
+        ...emptySave,
+        ...(current?.portfolioId === portfolioId ? current : {}),
+        ...patch,
+        portfolioId,
+      }));
+    },
+    [portfolioId],
+  );
 
   const reloadResult = useCallback(() => {
     setExecution(null);
@@ -411,6 +447,12 @@ function RehearsalResultPageContent({
     setIssuesLoading(true);
     setIssuesRetry((value) => value + 1);
   }, []);
+  const reloadComparison = useCallback(() => {
+    setComparisons(null);
+    setComparisonError(null);
+    setComparisonLoading(true);
+    setComparisonRetry((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!validPortfolioId) return;
@@ -426,6 +468,11 @@ function RehearsalResultPageContent({
         setIssues(null);
         setIssuesError(null);
         setIssuesLoading(true);
+        setComparisons(null);
+        setComparisonError(null);
+        setComparisonLoading(true);
+        overlayRequest.current?.abort();
+        setOverlay(null);
         setExecution(response);
       })
       .catch((cause: unknown) => {
@@ -463,6 +510,31 @@ function RehearsalResultPageContent({
       });
     return () => controller.abort();
   }, [execution, graphRetry, portfolioId]);
+
+  useEffect(() => {
+    if (!execution || execution.portfolioId !== portfolioId) return;
+    const controller = new AbortController();
+    void getResultComparison(portfolioId, controller.signal)
+      .then((response) => {
+        if (response.portfolioId !== portfolioId) {
+          throw new Error('요청한 포트폴리오와 다른 비교가 반환되었습니다.');
+        }
+        setComparisons(response.comparisons);
+      })
+      .catch((cause: unknown) => {
+        if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
+          setComparisonError(
+            cause instanceof Error
+              ? cause.message
+              : '같은 조건 비교를 불러오지 못했어요.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setComparisonLoading(false);
+      });
+    return () => controller.abort();
+  }, [comparisonRetry, execution, portfolioId]);
 
   useEffect(() => {
     if (!execution || execution.portfolioId !== portfolioId) return;
@@ -561,10 +633,95 @@ function RehearsalResultPageContent({
   }
 
   if (!execution) return null;
-  const startRatios = initialRatios(execution);
+  const startRatios = allocationRatios(execution.portfolio);
+  const myTotalAmount = execution.portfolio.totalAmount;
   const actualPeriodDiffers =
     execution.portfolio.startDate !== execution.result.actualStartDate ||
     execution.portfolio.endDate !== execution.result.actualEndDate;
+
+  function toggleOverlay(comparisonPortfolioId: number) {
+    overlayRequest.current?.abort();
+    if (overlay?.portfolioId === comparisonPortfolioId) {
+      setOverlay(null);
+      return;
+    }
+    const comparison = comparisons?.find(
+      (item) => item.portfolio.portfolioId === comparisonPortfolioId,
+    );
+    if (!comparison) return;
+    const label = comparisonName(comparison.comparisonType);
+    // 두 곡선은 같은 축을 쓴다. 초기 투자금이 다르면 겹쳐 그리는 순간 비교가 아니라 착시다.
+    if (comparison.portfolio.totalAmount !== myTotalAmount) {
+      setOverlay({
+        portfolioId: comparisonPortfolioId,
+        label,
+        graph: null,
+        error: '초기 투자금이 달라 이 배분은 그래프에 겹쳐 볼 수 없어요.',
+      });
+      return;
+    }
+    setOverlay({
+      portfolioId: comparisonPortfolioId,
+      label,
+      graph: null,
+      error: null,
+    });
+    const controller = new AbortController();
+    overlayRequest.current = controller;
+    void getResultGraph(comparisonPortfolioId, controller.signal)
+      .then((graph) => {
+        if (graph.portfolioId !== comparisonPortfolioId) {
+          throw new Error('요청한 비교와 다른 그래프가 반환되었습니다.');
+        }
+        setOverlay((current) =>
+          current?.portfolioId === comparisonPortfolioId
+            ? { ...current, graph }
+            : current,
+        );
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof DOMException && cause.name === 'AbortError')
+          return;
+        setOverlay((current) =>
+          current?.portfolioId === comparisonPortfolioId
+            ? {
+                ...current,
+                error:
+                  cause instanceof Error
+                    ? cause.message
+                    : '비교 그래프를 불러오지 못했어요.',
+              }
+            : current,
+        );
+      });
+  }
+
+  async function submitSave(title: string) {
+    patchSave({ saving: true, error: null });
+    try {
+      await saveRehearsalResult({ portfolioId, title });
+      patchSave({ open: false, saving: false, notice: '보관함에 저장했어요.' });
+    } catch (cause) {
+      // 서버가 조건부 UPDATE로 중복 저장을 막는다. 409는 실패가 아니라 이미 저장된 상태다.
+      const alreadySaved =
+        cause instanceof ApiError && cause.code === 'PORTFOLIO_ALREADY_SAVED';
+      patchSave(
+        alreadySaved
+          ? {
+              open: false,
+              saving: false,
+              notice: '이미 보관함에 저장된 전략이에요.',
+            }
+          : {
+              saving: false,
+              error:
+                cause instanceof Error
+                  ? cause.message
+                  : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+            },
+      );
+    }
+  }
 
   return (
     <section>
@@ -579,12 +736,23 @@ function RehearsalResultPageContent({
             {dottedDate(execution.result.actualEndDate)}
           </p>
         </div>
-        <Link
-          to="/rehearsal"
-          className={buttonClassName({ variant: 'secondary' })}
-        >
-          다시 설정하기
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {save?.notice ? (
+            <p role="status" className="text-caption text-text-3">
+              {save.notice}
+            </p>
+          ) : (
+            <Button onClick={() => patchSave({ open: true, error: null })}>
+              이 전략 저장하기
+            </Button>
+          )}
+          <Link
+            to="/rehearsal"
+            className={buttonClassName({ variant: 'secondary' })}
+          >
+            다시 설정하기
+          </Link>
+        </div>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -637,6 +805,11 @@ function RehearsalResultPageContent({
               graph={graph}
               intervals={execution.intervals}
               initialAmount={execution.portfolio.totalAmount}
+              overlay={
+                overlay?.graph
+                  ? { label: overlay.label, points: overlay.graph.points }
+                  : undefined
+              }
             />
           )}
         </Card>
@@ -694,6 +867,40 @@ function RehearsalResultPageContent({
 
       <IntervalSection intervals={execution.intervals} />
 
+      {comparisonLoading && (
+        <Card className="mt-6 flex items-center gap-3" role="status">
+          <Spinner />
+          <p className="text-body text-text-2">
+            같은 조건 비교를 불러오고 있어요.
+          </p>
+        </Card>
+      )}
+      {!comparisonLoading && comparisonError && (
+        <ErrorState
+          className="mt-6"
+          title="같은 조건 비교를 불러오지 못했어요"
+          description={comparisonError}
+          action={
+            <Button onClick={reloadComparison}>비교 다시 불러오기</Button>
+          }
+        />
+      )}
+      {!comparisonLoading && !comparisonError && comparisons && (
+        <>
+          <ComparisonSection
+            comparisons={comparisons}
+            mine={startRatios}
+            overlaidPortfolioId={overlay?.portfolioId ?? null}
+            onToggleOverlay={toggleOverlay}
+          />
+          {overlay?.error && (
+            <p role="alert" className="mt-2 text-caption text-error-text">
+              {overlay.error}
+            </p>
+          )}
+        </>
+      )}
+
       <Card className="mt-6 border-warning-border bg-warning-bg">
         <p className="text-body text-warning-text">
           과거 성과는 미래 수익을 보장하지 않으며, 세금·수수료·시장 충격에 따라
@@ -721,6 +928,21 @@ function RehearsalResultPageContent({
       )}
       {!issuesLoading && !issuesError && issues && (
         <IssuesSection response={issues} detailState={{ execution }} />
+      )}
+
+      {save?.open && (
+        <SaveStrategyDialog
+          period={`${dottedDate(execution.portfolio.startDate)} – ${dottedDate(
+            execution.portfolio.endDate,
+          )}`}
+          totalAmount={manwon(execution.portfolio.totalAmount)}
+          returnRate={percent(execution.result.returnRate)}
+          maxDrawdown={percent(execution.result.maxDrawdown)}
+          saving={save.saving}
+          error={save.error}
+          onClose={() => patchSave({ open: false })}
+          onSave={(title) => void submitSave(title)}
+        />
       )}
     </section>
   );

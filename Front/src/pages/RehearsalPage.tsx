@@ -37,6 +37,8 @@ import {
   addCalendarYears,
   QUICK_PERIOD_YEARS,
 } from '@/features/rehearsal/rehearsalDate';
+import { percent } from '@/features/rehearsal/format';
+import { assetGroupNames } from '@/features/rehearsal/issueLabels';
 import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type {
   ArchivePortfolioSummary,
@@ -845,6 +847,28 @@ export default function RehearsalPage() {
                   <span className="mt-1 block text-caption text-text-3">
                     {item.startDate} – {item.endDate} ·{' '}
                     {money.format(item.totalAmount)}원
+                  </span>
+                  <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
+                    <span className="text-text-3">
+                      누적 수익률{' '}
+                      <strong className="text-error-text">
+                        {percent(item.returnRate)}
+                      </strong>
+                    </span>
+                    <span className="text-text-3">
+                      최대 낙폭{' '}
+                      <strong className="text-primary-hover">
+                        {percent(item.maxDrawdown)}
+                      </strong>
+                    </span>
+                  </span>
+                  <span className="mt-2 block text-caption text-text-3">
+                    {item.assetRatios
+                      .map(
+                        (ratio) =>
+                          `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
+                      )
+                      .join(' · ')}
                   </span>
                   {archiveLoadingId === item.portfolioId && (
                     <span className="mt-2 block text-caption text-primary">

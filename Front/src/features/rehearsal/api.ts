@@ -7,8 +7,11 @@ import type {
   BacktestRequest,
   ExecutionResultResponse,
   IssueDetailResponse,
+  ResultComparisonResponse,
   ResultGraphResponse,
   ResultIssuesResponse,
+  SavePortfolioRequest,
+  SavePortfolioResponse,
 } from './types';
 
 export function getArchiveList(signal?: AbortSignal) {
@@ -75,4 +78,19 @@ export function getIssueDetail(
   return apiRequest<IssueDetailResponse>(`/api/issues/${issueId}${suffix}`, {
     signal,
   });
+}
+
+export function saveRehearsalResult(body: SavePortfolioRequest) {
+  return apiRequest<SavePortfolioResponse>('/api/result/save', {
+    method: 'PUT',
+    body,
+  });
+}
+
+export function getResultComparison(portfolioId: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ portfolioId: String(portfolioId) });
+  return apiRequest<ResultComparisonResponse>(
+    `/api/result/comparison?${query}`,
+    { signal },
+  );
 }

@@ -5,6 +5,7 @@ import type {
   ArchiveLoadResponse,
   BacktestRequest,
   ExecutionResultResponse,
+  ResultComparisonResponse,
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
@@ -54,6 +55,8 @@ const archiveList: ArchiveListResponse = {
     },
   ],
 };
+/** 목 모드에서 중복 저장 409를 재현하려고 저장한 Portfolio를 기억한다. */
+const savedPortfolios = new Set<number>();
 const fail = (code = 'INVALID_REQUEST', status = 400) =>
   Response.json(
     {
@@ -140,10 +143,104 @@ export const mockResultGraph: ResultGraphResponse = {
   ],
 };
 
+/** 비교용 자식 Portfolio. 원본과 같은 기간·투자금에서 네 자산 비중만 다르다. */
+export const mockResultComparison: ResultComparisonResponse = {
+  portfolioId: 1,
+  comparisons: [
+    {
+      comparisonType: 'MAX_RETURN',
+      portfolio: {
+        portfolioId: 901,
+        totalAmount: 10_000_000,
+        startDate: '2020-01-01',
+        endDate: '2020-12-31',
+        assets: [
+          { type: 'ETF', code: '069500', name: 'KODEX 200', amount: 9_000_000 },
+          { type: 'BOND', amount: 0 },
+          { type: 'GOLD', amount: 1_000_000 },
+          { type: 'CASH', amount: 0 },
+        ],
+      },
+      result: {
+        resultId: 901,
+        actualStartDate: '2020-01-02',
+        actualEndDate: '2020-12-30',
+        finalValue: 11_840_000,
+        returnRate: 0.184,
+        maxDrawdown: -0.327,
+        endAssetRatios: [
+          { type: 'STOCK', ratio: 0.91 },
+          { type: 'BOND', ratio: 0 },
+          { type: 'GOLD', ratio: 0.09 },
+          { type: 'CASH', ratio: 0 },
+        ],
+      },
+      intervals: [],
+    },
+    {
+      comparisonType: 'MIN_MDD',
+      portfolio: {
+        portfolioId: 902,
+        totalAmount: 10_000_000,
+        startDate: '2020-01-01',
+        endDate: '2020-12-31',
+        assets: [
+          { type: 'BOND', amount: 3_000_000 },
+          { type: 'GOLD', amount: 1_000_000 },
+          { type: 'CASH', amount: 6_000_000 },
+        ],
+      },
+      result: {
+        resultId: 902,
+        actualStartDate: '2020-01-02',
+        actualEndDate: '2020-12-30',
+        finalValue: 10_260_000,
+        returnRate: 0.026,
+        maxDrawdown: -0.032,
+        endAssetRatios: [
+          { type: 'STOCK', ratio: 0 },
+          { type: 'BOND', ratio: 0.3 },
+          { type: 'GOLD', ratio: 0.1 },
+          { type: 'CASH', ratio: 0.6 },
+        ],
+      },
+      intervals: [],
+    },
+  ],
+};
+
+/** 비교 곡선은 원본과 다르게만 보이면 되므로 자산별로 배율 하나만 준다. */
+const comparisonSwing: Record<number, number> = { 901: 1.6, 902: 0.2 };
+
+const comparisonGraphs: ResultGraphResponse[] =
+  mockResultComparison.comparisons.map(({ portfolio, result }) => ({
+    portfolioId: portfolio.portfolioId,
+    resultId: result.resultId,
+    currency: 'KRW',
+    actualStartDate: result.actualStartDate,
+    actualEndDate: result.actualEndDate,
+    points: mockResultGraph.points.map((point, index, points) => ({
+      date: point.date,
+      value:
+        index === points.length - 1
+          ? result.finalValue
+          : Math.round(
+              10_000_000 +
+                (point.value - 10_000_000) *
+                  (comparisonSwing[portfolio.portfolioId] ?? 1),
+            ),
+    })),
+  }));
+
 const executionResults = new Map([
   [mockExecutionResult.portfolioId, mockExecutionResult],
 ]);
-const resultGraphs = new Map([[mockResultGraph.portfolioId, mockResultGraph]]);
+const resultGraphs = new Map([
+  [mockResultGraph.portfolioId, mockResultGraph],
+  ...comparisonGraphs.map(
+    (graph) => [graph.portfolioId, graph] as [number, ResultGraphResponse],
+  ),
+]);
 let nextPortfolioId = 2;
 
 export const mockResultIssues: ResultIssuesResponse = {
@@ -221,6 +318,51 @@ export async function handleRehearsalRequest(
     if (portfolioId === 404) return fail('RESULT_NOT_FOUND', 404);
     const result = (isGraph ? resultGraphs : executionResults).get(portfolioId);
     return result ? Response.json(result) : fail('RESULT_NOT_FOUND', 404);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/result/comparison') {
+    if (scenario === 'result-comparison-delay')
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (scenario === 'result-comparison-error')
+      return fail('INTERNAL_SERVER_ERROR', 500);
+    const portfolioId = Number(url.searchParams.get('portfolioId'));
+    if (!Number.isSafeInteger(portfolioId) || portfolioId <= 0) return fail();
+    if (portfolioId === 403) return fail('PORTFOLIO_ACCESS_DENIED', 403);
+    if (!executionResults.has(portfolioId))
+      return fail('PORTFOLIO_NOT_FOUND', 404);
+    return Response.json({
+      portfolioId,
+      comparisons:
+        scenario === 'result-comparison-empty'
+          ? []
+          : mockResultComparison.comparisons,
+    });
+  }
+  if (request.method === 'PUT' && url.pathname === '/api/result/save') {
+    const body: unknown = await request.json().catch(() => null);
+    const { portfolioId, title } = (body ?? {}) as {
+      portfolioId?: unknown;
+      title?: unknown;
+    };
+    if (
+      !Number.isSafeInteger(portfolioId) ||
+      (portfolioId as number) <= 0 ||
+      typeof title !== 'string' ||
+      title.trim() === ''
+    )
+      return fail();
+    if (portfolioId === 403) return fail('PORTFOLIO_ACCESS_DENIED', 403);
+    if (portfolioId === 404) return fail('PORTFOLIO_NOT_FOUND', 404);
+    if (savedPortfolios.has(portfolioId as number))
+      return fail('PORTFOLIO_ALREADY_SAVED', 409);
+    if (!executionResults.has(portfolioId as number))
+      return fail('PORTFOLIO_NOT_FOUND', 404);
+    savedPortfolios.add(portfolioId as number);
+    return Response.json({
+      portfolioId,
+      title,
+      isSaved: true,
+      savedAt: '2026-09-04T15:30:00+09:00',
+    });
   }
   if (request.method === 'GET' && url.pathname === '/api/result/issues') {
     if (scenario === 'result-delay')

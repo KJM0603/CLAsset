@@ -198,3 +198,45 @@ describe('HomePage', () => {
     ).toBe(false);
   });
 });
+
+describe('학습 단계 지도', () => {
+  const mapAlt = () =>
+    (screen.getByRole('img', { name: /단계의 학습 지도/ }) as HTMLImageElement)
+      .alt;
+
+  it('수료한 챕터 수에 따라 캐릭터 단계가 바뀐다', () => {
+    signIn(7);
+    setup();
+    expect(mapAlt()).toBe('알 단계의 학습 지도');
+    cleanup();
+
+    markChapterCompleted(7, 1);
+    setup();
+    expect(mapAlt()).toBe('작은 개미 단계의 학습 지도');
+    cleanup();
+
+    markChapterCompleted(7, 2);
+    setup();
+    expect(mapAlt()).toBe('일개미 단계의 학습 지도');
+    cleanup();
+
+    markChapterCompleted(7, 3);
+    setup();
+    expect(mapAlt()).toBe('여왕개미 단계의 학습 지도');
+  });
+
+  it('로그인하지 않았으면 알 단계로 보여준다', () => {
+    setup();
+    expect(mapAlt()).toBe('알 단계의 학습 지도');
+  });
+
+  it('Chapter 3까지 수료하면 세 카드 모두 수료로 표시한다', () => {
+    signIn(7);
+    markChapterCompleted(7, 1);
+    markChapterCompleted(7, 2);
+    markChapterCompleted(7, 3);
+    setup();
+
+    expect(screen.getAllByText('수료')).toHaveLength(6);
+  });
+});
