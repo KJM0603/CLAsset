@@ -39,6 +39,30 @@ cd AI/spark-pipeline
 개발용 `local[2]` 실행에서는 같은 인자와 함께 `python -m classet_spark.cli --master 'local[2]'`를 사용할 수 있다.
 Windows에서 Hadoop `winutils`가 없는 경우 `--skip-data-write`로 변환·구간 보고서까지만 검증할 수 있다. Parquet/HDFS 저장 완료 판정은 Linux 데이터 서버에서 수행한다.
 
+## Job0: GDELT 다운로드·HDFS 적재
+
+GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs-ingest`는 KST 하루를 UTC 전날 15:00부터 당일 15:00 **직전**까지의 15분 슬롯 96개로 바꾸고, English·Translingual GKG를 모두 받아 총 192개 ZIP을 만든다. HTTPS, ZIP CRC, SHA-256 manifest를 확인한 뒤 고유 HDFS staging 경로에 모두 올리고 `date=YYYY-MM-DD` 경로로 한 번에 rename한다. 따라서 완료된 대상 경로는 partial input을 뜻하지 않는다.
+
+먼저 네트워크나 HDFS 변경 없이 입력 범위를 확인한다.
+
+```bash
+~/venv/bin/classet-gdelt-hdfs-ingest \
+  --date 2024-12-03 \
+  --cache-dir /var/tmp/classet-gdelt-cache \
+  --dry-run
+```
+
+데이터 서버에서 실제 적재할 때는 server-local cache(저장소 밖)를 지정한다. 기존 날짜 파티션을 덮어쓰지 않으며, 이미 존재하면 실패한다. 새 버전을 만들려면 원본을 지우지 말고 담당자가 HDFS 대상과 manifest를 검토해야 한다.
+
+```bash
+~/venv/bin/classet-gdelt-hdfs-ingest \
+  --date 2024-12-03 \
+  --cache-dir /var/tmp/classet-gdelt-cache \
+  --hdfs-root /classet/gdelt/raw
+```
+
+`--download-only`는 HDFS를 건드리지 않고 실제 HTTPS 다운로드·ZIP 검사·local manifest 생성까지만 수행한다. 이는 HDFS 권한을 받기 전 네트워크 검증에만 사용하며, Spark 입력으로 사용하면 안 된다.
+
 고정된 소규모 로컬 표본은 `--policy-diff-report output/policy-diff.json`을 함께 지정해 Python 참조와 Spark의 제목·URL·테마·후보 정책 필드를 행별 비교한다. 이 옵션은 전체 역사 데이터가 아니라 회귀 표본 전용이다.
 
 ## 구간 검증 해석
