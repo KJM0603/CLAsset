@@ -53,6 +53,39 @@ def test_historical_gkg_without_page_title_uses_url_slug(spark, tmp_path: Path):
     assert normalized.title == "Us southkorea stocks close"
 
 
+def test_gkg_event_date_uses_kst_boundaries(spark, tmp_path: Path):
+    """A KST day starts at 15:00 UTC on the previous GDELT calendar day."""
+    archive = tmp_path / "kst-boundaries.gkg.csv.zip"
+    boundaries = {
+        "20241202145959": "2024-12-02",
+        "20241202150000": "2024-12-03",
+        "20241203145959": "2024-12-03",
+        "20241203150000": "2024-12-04",
+    }
+    with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        bundle.writestr(
+            "kst-boundaries.gkg.csv",
+            "\n".join(
+                gkg_row(
+                    timestamp,
+                    "boundary.example",
+                    f"https://boundary.example/{timestamp}",
+                    "Boundary article",
+                )
+                for timestamp in boundaries
+            ) + "\n",
+        )
+
+    article_index, quarantine = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
+
+    assert quarantine.count() == 0
+    actual = {
+        row.url.rsplit("/", 1)[-1]: row.eventDate.isoformat()
+        for row in article_index.select("url", "eventDate").collect()
+    }
+    assert actual == boundaries
+
+
 @pytest.fixture(scope="module")
 def spark():
     session = SparkSession.builder.master("local[2]").appName("classet-spark-tests").config("spark.ui.enabled", "false").getOrCreate()
@@ -156,17 +189,17 @@ def test_spark_normalization_matches_reference_for_html_url_and_themes(spark, tm
 
 
 def test_burst_only_promotes_bounded_global_market_candidate(spark, tmp_path: Path):
-    archive = tmp_path / "20241129150000.gkg.csv.zip"
+    archive = tmp_path / "20241129000000.gkg.csv.zip"
     rows = [
         gkg_row(
-            "20241129150000",
+            "20241129000000",
             "global.example",
             "https://global.example/market",
             "Stock market today: Global shares mostly lower",
             themes="ECON_INFLATION,1",
         ),
         gkg_row(
-            "20241129151500",
+            "20241129001500",
             "local.example",
             "https://local.example/market",
             "Local stock market bulletin",
