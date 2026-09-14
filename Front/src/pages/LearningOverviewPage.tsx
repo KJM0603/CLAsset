@@ -9,9 +9,9 @@ import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
+  answersFromContent,
   getAnsweredChapter1BundleIds,
   getChapter1AnswerProgress,
-  readChapter1Answers,
 } from '@/features/learning/chapter1Answers';
 import {
   getChapter1Content,
@@ -178,7 +178,7 @@ export default function LearningOverviewPage() {
   const chapter2Completed = completedChapters.includes(2);
   const completedCount = completedChapters.length;
   const pages = flattenPages(content);
-  const answers = readChapter1Answers(session?.userId);
+  const answers = answersFromContent(content);
   const answerProgress = getChapter1AnswerProgress(content, answers);
   const answeredBundleIds = getAnsweredChapter1BundleIds(content, answers);
   const savedPage =

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mockLearningContent } from '@/mocks/data/learning';
 import { handleMockRequest } from '@/mocks/handlers';
+import type { ChapterContentResponse } from '@/features/learning/types';
 
 const request = () => new Request('http://localhost/api/learning/chapters/1');
 describe('Chapter 1 콘텐츠 계약', () => {
@@ -49,10 +50,19 @@ describe('Chapter 1 콘텐츠 계약', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(pages[22].elements.filter((e) => e.type === 'QUIZ')).toHaveLength(2);
   });
-  it('GET 응답과 오류를 재현하고 다른 Chapter는 처리하지 않는다', async () => {
-    expect(await (await handleMockRequest(request(), ''))?.json()).toEqual(
-      mockLearningContent,
-    );
+  it('GET 응답에 빈 답안을 채우고, 오류를 재현하고, 다른 Chapter는 처리하지 않는다', async () => {
+    const content = (await (
+      await handleMockRequest(request(), '')
+    )?.json()) as ChapterContentResponse;
+    const quiz = content.bundles[0].pages[3].elements.find(
+      (e) => e.type === 'QUIZ',
+    )!;
+    const matching = content.bundles[2].pages[4].elements.find(
+      (e) => e.type === 'MATCHING',
+    )!;
+    expect(quiz.selectedOptionId).toBeNull();
+    expect(matching.selections).toEqual({});
+    expect(content.bundles.length).toBe(mockLearningContent.bundles.length);
     expect(
       (
         await handleMockRequest(
@@ -83,5 +93,115 @@ describe('Chapter 1 콘텐츠 계약', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('확인 문제 답안 저장', () => {
+  const put = (elementId: string, body: unknown, chapter = 1) =>
+    handleMockRequest(
+      new Request(
+        `http://localhost/api/learning/chapters/${chapter}/responses/${elementId}`,
+        { method: 'PUT', body: JSON.stringify(body) },
+      ),
+      '',
+    );
+  const load = async () =>
+    (await (await handleMockRequest(request(), ''))?.json()) as
+      ChapterContentResponse | undefined;
+  const quiz = mockLearningContent.bundles[0].pages[3].elements.find(
+    (e) => e.type === 'QUIZ',
+  )!;
+  const matching = mockLearningContent.bundles[2].pages[4].elements.find(
+    (e) => e.type === 'MATCHING',
+  )!;
+
+  it('저장한 답안을 콘텐츠 응답에 합치고 빈 selections는 삭제한다', async () => {
+    const chosen = quiz.options[0].optionId;
+    const saved = await put(quiz.questionId, {
+      type: 'QUIZ',
+      selectedOptionId: chosen,
+    });
+    expect(saved?.status).toBe(200);
+    expect(await saved?.json()).toMatchObject({
+      elementId: quiz.questionId,
+      selectedOptionId: chosen,
+    });
+    const selections = {
+      [matching.items[0].itemId]: matching.options[0].optionId,
+    };
+    expect(
+      (await put(matching.matchingId, { type: 'MATCHING', selections }))
+        ?.status,
+    ).toBe(200);
+    let content = await load();
+    expect(
+      content?.bundles[0].pages[3].elements.find((e) => e.type === 'QUIZ')
+        ?.selectedOptionId,
+    ).toBe(chosen);
+    expect(
+      content?.bundles[2].pages[4].elements.find((e) => e.type === 'MATCHING')
+        ?.selections,
+    ).toEqual(selections);
+    expect(
+      (await put(matching.matchingId, { type: 'MATCHING', selections: {} }))
+        ?.status,
+    ).toBe(200);
+    content = await load();
+    expect(
+      content?.bundles[2].pages[4].elements.find((e) => e.type === 'MATCHING')
+        ?.selections,
+    ).toEqual({});
+  });
+
+  it('없는 문제·선택지·Chapter를 거절한다', async () => {
+    expect(
+      (await put(quiz.questionId, { type: 'QUIZ', selectedOptionId: 'X' }))
+        ?.status,
+    ).toBe(400);
+    expect(
+      (
+        await put(matching.matchingId, {
+          type: 'MATCHING',
+          selections: { [matching.items[0].itemId]: 'X' },
+        })
+      )?.status,
+    ).toBe(400);
+    expect((await put('C1-99-Q01', { type: 'QUIZ' }))?.status).toBe(404);
+    expect((await put(quiz.questionId, { type: 'QUIZ' }, 2))?.status).toBe(404);
+    expect(
+      await handleMockRequest(
+        new Request(
+          `http://localhost/api/learning/chapters/1/responses/${quiz.questionId}`,
+        ),
+        '',
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('Chapter 수료 저장', () => {
+  const post = (chapter: number | string) =>
+    handleMockRequest(
+      new Request(
+        `http://localhost/api/learning/chapters/${chapter}/complete`,
+        { method: 'POST' },
+      ),
+      '',
+    );
+  it('1~3장은 수료로 응답하고 그 외는 404, POST가 아니면 처리하지 않는다', async () => {
+    const first = await post(2);
+    expect(first?.status).toBe(200);
+    expect(await first?.json()).toEqual({ chapterId: 2, completed: true });
+    expect(await (await post(2))?.json()).toEqual({
+      chapterId: 2,
+      completed: true,
+    });
+    expect((await post(4))?.status).toBe(404);
+    expect(
+      await handleMockRequest(
+        new Request('http://localhost/api/learning/chapters/1/complete'),
+        '',
+      ),
+    ).toBeNull();
   });
 });

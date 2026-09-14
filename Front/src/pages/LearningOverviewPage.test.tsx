@@ -10,10 +10,6 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
-  emptyChapter1Answers,
-  writeChapter1Answers,
-} from '@/features/learning/chapter1Answers';
-import {
   getChapter1Content,
   getLearningProgress,
 } from '@/features/learning/api';
@@ -40,7 +36,6 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   localStorage.clear();
-  sessionStorage.clear();
 });
 
 function setup() {
@@ -132,9 +127,14 @@ describe('LearningOverviewPage', () => {
   });
 
   it('Chapter 1 응답 묶음 수를 표시한다', async () => {
-    const answers = emptyChapter1Answers();
-    answers.choices['C1-04-Q01'] = 'C1-04-Q01-O01';
-    writeChapter1Answers(7, answers);
+    const content: typeof mockLearningContent = JSON.parse(
+      JSON.stringify(mockLearningContent),
+    );
+    const quiz = content.bundles[0].pages[3].elements.find(
+      (e) => e.type === 'QUIZ',
+    )!;
+    quiz.selectedOptionId = quiz.options[0].optionId;
+    vi.mocked(getChapter1Content).mockResolvedValue(content);
     setup();
 
     expect(await screen.findByText('1 / 7 묶음')).toBeTruthy();
