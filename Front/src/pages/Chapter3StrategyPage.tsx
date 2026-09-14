@@ -28,7 +28,7 @@ import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type { AssetType } from '@/features/rehearsal/types';
 
 // ponytail: 학습 시나리오 API가 생기면 아래 고정 콘텐츠를 그 응답으로 교체한다.
-const SCENARIO = {
+export const SCENARIO = {
   decisionTime: '2020년 2월 14일 16:00 KST',
   lastUsableAt: '2020-02-14 16:00 KST',
   startDate: '2020-02-17',
@@ -213,7 +213,7 @@ export default function Chapter3StrategyPage() {
         throw new Error('실행 결과를 확인할 수 없습니다.');
       // 전략을 확정해 실행한 시점이 Chapter 3 수료다.
       markChapterCompleted(session?.userId, 3);
-      await navigate(`/rehearsal/result/${execution.portfolioId}`, {
+      await navigate(`/learning/chapters/3/result/${execution.portfolioId}`, {
         state: { execution },
       });
     } catch (error) {

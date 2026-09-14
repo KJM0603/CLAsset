@@ -44,6 +44,10 @@ export default function App() {
             path="learning/chapters/3"
             element={<Chapter3StrategyPage />}
           />
+          <Route
+            path="learning/chapters/3/result/:portfolioId"
+            element={<RehearsalResultPage mode="learning" />}
+          />
           <Route path="rehearsal" element={<RehearsalPage />} />
           <Route
             path="rehearsal/result/:portfolioId"
