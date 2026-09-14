@@ -6,6 +6,8 @@ interface AssetPickerDialogProps {
   type: AssetType;
   items: AssetResponse[];
   selectedCodes: string[];
+  title?: string;
+  description?: string;
   onClose: () => void;
   onConfirm: (codes: string[]) => void;
 }
@@ -14,6 +16,8 @@ export default function AssetPickerDialog({
   type,
   items,
   selectedCodes,
+  title,
+  description,
   onClose,
   onConfirm,
 }: AssetPickerDialogProps) {
@@ -54,14 +58,15 @@ export default function AssetPickerDialog({
         <div className="border-b border-border p-5">
           <div className="flex items-center justify-between gap-4">
             <h2 id="asset-picker-title" className="text-title text-text-1">
-              {label}를 골라요
+              {title ?? `${label}를 골라요`}
             </h2>
             <Button type="button" variant="text" onClick={onClose}>
               닫기
             </Button>
           </div>
           <p className="mt-1 text-caption text-text-3">
-            종목은 시작일 기준으로 조회해요. 여러 개를 선택할 수 있어요.
+            {description ??
+              '종목은 시작일 기준으로 조회해요. 여러 개를 선택할 수 있어요.'}
           </p>
           <input
             autoFocus
