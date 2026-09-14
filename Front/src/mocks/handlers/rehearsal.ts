@@ -53,10 +53,27 @@ const archiveList: ArchiveListResponse = {
       returnRate: 0.32,
       maxDrawdown: -0.186,
     },
+    {
+      portfolioId: 12,
+      title: '금 늘린 방어형',
+      startDate: '2020-01-02',
+      endDate: '2025-12-31',
+      totalAmount: 10_000_000,
+      assetRatios: [
+        { type: 'STOCK', ratio: 0.3 },
+        { type: 'BOND', ratio: 0.4 },
+        { type: 'GOLD', ratio: 0.1 },
+        { type: 'CASH', ratio: 0.2 },
+      ],
+      returnRate: 0.451,
+      maxDrawdown: -0.124,
+    },
   ],
 };
 /** 목 모드에서 중복 저장 409를 재현하려고 저장한 Portfolio를 기억한다. */
 const savedPortfolios = new Set<number>();
+/** 보관함에서 제외한 Portfolio. 목록에서 빠지고 재삭제는 409가 된다. */
+const removedPortfolios = new Set<number>();
 const fail = (code = 'INVALID_REQUEST', status = 400) =>
   Response.json(
     {
@@ -403,7 +420,9 @@ export async function handleRehearsalRequest(
           ? 'archive-list'
           : request.method === 'GET' && url.pathname === '/api/archive/load'
             ? 'archive-load'
-            : null;
+            : request.method === 'PUT' && url.pathname === '/api/archive/delete'
+              ? 'archive-delete'
+              : null;
   if (!target) return null;
   if (
     scenario === `rehearsal-${target}-delay` ||
@@ -421,8 +440,27 @@ export async function handleRehearsalRequest(
   }
   if (target === 'archive-list')
     return Response.json(
-      scenario === 'rehearsal-archive-empty' ? { portfolios: [] } : archiveList,
+      scenario === 'rehearsal-archive-empty'
+        ? { portfolios: [] }
+        : {
+            portfolios: archiveList.portfolios.filter(
+              (item) => !removedPortfolios.has(item.portfolioId),
+            ),
+          },
     );
+  if (target === 'archive-delete') {
+    const portfolioId = Number(url.searchParams.get('portfolioId'));
+    if (!Number.isSafeInteger(portfolioId) || portfolioId <= 0) return fail();
+    if (portfolioId === 403) return fail('PORTFOLIO_ACCESS_DENIED', 403);
+    if (
+      !archiveList.portfolios.some((item) => item.portfolioId === portfolioId)
+    )
+      return fail('PORTFOLIO_NOT_FOUND', 404);
+    if (removedPortfolios.has(portfolioId))
+      return fail('PORTFOLIO_NOT_SAVED', 409);
+    removedPortfolios.add(portfolioId);
+    return Response.json({ portfolioId, isSaved: false });
+  }
   if (target === 'archive-load') {
     const portfolioId = url.searchParams.get('portfolioId');
     if (portfolioId === '403') return fail('PORTFOLIO_ACCESS_DENIED', 403);

@@ -166,7 +166,10 @@ describe('리허설 목 API', () => {
       null,
     );
     expect(await list!.json()).toMatchObject({
-      portfolios: [{ portfolioId: 11, title: '안정형 전략' }],
+      portfolios: [
+        { portfolioId: 11, title: '안정형 전략' },
+        { portfolioId: 12, title: '금 늘린 방어형' },
+      ],
     });
     const load = await handleRehearsalRequest(
       new Request('http://localhost/api/archive/load?portfolioId=11'),
@@ -256,5 +259,36 @@ describe('전략 저장 목 API', () => {
     expect((await save({ portfolioId: 999, title: '   ' }))!.status).toBe(400);
     expect((await save({ portfolioId: 999, title: '전략' }))!.status).toBe(404);
     expect((await save({ portfolioId: 403, title: '전략' }))!.status).toBe(403);
+  });
+});
+
+describe('보관함 삭제 목 API', () => {
+  const remove = (portfolioId: number) =>
+    handleRehearsalRequest(
+      new Request(
+        `http://localhost/api/archive/delete?portfolioId=${portfolioId}`,
+        { method: 'PUT' },
+      ),
+      null,
+    );
+
+  it('삭제하면 목록에서 빠지고 재삭제는 409다', async () => {
+    const first = (await remove(12))!;
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ portfolioId: 12, isSaved: false });
+    const list = await handleRehearsalRequest(
+      new Request('http://localhost/api/archive/list'),
+      null,
+    );
+    expect(await list!.json()).toEqual({
+      portfolios: [expect.objectContaining({ portfolioId: 11 })],
+    });
+    expect((await remove(12))!.status).toBe(409);
+  });
+
+  it('없는 Portfolio는 404, 남의 Portfolio는 403, 잘못된 ID는 400이다', async () => {
+    expect((await remove(999))!.status).toBe(404);
+    expect((await remove(403))!.status).toBe(403);
+    expect((await remove(Number.NaN))!.status).toBe(400);
   });
 });

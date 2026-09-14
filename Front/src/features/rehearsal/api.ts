@@ -2,6 +2,7 @@ import { apiRequest } from '@/api/client';
 import type {
   AssetResponse,
   AssetType,
+  ArchiveDeleteResponse,
   ArchiveListResponse,
   ArchiveLoadResponse,
   BacktestRequest,
@@ -25,6 +26,13 @@ export function loadArchivePortfolio(
   const query = new URLSearchParams({ portfolioId: String(portfolioId) });
   return apiRequest<ArchiveLoadResponse>(`/api/archive/load?${query}`, {
     signal,
+  });
+}
+
+export function deleteArchivePortfolio(portfolioId: number) {
+  const query = new URLSearchParams({ portfolioId: String(portfolioId) });
+  return apiRequest<ArchiveDeleteResponse>(`/api/archive/delete?${query}`, {
+    method: 'PUT',
   });
 }
 
