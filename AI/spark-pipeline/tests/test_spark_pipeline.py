@@ -188,6 +188,41 @@ def test_spark_normalization_matches_reference_for_html_url_and_themes(spark, tm
     assert {row.domain for row in candidates.select("domain").collect()} == {"yonhapnews.co.kr"}
 
 
+def test_daily_geo_counts_ignores_blank_and_malformed_locations(spark, tmp_path: Path):
+    """Missing GKG locations are normal input, not an ANSI-mode job failure."""
+    archive = tmp_path / "locations.gkg.csv.zip"
+    rows = [
+        gkg_row(
+            "20241203000000",
+            "valid-location.example",
+            "https://valid-location.example/article",
+            "Valid location",
+            locations="1#Seoul, South Korea#KS#KS11#37.5#127.0#-",
+        ),
+        gkg_row(
+            "20241203001500",
+            "blank-location.example",
+            "https://blank-location.example/article",
+            "Blank location",
+        ),
+        gkg_row(
+            "20241203003000",
+            "too-short-location.example",
+            "https://too-short-location.example/article",
+            "Too short location",
+            locations="not#enough",
+        ),
+    ]
+    with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        bundle.writestr("locations.gkg.csv", "\n".join(rows) + "\n")
+
+    article_index, quarantine = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
+    _, _, geo_counts = build_daily_tables(article_index)
+
+    assert quarantine.count() == 0
+    assert [tuple(row) for row in geo_counts.select("geoCountry", "uniqueUrlCount").collect()] == [("KS", 1)]
+
+
 def test_burst_only_promotes_bounded_global_market_candidate(spark, tmp_path: Path):
     archive = tmp_path / "20241129000000.gkg.csv.zip"
     rows = [
