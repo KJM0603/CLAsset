@@ -49,7 +49,9 @@ class Chapter3AssetQueryServiceTest {
                 new ClassPathResource("data/learning/chapter3-scenarios.json"));
         repository = mock(Chapter3AssetAvailabilityRepository.class);
         calendar = mock(TradingCalendar.class);
-        service = new Chapter3AssetQueryService(scenarioStore, repository, calendar, CONFIG);
+        Chapter3ScenarioPeriodResolver periodResolver =
+                new Chapter3ScenarioPeriodResolver(calendar, CONFIG);
+        service = new Chapter3AssetQueryService(scenarioStore, repository, periodResolver, CONFIG);
     }
 
     @Test
