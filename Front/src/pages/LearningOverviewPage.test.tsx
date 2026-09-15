@@ -12,9 +12,11 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
   getChapter1Content,
   getLearningProgress,
+  getLearningStatus,
 } from '@/features/learning/api';
-import { markChapterCompleted } from '@/features/learning/completion';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
 import { mockLearningContent } from '@/mocks/data/learning';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import LearningOverviewPage from './LearningOverviewPage';
 
 vi.mock('@/features/learning/api');
@@ -30,6 +32,7 @@ beforeEach(() => {
     bundleId: null,
     pageId: null,
   });
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
 });
 
 afterEach(() => {
@@ -42,7 +45,9 @@ function setup() {
   return render(
     <MemoryRouter>
       <AuthProvider>
-        <LearningOverviewPage />
+        <LearningStatusProvider>
+          <LearningOverviewPage />
+        </LearningStatusProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -142,7 +147,7 @@ describe('LearningOverviewPage', () => {
   });
 
   it('수료 상태에 따라 다음 챕터와 캐릭터 단계를 연다', async () => {
-    markChapterCompleted(7, 1);
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
     setup();
 
     expect(await screen.findByAltText('작은 개미 캐릭터')).toBeTruthy();
@@ -151,7 +156,7 @@ describe('LearningOverviewPage', () => {
     ).toHaveLength(2);
     cleanup();
 
-    markChapterCompleted(7, 2);
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
     setup();
     expect(await screen.findByAltText('일개미 캐릭터')).toBeTruthy();
     expect(
@@ -159,18 +164,17 @@ describe('LearningOverviewPage', () => {
     ).toHaveLength(2);
   });
 
-  it('선행 챕터가 빠진 수료 데이터로 다음 챕터를 열지 않는다', async () => {
-    localStorage.setItem(
-      'classet.learning.completed-chapters.7',
-      JSON.stringify([2]),
-    );
+  it('학습 상태 조회에 실패하면 안내와 함께 다시 시도할 수 있다', async () => {
+    vi.mocked(getLearningStatus)
+      .mockRejectedValueOnce(new Error('상태 서버 오류'))
+      .mockResolvedValueOnce(learningStatusOf([1]));
     setup();
 
-    expect(await screen.findByAltText('알 캐릭터')).toBeTruthy();
-    expect(screen.getAllByText('잠김')).toHaveLength(2);
     expect(
-      screen.queryByRole('link', { name: 'Chapter 3 시작하기' }),
-    ).toBeNull();
+      await screen.findByText('학습 상태를 불러오지 못했어요'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByAltText('작은 개미 캐릭터')).toBeTruthy();
   });
 
   it('콘텐츠 조회 실패를 안내하고 다시 시도한다', async () => {

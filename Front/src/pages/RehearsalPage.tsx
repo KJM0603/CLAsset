@@ -16,7 +16,11 @@ import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
 import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
 import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
 import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
-import { getLearningProgress } from '@/features/learning/api';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import {
+  EMPTY_LEARNING_STATUS,
+  completedChapterCount,
+} from '@/features/learning/learningStatus';
 import {
   getArchiveList,
   loadArchivePortfolio,
@@ -52,7 +56,6 @@ const STAGE_CHARACTERS = [
   { name: '일개미', manual: stage3Manual, vault: stage3Vault },
   { name: '여왕개미', manual: stage4Manual, vault: stage4Vault },
 ] as const;
-// ponytail: 별도 성장 단계 API가 생기면 chapterId 임시 매핑을 그 값으로 교체한다.
 
 function StepTitle({ number, children }: { number: number; children: string }) {
   return (
@@ -81,7 +84,10 @@ export default function RehearsalPage() {
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
-  const [stageNumber, setStageNumber] = useState(1);
+  // 성장 단계는 홈 지도와 같은 기준(수료한 Chapter 수)이다.
+  const { status: learningStatus } = useLearningStatus();
+  const stageNumber =
+    completedChapterCount(learningStatus ?? EMPTY_LEARNING_STATUS) + 1;
   const lock = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -89,20 +95,6 @@ export default function RehearsalPage() {
     return () => {
       mounted.current = false;
     };
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    getLearningProgress(controller.signal)
-      .then(({ chapterId }) => {
-        if (!controller.signal.aborted)
-          setStageNumber(
-            Number.isInteger(chapterId) && chapterId >= 1 && chapterId <= 4
-              ? chapterId
-              : 1,
-          );
-      })
-      .catch(() => {});
-    return () => controller.abort();
   }, []);
   useEffect(() => {
     const controller = new AbortController();

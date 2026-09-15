@@ -2,6 +2,7 @@ import type {
   ChapterContentResponse,
   LearningProgress,
   LearningResponseRequest,
+  LearningStatus,
 } from '@/features/learning/types';
 import { mockLearningContent } from '@/mocks/data/learning';
 import type { MockScenario } from '@/mocks/scenario';
@@ -10,6 +11,26 @@ import type { MockScenario } from '@/mocks/scenario';
 let progress: LearningProgress = { chapterId: 1, bundleId: null, pageId: null };
 // 확인 문제 답안. 키는 questionId 또는 matchingId다.
 const responses = new Map<string, LearningResponseRequest>();
+// 수료한 Chapter. 서버처럼 직전 장을 수료해야 다음 장을 수료할 수 있다.
+const completed = new Set<number>();
+
+const CHAPTER_IDS = [1, 2, 3] as const;
+
+/** 수료 목록으로 서버와 같은 상태 응답을 만든다. 해금은 1장이거나 직전 장 수료. */
+export function learningStatusOf(completedChapters: number[]): LearningStatus {
+  return {
+    chapters: CHAPTER_IDS.map((chapterId) => ({
+      chapterId,
+      completed: completedChapters.includes(chapterId),
+      unlocked: chapterId === 1 || completedChapters.includes(chapterId - 1),
+    })),
+  };
+}
+
+/** 테스트가 서로 영향을 주지 않도록 수료 상태를 비운다. */
+export function resetMockLearningStatus() {
+  completed.clear();
+}
 
 const RESPONSE_PATH = /^\/api\/learning\/chapters\/(\d+)\/responses\/([^/]+)$/;
 const COMPLETE_PATH = /^\/api\/learning\/chapters\/(\d+)\/complete$/;
@@ -124,16 +145,31 @@ export async function handleLearningRequest(
     progress = (await request.json()) as LearningProgress;
     return new Response(null, { status: 204 });
   }
+  if (pathname === '/api/learning/status') {
+    if (request.method !== 'GET') return null;
+    if (scenario === 'learning-status-delay')
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (scenario === 'learning-status-error')
+      return error(
+        500,
+        'INTERNAL_SERVER_ERROR',
+        '학습 상태를 불러오지 못했습니다.',
+      );
+    return Response.json(learningStatusOf([...completed]));
+  }
   const completeMatch = COMPLETE_PATH.exec(pathname);
   if (completeMatch) {
     if (request.method !== 'POST') return null;
     const chapterId = Number(completeMatch[1]);
     if (chapterId < 1 || chapterId > 3)
+      return error(404, 'CHAPTER_NOT_FOUND', '학습 챕터를 찾을 수 없습니다.');
+    if (chapterId > 1 && !completed.has(chapterId - 1))
       return error(
-        404,
-        'LEARNING_CHAPTER_NOT_FOUND',
-        '해당 Chapter가 없습니다.',
+        409,
+        'PREVIOUS_CHAPTER_NOT_COMPLETED',
+        '선행 Chapter를 먼저 완료해 주세요.',
       );
+    completed.add(chapterId);
     return Response.json({ chapterId, completed: true });
   }
   const responseMatch = RESPONSE_PATH.exec(pathname);

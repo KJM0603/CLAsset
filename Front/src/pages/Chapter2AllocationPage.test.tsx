@@ -4,7 +4,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Chapter2AllocationPage from './Chapter2AllocationPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { markChapterCompleted } from '@/features/learning/completion';
+import { getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
+
+vi.mock('@/features/learning/api');
 
 beforeEach(() => {
   window.localStorage.setItem(
@@ -16,7 +20,7 @@ beforeEach(() => {
     }),
   );
   window.sessionStorage.clear();
-  markChapterCompleted(1, 1);
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
   vi.stubGlobal('scrollTo', vi.fn());
 });
 afterEach(() => {
@@ -30,28 +34,33 @@ function CurrentPath() {
   return <output aria-label="현재 주소">{useLocation().pathname}</output>;
 }
 
-function setup() {
-  return render(
+/** 서버 학습 상태를 확인한 뒤 화면이 그려지므로 제목이 나올 때까지 기다린다. */
+async function setup() {
+  const view = render(
     <AuthProvider>
-      <MemoryRouter initialEntries={['/learning/chapters/2']}>
-        <Routes>
-          <Route
-            path="/learning/chapters/2"
-            element={<Chapter2AllocationPage />}
-          />
-          <Route
-            path="/learning/chapters/2/compare"
-            element={<CurrentPath />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={['/learning/chapters/2']}>
+          <Routes>
+            <Route
+              path="/learning/chapters/2"
+              element={<Chapter2AllocationPage />}
+            />
+            <Route
+              path="/learning/chapters/2/compare"
+              element={<CurrentPath />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </LearningStatusProvider>
     </AuthProvider>,
   );
+  await screen.findByRole('heading', { level: 1 });
+  return view;
 }
 
 describe('Chapter 2 자산 배분', () => {
-  it('합계와 이유를 검증하고 유효한 배분만 결과 화면으로 전달한다', () => {
-    setup();
+  it('합계와 이유를 검증하고 유효한 배분만 결과 화면으로 전달한다', async () => {
+    await setup();
 
     expect(
       screen.getByRole('heading', {
@@ -129,7 +138,7 @@ describe('Chapter 2 자산 배분', () => {
     );
 
     cleanup();
-    setup();
+    await setup();
     expect((screen.getByLabelText('금 비중') as HTMLInputElement).value).toBe(
       '15',
     );

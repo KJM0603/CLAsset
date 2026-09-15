@@ -6,7 +6,9 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalResultPage from './RehearsalResultPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { markChapterCompleted } from '@/features/learning/completion';
+import { getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import {
   getResultComparison,
   getResultGraph,
@@ -22,8 +24,10 @@ import {
 } from '@/mocks/handlers/rehearsal';
 
 vi.mock('@/features/rehearsal/api');
+vi.mock('@/features/learning/api');
 
 beforeEach(() => {
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
   vi.mocked(loadRehearsalResult).mockResolvedValue(mockExecutionResult);
   vi.mocked(getResultGraph).mockResolvedValue(mockResultGraph);
   vi.mocked(getResultIssues).mockResolvedValue(mockResultIssues);
@@ -60,9 +64,11 @@ function ResultRoutes() {
 function renderPage(path = '/rehearsal/result/1') {
   render(
     <AuthProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <ResultRoutes />
-      </MemoryRouter>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <ResultRoutes />
+        </MemoryRouter>
+      </LearningStatusProvider>
     </AuthProvider>,
   );
 }
@@ -77,9 +83,7 @@ function completeChapter3() {
       accessToken: 'test-token',
     }),
   );
-  markChapterCompleted(1, 1);
-  markChapterCompleted(1, 2);
-  markChapterCompleted(1, 3);
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2, 3]));
 }
 
 it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복원한다', async () => {

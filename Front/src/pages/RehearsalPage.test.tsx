@@ -12,7 +12,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalPage from './RehearsalPage';
-import { getLearningProgress } from '@/features/learning/api';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import {
   getArchiveList,
   getRehearsalAssets,
@@ -31,6 +34,7 @@ const execution = { portfolioId: 7 } as ExecutionResultResponse;
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  localStorage.clear();
 });
 function Destination() {
   const location = useLocation();
@@ -43,26 +47,33 @@ function Destination() {
 function setup(
   portfolios: ArchivePortfolioSummary[] = [],
   assetItems: AssetResponse[] = stock,
-  chapterId = 1,
+  completedChapters: number[] = [],
 ) {
-  vi.mocked(getLearningProgress).mockResolvedValue({
-    chapterId,
-    bundleId: null,
-    pageId: null,
-  });
+  // 성장 단계는 로그인 사용자의 수료 상태에서 나온다.
+  localStorage.setItem(
+    'classet.auth',
+    JSON.stringify({ userId: 7, nickname: '지은', accessToken: 'token' }),
+  );
+  vi.mocked(getLearningStatus).mockResolvedValue(
+    learningStatusOf(completedChapters),
+  );
   vi.mocked(getArchiveList).mockResolvedValue({ portfolios });
   vi.mocked(getRehearsalAssets).mockResolvedValue(assetItems);
   vi.mocked(runBacktest).mockResolvedValue(execution);
   render(
-    <MemoryRouter initialEntries={['/rehearsal']}>
-      <Routes>
-        <Route path="/rehearsal" element={<RehearsalPage />} />
-        <Route
-          path="/rehearsal/result/:portfolioId"
-          element={<Destination />}
-        />
-      </Routes>
-    </MemoryRouter>,
+    <AuthProvider>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={['/rehearsal']}>
+          <Routes>
+            <Route path="/rehearsal" element={<RehearsalPage />} />
+            <Route
+              path="/rehearsal/result/:portfolioId"
+              element={<Destination />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </LearningStatusProvider>
+    </AuthProvider>,
   );
 }
 function change(label: string, value: string) {
@@ -102,7 +113,7 @@ async function fill() {
 }
 describe('리허설 실행 화면', () => {
   it('학습 단계에 맞는 보관함·직접 입력 캐릭터를 표시한다', async () => {
-    setup([], stock, 4);
+    setup([], stock, [1, 2, 3]);
     expect(
       await screen.findByAltText(
         '여왕개미 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림',

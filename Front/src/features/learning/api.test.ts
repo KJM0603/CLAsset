@@ -3,6 +3,7 @@ import {
   completeChapter,
   getChapter1Content,
   getLearningProgress,
+  getLearningStatus,
   saveLearningProgress,
   saveLearningResponse,
 } from './api';
@@ -66,4 +67,11 @@ it('Chapter 수료는 본문 없이 POST로 보내고 수료 결과를 받는다
     '/api/learning/chapters/1/complete',
     expect.objectContaining({ method: 'POST' }),
   );
+});
+
+it('학습 상태 조회는 Chapter 3개의 수료·해금 상태를 돌려준다', async () => {
+  stubFetch();
+  const status = await getLearningStatus();
+  expect(status.chapters.map((c) => c.chapterId)).toEqual([1, 2, 3]);
+  expect(status.chapters[0]).toMatchObject({ unlocked: true });
 });

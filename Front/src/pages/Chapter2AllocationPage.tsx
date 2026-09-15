@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Progress from '@/components/ui/Progress';
@@ -13,7 +13,8 @@ import {
   type Chapter2Allocation as Allocation,
   type Chapter2AssetKey as AssetKey,
 } from '@/features/learning/chapter2Draft';
-import { readCompletedChapters } from '@/features/learning/completion';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterUnlocked } from '@/features/learning/learningStatus';
 
 const reasons = [
   '기업 성장과 배당에 참여할 몫을 두었다',
@@ -159,7 +160,7 @@ export default function Chapter2AllocationPage() {
     0,
   );
   const canContinue = total === 100 && selectedReasons.length > 0;
-  const chapter1Completed = readCompletedChapters(session?.userId).includes(1);
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
   useEffect(() => {
     writeChapter2Draft(session?.userId, {
@@ -169,10 +170,12 @@ export default function Chapter2AllocationPage() {
     });
   }, [allocation, customReasons, selectedReasons, session?.userId]);
 
+  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
   useEffect(() => {
+    if (gate) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  }, [gate]);
 
   const updateAllocation = (key: AssetKey, value: number) =>
     setAllocation((current) => ({
@@ -199,7 +202,7 @@ export default function Chapter2AllocationPage() {
     setCustomOpen(false);
   };
 
-  if (!chapter1Completed) return <Navigate to="/home" replace />;
+  if (gate) return gate;
 
   return (
     <section

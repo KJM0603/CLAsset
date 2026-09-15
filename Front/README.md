@@ -63,6 +63,8 @@ npm --prefix Front run dev:mock
 - `GET /api/test/content`: 전체 8문항 조회
 - `POST /api/test/result`: 전체 답변 제출, 판별 결과 조회
 - `GET /api/learning/chapters/1`: Chapter 1의 7개 묶음·31개 학습 페이지 조회
+- `GET /api/learning/status`: Chapter별 수료·해금 상태 조회. 수료는 개발 서버 메모리에만 남는다
+- `POST /api/learning/chapters/{id}/complete`: 수료 저장. 직전 Chapter 미수료면 `409 PREVIOUS_CHAPTER_NOT_COMPLETED`
 
 리허설 목 API는 아래의 별도 시연 절에서 설명합니다.
 
@@ -85,6 +87,8 @@ npm --prefix Front run dev:mock
 | `?mockScenario=result-error`           | 결과 제출 `500`         |
 | `?mockScenario=learning-content-delay` | Chapter 1 조회 2초 지연 |
 | `?mockScenario=learning-content-error` | Chapter 1 조회 `500`    |
+| `?mockScenario=learning-status-delay`  | 학습 상태 조회 2초 지연 |
+| `?mockScenario=learning-status-error`  | 학습 상태 조회 `500`    |
 
 예를 들어 `http://localhost:5173/diagnosis?mockScenario=result-error`로 접근하면 문항 조회는 정상 처리되고 결과 제출만 실패합니다. 알 수 없는 시나리오 값은 정상 응답으로 처리합니다.
 

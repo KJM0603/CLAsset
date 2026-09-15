@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -8,9 +8,9 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { useAuth } from '@/features/auth/AuthProvider';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
-import { readCompletedChapters } from '@/features/learning/completion';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterCompleted } from '@/features/learning/learningStatus';
 import { SCENARIO } from '@/pages/Chapter3StrategyPage';
 import queenAnt from '@/assets/landing/char-queen-v4.png';
 import queenAntPop from '@/assets/learning/char-queen-pop.png';
@@ -382,16 +382,15 @@ function IntervalSection({
 /** Chapter 3는 리허설 결과 화면을 학습 모드로 재사용한다. 문구와 이동 경로만 다르고 API는 같다. */
 export default function RehearsalResultPage({ mode }: { mode?: 'learning' }) {
   const { portfolioId: rawPortfolioId } = useParams();
-  const { session } = useAuth();
   const portfolioId = Number(rawPortfolioId);
   const validPortfolioId = Number.isSafeInteger(portfolioId) && portfolioId > 0;
 
-  // 학습 결과는 전략을 확정해 실행한 뒤에만 열린다. 수료 기록이 없으면 결과를 조회하지 않고 홈으로 되돌린다.
-  if (
-    mode === 'learning' &&
-    !readCompletedChapters(session?.userId).includes(3)
-  )
-    return <Navigate to="/home" replace />;
+  // 학습 결과는 전략을 확정해 실행한 뒤에만 열린다. 서버에 Chapter 3 수료가 없으면 결과를 조회하지 않고 홈으로 되돌린다.
+  const gate = useChapterGate(
+    (status) => isChapterCompleted(status, 3),
+    mode === 'learning',
+  );
+  if (gate) return gate;
 
   return (
     <RehearsalResultPageContent

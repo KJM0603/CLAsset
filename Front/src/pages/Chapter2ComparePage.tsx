@@ -11,10 +11,9 @@ import {
   readChapter2Draft,
   type Chapter2Allocation,
 } from '@/features/learning/chapter2Draft';
-import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import littleAnt from '@/assets/learning/char-little-v2.png';
 import workerAntPop from '@/assets/learning/char-worker-pop.png';
 
@@ -214,6 +213,9 @@ export default function Chapter2ComparePage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<PlanKey>('mine');
   const [completionOpen, setCompletionOpen] = useState(false);
+  const { complete } = useLearningStatus();
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
   const routeState = (location.state ?? {}) as CompareState;
   const savedDraft = readChapter2Draft(session?.userId);
   const allocation = isChapter2Allocation(routeState.allocation)
@@ -224,14 +226,16 @@ export default function Chapter2ComparePage() {
         (reason): reason is string => typeof reason === 'string',
       )
     : savedDraft?.selectedReasons;
-  const chapter1Completed = readCompletedChapters(session?.userId).includes(1);
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
+  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
   useEffect(() => {
+    if (gate) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  }, [gate]);
 
-  if (!chapter1Completed) return <Navigate to="/home" replace />;
+  if (gate) return gate;
 
   if (
     !allocation ||
@@ -251,9 +255,21 @@ export default function Chapter2ComparePage() {
     ...comparisonPlans,
   ];
 
-  const completeChapter = () => {
-    markChapterCompleted(session?.userId, 2);
-    setCompletionOpen(true);
+  // 서버에 수료가 남아야 다음 장이 열린다. 저장이 끝난 뒤에만 팝업을 띄운다.
+  const completeChapter = async () => {
+    if (completing) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      await complete(2);
+      setCompletionOpen(true);
+    } catch (error) {
+      setCompleteError(
+        error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
+      );
+    } finally {
+      setCompleting(false);
+    }
   };
 
   return (
@@ -428,15 +444,25 @@ export default function Chapter2ComparePage() {
           </Link>
           <button
             type="button"
-            onClick={completeChapter}
+            onClick={() => void completeChapter()}
+            disabled={completing}
+            aria-busy={completing}
             className={buttonClassName({
               size: 'lg',
               className: 'order-1 sm:order-2',
             })}
           >
-            Chapter 2 수료하고 Chapter 3 열기
+            {completing ? '수료 저장 중…' : 'Chapter 2 수료하고 Chapter 3 열기'}
           </button>
         </div>
+        {completeError && (
+          <p
+            role="alert"
+            className="mx-auto mt-2 max-w-[75rem] text-caption text-error-text lg:text-right"
+          >
+            {completeError} 다시 시도해 주세요.
+          </p>
+        )}
       </nav>
 
       {completionOpen && (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -8,12 +8,10 @@ import Input from '@/components/ui/Input';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { useAuth } from '@/features/auth/AuthProvider';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
-import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
 import { runBacktest } from '@/features/rehearsal/api';
 import {
@@ -83,7 +81,7 @@ type FixedAssetKey = (typeof fixedAssets)[number]['key'];
 
 export default function Chapter3StrategyPage() {
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { complete } = useLearningStatus();
   const heading = useRef<HTMLHeadingElement>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -98,7 +96,7 @@ export default function Chapter3StrategyPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const assets = useRehearsalAssets(SCENARIO.startDate);
-  const chapter2Completed = readCompletedChapters(session?.userId).includes(2);
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 3));
 
   useEffect(() => {
     mounted.current = true;
@@ -107,10 +105,12 @@ export default function Chapter3StrategyPage() {
     };
   }, []);
 
+  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
   useEffect(() => {
+    if (gate) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  }, [gate]);
 
   const form: RehearsalForm = {
     startDate: SCENARIO.startDate,
@@ -211,8 +211,9 @@ export default function Chapter3StrategyPage() {
         execution.portfolioId <= 0
       )
         throw new Error('실행 결과를 확인할 수 없습니다.');
-      // 전략을 확정해 실행한 시점이 Chapter 3 수료다.
-      markChapterCompleted(session?.userId, 3);
+      // 전략을 확정해 실행한 시점이 Chapter 3 수료다. 서버 저장이 끝난 뒤 결과로 간다.
+      await complete(3);
+      if (!mounted.current) return;
       await navigate(`/learning/chapters/3/result/${execution.portfolioId}`, {
         state: { execution },
       });
@@ -343,7 +344,7 @@ export default function Chapter3StrategyPage() {
     );
   }
 
-  if (!chapter2Completed) return <Navigate to="/home" replace />;
+  if (gate) return gate;
 
   return (
     <section
