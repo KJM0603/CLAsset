@@ -75,8 +75,9 @@ export default function DonutChart({
             stroke="none"
             isAnimationActive={false}
           >
-            {data.map((segment) => (
-              <Cell key={segment.label} fill={segment.color} />
+            {data.map((segment, index) => (
+              // 순서가 곧 조각의 정체성이라 라벨이 겹쳐도 index key가 맞다.
+              <Cell key={index} fill={segment.color} />
             ))}
           </Pie>
         </PieChart>
