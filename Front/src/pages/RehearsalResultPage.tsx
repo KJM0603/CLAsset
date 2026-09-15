@@ -868,6 +868,8 @@ function RehearsalResultPageContent({
           )}
           {!graphLoading && !graphError && graph && (
             <ResultValueChart
+              // 다른 결과로 바뀌면 이전 그래프의 선택 지점을 요약에 남기지 않는다.
+              key={graph.resultId}
               graph={graph}
               intervals={execution.intervals}
               initialAmount={execution.portfolio.totalAmount}

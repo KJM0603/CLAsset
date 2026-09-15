@@ -210,6 +210,14 @@ export default function UiDemoPage() {
             points={demoPoints}
             baseline={10_000_000}
             overlay={demoOverlay}
+            intervals={[
+              {
+                id: 'demo-mdd',
+                startDate: '2020-02-20',
+                endDate: '2020-03-19',
+                color: 'var(--color-primary)',
+              },
+            ]}
             label="일별 평가금액 그래프 예시. 내 전략과 위험중립형을 함께 보여줍니다."
           />
         </Card>

@@ -1,11 +1,13 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   Line,
   LineChart,
+  ReferenceArea,
   ReferenceLine,
   Tooltip,
   XAxis,
   YAxis,
+  useActiveTooltipDataPoints,
 } from 'recharts';
 
 export interface ValuePoint {
@@ -14,17 +16,29 @@ export interface ValuePoint {
   value: number;
 }
 
+export interface ValueInterval {
+  id: string | number;
+  startDate: string;
+  endDate: string;
+  /** CSS 색 문자열. 음영과 번호에 같이 쓴다. */
+  color: string;
+}
+
 interface ValueLineChartProps {
   points: ValuePoint[];
   /** 시작 금액처럼 늘 보여야 하는 기준선. 축 범위에 포함된다. */
   baseline?: number;
   /** 같은 기간에 점선으로 겹쳐 그릴 비교 계열 */
   overlay?: { label: string; points: ValuePoint[] };
+  /** 음영으로 표시할 구간. 순서대로 1부터 번호를 붙인다. */
+  intervals?: ValueInterval[];
+  /** 마우스나 방향키로 가리킨 지점이 바뀔 때. 상호작용이 끝나도 호출하지 않는다. */
+  onActiveChange?: (point: ValuePoint) => void;
   /** 스크린 리더가 읽을 요약 */
   label: string;
   seriesLabel?: string;
-  /** 높이(px). 너비는 부모를 채운다. */
-  height?: number;
+  /** 크기는 항상 CSS로 준다. 기본은 와이어프레임 비율 760:288 */
+  className?: string;
   formatValue?: (value: number) => string;
   formatDate?: (date: string) => string;
 }
@@ -39,6 +53,30 @@ const defaultFormatValue = (value: number) =>
   `${new Intl.NumberFormat('ko-KR').format(value)}원`;
 const defaultFormatDate = (date: string) => date.replaceAll('-', '.');
 
+/** 구간 경계를 그래프에 실제로 있는 날짜(거래일)로 맞춘다. 범위를 벗어나면 null */
+function snapInterval(dates: string[], interval: ValueInterval) {
+  const x1 = dates.find((date) => date >= interval.startDate);
+  const x2 = [...dates].reverse().find((date) => date <= interval.endDate);
+  return x1 && x2 && x1 <= x2 ? { x1, x2 } : null;
+}
+
+function ActiveReporter({
+  onActiveChange,
+}: {
+  onActiveChange: (point: ValuePoint) => void;
+}) {
+  const active = useActiveTooltipDataPoints<Row>();
+  // 훅은 렌더마다 새 객체를 돌려주므로 참조가 아니라 값으로 비교해야 무한 갱신에 빠지지 않는다.
+  const date = active?.[0]?.date;
+  const value = active?.[0]?.value;
+  useEffect(() => {
+    if (date !== undefined && value !== undefined) {
+      onActiveChange({ date, value });
+    }
+  }, [date, onActiveChange, value]);
+  return null;
+}
+
 /**
  * 일별 평가금액 선 그래프. 기준선과 비교 계열은 날짜로 합쳐 같은 축에 그린다.
  * 축이 어긋나면 비교가 아니라 착시라서 계열마다 축을 따로 두지 않는다.
@@ -47,9 +85,11 @@ export default function ValueLineChart({
   points,
   baseline,
   overlay,
+  intervals = [],
+  onActiveChange,
   label,
   seriesLabel = '내 전략',
-  height = 300,
+  className = 'aspect-[760/288]',
   formatValue = defaultFormatValue,
   formatDate = defaultFormatDate,
 }: ValueLineChartProps) {
@@ -66,11 +106,12 @@ export default function ValueLineChart({
     return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   }, [overlay, points]);
 
+  const dates = useMemo(() => rows.map((row) => row.date), [rows]);
   const edgeTicks =
-    rows.length > 0 ? [rows[0]!.date, rows[rows.length - 1]!.date] : undefined;
+    dates.length > 0 ? [dates[0]!, dates[dates.length - 1]!] : undefined;
 
   return (
-    <figure aria-label={label} className="m-0 w-full" style={{ height }}>
+    <figure aria-label={label} className={`m-0 w-full ${className}`}>
       <LineChart
         responsive
         width="100%"
@@ -85,9 +126,29 @@ export default function ValueLineChart({
           tickLine={false}
           axisLine={false}
           tick={{ fontSize: 12, fill: 'var(--color-text-4)' }}
-          interval="preserveStartEnd"
         />
         <YAxis hide domain={['auto', 'auto']} />
+        {intervals.map((interval, index) => {
+          const snapped = snapInterval(dates, interval);
+          if (!snapped) return null;
+          return (
+            <ReferenceArea
+              key={interval.id}
+              x1={snapped.x1}
+              x2={snapped.x2}
+              fill={interval.color}
+              fillOpacity={0.09}
+              strokeOpacity={0}
+              label={{
+                value: String(index + 1),
+                position: 'insideTopLeft',
+                fill: interval.color,
+                fontSize: 11,
+                fontWeight: 700,
+              }}
+            />
+          );
+        })}
         {baseline !== undefined && (
           <ReferenceLine
             y={baseline}
@@ -129,6 +190,7 @@ export default function ValueLineChart({
           activeDot={{ r: 5, strokeWidth: 3, fill: 'var(--color-card)' }}
           isAnimationActive={false}
         />
+        {onActiveChange && <ActiveReporter onActiveChange={onActiveChange} />}
       </LineChart>
     </figure>
   );

@@ -89,13 +89,13 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
   // 그래프가 그려지면 요약·선택 지점·연도별 행에 같은 값이 함께 나온다.
   expect(screen.getAllByText('+10.0%').length).toBeGreaterThan(0);
   expect(screen.getAllByText('−20.0%').length).toBeGreaterThan(0);
-  const chart = await screen.findByRole('img', {
+  const chart = await screen.findByRole('figure', {
     name: /일별 평가금액 그래프/,
   });
   expect(chart.classList.contains('touch-pan-y')).toBe(true);
-  expect(chart.querySelector('rect')?.getAttribute('fill')).toBe(
-    'var(--color-primary)',
-  );
+  expect(
+    chart.querySelector('.recharts-reference-area path')?.getAttribute('fill'),
+  ).toBe('var(--color-primary)');
   expect(screen.getByText('시작 자산 비중')).toBeTruthy();
   expect(screen.getByText('최종 자산 비중')).toBeTruthy();
   expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
@@ -129,7 +129,7 @@ it('그래프 조회만 실패하면 핵심 지표를 유지하고 그래프만 
     screen.getByRole('button', { name: '그래프 다시 불러오기' }),
   );
   expect(
-    await screen.findByRole('img', { name: /일별 평가금액 그래프/ }),
+    await screen.findByRole('figure', { name: /일별 평가금액 그래프/ }),
   ).toBeTruthy();
   expect(getResultGraph).toHaveBeenCalledTimes(2);
   expect(loadRehearsalResult).toHaveBeenCalledTimes(1);
@@ -152,7 +152,7 @@ it('이슈 데이터가 없어도 핵심 결과와 그래프를 유지한다', a
 
   expect(await screen.findByText('1,100만원')).toBeTruthy();
   expect(
-    await screen.findByRole('img', { name: /일별 평가금액 그래프/ }),
+    await screen.findByRole('figure', { name: /일별 평가금액 그래프/ }),
   ).toBeTruthy();
   expect(
     await screen.findByText('경제 이슈 데이터를 준비하고 있어요.'),
@@ -383,10 +383,10 @@ it('비교를 그래프에 겹쳤다가 다시 뺄 수 있다', async () => {
 
   await userEvent.click(overlayButton!);
 
-  const chart = await screen.findByRole('img', {
+  const chart = await screen.findByRole('figure', {
     name: /가장 많이 올랐던 배분을 함께 보여줍니다/,
   });
-  expect(chart.querySelectorAll('polyline')).toHaveLength(2);
+  expect(chart.querySelectorAll('.recharts-line')).toHaveLength(2);
   expect(getResultGraph).toHaveBeenCalledWith(901, expect.anything());
 
   await userEvent.click(
@@ -394,7 +394,7 @@ it('비교를 그래프에 겹쳤다가 다시 뺄 수 있다', async () => {
   );
 
   expect(
-    screen.getByRole('img', { name: /^일별 평가금액 그래프\. 좌우/ }),
+    screen.getByRole('figure', { name: /^일별 평가금액 그래프\. 좌우/ }),
   ).toBeTruthy();
 });
 
@@ -416,8 +416,8 @@ it('비교 그래프 조회가 실패하면 기준 그래프는 그대로 두고
   ).toBeTruthy();
   expect(
     screen
-      .getByRole('img', { name: /일별 평가금액 그래프/ })
-      .querySelectorAll('polyline'),
+      .getByRole('figure', { name: /일별 평가금액 그래프/ })
+      .querySelectorAll('.recharts-line'),
   ).toHaveLength(1);
 });
 
@@ -511,8 +511,8 @@ it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를
   expect(getResultGraph).not.toHaveBeenCalledWith(901, expect.anything());
   expect(
     screen
-      .getByRole('img', { name: /일별 평가금액 그래프/ })
-      .querySelectorAll('polyline'),
+      .getByRole('figure', { name: /일별 평가금액 그래프/ })
+      .querySelectorAll('.recharts-line'),
   ).toHaveLength(1);
 });
 

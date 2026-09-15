@@ -1,9 +1,7 @@
-import {
-  useMemo,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-} from 'react';
+import { useMemo, useState } from 'react';
+import ValueLineChart, {
+  type ValuePoint,
+} from '@/components/ui/chart/ValueLineChart';
 import type { ExecutionResultResponse, ResultGraphResponse } from './types';
 import { dottedDate, manwon, percent, valueTone } from './format';
 
@@ -40,7 +38,8 @@ export default function ResultValueChart({
   overlay,
 }: ResultValueChartProps) {
   const [range, setRange] = useState<Range>('all');
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  // 마지막으로 가리킨 지점. 마우스가 떠나도 유지하고 기간을 바꿀 때만 비운다.
+  const [active, setActive] = useState<ValuePoint | null>(null);
   const points = useMemo(() => {
     if (range === 'all') return graph.points;
     const end = new Date(`${graph.actualEndDate}T00:00:00Z`);
@@ -63,37 +62,14 @@ export default function ResultValueChart({
     });
   }, [graph, overlay, points]);
 
-  const selected = points[selectedIndex ?? points.length - 1];
-  const width = 760;
-  const height = 300;
-  const plot = { left: 18, right: 18, top: 22, bottom: 34 };
-  const values = [
-    ...points.map((point) => point.value),
-    ...overlayPoints.map((point) => point.value),
-    initialAmount,
-  ];
-  const rawMin = Math.min(...values);
-  const rawMax = Math.max(...values);
-  const padding = Math.max((rawMax - rawMin) * 0.12, rawMax * 0.01, 1);
-  const min = rawMin - padding;
-  const max = rawMax + padding;
-  const start = dateValue(points[0]?.date ?? graph.actualStartDate);
-  const end = dateValue(points.at(-1)?.date ?? graph.actualEndDate);
-  const timeSpan = Math.max(end - start, 1);
-  const x = (date: string) =>
-    plot.left +
-    ((dateValue(date) - start) / timeSpan) * (width - plot.left - plot.right);
-  const y = (value: number) =>
-    plot.top +
-    ((max - value) / (max - min)) * (height - plot.top - plot.bottom);
-  const line = points
-    .map((point) => `${x(point.date)},${y(point.value)}`)
-    .join(' ');
-  const overlayLine = overlayPoints
-    .map((point) => `${x(point.date)},${y(point.value)}`)
-    .join(' ');
-  const selectedX = selected ? x(selected.date) : plot.left;
-  const selectedY = selected ? y(selected.value) : plot.top;
+  const chartIntervals = intervals.map((interval) => ({
+    id: interval.intervalId,
+    startDate: interval.startDate,
+    endDate: interval.endDate,
+    color: intervalColor(interval.types),
+  }));
+
+  const selected = active ?? points.at(-1);
 
   const summaries = useMemo(() => {
     const byYear = new Map<string, (typeof points)[number]>();
@@ -104,40 +80,6 @@ export default function ResultValueChart({
       returnRate: point.value / initialAmount - 1,
     }));
   }, [initialAmount, points]);
-
-  function chooseNearest(clientX: number, element: SVGSVGElement) {
-    const rect = element.getBoundingClientRect();
-    const cursor = ((clientX - rect.left) / rect.width) * width;
-    let nearest = 0;
-    let distance = Number.POSITIVE_INFINITY;
-    points.forEach((point, index) => {
-      const nextDistance = Math.abs(x(point.date) - cursor);
-      if (nextDistance < distance) {
-        nearest = index;
-        distance = nextDistance;
-      }
-    });
-    setSelectedIndex(nearest);
-  }
-
-  function handlePointer(event: PointerEvent<SVGSVGElement>) {
-    chooseNearest(event.clientX, event.currentTarget);
-  }
-
-  function handleKeyboard(event: KeyboardEvent<SVGSVGElement>) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const current = selectedIndex ?? points.length - 1;
-    setSelectedIndex(
-      Math.max(
-        0,
-        Math.min(
-          points.length - 1,
-          current + (event.key === 'ArrowLeft' ? -1 : 1),
-        ),
-      ),
-    );
-  }
 
   return (
     <div>
@@ -164,7 +106,7 @@ export default function ResultValueChart({
               aria-pressed={range === item.value}
               onClick={() => {
                 setRange(item.value);
-                setSelectedIndex(null);
+                setActive(null);
               }}
             >
               {item.label}
@@ -190,119 +132,23 @@ export default function ResultValueChart({
         </div>
       )}
 
-      <svg
-        className="mt-2 h-auto w-full touch-pan-y"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={
+      <ValueLineChart
+        points={points}
+        baseline={initialAmount}
+        overlay={
+          overlay ? { label: overlay.label, points: overlayPoints } : undefined
+        }
+        intervals={chartIntervals}
+        onActiveChange={setActive}
+        label={
           overlay
             ? `일별 평가금액 그래프. 내 전략과 ${overlay.label}을 함께 보여줍니다. 좌우 방향키로 날짜를 이동할 수 있습니다.`
             : '일별 평가금액 그래프. 좌우 방향키로 날짜를 이동할 수 있습니다.'
         }
-        tabIndex={0}
-        onPointerMove={handlePointer}
-        onPointerDown={handlePointer}
-        onKeyDown={handleKeyboard}
-      >
-        {[0.2, 0.5, 0.8].map((position) => (
-          <line
-            key={position}
-            x1={plot.left}
-            x2={width - plot.right}
-            y1={plot.top + position * (height - plot.top - plot.bottom)}
-            y2={plot.top + position * (height - plot.top - plot.bottom)}
-            stroke="var(--color-surface-3)"
-            strokeWidth="1"
-          />
-        ))}
-        {intervals.map((interval, index) => {
-          const left = Math.max(plot.left, x(interval.startDate));
-          const right = Math.min(width - plot.right, x(interval.endDate));
-          if (right <= plot.left || left >= width - plot.right || right < left)
-            return null;
-          const color = intervalColor(interval.types);
-          return (
-            <g key={interval.intervalId}>
-              <rect
-                x={left}
-                y={plot.top}
-                width={Math.max(right - left, 3)}
-                height={height - plot.top - plot.bottom}
-                fill={color}
-                opacity="0.09"
-              />
-              <text
-                x={left + 5}
-                y={plot.top + 14}
-                fill={color}
-                fontSize="11"
-                fontWeight="700"
-              >
-                {index + 1}
-              </text>
-            </g>
-          );
-        })}
-        <line
-          x1={plot.left}
-          x2={width - plot.right}
-          y1={y(initialAmount)}
-          y2={y(initialAmount)}
-          stroke="var(--color-text-4)"
-          strokeDasharray="6 5"
-        />
-        {overlayLine && (
-          <polyline
-            points={overlayLine}
-            fill="none"
-            stroke="var(--color-text-3)"
-            strokeWidth="2"
-            strokeDasharray="7 5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        )}
-        <polyline
-          points={line}
-          fill="none"
-          stroke="var(--color-primary)"
-          strokeWidth="3"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        <line
-          x1={selectedX}
-          x2={selectedX}
-          y1={plot.top}
-          y2={height - plot.bottom}
-          stroke="var(--color-border-strong)"
-        />
-        <circle
-          cx={selectedX}
-          cy={selectedY}
-          r="5"
-          fill="var(--color-card)"
-          stroke="var(--color-primary)"
-          strokeWidth="3"
-        />
-        <text
-          x={plot.left}
-          y={height - 10}
-          fill="var(--color-text-4)"
-          fontSize="12"
-        >
-          {dottedDate(points[0]?.date ?? '')}
-        </text>
-        <text
-          x={width - plot.right}
-          y={height - 10}
-          fill="var(--color-text-4)"
-          fontSize="12"
-          textAnchor="end"
-        >
-          {dottedDate(points.at(-1)?.date ?? '')}
-        </text>
-      </svg>
+        className="mt-2 aspect-[760/288] touch-pan-y"
+        formatValue={manwon}
+        formatDate={dottedDate}
+      />
 
       {overlay && (
         <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-caption text-text-3">
