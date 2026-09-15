@@ -402,7 +402,6 @@ export default function LearningPage() {
             to: '/learning/chapters/2',
           }}
           secondary={{ label: '나중에 하기', to: '/home' }}
-          disclaimer="캐릭터 단계는 학습 진행을 보여주는 장식이며 금융지식 수준이나 예상 수익을 평가하지 않아요."
           onClose={() =>
             void navigate(target(pages.at(-1)!.page.pageId), { replace: true })
           }

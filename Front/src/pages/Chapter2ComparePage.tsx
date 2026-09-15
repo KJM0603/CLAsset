@@ -491,7 +491,6 @@ export default function Chapter2ComparePage() {
             to: '/learning/chapters/3',
           }}
           secondary={{ label: '나중에 하기', to: '/home' }}
-          disclaimer="캐릭터 단계는 학습 진행을 보여주는 장식이에요. 비중의 정답 여부나 성과를 평가한 결과가 아니에요."
           onClose={() => {
             setCompletionOpen(false);
             void navigate('/learning/chapters/2/compare', { replace: true });

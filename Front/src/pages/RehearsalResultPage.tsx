@@ -1086,7 +1086,6 @@ function RehearsalResultPageContent({
           ]}
           primary={{ label: '리허설로 넘어가기', to: '/rehearsal' }}
           secondary={{ label: '홈으로 이동', to: '/home' }}
-          disclaimer="캐릭터 단계는 학습 진행을 보여주는 장식이에요. 전략의 정답 여부나 성과를 평가한 결과가 아니에요."
           onClose={() => setCompletionOpen(false)}
         />
       )}
