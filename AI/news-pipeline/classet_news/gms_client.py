@@ -18,6 +18,7 @@ class GMSClient:
     def __init__(self, settings: GMSSettings, *, timeout_seconds: float = 90.0) -> None:
         self.settings = settings
         self.timeout_seconds = timeout_seconds
+        self.last_usage: dict[str, Any] | None = None
 
     def complete_json(
         self,
@@ -26,7 +27,21 @@ class GMSClient:
         user_payload: dict[str, Any],
         output_schema: dict[str, Any],
     ) -> dict[str, Any]:
-        request_body = {
+        result, _usage = self.complete_json_with_usage(
+            developer_prompt=developer_prompt, user_payload=user_payload, output_schema=output_schema
+        )
+        return result
+
+    def complete_json_with_usage(
+        self,
+        *,
+        developer_prompt: str,
+        user_payload: dict[str, Any],
+        output_schema: dict[str, Any],
+        max_completion_tokens: int | None = None,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """Return ``(result, usage)``; ``usage`` is the provider's token accounting or None."""
+        request_body: dict[str, Any] = {
             "model": self.settings.model,
             "messages": [
                 {"role": "developer", "content": developer_prompt},
@@ -41,6 +56,9 @@ class GMSClient:
                 },
             },
         }
+        if max_completion_tokens is not None:
+            request_body["max_completion_tokens"] = int(max_completion_tokens)
+        self.last_usage = None
         try:
             response = httpx.post(
                 self.settings.chat_completions_url,
@@ -66,4 +84,6 @@ class GMSClient:
             raise GMSResponseError("GMS response does not contain a valid JSON message") from exc
         if not isinstance(result, dict):
             raise GMSResponseError("GMS message content must be a JSON object")
-        return result
+        usage = payload.get("usage") if isinstance(payload, dict) else None
+        self.last_usage = usage if isinstance(usage, dict) else None
+        return result, self.last_usage

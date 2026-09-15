@@ -1,0 +1,66 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from classet_news.gms_client import GMSClient
+
+
+class FakeSettings:
+    model = "test-model"
+    api_key = "test-key"
+    chat_completions_url = "https://gms.invalid/v1/chat/completions"
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self._payload = payload
+        self.text = json.dumps(payload)
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        return None
+
+
+def response_with(content, usage=None):
+    payload = {"choices": [{"message": {"content": json.dumps(content)}}]}
+    if usage is not None:
+        payload["usage"] = usage
+    return FakeResponse(payload)
+
+
+class GMSClientUsageTests(unittest.TestCase):
+    def test_usage_is_returned_alongside_the_result(self):
+        usage = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150, "prompt_tokens_details": {"cached_tokens": 40}}
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True}, usage)) as post:
+            client = GMSClient(FakeSettings())
+            result, returned = client.complete_json_with_usage(developer_prompt="p", user_payload={"a": 1}, output_schema={"type": "object"})
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(returned, usage)
+        self.assertEqual(client.last_usage, usage)
+        self.assertNotIn("max_completion_tokens", post.call_args.kwargs["json"])
+
+    def test_usage_is_none_when_provider_omits_it(self):
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True})):
+            client = GMSClient(FakeSettings())
+            result, usage = client.complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertEqual(result, {"ok": True})
+        self.assertIsNone(usage)
+        self.assertIsNone(client.last_usage)
+
+    def test_max_completion_tokens_is_forwarded_in_the_request_body(self):
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True}, {"prompt_tokens": 1, "completion_tokens": 1})) as post:
+            GMSClient(FakeSettings()).complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"}, max_completion_tokens=1500)
+        self.assertEqual(post.call_args.kwargs["json"]["max_completion_tokens"], 1500)
+
+    def test_complete_json_stays_backward_compatible(self):
+        usage = {"prompt_tokens": 5, "completion_tokens": 2}
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True}, usage)):
+            client = GMSClient(FakeSettings())
+            self.assertEqual(client.complete_json(developer_prompt="p", user_payload={}, output_schema={"type": "object"}), {"ok": True})
+        self.assertEqual(client.last_usage, usage)
+
+
+if __name__ == "__main__":
+    unittest.main()
