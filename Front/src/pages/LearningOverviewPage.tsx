@@ -7,7 +7,6 @@ import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { useAuth } from '@/features/auth/AuthProvider';
 import {
   answersFromContent,
   getAnsweredChapter1BundleIds,
@@ -17,7 +16,12 @@ import {
   getChapter1Content,
   getLearningProgress,
 } from '@/features/learning/api';
-import { readCompletedChapters } from '@/features/learning/completion';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import {
+  EMPTY_LEARNING_STATUS,
+  completedChapterCount,
+  isChapterCompleted,
+} from '@/features/learning/learningStatus';
 import { flattenPages, learningPath } from '@/features/learning/learningFlow';
 import type {
   ChapterContentResponse,
@@ -98,7 +102,11 @@ function ChapterCard({
 }
 
 export default function LearningOverviewPage() {
-  const { session } = useAuth();
+  const {
+    status: serverStatus,
+    error: statusError,
+    refresh: refreshStatus,
+  } = useLearningStatus();
   const [content, setContent] = useState<ChapterContentResponse | null>(null);
   const [progress, setProgress] = useState<
     LearningProgress | null | undefined
@@ -165,6 +173,17 @@ export default function LearningOverviewPage() {
       />
     );
 
+  // 수료·해금 상태가 없으면 어떤 챕터를 열어 줄지 알 수 없어 화면을 그리지 않는다.
+  if (statusError)
+    return (
+      <ErrorState
+        headingLevel={1}
+        title="학습 상태를 불러오지 못했어요"
+        description={statusError}
+        action={<Button onClick={refreshStatus}>다시 시도</Button>}
+      />
+    );
+
   if (!content || progress === undefined)
     return (
       <div className="space-y-4 py-20 text-center">
@@ -173,10 +192,10 @@ export default function LearningOverviewPage() {
       </div>
     );
 
-  const completedChapters = readCompletedChapters(session?.userId);
-  const chapter1Completed = completedChapters.includes(1);
-  const chapter2Completed = completedChapters.includes(2);
-  const completedCount = completedChapters.length;
+  const status = serverStatus ?? EMPTY_LEARNING_STATUS;
+  const chapter1Completed = isChapterCompleted(status, 1);
+  const chapter2Completed = isChapterCompleted(status, 2);
+  const completedCount = completedChapterCount(status);
   const pages = flattenPages(content);
   const answers = answersFromContent(content);
   const answerProgress = getChapter1AnswerProgress(content, answers);

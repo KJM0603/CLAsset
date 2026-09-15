@@ -3,6 +3,7 @@ import type {
   ChapterCompletion,
   ChapterContentResponse,
   LearningProgress,
+  LearningStatus,
   LearningProgressRequest,
   LearningResponseRequest,
   LearningResponseResult,
@@ -32,6 +33,11 @@ export function saveLearningResponse(
     `/api/learning/chapters/${chapterId}/responses/${encodeURIComponent(elementId)}`,
     { method: 'PUT', body },
   );
+}
+
+/** 전체 Chapter의 수료·해금 상태. 해금 판단은 이 값만 쓴다. */
+export function getLearningStatus(signal?: AbortSignal) {
+  return apiRequest<LearningStatus>('/api/learning/status', { signal });
 }
 
 /** 완료 조건은 화면이 판단하고, 서버는 사용자별 수료 이력만 남긴다. 중복 호출은 멱등이다. */

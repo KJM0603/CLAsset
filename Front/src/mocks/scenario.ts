@@ -1,6 +1,8 @@
 const mockScenarios = [
   'learning-content-delay',
   'learning-content-error',
+  'learning-status-delay',
+  'learning-status-error',
   'rehearsal-asset-empty',
   'rehearsal-asset-error',
   'rehearsal-asset-delay',

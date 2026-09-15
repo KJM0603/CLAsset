@@ -79,3 +79,14 @@ export interface ChapterCompletion {
   chapterId: number;
   completed: boolean;
 }
+
+export interface ChapterStatus {
+  chapterId: number;
+  completed: boolean;
+  /** 해금 여부. 규칙은 서버가 정하고 프론트는 값만 따른다. */
+  unlocked: boolean;
+}
+
+export interface LearningStatus {
+  chapters: ChapterStatus[];
+}
