@@ -26,6 +26,14 @@ it('합이 부족하면 나머지 구간을 더해 그리고, 0인 항목은 그
   expect(container.querySelectorAll('.recharts-pie-sector').length).toBe(3);
 });
 
+it('라벨이 없으면 장식으로 취급해 접근성 트리에서 숨긴다', () => {
+  const { container } = render(<DonutChart segments={segments} size={96} />);
+
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  expect(container.querySelectorAll('.recharts-pie-sector').length).toBe(3);
+});
+
 it('합이 가득 차면 나머지 구간 없이 그린다', () => {
   const { container } = render(
     <DonutChart

@@ -19,6 +19,7 @@ import {
   percent,
   valueTone,
 } from '@/features/rehearsal/format';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
 import type {
   ArchivePortfolioSummary,
@@ -50,16 +51,6 @@ function StrategyCard({
   item: ArchivePortfolioSummary;
   onDelete: () => void;
 }) {
-  const stops = assetGroups.reduce<{ from: number; parts: string[] }>(
-    (acc, { type, color }) => {
-      const to = Math.min(acc.from + ratioOf(item, type) * 100, 100);
-      return {
-        from: to,
-        parts: [...acc.parts, `${color} ${acc.from}% ${to}%`],
-      };
-    },
-    { from: 0, parts: [] },
-  );
   const mix = assetGroups
     .map(
       ({ type }) =>
@@ -76,15 +67,15 @@ function StrategyCard({
         </p>
         <div className="mt-4 grid gap-5 md:grid-cols-2 md:gap-7">
           <div className="flex items-center gap-4">
-            <div
-              aria-hidden="true"
-              className="relative size-22 shrink-0 rounded-full md:size-24"
-              style={{
-                background: `conic-gradient(${stops.parts.join(', ')}, var(--color-surface-3) ${stops.from}% 100%)`,
-              }}
-            >
-              <div className="absolute top-1/2 left-1/2 size-13 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card md:size-14" />
-            </div>
+            <DonutChart
+              segments={assetGroups.map(({ type, color }) => ({
+                label: assetGroupNames[type],
+                value: ratioOf(item, type) * 100,
+                color,
+              }))}
+              size={96}
+              thickness={18}
+            />
             <p className="text-body font-semibold text-text-1">{mix}</p>
           </div>
           <dl className="flex gap-6">

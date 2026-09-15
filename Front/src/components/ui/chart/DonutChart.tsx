@@ -17,8 +17,8 @@ interface DonutChartProps {
   size?: number;
   /** 링 두께(px) */
   thickness?: number;
-  /** 스크린 리더가 읽을 요약 */
-  label: string;
+  /** 스크린 리더가 읽을 요약. 옆 텍스트가 같은 정보를 주는 장식 도넛이면 생략한다. */
+  label?: string;
   /** 가운데 구멍에 표시할 내용 */
   children?: ReactNode;
   className?: string;
@@ -52,8 +52,9 @@ export default function DonutChart({
 
   return (
     <div
-      role="img"
+      role={label ? 'img' : undefined}
       aria-label={label}
+      aria-hidden={label ? undefined : true}
       className={`relative shrink-0 ${className}`}
       style={{ width: size, height: size }}
     >

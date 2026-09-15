@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -89,17 +90,16 @@ const mineResult = {
   drawdown: '−12.4%',
 };
 
-function donutBackground(allocation: Chapter2Allocation, active: boolean) {
-  const inactive = ['#4e5968', '#8b95a1', '#adb5bd', '#d1d6db'];
-  let start = 0;
-  return `conic-gradient(${chapter2Assets
-    .map((asset, index) => {
-      const end = start + allocation[asset.key];
-      const stop = `${active ? asset.color : inactive[index]} ${start}% ${end}%`;
-      start = end;
-      return stop;
-    })
-    .join(', ')})`;
+/** 선택되지 않은 카드는 자산을 회색 4단계로 구분한다. 도넛과 범례 점이 같은 색을 쓴다. */
+const inactiveColors = [
+  'var(--color-text-2)',
+  'var(--color-text-4)',
+  'var(--color-text-disabled)',
+  'var(--color-border-strong)',
+];
+
+function assetColor(index: number, active: boolean) {
+  return active ? chapter2Assets[index]!.color : inactiveColors[index]!;
 }
 
 function mixLine(allocation: Chapter2Allocation) {
@@ -136,25 +136,23 @@ function PlanCard({
       </div>
       <p className="font-bold text-text-1">{mixLine(plan.allocation)}</p>
       <div className="flex items-center gap-5">
-        <div
-          role="img"
-          aria-label={`${plan.label} 자산 배분`}
-          className="relative size-32 shrink-0 rounded-full sm:size-36"
-          style={{ background: donutBackground(plan.allocation, active) }}
-        >
-          <span className="absolute left-1/2 top-1/2 size-[4.75rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-card sm:size-[5.25rem]" />
-        </div>
+        <DonutChart
+          segments={chapter2Assets.map((asset, index) => ({
+            label: asset.label,
+            value: plan.allocation[asset.key],
+            color: assetColor(index, active),
+          }))}
+          size={144}
+          thickness={26}
+          label={`${plan.label} 자산 배분`}
+        />
         <dl className="min-w-0 flex-1 space-y-2">
           {chapter2Assets.map((asset, index) => (
             <div key={asset.key} className="flex items-center gap-2 text-sm">
               <dt className="flex flex-1 items-center gap-2 text-text-2">
                 <span
                   className="size-2.5 rounded-sm"
-                  style={{
-                    backgroundColor: active
-                      ? asset.color
-                      : ['#4e5968', '#8b95a1', '#adb5bd', '#d1d6db'][index],
-                  }}
+                  style={{ backgroundColor: assetColor(index, active) }}
                 />
                 {asset.label}
               </dt>
