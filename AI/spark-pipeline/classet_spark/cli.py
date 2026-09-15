@@ -20,8 +20,11 @@ from classet_spark.jobs.parse_filter import (
     deduplicate_articles,
     detect_theme_bursts,
     detect_theme_burst_observations,
+    merge_theme_count_baseline,
     normalize_gkg,
     read_archive_lines,
+    restrict_to_current_dates,
+    summarize_theme_count_history,
 )
 from classet_spark.verify.interval_quality import build_interval_report, load_intervals, write_report
 from classet_spark.verify.policy_diff import build_policy_diff_report, write_policy_diff_report
@@ -38,6 +41,10 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--shuffle-partitions", type=int, default=24)
     result.add_argument("--baseline-days", type=int, default=28)
     result.add_argument("--minimum-baseline-days", type=int, default=7)
+    result.add_argument(
+        "--baseline-theme-counts", nargs="+", default=None,
+        help="Parquet paths of earlier runs' daily_theme_counts; supplies burst history so a bounded run can evaluate its own dates",
+    )
     result.add_argument("--top-per-interval", type=int, default=20)
     result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v1 artifact")
     result.add_argument(
@@ -76,7 +83,22 @@ def main(argv: list[str] | None = None) -> None:
             )
         article_index = deduplicate_articles(article_index).persist()
         daily_totals, daily_themes, daily_geos = build_daily_tables(article_index)
-        observations = detect_theme_burst_observations(daily_themes, args.baseline_days, args.minimum_baseline_days).persist()
+        burst_input = daily_themes
+        baseline_summary = None
+        if args.baseline_theme_counts:
+            stored = spark.read.parquet(*args.baseline_theme_counts)
+            burst_input = merge_theme_count_baseline(daily_themes, stored).persist()
+            baseline_summary = {
+                "sources": list(args.baseline_theme_counts),
+                "requestedBaselineDays": args.baseline_days,
+                "minimumBaselineDays": args.minimum_baseline_days,
+                **summarize_theme_count_history(burst_input, daily_themes),
+            }
+        observations = detect_theme_burst_observations(burst_input, args.baseline_days, args.minimum_baseline_days)
+        if args.baseline_theme_counts:
+            # History rows were evaluated too; only this run's dates are reported.
+            observations = restrict_to_current_dates(observations, daily_themes)
+        observations = observations.persist()
         bursts = observations.filter("isBurst").persist()
         candidates = build_candidates(article_index, bursts, observations).persist()
         clusters = cluster_candidates(candidates).persist()
@@ -118,6 +140,7 @@ def main(argv: list[str] | None = None) -> None:
             "candidateCount": candidates.count(),
             "clusterCount": clusters.count(),
             "burstCount": bursts.count(),
+            "themeCountBaseline": baseline_summary,
             "output": root,
             "dataWriteSkipped": args.skip_data_write,
         }

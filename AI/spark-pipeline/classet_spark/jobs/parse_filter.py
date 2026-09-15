@@ -365,6 +365,53 @@ def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimu
     return detect_theme_burst_observations(theme_counts, baseline_days, minimum_baseline_days).filter("isBurst")
 
 
+THEME_COUNT_COLUMNS = ["eventDate", "stream", "theme", "koreaScope", "uniqueUrlCount", "publisherCount", "avgTone"]
+
+
+def merge_theme_count_baseline(current: DataFrame, stored: DataFrame) -> DataFrame:
+    """Place stored ``daily_theme_counts`` history under the current run's counts.
+
+    Job runs are bounded to a few KST days, so the burst baseline would otherwise
+    start empty on every run.  Rows from ``stored`` whose ``eventDate`` is also
+    present in ``current`` are dropped: the current run is the authority for the
+    dates it parsed, and a re-run must not double count.  Dates absent from both
+    frames stay absent, so ``baselineDays`` reflects real history rather than
+    treating a missing day as zero articles.
+    """
+    missing = [column for column in THEME_COUNT_COLUMNS if column not in stored.columns]
+    if missing:
+        raise ValueError("BASELINE_THEME_COUNTS_SCHEMA_INVALID:" + ",".join(missing))
+    current_dates = current.select("eventDate").distinct()
+    history = (
+        stored.select(*THEME_COUNT_COLUMNS)
+        .withColumn("eventDate", F.col("eventDate").cast("date"))
+        .join(current_dates, "eventDate", "left_anti")
+    )
+    return current.select(*THEME_COUNT_COLUMNS).unionByName(history)
+
+
+def restrict_to_current_dates(frame: DataFrame, current: DataFrame) -> DataFrame:
+    """Keep only rows whose ``eventDate`` was parsed in this run."""
+    return frame.join(current.select("eventDate").distinct(), "eventDate", "left_semi")
+
+
+def summarize_theme_count_history(merged: DataFrame, current: DataFrame) -> dict:
+    """Describe the history rows that merge_theme_count_baseline contributed."""
+    history = merged.join(current.select("eventDate").distinct(), "eventDate", "left_anti")
+    row = history.agg(
+        F.count("*").alias("rowCount"),
+        F.countDistinct("eventDate").alias("dayCount"),
+        F.min("eventDate").alias("minDate"),
+        F.max("eventDate").alias("maxDate"),
+    ).first()
+    return {
+        "historyRowCount": int(row["rowCount"]),
+        "historyDayCount": int(row["dayCount"]),
+        "historyMinDate": row["minDate"].isoformat() if row["minDate"] else None,
+        "historyMaxDate": row["maxDate"].isoformat() if row["maxDate"] else None,
+    }
+
+
 def build_candidates(
     article_index: DataFrame, bursts: DataFrame, observations: DataFrame | None = None,
 ) -> DataFrame:

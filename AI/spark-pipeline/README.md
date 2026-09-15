@@ -39,6 +39,21 @@ cd AI/spark-pipeline
 ```
 
 개발용 `local[2]` 실행에서는 같은 인자와 함께 `python -m classet_spark.cli --master 'local[2]'`를 사용할 수 있다.
+
+### burst 기준선 이어 쓰기
+
+burst 판정은 테마별 최근 `--baseline-days`(기본 28)일 기준선이 필요하지만, 한 실행은 보통 하루~며칠만 읽는다. 이전 실행이 남긴 `daily_theme_counts` Parquet 경로를 `--baseline-theme-counts`로 넘기면 그 집계를 기준선 역사로 합쳐 이번 실행 날짜만 판정한다.
+
+```bash
+  --baseline-theme-counts 
+    'hdfs://localhost:9000/classet/gdelt/pilot/run_id=kst-20241124/daily_theme_counts' 
+    'hdfs://localhost:9000/classet/gdelt/pilot/run_id=kst-20241125/daily_theme_counts'
+```
+
+- 이번 실행에 있는 날짜의 저장 행은 버린다. 같은 날을 다시 돌려도 이중 계산이 없다.
+- 저장 집계에 없는 날은 0건이 아니라 결손으로 남아 `baselineDays`가 줄어든다. `baselineAdequacy`가 `INSUFFICIENT`면 burst를 판정하지 않은 것이고 없는 것이 아니다.
+- 출력 `daily_theme_counts`·`theme_burst_observations`는 이번 실행 날짜만 담는다. 실행 결과 JSON의 `themeCountBaseline`에 사용한 경로와 역사 행 수·날짜 범위가 기록된다.
+- 기준선 집계는 필터 전 dedup 기사 전체에서 만든 것이어야 한다. 후보만 남긴 입력으로 만든 집계를 넘기면 모집단이 달라져 판정이 왜곡된다.
 Windows에서 Hadoop `winutils`가 없는 경우 `--skip-data-write`로 변환·구간 보고서까지만 검증할 수 있다. Parquet/HDFS 저장 완료 판정은 Linux 데이터 서버에서 수행한다.
 
 ## Job0: GDELT 다운로드·HDFS 적재
@@ -69,6 +84,50 @@ GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs
 완료 JSON의 `durationsSeconds.downloadAndVerify`와 `durationsSeconds.hdfsUpload`으로 외부 다운로드·검증과 HDFS 적재 시간을 분리해 기록한다. 두 값을 함께 남겨야 worker 수나 HDFS 설정을 조정할 근거가 된다.
 
 `--download-only`는 HDFS를 건드리지 않고 실제 HTTPS 다운로드·ZIP 검사·local manifest 생성까지만 수행한다. 이는 HDFS 권한을 받기 전 네트워크 검증에만 사용하며, Spark 입력으로 사용하면 안 된다.
+
+### 슬롯 상태와 결손 처리
+
+15분 슬롯 하나(스트림별 ZIP 하나)는 다음 다섯 상태 중 하나로 기록된다.
+
+| 상태 | 의미 | 기본 동작 | `--allow-missing-slots` |
+| --- | --- | --- | --- |
+| `DOWNLOADED` | HTTPS로 받아 ZIP CRC를 통과 | 정상 | 정상 |
+| `CACHED` | cache의 검증된 ZIP 재사용 | 정상 | 정상 |
+| `SOURCE_MISSING` | GDELT가 404/410 응답. 재시도하지 않음 | 하루 중단 | 기록 후 건너뜀 |
+| `LISTED_MISSING` | master file list에 없는 슬롯. 요청 자체를 보내지 않음 | 하루 중단 | 기록 후 건너뜀 |
+| `FETCH_FAILED` | 네트워크 오류·5xx·403/429·손상 ZIP이 `--retries`만큼 반복 | 하루 중단 | **하루 중단** |
+
+기본값은 지금까지와 같은 all-or-nothing이다. 어떤 종류의 실패든 하루 전체가 중단되고 HDFS에는 아무것도 올라가지 않는다. `--allow-missing-slots`는 **원본 결손**(GDELT가 그 슬롯을 발행하지 않은 경우)만 허용한다. 네트워크 실패(`FETCH_FAILED`)는 이 옵션이 있어도 항상 하루를 중단시킨다. 네트워크 장애를 원본 결손으로 잘못 기록하면 나중에 복구할 수 없기 때문이다. 결손을 허용해 적재하면 manifest에 `complete: false`, `expectedSlotCount`, `missingSlots`(stream·observedAt·filename·status·httpStatus)가 남으므로 downstream Job이 결손 여부를 판단할 수 있다.
+
+`--masterfilelist`는 GDELT master file list(`https://data.gdeltproject.org/gdeltv2/masterfilelist.txt`, `masterfilelist-translation.txt`, 또는 미리 받아둔 로컬 파일)를 한 개 이상 지정한다. 지정하면 각 슬롯을 목록과 대조해 없는 슬롯은 `LISTED_MISSING`으로 기록하고 요청하지 않으며, 받은 ZIP은 목록의 MD5와 비교한다(`md5_matches`). 목록은 약 100MB이므로 줄 단위로 스트리밍 파싱하고 GKG ZIP 항목만 유지한다. 목록 없이 실행하면 `listed`·`md5_listed`·`md5_matches`는 `null`이다.
+
+### ledger 파일
+
+- `<cache-dir>/date=YYYY-MM-DD/ingest-ledger.json` (`schemaVersion: gdelt-ingest-ledger.v1`): 하루의 슬롯별 기록(status·httpStatus·attempts·size_bytes·sha256·md5 대조·elapsed), 상태 집계 `slotStatusCounts`, `durationsSeconds`, `hdfsDestination`, `outcome`(`COMPLETE`/`PARTIAL`/`ABORTED`). `FETCH_FAILED`로 하루가 중단돼도 그때까지 관측한 슬롯을 기록한 뒤 오류를 다시 던지므로 재시작 위치를 복구할 수 있다.
+- `<cache-dir>/date=YYYY-MM-DD/ingest-manifest.json`: HDFS로 함께 올라가는 파일. 기존 키를 유지하고 `complete`·`expectedSlotCount`·`missingSlots`·`masterfilelistSources`가 추가됐다.
+
+ledger와 manifest에는 오류 메시지 본문을 남기지 않는다. 오류는 `code`(`SOURCE_MISSING`/`FETCH_FAILED`/`HDFS_FAILED` 등)·예외 클래스명·HTTP status만 기록한다. 완료 JSON에도 `slotStatusCounts`와 `ledger` 경로가 추가된다.
+
+### 기간 적재: `classet-gdelt-ingest-range`
+
+여러 날을 이어서 적재할 때는 Job0를 직접 반복하지 말고 `classet-gdelt-ingest-range`를 사용한다. 날짜는 **순차** 처리한다(Job0가 하루 안에서 이미 병렬화하므로 날짜 병렬화는 GDELT 요청만 늘린다). 각 날짜마다 먼저 `hdfs dfs -test -e <hdfs-root>/date=<day>/ingest-manifest.json`으로 이미 적재된 날인지 확인해 `SKIPPED_EXISTING`으로 넘기고(`--download-only`/`--dry-run`에서는 이 확인을 생략), 아니면 Job0를 실행한다. 기존 파티션은 절대 덮어쓰지 않는다.
+
+```bash
+~/venv/bin/classet-gdelt-ingest-range \
+  --start 2024-11-25 --end 2024-12-08 \
+  --cache-dir /var/tmp/classet-gdelt-cache \
+  --hdfs-root /classet/gdelt/pilot/raw \
+  --ledger-dir /var/tmp/classet-gdelt-ledger \
+  --masterfilelist /var/tmp/masterfilelist.txt /var/tmp/masterfilelist-translation.txt \
+  --allow-missing-slots \
+  --download-workers 4
+```
+
+- `<ledger-dir>/range-ledger.json` (`schemaVersion: gdelt-ingest-range-ledger.v1`)은 **매 날짜 처리 후** 다시 쓴다. 중간에 죽어도 `requestedRange`, 날짜별 `status`(`PUBLISHED_TO_HDFS`/`DOWNLOADED`/`DRY_RUN`/`SKIPPED_EXISTING`/`FAILED`)·`startedAt`/`completedAt`(UTC)·`durationsSeconds`·`archiveCount`·`bytes`·`slotStatusCounts`·`error`(code·클래스명·httpStatus)·`ledgerPath`, 합계 `totals`, 그리고 아직 끝나지 않은 첫 날짜 `nextDate`가 남는다. 같은 명령을 다시 실행하면 적재된 날은 건너뛰므로 그대로 재시작해도 된다.
+- 기본값은 `FETCH_FAILED`나 HDFS 오류로 하루가 실패하면 즉시 멈춘다(`stopReason: FAILED_DAY`, exit code 1). `--continue-on-error`는 실패한 날을 `FAILED`로 기록하고 다음 날로 넘어가며, 실패가 하나라도 있으면 exit code는 1이다.
+- `--max-days N`은 이미 적재돼 건너뛴 날을 제외하고 최대 N일만 처리한다(`stopReason: MAX_DAYS_REACHED`). 밤사이 처리량을 제한할 때 쓴다.
+- `--masterfilelist`는 기간 전체에서 한 번만 읽어 모든 날짜에 공유한다.
+- 그 외 인자(`--streams`, `--base-url`, `--hdfs-command`, `--retries`, `--timeout-seconds`, `--pause-seconds`, `--download-workers`, `--download-only`, `--dry-run`)는 Job0와 같은 의미로 각 날짜에 그대로 전달된다.
 
 고정된 소규모 로컬 표본은 `--policy-diff-report output/policy-diff.json`을 함께 지정해 Python 참조와 Spark의 제목·URL·테마·후보 정책 필드를 행별 비교한다. 이 옵션은 전체 역사 데이터가 아니라 회귀 표본 전용이다.
 

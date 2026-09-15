@@ -12,8 +12,12 @@ from classet_spark.jobs.parse_filter import (
     cluster_candidates,
     deduplicate_articles,
     detect_theme_bursts,
+    detect_theme_burst_observations,
+    merge_theme_count_baseline,
     normalize_gkg,
     read_archive_lines,
+    restrict_to_current_dates,
+    summarize_theme_count_history,
 )
 from classet_spark.verify.interval_quality import build_interval_report
 from classet_spark.verify.policy_diff import build_policy_diff_report
@@ -256,3 +260,53 @@ def test_burst_only_promotes_bounded_global_market_candidate(spark, tmp_path: Pa
     assert [(row.domain, row.candidateReasons) for row in rows] == [
         ("global.example", ["BURST_THEME"]),
     ]
+
+
+THEME_COUNT_SCHEMA = "eventDate date, stream string, theme string, koreaScope string, uniqueUrlCount long, publisherCount long, avgTone double"
+
+
+def _theme_rows(dates, *, unique_urls, publishers, theme="ECON_STOCKMARKET"):
+    from datetime import date as _date
+
+    return [(_date.fromisoformat(day), "english", theme, "DIRECT", unique_urls, publishers, -1.0) for day in dates]
+
+
+def test_stored_theme_counts_supply_burst_history_for_a_bounded_run(spark):
+    """A one-day run evaluates its own dates against stored daily_theme_counts history."""
+    current = spark.createDataFrame(_theme_rows(["2024-12-03"], unique_urls=8, publishers=3), THEME_COUNT_SCHEMA)
+    history_days = [f"2024-11-{day:02d}" for day in range(20, 30)] + ["2024-12-01", "2024-12-02"]
+    stored = spark.createDataFrame(
+        _theme_rows(history_days, unique_urls=1, publishers=1)
+        # Same date as the current run: must be dropped, the current run is authoritative.
+        + _theme_rows(["2024-12-03"], unique_urls=99, publishers=9)
+        # Older than the 28-day window: kept in the union but ignored by the baseline join.
+        + _theme_rows(["2024-01-01"], unique_urls=50, publishers=5),
+        THEME_COUNT_SCHEMA,
+    )
+
+    merged = merge_theme_count_baseline(current, stored)
+    summary = summarize_theme_count_history(merged, current)
+    observations = restrict_to_current_dates(detect_theme_burst_observations(merged, 28, 7), current)
+    row = observations.filter("theme = 'ECON_STOCKMARKET'").first()
+
+    assert merged.filter("eventDate = date'2024-12-03'").count() == 1
+    assert merged.filter("eventDate = date'2024-12-03'").first().uniqueUrlCount == 8
+    assert summary == {"historyRowCount": 13, "historyDayCount": 13, "historyMinDate": "2024-01-01", "historyMaxDate": "2024-12-02"}
+    assert observations.count() == 1
+    assert row.eventDate.isoformat() == "2024-12-03"
+    assert row.baselineDays == 12
+    assert row.baselineAdequacy == "ADEQUATE"
+    assert row.isBurst is True
+
+    without_history = detect_theme_burst_observations(current, 28, 7).first()
+    assert without_history.baselineDays == 0
+    assert without_history.baselineAdequacy == "INSUFFICIENT"
+    assert without_history.isBurst is False
+
+
+def test_stored_theme_counts_with_missing_columns_are_rejected(spark):
+    current = spark.createDataFrame(_theme_rows(["2024-12-03"], unique_urls=8, publishers=3), THEME_COUNT_SCHEMA)
+    stored = spark.createDataFrame([("2024-12-01", "english")], "eventDate string, stream string")
+
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_SCHEMA_INVALID"):
+        merge_theme_count_baseline(current, stored)
