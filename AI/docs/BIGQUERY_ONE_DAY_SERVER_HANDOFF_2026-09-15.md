@@ -1,5 +1,15 @@
 # 서버 담당자 요청: BigQuery 하루치 입력 smoke test
 
+## 개발 측 로컬 검증 완료 (리뷰 반영)
+
+실제 전달 압축본을 로컬 **Spark 4.1.3 / Java 17 / `local[2]`**에서 `FAILFAST` JSON reader로 읽었다. 11,791행·13컬럼, DATE 결손/범위 밖 0행, 최소 `20241202150000` / 최대 `20241203144500`, 고유 URL 문자열 11,791 / GKGRECORDID 11,788을 모두 확인했다. DATE와 SourceCollectionIdentifier는 long, 나머지는 string으로 추론됐다. 시작 약 27.150초, 읽기·검증 약 18.809초였다. 다른 로컬 Spark 회귀 검증도 동시에 돌아간 단일 관측이라 서버 성능 예상값으로 쓰지 않는다.
+
+압축본 input partition은 **1개**였다. `local[2]`에서 성공해도 원천 읽기 병렬화/수평 확장 증명이 아니다. 서버는 아래 절차대로 해제본의 실제 partition과 YARN task 배치를 별도로 회신한다. 프로세스 exit code는 0이지만 Windows 종료 뒤 `Access denied` 경고가 남았으며 검증 성공과 종료 환경 경고를 구분한다. **서버/HDFS에서는 아직 실행하지 않았다.**
+
+> **수정 이유:** 인계 예시가 문법상 가능하다는 설명에 그치지 않고 실제 확보한 gzip의 스키마·행 수·날짜·고유 수를 Spark로 검사했다. 로컬 압축본 읽기와 서버 해제본/HDFS 읽기의 환경 차이 및 분산 검증 한계는 남긴다.
+
+운영 정책 도메인 수정으로 `filterRuleVersion`이 `three-net-v5.3-domain-boundary`가 됐다. 이번 JSON reader 검증은 정책을 적용하지 않으므로 파일 기대값은 그대로다. 후속 후보/burst 검증은 **이전 v5.2 baseline을 섞지 말고 새 정책으로 재생성**한다. BigQuery 운영 입력 어댑터·모집단 canonical URL 집계 SQL은 여전히 후속 작업이다.
+
 ## 그대로 전달할 요청
 
 > BigQuery의 KST 2024-12-03 하루치 상세 획득 게이트 결과를 gzip JSONL로 확보했습니다. 이번에는 **파일 수신 → HDFS pilot 경로 적재 → Spark JSON 읽기 검증**만 부탁드립니다. 기존 운영 데이터와 ACTIVE 버전은 변경하지 않고, GMS·기사 원문 수집·11년 쿼리·전체 백테스트는 실행하지 않습니다.
@@ -47,7 +57,7 @@ df.agg(F.min("DATE"), F.max("DATE"),
 df.unpersist()
 ```
 
-기대값: DATE 최소 `20241202150000`, 최대 `20241203144500`; 고유 URL 문자열 11,791; 고유 GKGRECORDID 11,788. **GKGRECORDID만으로 dedup하면 행 3개가 사라질 수 있으므로 임의 dedup하지 않는다.** JSONL reader 및 FAILFAST의 근거는 [Spark 공식 JSON 문서](https://spark.apache.org/docs/latest/sql-data-sources-json.html)다. 이 예시는 서버에서 아직 실행하지 않았다.
+기대값: DATE 최소 `20241202150000`, 최대 `20241203144500`; 고유 URL 문자열 11,791; 고유 GKGRECORDID 11,788. **GKGRECORDID만으로 dedup하면 행 3개가 사라질 수 있으므로 임의 dedup하지 않는다.** JSONL reader 및 FAILFAST의 근거는 [Spark 공식 JSON 문서](https://spark.apache.org/docs/latest/sql-data-sources-json.html)다. 동일 reader/assertion을 로컬 압축본에서 검증했으며, 이 HDFS 예시는 서버에서 아직 실행하지 않았다.
 
 ## 회신 양식
 

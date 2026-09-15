@@ -160,6 +160,33 @@ def test_end_to_end_fixture_and_interval_checks(spark, tmp_path: Path):
     assert interval["expectedEventChecks"][0]["matches"] == 1
 
 
+def test_domain_boundary_policy_diff_and_trust_scores(spark, tmp_path: Path):
+    from classet_spark.candidate_policy import KOREAN_SOURCE_DOMAINS, TRUSTED_DOMAINS, domain_matches
+
+    domains = sorted({
+        variant
+        for domain in (*KOREAN_SOURCE_DOMAINS, *TRUSTED_DOMAINS)
+        for variant in (domain, "NEWS." + domain.upper(), "lookalike" + domain, domain + ".example")
+    } | {"senate.com", "notreuters.com", ""})
+    archive = tmp_path / "domain-boundary.gkg.csv.zip"
+    with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        bundle.writestr("domain-boundary.gkg.csv", "\n".join(
+            gkg_row("20241203000000", domain, f"https://example.com/{i}", "Outbreak update")
+            for i, domain in enumerate(domains)
+        ) + "\n")
+    articles, quarantine = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
+    articles = articles.cache()
+    try:
+        assert quarantine.count() == 0
+        report = build_policy_diff_report(articles, [archive.as_uri()])
+        assert report["mismatchCount"] == 0, report
+        for row in articles.select("domain", "koreaScope", "isTrustedDomain").collect():
+            assert row.isTrustedDomain == domain_matches(row.domain, TRUSTED_DOMAINS)
+            assert (row.koreaScope == "KOREAN_SOURCE") == domain_matches(row.domain, KOREAN_SOURCE_DOMAINS)
+    finally:
+        articles.unpersist()
+
+
 def test_spark_normalization_matches_reference_for_html_url_and_themes(spark, tmp_path: Path):
     archive = tmp_path / "20241203150000.translation.gkg.csv.zip"
     rows = [
@@ -370,11 +397,14 @@ def test_stored_theme_counts_built_under_other_rules_are_rejected(spark):
     base = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1))
     other_rules = base.withColumn("parserVersion", F.lit("gkg-v2.1-parser-v3-unicode-url"))
     candidates_only = base.withColumn("population", F.lit("CANDIDATES_ONLY"))
+    old_domain_rules = base.withColumn("filterRuleVersion", F.lit("three-net-v5.2-policy-regime"))
 
     with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:parserVersion"):
         merge_theme_count_baseline(current, other_rules)
     with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:population"):
         merge_theme_count_baseline(current, candidates_only)
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:filterRuleVersion"):
+        merge_theme_count_baseline(current, old_domain_rules)
 
 
 def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path):
@@ -387,6 +417,6 @@ def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path)
     assert daily_themes.select("aggregationVersion", "parserVersion", "filterRuleVersion", "population").distinct().collect()[0].asDict() == {
         "aggregationVersion": "daily-theme-counts-v1",
         "parserVersion": "gkg-v2.1-parser-v4-title-fallback",
-        "filterRuleVersion": "three-net-v5.2-policy-regime",
+        "filterRuleVersion": "three-net-v5.3-domain-boundary",
         "population": "DEDUP_ARTICLES_BEFORE_FILTER",
     }

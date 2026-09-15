@@ -205,13 +205,18 @@ def korea_scope(v2_locations: str, translation_info: str, domain: str) -> str:
     return "GLOBAL"
 
 
+def domain_matches(domain: str | None, domains: tuple[str, ...]) -> bool:
+    """Match the source domain itself or a subdomain, not a lookalike suffix."""
+    lowered_domain = (domain or "").casefold()
+    return any(
+        lowered_domain == item or lowered_domain.endswith("." + item)
+        for item in domains
+    )
+
+
 def is_korean_source(translation_info: str, domain: str) -> bool:
     language = source_language(translation_info, "TRANSLINGUAL")
-    lowered_domain = (domain or "").casefold()
-    return language == "kor" or any(
-        lowered_domain == item or lowered_domain.endswith("." + item)
-        for item in KOREAN_SOURCE_DOMAINS
-    )
+    return language == "kor" or domain_matches(domain, KOREAN_SOURCE_DOMAINS)
 
 
 def parse_themes(themes: str, v2_themes: str) -> list[str]:
@@ -283,7 +288,7 @@ def classify_candidate(
     score += 12 if "GLOBAL_TRANSMISSION" in reasons else 0
     score += 6 if "CONTEXT_WATCH" in reasons else 0
     score += min(12, len(channels) * 3)
-    score += 4 if any((domain or "").casefold().endswith(item) for item in TRUSTED_DOMAINS) else 0
+    score += 4 if domain_matches(domain, TRUSTED_DOMAINS) else 0
     return {
         "koreaScope": scope,
         "titleKoreaSignal": title_korea,

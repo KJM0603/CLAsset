@@ -1,5 +1,37 @@
 # BigQuery 사전 필터 실제 검증 — 2026-09-15
 
+## 최신 실험 로그 안내와 코드 리뷰 반영
+
+이 문서를 실험 기록의 진입점으로 사용한다. 기존 문서는 당시 SQL/정책과 실제 결과의 근거로 보존한다.
+
+| 단계 | 확인된 사실 | 상세 기록 |
+| --- | --- | --- |
+| 로컬 ZIP 거름망 | 상세 경로 약 3% 잔존; 운영 정책의 필요조건 회귀 검사 | [사전 필터 실측](PREFILTER_MEASUREMENT_2026-09-15.md) |
+| 실제 BigQuery 14일, UTC | 5,168,514 → 149,484행, 2.8922%; 10.565초 / 9.35GB | 이 문서의 실제 실행 근거 |
+| 엔진 전체 범위 입력 dry-run, KST | 상세 4.31TB / 모집단 4.12TB; 독립 첫 읽기 상한 약 8.43TB | [전체 범위 dry-run·비용 가정](BIGQUERY_FULL_RANGE_SCAN_DRY_RUN_2026-09-15.md) |
+| 하루 상세 export, KST 2024-12-03 | 11,791행 / gzip 7,011,059 bytes; 실제 로컬 파일 확보 | [하루 export](BIGQUERY_ONE_DAY_EXPORT_2026-09-15.md) |
+| 로컬 Spark 읽기, 이번 리뷰 | gzip 11,791행 / 13컬럼 / 날짜·고유 수 검증 통과; input partition 1개 | [서버 요청서·로컬 검증](BIGQUERY_ONE_DAY_SERVER_HANDOFF_2026-09-15.md) |
+| 서버 pilot | 별도 HDFS 경로의 읽기 검증 요청; 서버 실행 미확인 | 같은 서버 요청서 |
+
+> **수정 이유 — 기록의 현재성:** 외삽·실제 실행·dry-run·서버 미실행을 한 목록에서 구분했다. 과거 문서를 합쳐 삭제하면 작업 ID와 당시 버전의 맥락 및 기존 링크를 잃으므로 보존한다.
+
+Spark의 한국 매체/신뢰 매체 접미사 버그를 수정했다. Python의 한국 매체 규칙은 이미 경계가 있었지만 **신뢰 점수는 Python에도 같은 버그가 있어 함께 수정**했다. 정확한 도메인 또는 `.` 뒤의 하위 도메인만 인정하며, 모든 목록 도메인의 정상/가짜 접미사와 `senate.com`을 회귀 표본으로 검사한다. 정책은 `three-net-v5.3-domain-boundary`로 올렸다. **이전 v5.2 baseline과의 병합은 거부하며, 새 정책의 대표 선택으로 baseline을 재생성해야 한다.**
+
+SQL 생성기는 `bigquery-detail-probe-v2-experimental`이다. 도메인 경계를 새 규칙과 맞추고 `--kst`를 추가했다. UTC가 기본이며 KST는 전날 15:00Z부터 다음 경계 15:00Z 미만으로 제한하고 UTC 파티션을 넓게 잡는다. 어휘에 따옴표/제어 문자가 추가되면 생성 전에 거부한다. **아래 14일 결과 및 138행 SQL 회귀는 이전 버전의 실제 실행 기록이다. 새 140행 fixture/생성 SQL을 BigQuery에서 재실행한 결과로 해석하지 않는다.**
+
+```text
+python -m tools.bigquery_prefilter_probe --start 2024-12-03 --end 2024-12-04 --kst
+python -m tools.bigquery_prefilter_probe --start 2024-12-01 --end 2024-12-15 --kst
+```
+
+이번 로컬 검증: 일반 테스트 **60개 + subtest 9개**, Spark 도메인 diff/이전 baseline 거부/provenance 테스트 **3개** 통과(102.69초). 실제 하루 gzip의 Spark 읽기도 통과했다. Spark 두 프로세스 모두 exit code 0이나 종료 뒤 Windows `Access denied` 메시지가 있어 종료 환경 경고와 검증 성공을 구분한다. 서버나 새 BigQuery/GMS 호출은 실행하지 않았다.
+
+> **수정 이유 — 버전과 시간 경계:** 표본 diff 0은 가짜 도메인이 없으면 운영 버그를 찾지 못한다. 점수 수정은 dedup 대표 및 모집단 통계에도 영향을 줄 수 있어 provenance를 바꿨다. ZIP/BigQuery 비교를 위해 KST 옵션을 넣되 기존 UTC 실측 기록은 소급 변경하지 않는다.
+
+모집단 canonical URL SQL과 최종 공유 스캔 쿼리는 **아직 미구현/미검증**이다. 다음 PoC는 동일 KST 표본에서 `canonicalUrl → dedup 대표 → daily_theme_counts`를 Python/Spark와 대조한 뒤 공유 입력 구조를 dry-run한다. 단순히 URL 전체를 소문자화하지 않는다. 현재 규칙은 scheme/authority 소문자화, **path 대소문자 보존**, 연속/후행 `/` 정리, 추적 파라미터 키 제거, 나머지 raw query 정렬, fragment 제거다. 중복 query 키·빈 값·인코딩·포트·잘못된 URL 처리도 검사한다. Python은 잘못된 URL을 원문으로 돌려주지만 Spark의 정규식 경로와는 차이가 있을 수 있어 먼저 대조한다. 정확한 URL 문자열 고유 수는 canonical dedup 완료의 증거가 아니다.
+
+> **수정 이유 — 미완성 집계 경로:** 상세 파일만 집계하거나 대략적인 URL 정규화를 쓰면 burst의 분모가 달라진다. 정규화·점수·대표 선택·집계까지 통과 조건으로 남겼다. 테이블 조회 가능성과 유한 fixture 통과도 전 기간 슬롯 coverage/사건 recall을 보장하지 않는다.
+
 ## 결론
 
 **BigQuery에서 2024-12-01~14 UTC의 실제 GDELT 데이터를 조회했다. 5,168,514행 중 149,484행(2.8922%)을 남겼다.** 상세 행 기준 97.1078% 감소, 약 34.58분의 1이다. 쿼리 자체는 **10.565초**, 처리량/청구량 표시는 각각 **9.35GB**였다.
@@ -73,7 +105,7 @@
 - [SQL 생성기](../spark-pipeline/tools/bigquery_prefilter_probe.py): 실제 정책 어휘에서 조건을 생성하며 1~14일 UTC 범위만 허용한다. 실행/인증/네트워크 접근은 하지 않고 SQL을 stdout에 출력한다.
 - [생성기 테스트](../spark-pipeline/tests/test_bigquery_prefilter_probe.py): 날짜 상한, 실제 어휘 사용, RE2 경계, 실제 Python 기대값, 임시 함수/입력 제한을 확인한다.
 - UI 실험 SQL을 재현 도구로 정리한 것이며 **생성기의 SQL 문자열과 UI 작업 SQL은 서식·CTE 구성까지 byte-for-byte 같은 파일은 아니다**. 실제 실행 근거는 위 작업 ID와 결과이며, 생성기 파일 hash를 실행 쿼리 hash인 것처럼 쓰지 않는다.
-- 현재 정책 SHA-256: `204faaaccb9b6b696a177ed940792a07a583342357f0c80407c420262aea7b5b`.
+- 당시 검증 정책 SHA-256 (이번 v5.3 수정 전): `204faaaccb9b6b696a177ed940792a07a583342357f0c80407c420262aea7b5b`.
 - 사전 필터·도구·새 생성기 테스트 **25개 및 subtest 3개 통과**.
 - 별도로 실제 로컬 Spark 테스트 **13개 통과, 434.90초**. `.tools/temurin17/jdk-17.0.20.1+1`의 JDK와 `.venv` PySpark를 사용했다. 기존의 “Java 부재로 실행 불가능” 판단은 PATH만 확인한 오류였으며 철회한다. 작업 복사본의 합성 fixture 테스트이며 서버/14일 실제 데이터의 전체 Spark 동등성 실험은 아니다. 프로세스 exit code는 0이고 테스트 종료 뒤 Windows `Access denied` 출력이 있었으므로 테스트 통과와 종료 메시지를 구분한다.
 
@@ -112,4 +144,4 @@ python -m pytest tests/test_bigquery_prefilter_probe.py tests/test_prefilter_pol
 5. 별도로 GMS 출력 스키마/프롬프트·호출 수를 줄인 비용/품질 실험을 수행한다. **상세 행 수 34.58배 감소가 GMS 비용 34.58배 감소를 뜻하지 않는다.** GMS는 이미 선별된 사건에 호출하기 때문이다.
 6. 연도별 필요한 컬럼의 dry-run으로 11년 스캔량을 확인하고 무료 할당량·유료 비용 상한·`maximumBytesBilled`를 정한다. 단일 2024년 14일 표본을 역사 전체의 비율/가격/시간으로 확정하지 않는다.
 
-운영 정책·CLI·서버 작업을 바꾸지 않았고, 이번 도구는 검증 SQL 생성용으로만 추가했다. Windows computer-use 스킬에 따라 인증은 사용자에게 인계했으며, 로그인 이후 공개 데이터 검증만 수행했다.
+최초 BigQuery 검증 당시에는 운영 정책·CLI·서버 작업을 바꾸지 않고 검증 SQL 생성 도구만 추가했다. 인증은 사용자에게 인계했으며 로그인 이후 공개 데이터만 검증했다. **이번 코드 리뷰 후의 운영 정책 수정 및 로컬 Spark 검증은 문서 맨 위에 별도 기록했다.**

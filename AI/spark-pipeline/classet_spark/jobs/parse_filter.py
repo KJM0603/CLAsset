@@ -167,12 +167,19 @@ def normalize_gkg(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
     return normalized, quarantine
 
 
+def _domain_matches(value: F.Column, domains: tuple[str, ...]) -> F.Column:
+    """SQL-native exact/subdomain match, aligned with candidate_policy."""
+    domain = F.lower(F.coalesce(value, F.lit("")))
+    matched = F.lit(False)
+    for item in domains:
+        matched = matched | (domain == item) | domain.endswith("." + item)
+    return matched
+
+
 def add_policy_columns(frame: DataFrame) -> DataFrame:
     semantic_text = F.lower(F.when(F.length(F.trim("title")) > 0, F.col("title")).otherwise(F.col("url")))
     direct_geo = F.col("v2Locations").rlike(r"(?i)#(?:KS|KN)#")
-    korean_source_domain = F.lit(False)
-    for item in KOREAN_SOURCE_DOMAINS:
-        korean_source_domain = korean_source_domain | F.col("domain").endswith(item)
+    korean_source_domain = _domain_matches(F.col("domain"), KOREAN_SOURCE_DOMAINS)
     korean_language = F.col("translationInfo").rlike(r"(?i)(?:^|;)srclc:kor(?:;|$)")
     scope = (
         F.when(direct_geo, F.lit("DIRECT_GEO"))
@@ -208,9 +215,7 @@ def add_policy_columns(frame: DataFrame) -> DataFrame:
         F.when(global_reason, F.array(F.lit("GLOBAL_TRANSMISSION"))).otherwise(_empty_strings()),
         F.when(watch_reason, F.array(F.lit("CONTEXT_WATCH"))).otherwise(_empty_strings()),
     )
-    trusted = F.lit(False)
-    for item in TRUSTED_DOMAINS:
-        trusted = trusted | F.col("domain").endswith(item)
+    trusted = _domain_matches(F.col("domain"), TRUSTED_DOMAINS)
     direct_score = (
         F.when(direct_reason & title_korea & explicit_economy, 20)
         .when(direct_reason & (korean_language | korean_source_domain) & explicit_economy, 16)

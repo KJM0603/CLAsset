@@ -6,6 +6,9 @@ from classet_spark.candidate_policy import (
     korea_scope,
     parse_themes,
     source_language,
+    domain_matches,
+    KOREAN_SOURCE_DOMAINS,
+    TRUSTED_DOMAINS,
     title_from_url,
 )
 
@@ -19,6 +22,27 @@ def classify(title: str, *, domain: str = "example.com", locations: str = "", tr
         translation_info=translation,
         domain=domain,
     )
+
+
+def test_domain_label_boundary_for_every_policy_domain():
+    for domains in (KOREAN_SOURCE_DOMAINS, TRUSTED_DOMAINS):
+        for domain in domains:
+            assert domain_matches(domain.upper(), domains)
+            assert domain_matches("news." + domain, domains)
+            assert not domain_matches("lookalike" + domain, domains)
+            assert not domain_matches(domain + ".example", domains)
+        assert not domain_matches(None, domains)
+        assert not domain_matches("", domains)
+    assert classify("Outbreak update", domain="senate.com")["koreaScope"] == "GLOBAL"
+    assert classify("Outbreak update", domain="news.nate.com")["koreaScope"] == "KOREAN_SOURCE"
+
+
+def test_trust_score_requires_domain_boundary():
+    title = "Iran war threatens crude oil price and shipping"
+    base = classify(title)["candidateScore"]
+    assert classify(title, domain="notreuters.com")["candidateScore"] == base
+    assert classify(title, domain="reuters.com.example")["candidateScore"] == base
+    assert classify(title, domain="NEWS.REUTERS.COM")["candidateScore"] == base + 4
 
 
 def test_direct_korea_economy_candidate():

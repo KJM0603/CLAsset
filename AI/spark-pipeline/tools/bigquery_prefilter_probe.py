@@ -6,7 +6,7 @@ is single-pass; unsupported references are retained rather than guessed.
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import date, datetime, time, timedelta, timezone
 from html.entities import html5
 import json
 import re
@@ -14,7 +14,7 @@ import re
 from classet_spark import candidate_policy as policy
 from classet_spark.prefilter_policy import economy_or_korea_watch
 
-VERSION = "bigquery-detail-probe-v1-experimental"
+VERSION = "bigquery-detail-probe-v2-experimental"
 SPACE_RE = r"[\s\p{Z}\x{0085}\x{000B}\x{001C}-\x{001F}]+"
 COMMON_ENTITIES = (
     "amp;", "amp", "AMP;", "AMP", "lt;", "lt", "LT;", "LT", "gt;", "gt",
@@ -26,6 +26,8 @@ COMMON_ENTITIES = (
 
 
 def term_regex(words: tuple[str, ...] | list[str]) -> str:
+    if any("'" in word or any(ord(char) < 32 for char in word) for word in words):
+        raise ValueError("UNSAFE_SQL_REGEX_TERM")
     terms = [re.escape(word.casefold()).replace(r"\ ", SPACE_RE) for word in words]
     return r"(^|[^0-9a-z])(" + "|".join(terms) + r")([^0-9a-z]|$)"
 
@@ -68,10 +70,10 @@ def gate_ctes(raw_sql: str) -> str:
             if channel in policy.WATCH_CHANNELS for word in words
         ]),
     }
-    # Spark currently uses an unbounded suffix; deliberately retain that wider
-    # source set, including lookalike domains. Do not silently repair production
-    # policy inside an acquisition experiment.
-    domains = "(" + "|".join(re.escape(d) for d in policy.KOREAN_SOURCE_DOMAINS) + ")$"
+    # v5.3 repairs the operating source policy; align this new probe version.
+    # Historical v1 SQL results (including its wider source set) remain evidence
+    # of that version only, not a measurement of this regenerated query.
+    domains = "(^|\\.)(" + "|".join(re.escape(d) for d in policy.KOREAN_SOURCE_DOMAINS) + ")$"
     expressions = ",\n ".join(
         f"(REGEXP_CONTAINS(text,r'{pattern}') OR "
         f"(title='' AND REGEXP_CONTAINS(slug_text,r'{pattern}'))) AS {name}"
@@ -100,16 +102,22 @@ def gate_ctes(raw_sql: str) -> str:
 """
 
 
-def build_probe_sql(start: date, end: date) -> str:
+def build_probe_sql(start: date, end: date, *, kst: bool = False) -> str:
     if not 1 <= (end - start).days <= 14:
         raise ValueError("PROBE_RANGE_MUST_BE_1_TO_14_DAYS")
+    zone = timezone(timedelta(hours=9)) if kst else timezone.utc
+    start_utc = datetime.combine(start, time.min, zone).astimezone(timezone.utc)
+    end_utc = datetime.combine(end, time.min, zone).astimezone(timezone.utc)
+    # Include every intersecting UTC partition, then restrict DATE precisely.
+    partition_start = start_utc.date()
+    partition_end = end_utc.date() + (timedelta(days=1) if end_utc.time() != time.min else timedelta())
     raw = f""" SELECT DATE, IFNULL(DocumentIdentifier,'') AS url,
  IFNULL(SourceCommonName,'') AS domain, IFNULL(TranslationInfo,'') AS translation_info,
  IFNULL(REGEXP_EXTRACT(Extras,r'(?is)<PAGE_TITLE>(.*?)</PAGE_TITLE>'),'') AS title,
  BYTE_LENGTH(IFNULL(V2Themes,''))+BYTE_LENGTH(IFNULL(V2Locations,'')) AS baseline_field_bytes
  FROM `gdelt-bq.gdeltv2.gkg_partitioned`
- WHERE _PARTITIONTIME >= TIMESTAMP('{start}') AND _PARTITIONTIME < TIMESTAMP('{end}')
- AND DATE >= {start:%Y%m%d}000000 AND DATE < {end:%Y%m%d}000000"""
+ WHERE _PARTITIONTIME >= TIMESTAMP('{partition_start}') AND _PARTITIONTIME < TIMESTAMP('{partition_end}')
+ AND DATE >= {start_utc:%Y%m%d%H%M%S} AND DATE < {end_utc:%Y%m%d%H%M%S}"""
     return gate_ctes(raw) + """SELECT COUNT(*) AS raw_rows, COUNT(DISTINCT url) AS exact_unique_urls,
  COUNTIF(title='') AS missing_titles, COUNTIF(uncertain) AS uncertain_rows,
  COUNTIF(lexical_gate) AS lexical_gate_rows, COUNTIF(sql_gate) AS conservative_gate_rows,
@@ -145,6 +153,8 @@ def reference_fixture_rows() -> list[dict]:
         ("empty-title", "<PAGE_TITLE>\u0085</PAGE_TITLE>", "https://example.com/economy-korea-update", "", ""),
         ("kor-language", "<PAGE_TITLE>Outbreak update</PAGE_TITLE>", "https://example.com/1", "", "SRCLC:KOR;"),
         ("fake-domain", "<PAGE_TITLE>Outbreak update</PAGE_TITLE>", "https://example.com/1", "notkbs.co.kr", ""),
+        ("senate-domain", "<PAGE_TITLE>Outbreak update</PAGE_TITLE>", "https://example.com/1", "senate.com", ""),
+        ("nate-subdomain", "<PAGE_TITLE>Outbreak update</PAGE_TITLE>", "https://example.com/1", "NEWS.NATE.COM", ""),
         ("negative", "<PAGE_TITLE>sports update</PAGE_TITLE>", "https://example.com/1", "", ""),
     ]
     rows = []
@@ -180,15 +190,16 @@ FROM gated;
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", type=date.fromisoformat)
-    parser.add_argument("--end", type=date.fromisoformat, help="Exclusive UTC day boundary")
+    parser.add_argument("--end", type=date.fromisoformat, help="Exclusive day boundary (UTC by default)")
+    parser.add_argument("--kst", action="store_true", help="Use KST days, matching Job0; UTC partition bounds are widened")
     parser.add_argument("--fixtures", action="store_true")
     args = parser.parse_args()
     if args.fixtures:
-        if args.start or args.end:
-            parser.error("--fixtures cannot be combined with dates")
+        if args.start or args.end or args.kst:
+            parser.error("--fixtures cannot be combined with dates or --kst")
         print(build_fixture_sql(reference_fixture_rows()))
     elif args.start and args.end:
-        print(build_probe_sql(args.start, args.end))
+        print(build_probe_sql(args.start, args.end, kst=args.kst))
     else:
         parser.error("Provide --start and --end, or --fixtures")
 
