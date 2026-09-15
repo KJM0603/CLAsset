@@ -1,13 +1,14 @@
 """Download one complete Korean calendar day of GDELT GKG files into HDFS.
 
-Job0 is intentionally a small single-process tool.  Downloading from GDELT is
-network-bound and putting it in Spark executors would multiply requests and
-make a partial input hard to diagnose.  The final HDFS directory is created
-only after every archive and the manifest have been staged successfully.
+Job0 runs outside Spark.  GDELT downloads are network-bound, so a bounded
+thread pool is used instead of multiplying requests across Spark executors.
+The final HDFS directory is created only after every archive and the manifest
+have been staged successfully.
 """
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
@@ -160,6 +161,55 @@ def download_archive(
     raise IngestError(f"download failed after {retries} attempts: {spec.url}") from last_error
 
 
+def download_archives(
+    specs: list[ArchiveSpec],
+    cache_dir: Path,
+    *,
+    retries: int,
+    timeout_seconds: int,
+    pause_seconds: float,
+    workers: int,
+    downloader: Callable[..., DownloadedArchive] = download_archive,
+) -> list[DownloadedArchive]:
+    """Download one day's archives with bounded concurrency and stable manifest order.
+
+    A small cap avoids turning a historical run into an unbounded burst against
+    GDELT.  Archive files have unique names, so each worker writes a distinct
+    atomically-renamed cache target.  No HDFS staging starts unless all futures
+    succeed.
+    """
+    if not 1 <= workers <= 16:
+        raise IngestError("download workers must be between 1 and 16")
+    if not specs:
+        return []
+    if workers == 1:
+        return [
+            downloader(
+                spec, cache_dir, retries=retries, timeout_seconds=timeout_seconds,
+                pause_seconds=pause_seconds,
+            )
+            for spec in specs
+        ]
+
+    completed: list[DownloadedArchive | None] = [None] * len(specs)
+    with ThreadPoolExecutor(max_workers=min(workers, len(specs)), thread_name_prefix="gdelt-download") as executor:
+        futures = {
+            executor.submit(
+                downloader, spec, cache_dir, retries=retries, timeout_seconds=timeout_seconds,
+                pause_seconds=pause_seconds,
+            ): index
+            for index, spec in enumerate(specs)
+        }
+        try:
+            for future in as_completed(futures):
+                completed[futures[future]] = future.result()
+        except Exception:
+            for future in futures:
+                future.cancel()
+            raise
+    return [item for item in completed if item is not None]
+
+
 def write_manifest(
     destination: Path,
     *,
@@ -218,9 +268,11 @@ def stage_to_hdfs(
     staging = f"{hdfs_destination}.staging-{uuid4().hex}"
     _run_hdfs([hdfs_command, "dfs", "-mkdir", "-p", staging], runner=runner)
     try:
-        for archive in archives:
-            _run_hdfs([hdfs_command, "dfs", "-put", "-f", archive.local_path, f"{staging}/{archive.filename}"], runner=runner)
-        _run_hdfs([hdfs_command, "dfs", "-put", "-f", str(manifest), f"{staging}/ingest-manifest.json"], runner=runner)
+        # One HDFS client invocation avoids paying process and NameNode setup
+        # overhead once per archive.  The unique staging directory preserves
+        # the all-or-nothing publish guarantee even if this batch fails.
+        sources = [archive.local_path for archive in archives] + [str(manifest)]
+        _run_hdfs([hdfs_command, "dfs", "-put", "-f", *sources, staging], runner=runner)
         _run_hdfs([hdfs_command, "dfs", "-mv", staging, hdfs_destination], runner=runner)
     except IngestError:
         _run_hdfs([hdfs_command, "dfs", "-rm", "-r", "-f", staging], runner=runner, check=False)
@@ -235,6 +287,7 @@ def run_ingest(args: argparse.Namespace) -> dict[str, Any]:
         "requestedDate": requested_day.isoformat(),
         "hdfsDestination": hdfs_destination,
         "archiveCount": len(specs),
+        "downloadWorkers": args.download_workers,
         "firstUrl": specs[0].url,
         "lastUrl": specs[-1].url,
     }
@@ -242,28 +295,32 @@ def run_ingest(args: argparse.Namespace) -> dict[str, Any]:
         return {"status": "DRY_RUN", **plan}
 
     cache_dir = Path(args.cache_dir).resolve() / f"date={requested_day.isoformat()}"
-    downloaded = [
-        download_archive(
-            spec,
-            cache_dir,
-            retries=args.retries,
-            timeout_seconds=args.timeout_seconds,
-            pause_seconds=args.pause_seconds,
-        )
-        for spec in specs
-    ]
+    download_started = time.monotonic()
+    downloaded = download_archives(
+        specs,
+        cache_dir,
+        retries=args.retries,
+        timeout_seconds=args.timeout_seconds,
+        pause_seconds=args.pause_seconds,
+        workers=args.download_workers,
+    )
+    download_elapsed_seconds = round(time.monotonic() - download_started, 3)
     manifest = write_manifest(
         cache_dir / "ingest-manifest.json",
         day=requested_day,
         hdfs_destination=hdfs_destination,
         archives=downloaded,
     )
+    hdfs_elapsed_seconds = None
     if not args.download_only:
+        hdfs_started = time.monotonic()
         stage_to_hdfs(downloaded, manifest, hdfs_destination=hdfs_destination, hdfs_command=args.hdfs_command)
+        hdfs_elapsed_seconds = round(time.monotonic() - hdfs_started, 3)
     return {
         "status": "DOWNLOADED" if args.download_only else "PUBLISHED_TO_HDFS",
         **plan,
         "manifest": str(manifest),
+        "durationsSeconds": {"downloadAndVerify": download_elapsed_seconds, "hdfsUpload": hdfs_elapsed_seconds},
     }
 
 
@@ -278,6 +335,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--retries", type=int, default=4)
     parser.add_argument("--timeout-seconds", type=int, default=90)
     parser.add_argument("--pause-seconds", type=float, default=1.0)
+    parser.add_argument("--download-workers", type=int, default=4, help="Bounded concurrent GDELT downloads (1-16; default: 4)")
     parser.add_argument("--dry-run", action="store_true", help="Print the 24-hour plan without downloading or changing HDFS")
     parser.add_argument("--download-only", action="store_true", help="Download and write a local manifest without changing HDFS")
     return parser
@@ -285,8 +343,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.retries < 1 or args.timeout_seconds < 1 or args.pause_seconds < 0:
-        raise SystemExit("--retries and --timeout-seconds must be positive; --pause-seconds cannot be negative")
+    if args.retries < 1 or args.timeout_seconds < 1 or args.pause_seconds < 0 or not 1 <= args.download_workers <= 16:
+        raise SystemExit("--retries, --timeout-seconds, and --download-workers must be positive; --download-workers must be at most 16; --pause-seconds cannot be negative")
     try:
         print(json.dumps(run_ingest(args), ensure_ascii=False))
     except (IngestError, ValueError) as exc:
