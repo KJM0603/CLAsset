@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import Button from '@/components/ui/Button';
 import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
@@ -57,18 +58,6 @@ function AllocationSummary({
   allocation: Allocation;
   total: number;
 }) {
-  const scale = total > 100 ? 100 / total : 1;
-  const donutData = assets.reduce(
-    (result, asset) => {
-      const end = result.end + allocation[asset.key] * scale;
-      return {
-        end,
-        segments: [...result.segments, `${asset.color} ${result.end}% ${end}%`],
-      };
-    },
-    { end: 0, segments: [] as string[] },
-  );
-  const donut = `conic-gradient(${donutData.segments.join(', ')}, #eef1f4 ${Math.min(donutData.end, 100)}% 100%)`;
   const complete = total === 100;
   const status = complete
     ? '설정 완료'
@@ -95,22 +84,24 @@ function AllocationSummary({
       >
         {total}%
       </output>
-      <div
-        role="img"
-        aria-label={`자산 배분 합계 ${total}%`}
-        className="mx-auto size-40 rounded-full md:size-36"
-        style={{ background: donut }}
+      <DonutChart
+        segments={assets.map((asset) => ({
+          label: asset.label,
+          value: allocation[asset.key],
+          color: asset.color,
+        }))}
+        thickness={32}
+        label={`자산 배분 합계 ${total}%`}
+        className="mx-auto"
       >
-        <div className="relative left-1/2 top-1/2 flex size-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-card md:size-20">
-          <span className="text-caption text-text-3 md:hidden">합계</span>
-          <output
-            aria-live="polite"
-            className={`text-title md:hidden ${complete ? 'text-text-1' : 'text-error-text'}`}
-          >
-            {total}%
-          </output>
-        </div>
-      </div>
+        <span className="text-caption text-text-3 md:hidden">합계</span>
+        <output
+          aria-live="polite"
+          className={`text-title md:hidden ${complete ? 'text-text-1' : 'text-error-text'}`}
+        >
+          {total}%
+        </output>
+      </DonutChart>
       <dl className="space-y-2">
         {assets.map((asset) => (
           <div

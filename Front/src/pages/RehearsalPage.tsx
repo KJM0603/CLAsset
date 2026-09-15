@@ -42,6 +42,8 @@ import {
   QUICK_PERIOD_YEARS,
 } from '@/features/rehearsal/rehearsalDate';
 import { percent } from '@/features/rehearsal/format';
+import DonutChart from '@/components/ui/chart/DonutChart';
+import { assetChartColors } from '@/components/ui/chart/chartColors';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
 import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type {
@@ -126,25 +128,33 @@ export default function RehearsalPage() {
   const stockAmount = form.rows
     .filter((row) => row.type === 'STOCK')
     .reduce((sum, row) => sum + amountOf(row.amountInput), 0);
-  const allocationAmounts = [
-    etfAmount,
-    stockAmount,
-    amountOf(form.bondAmount),
-    amountOf(form.goldAmount),
-    amountOf(form.cashAmount),
-  ];
   const totalAmount = validation.total ?? 0;
   const ratio = (amount: number) =>
     totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
-  let donutProgress = 0;
-  const donutColors = ['#1b64da', '#7fa9f0', '#46b6de', '#f2c66d', '#12a15d'];
-  const donut = `conic-gradient(${allocationAmounts
-    .map((amount, index) => {
-      const start = donutProgress;
-      donutProgress += ratio(amount);
-      return `${donutColors[index]} ${start}% ${Math.min(donutProgress, 100)}%`;
-    })
-    .join(', ')}, #eef1f4 ${Math.min(donutProgress, 100)}% 100%)`;
+  // 도넛과 범례가 같은 순서로 쓰는 자산 구성. ETF·단일종목·채권·금·현금
+  const composition = [
+    { label: '주식 ETF', value: etfAmount, color: assetChartColors.STOCK },
+    {
+      label: '주식 단일종목',
+      value: stockAmount,
+      color: assetChartColors.SINGLE_STOCK,
+    },
+    {
+      label: '채권',
+      value: amountOf(form.bondAmount),
+      color: assetChartColors.BOND,
+    },
+    {
+      label: '금',
+      value: amountOf(form.goldAmount),
+      color: assetChartColors.GOLD,
+    },
+    {
+      label: '현금',
+      value: amountOf(form.cashAmount),
+      color: assetChartColors.CASH,
+    },
+  ];
   const unavailable = form.rows.some(
     (row) =>
       !(row.type === 'ETF' ? assets.etf : assets.stocks).items.some(
@@ -688,22 +698,17 @@ export default function RehearsalPage() {
                   </strong>
                 </div>
                 <div className="border-t border-border pt-4">
-                  <div
-                    className="mx-auto size-32 rounded-full"
-                    style={{ background: donut }}
-                  >
-                    <div className="relative left-1/2 top-1/2 size-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card" />
-                  </div>
+                  <DonutChart
+                    segments={composition}
+                    total={totalAmount}
+                    size={128}
+                    thickness={24}
+                    className="mx-auto"
+                  />
                   <p className="mb-2 mt-4 text-caption text-text-3">
                     자산 구성
                   </p>
-                  {[
-                    ['주식 ETF', etfAmount, donutColors[0]],
-                    ['주식 단일종목', stockAmount, donutColors[1]],
-                    ['채권', amountOf(form.bondAmount), donutColors[2]],
-                    ['금', amountOf(form.goldAmount), donutColors[3]],
-                    ['현금', amountOf(form.cashAmount), donutColors[4]],
-                  ].map(([label, amount, color]) => (
+                  {composition.map(({ label, value: amount, color }) => (
                     <div
                       key={label}
                       className="flex justify-between py-1 text-caption"
