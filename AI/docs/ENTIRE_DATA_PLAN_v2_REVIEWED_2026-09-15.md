@@ -245,6 +245,12 @@ BigQuery의 역할은 7TB를 서버로 옮기기 전에 원천이 있는 곳에�
 
 > **수정 이유 — 재검토（§7）** 경제 어휘만 추가하면 후보 상위집합을 보장한다는 오해를 막았다. 로컬 reference 함수에 `title='South Korea martial law'`, `url='https://example.org/a'`, 빈 themes/locations/translation 정보, `domain='example.org'`를 넣으면 `explicitEconomySignal=False`, `themeEconomySignal=False`, `koreaScope='GLOBAL'`이지만 `DIRECT_KOREA`·`CONTEXT_WATCH` 후보(score 19)가 나온다. 경제 어휘·한국 위치·한국 매체만 보는 필터는 이 합법 후보를 버릴 수 있다. 이 반례를 BigQuery PoC 회귀 테스트에 포함하고, Spark와의 입력·집계·후보 대조는 그대로 유지한다. 이는 실제 기사 확보/게시 실험이 아닌 정책 함수 테스트다.
 
+**후속 개선 실측 — 상세 기사 전용:** 위 넓은 합집합은 비교 기준선으로 남긴다. 같은 공개 ZIP 24개의 유효 50,897행에 `경제 신호 OR (WATCH 신호 AND (한국 관련 제목 OR 한국 출처))`라는 필요조건을 적용하면 상세 행이 기존 17,678개에서 **1,533개(전체 3.01%)**로 줄었다. reference 일반 후보 471행과 잠재 burst 기사 232행은 모두 보존했고, KST 월별 전체 scope에서 URL 대표를 먼저 고른 뒤에도 후보 키·원본 위치가 같았다. 더 좁은 `일반 후보 OR 잠재 burst 기사` 조건은 557행이나 정책 복제 부담이 커 추가 검증용으로 둔다. URL 중복 제거만의 추가 절감은 이 표본에서 작았다. [측정 근거·구현·재현 방법](PREFILTER_MEASUREMENT_2026-09-15.md).
+
+> **개선 이유 — 사전 필터 단계화** 한국 위치·매체 또는 경제 테마만으로 상세 행을 모두 가져오는 조건은 과도하게 넓었다. 현재 정책의 필요조건으로 좁히되 한국 계엄 같은 비경제 어휘 사건·실제 burst가 확인되면 후보가 될 수 있는 행은 남기는 방식을 실험용 첫 개선안으로 권고한다. `전체 scope 정규화·대표 선택 → 전체 모집단 집계와 상세 경로 분리 → 상세 필터` 순서가 전제다. **이 비율은 Python reference 표본의 상세 기사 경로에만 해당**한다. 전체 모집단 집계 비용·실제 Spark/BigQuery 동등성·골드셋 recall·11년 처리 시간은 미검증이며, 운영 입력 필터나 예산을 자동 변경하는 승인이 아니다.
+
+> **리뷰 반영 이유 — 보존성·SQL·비용 분리** 같은 Python 신호 dict에서 현재 정책의 필요조건을 검사한 “누락 0”은 정책 보존성 회귀 점검이지 실제 사건 recall의 증거가 아니다. SQL은 다른 정규식·HTML entity·URL 대체/언어 처리 때문에 따로 검증해야 한다. [측정 문서의 필수 PoC 절차](PREFILTER_MEASUREMENT_2026-09-15.md)에 동일 14일의 SQL 통과 URL/행 집합이 Python 통과 집합의 상위집합인지 대조하도록 추가했다. 상세 행 3.01%와 전체 모집단 집계의 스캔 비용을 분리하고 두 쿼리의 dry-run 바이트를 합산한다. 실제 스캔량은 선택 컬럼·날짜/파티션·클러스터 pruning에 의존하므로 전체 데이터의 100%라고 고정하지 않는다.
+
 또한 후보용 행을 줄인 뒤 그 행만으로 `daily_theme_counts`를 만들면 burst의 모집단·기준선이 바뀐다. [build_daily_tables·detect_theme_burst_observations](../spark-pipeline/classet_spark/jobs/parse_filter.py)는 필터 전 dedup 기사에서 테마별 unique URL·publisher 수를 계산한다. 후보 상세 행과 별개로 전체 모집단의 현재일·과거 28일 집계에 필요한 최소 컬럼을 확보하고 같은 정규화·dedup·집계 규칙으로 기준선을 유지해야 한다. SQL 집계를 택하면 이 집계 자체의 동등성 검증이 추가된다.
 
 통과 조건은 URL 포함만이 아니다. 날짜/관측시각·stream·정규화 기사 키·정책 입력 컬럼을 대조하고, 동일한 전체 모집단 기준선에서 burst 판정·후보 집합·점수·선별 결과를 비교한다. 고정 14일 외에 초기 연도와 스트림별 표본도 검사한다. 표본 diff 0은 해당 표본의 증거이지 11년 전체의 구조적 보증이 아니다. BigQuery의 테이블·쿼리 해시·job ID·내보낸 파일 해시·coverage를 새 입력 provenance로 남긴다.
