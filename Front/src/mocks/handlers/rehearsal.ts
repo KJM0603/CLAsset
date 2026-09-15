@@ -533,7 +533,8 @@ export async function handleRehearsalRequest(
     !validateForm({
       startDate: body.startDate,
       endDate: body.endDate,
-      totalAmount: toManwon(body.totalAmount),
+      // 서버는 요청이 보낸 총액을 기준으로 합계 일치를 검사한다.
+      fixedTotal: Number(toManwon(body.totalAmount)),
       bondAmount: toManwon(body.bondAmount),
       goldAmount: toManwon(body.goldAmount),
       cashAmount: toManwon(body.cashAmount),
