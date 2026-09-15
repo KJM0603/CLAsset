@@ -53,7 +53,8 @@ burst 판정은 테마별 최근 `--baseline-days`(기본 28)일 기준선이 �
 - 이번 실행에 있는 날짜의 저장 행은 버린다. 같은 날을 다시 돌려도 이중 계산이 없다.
 - 저장 집계에 없는 날은 0건이 아니라 결손으로 남아 `baselineDays`가 줄어든다. `baselineAdequacy`가 `INSUFFICIENT`면 burst를 판정하지 않은 것이고 없는 것이 아니다.
 - 출력 `daily_theme_counts`·`theme_burst_observations`는 이번 실행 날짜만 담는다. 실행 결과 JSON의 `themeCountBaseline`에 사용한 경로와 역사 행 수·날짜 범위가 기록된다.
-- 기준선 집계는 필터 전 dedup 기사 전체에서 만든 것이어야 한다. 후보만 남긴 입력으로 만든 집계를 넘기면 모집단이 달라져 판정이 왜곡된다.
+- 기준선 집계는 필터 전 dedup 기사 전체에서 만든 것이어야 한다. 후보만 남긴 입력으로 만든 집계를 넘기면 모집단이 달라져 판정이 왜곡된다. 이를 막기 위해 `daily_theme_counts`의 모든 행에 생성 규칙(`aggregationVersion`·`parserVersion`·`filterRuleVersion`·`population`)이 함께 저장되고, 로더는 이 값이 현재 코드와 다르면 `BASELINE_THEME_COUNTS_INCOMPATIBLE`로 거부한다. 이 컬럼이 없는 예전 출력은 `--baseline-allow-unversioned`를 명시할 때만 받아들이며 결과 JSON에 `UNVERSIONED_ALLOWED`로 남는다.
+- 기간이 겹치는 여러 실행의 집계를 함께 넘겨도 된다. 완전히 같은 행은 하나로 합쳐 중앙값·MAD가 중복 가중되지 않게 하고, 같은 키(`eventDate`·`stream`·`theme`·`koreaScope`)에 값이 다른 행이 있으면 `BASELINE_THEME_COUNTS_CONFLICT`로 거부한다.
 Windows에서 Hadoop `winutils`가 없는 경우 `--skip-data-write`로 변환·구간 보고서까지만 검증할 수 있다. Parquet/HDFS 저장 완료 판정은 Linux 데이터 서버에서 수행한다.
 
 ## Job0: GDELT 다운로드·HDFS 적재

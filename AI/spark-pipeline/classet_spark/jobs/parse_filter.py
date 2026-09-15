@@ -261,10 +261,12 @@ def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, 
         "eventDate", "stream", "koreaScope", "canonicalUrl", "domain", "tone",
         F.explode("themes").alias("theme"),
     ).filter(F.length("theme") > 0)
-    themes = article_themes.groupBy("eventDate", "stream", "theme", "koreaScope").agg(
-        F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
-        F.countDistinct("domain").alias("publisherCount"),
-        F.avg("tone").alias("avgTone"),
+    themes = with_theme_count_metadata(
+        article_themes.groupBy("eventDate", "stream", "theme", "koreaScope").agg(
+            F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
+            F.countDistinct("domain").alias("publisherCount"),
+            F.avg("tone").alias("avgTone"),
+        )
     )
     geo_codes = F.array_distinct(F.filter(
         F.transform(F.split("v2Locations", ";"), lambda item: F.try_element_at(F.split(item, "#"), F.lit(3))),
@@ -366,9 +368,56 @@ def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimu
 
 
 THEME_COUNT_COLUMNS = ["eventDate", "stream", "theme", "koreaScope", "uniqueUrlCount", "publisherCount", "avgTone"]
+THEME_COUNT_KEY = ["eventDate", "stream", "theme", "koreaScope"]
+THEME_COUNT_AGGREGATION_VERSION = "daily-theme-counts-v1"
+THEME_COUNT_POPULATION = "DEDUP_ARTICLES_BEFORE_FILTER"
+THEME_COUNT_METADATA_COLUMNS = ["aggregationVersion", "parserVersion", "filterRuleVersion", "population"]
 
 
-def merge_theme_count_baseline(current: DataFrame, stored: DataFrame) -> DataFrame:
+def theme_count_metadata() -> dict[str, str]:
+    """Rules that decide whether two daily_theme_counts tables share a population.
+
+    ``parserVersion`` covers KST event dates, theme parsing and URL
+    canonicalisation; ``filterRuleVersion`` covers ``koreaScope``; the
+    aggregation version covers the counting rule itself (unique canonical URLs
+    per theme/day over every deduplicated article, before any candidate filter).
+    """
+    return {
+        "aggregationVersion": THEME_COUNT_AGGREGATION_VERSION,
+        "parserVersion": PARSER_VERSION,
+        "filterRuleVersion": FILTER_RULE_VERSION,
+        "population": THEME_COUNT_POPULATION,
+    }
+
+
+def with_theme_count_metadata(theme_counts: DataFrame) -> DataFrame:
+    """Stamp the generation rules onto every row so stored tables stay self-describing."""
+    result = theme_counts
+    for column, value in theme_count_metadata().items():
+        result = result.withColumn(column, F.lit(value))
+    return result
+
+
+def check_theme_count_compatibility(stored: DataFrame, *, allow_unversioned: bool = False) -> dict:
+    """Refuse stored counts produced under different rules or without provenance."""
+    missing = [column for column in THEME_COUNT_COLUMNS if column not in stored.columns]
+    if missing:
+        raise ValueError("BASELINE_THEME_COUNTS_SCHEMA_INVALID:" + ",".join(missing))
+    missing_metadata = [column for column in THEME_COUNT_METADATA_COLUMNS if column not in stored.columns]
+    if missing_metadata:
+        if not allow_unversioned:
+            raise ValueError("BASELINE_THEME_COUNTS_UNVERSIONED:" + ",".join(missing_metadata))
+        return {"status": "UNVERSIONED_ALLOWED", "metadata": None}
+    observed = [row.asDict() for row in stored.select(*THEME_COUNT_METADATA_COLUMNS).distinct().collect()]
+    expected = theme_count_metadata()
+    for item in observed:
+        mismatched = [column for column in THEME_COUNT_METADATA_COLUMNS if item[column] != expected[column]]
+        if mismatched:
+            raise ValueError("BASELINE_THEME_COUNTS_INCOMPATIBLE:" + ",".join(mismatched))
+    return {"status": "VERSIONED", "metadata": expected}
+
+
+def merge_theme_count_baseline(current: DataFrame, stored: DataFrame, *, allow_unversioned: bool = False) -> DataFrame:
     """Place stored ``daily_theme_counts`` history under the current run's counts.
 
     Job runs are bounded to a few KST days, so the burst baseline would otherwise
@@ -377,16 +426,24 @@ def merge_theme_count_baseline(current: DataFrame, stored: DataFrame) -> DataFra
     dates it parsed, and a re-run must not double count.  Dates absent from both
     frames stay absent, so ``baselineDays`` reflects real history rather than
     treating a missing day as zero articles.
+
+    Stored inputs may come from overlapping runs.  Identical rows are collapsed
+    so the median/MAD baseline is not weighted by repetition, and two stored
+    rows with the same key but different counts are rejected: they cannot both
+    describe the same population, and silently picking one would change the
+    burst decision.
     """
-    missing = [column for column in THEME_COUNT_COLUMNS if column not in stored.columns]
-    if missing:
-        raise ValueError("BASELINE_THEME_COUNTS_SCHEMA_INVALID:" + ",".join(missing))
+    check_theme_count_compatibility(stored, allow_unversioned=allow_unversioned)
     current_dates = current.select("eventDate").distinct()
     history = (
         stored.select(*THEME_COUNT_COLUMNS)
         .withColumn("eventDate", F.col("eventDate").cast("date"))
         .join(current_dates, "eventDate", "left_anti")
+        .dropDuplicates(THEME_COUNT_COLUMNS)
     )
+    conflicts = history.groupBy(*THEME_COUNT_KEY).count().filter(F.col("count") > 1)
+    if conflicts.limit(1).count() > 0:
+        raise ValueError("BASELINE_THEME_COUNTS_CONFLICT")
     return current.select(*THEME_COUNT_COLUMNS).unionByName(history)
 
 

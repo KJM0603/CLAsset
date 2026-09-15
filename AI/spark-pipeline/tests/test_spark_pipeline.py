@@ -12,12 +12,14 @@ from classet_spark.jobs.parse_filter import (
     cluster_candidates,
     deduplicate_articles,
     detect_theme_bursts,
+    check_theme_count_compatibility,
     detect_theme_burst_observations,
     merge_theme_count_baseline,
     normalize_gkg,
     read_archive_lines,
     restrict_to_current_dates,
     summarize_theme_count_history,
+    with_theme_count_metadata,
 )
 from classet_spark.verify.interval_quality import build_interval_report
 from classet_spark.verify.policy_diff import build_policy_diff_report
@@ -271,17 +273,24 @@ def _theme_rows(dates, *, unique_urls, publishers, theme="ECON_STOCKMARKET"):
     return [(_date.fromisoformat(day), "english", theme, "DIRECT", unique_urls, publishers, -1.0) for day in dates]
 
 
+def _theme_counts(spark, rows, *, versioned=True):
+    frame = spark.createDataFrame(rows, THEME_COUNT_SCHEMA)
+    return with_theme_count_metadata(frame) if versioned else frame
+
+
+HISTORY_DAYS = [f"2024-11-{day:02d}" for day in range(20, 30)] + ["2024-12-01", "2024-12-02"]
+
+
 def test_stored_theme_counts_supply_burst_history_for_a_bounded_run(spark):
     """A one-day run evaluates its own dates against stored daily_theme_counts history."""
-    current = spark.createDataFrame(_theme_rows(["2024-12-03"], unique_urls=8, publishers=3), THEME_COUNT_SCHEMA)
-    history_days = [f"2024-11-{day:02d}" for day in range(20, 30)] + ["2024-12-01", "2024-12-02"]
-    stored = spark.createDataFrame(
-        _theme_rows(history_days, unique_urls=1, publishers=1)
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    stored = _theme_counts(
+        spark,
+        _theme_rows(HISTORY_DAYS, unique_urls=1, publishers=1)
         # Same date as the current run: must be dropped, the current run is authoritative.
         + _theme_rows(["2024-12-03"], unique_urls=99, publishers=9)
         # Older than the 28-day window: kept in the union but ignored by the baseline join.
         + _theme_rows(["2024-01-01"], unique_urls=50, publishers=5),
-        THEME_COUNT_SCHEMA,
     )
 
     merged = merge_theme_count_baseline(current, stored)
@@ -304,9 +313,80 @@ def test_stored_theme_counts_supply_burst_history_for_a_bounded_run(spark):
     assert without_history.isBurst is False
 
 
+def test_overlapping_stored_runs_do_not_weight_the_baseline(spark):
+    """Two stored runs covering the same days collapse to one row per key.
+
+    Without this the median/MAD would see every overlapping day twice, so the
+    same data could flip the burst decision depending on how many runs were
+    passed in.
+    """
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=4, publishers=3))
+    history = _theme_rows(HISTORY_DAYS[:-1], unique_urls=1, publishers=1) + _theme_rows(["2024-12-02"], unique_urls=7, publishers=4)
+    once = _theme_counts(spark, history)
+    twice = _theme_counts(spark, history + history)
+
+    merged_once = merge_theme_count_baseline(current, once)
+    merged_twice = merge_theme_count_baseline(current, twice)
+    single = restrict_to_current_dates(detect_theme_burst_observations(merged_once, 28, 7), current).first()
+    duplicated = restrict_to_current_dates(detect_theme_burst_observations(merged_twice, 28, 7), current).first()
+
+    assert merged_twice.count() == merged_once.count() == 13
+    assert (duplicated.baselineDays, duplicated.baselineMedian, duplicated.baselineMad, duplicated.isBurst) == (
+        single.baselineDays, single.baselineMedian, single.baselineMad, single.isBurst,
+    )
+    assert single.baselineDays == 12 and single.isBurst is True
+
+
+def test_conflicting_stored_counts_for_the_same_key_are_rejected(spark):
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    stored = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1) + _theme_rows(["2024-12-01"], unique_urls=5, publishers=2))
+
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_CONFLICT"):
+        merge_theme_count_baseline(current, stored).count()
+
+
 def test_stored_theme_counts_with_missing_columns_are_rejected(spark):
-    current = spark.createDataFrame(_theme_rows(["2024-12-03"], unique_urls=8, publishers=3), THEME_COUNT_SCHEMA)
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
     stored = spark.createDataFrame([("2024-12-01", "english")], "eventDate string, stream string")
 
     with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_SCHEMA_INVALID"):
         merge_theme_count_baseline(current, stored)
+
+
+def test_stored_theme_counts_without_provenance_need_an_explicit_override(spark):
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    legacy = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1), versioned=False)
+
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_UNVERSIONED"):
+        merge_theme_count_baseline(current, legacy)
+    assert check_theme_count_compatibility(legacy, allow_unversioned=True)["status"] == "UNVERSIONED_ALLOWED"
+    assert merge_theme_count_baseline(current, legacy, allow_unversioned=True).count() == 2
+
+
+def test_stored_theme_counts_built_under_other_rules_are_rejected(spark):
+    from pyspark.sql import functions as F
+
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    base = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1))
+    other_rules = base.withColumn("parserVersion", F.lit("gkg-v2.1-parser-v3-unicode-url"))
+    candidates_only = base.withColumn("population", F.lit("CANDIDATES_ONLY"))
+
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:parserVersion"):
+        merge_theme_count_baseline(current, other_rules)
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:population"):
+        merge_theme_count_baseline(current, candidates_only)
+
+
+def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path):
+    archive = tmp_path / "20241203000000.gkg.csv.zip"
+    with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        bundle.writestr("20241203000000.gkg.csv", gkg_row("20241203000000", "reuters.com", "https://reuters.com/a", "Korea stocks fall", themes="ECON_STOCKMARKET,1") + "\n")
+    article_index, _ = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
+    _, daily_themes, _ = build_daily_tables(deduplicate_articles(article_index))
+
+    assert daily_themes.select("aggregationVersion", "parserVersion", "filterRuleVersion", "population").distinct().collect()[0].asDict() == {
+        "aggregationVersion": "daily-theme-counts-v1",
+        "parserVersion": "gkg-v2.1-parser-v4-title-fallback",
+        "filterRuleVersion": "three-net-v5.2-policy-regime",
+        "population": "DEDUP_ARTICLES_BEFORE_FILTER",
+    }

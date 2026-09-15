@@ -20,6 +20,7 @@ from classet_spark.jobs.parse_filter import (
     deduplicate_articles,
     detect_theme_bursts,
     detect_theme_burst_observations,
+    check_theme_count_compatibility,
     merge_theme_count_baseline,
     normalize_gkg,
     read_archive_lines,
@@ -44,6 +45,10 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument(
         "--baseline-theme-counts", nargs="+", default=None,
         help="Parquet paths of earlier runs' daily_theme_counts; supplies burst history so a bounded run can evaluate its own dates",
+    )
+    result.add_argument(
+        "--baseline-allow-unversioned", action="store_true",
+        help="Accept daily_theme_counts written before provenance columns existed; the run records UNVERSIONED_ALLOWED",
     )
     result.add_argument("--top-per-interval", type=int, default=20)
     result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v1 artifact")
@@ -87,9 +92,11 @@ def main(argv: list[str] | None = None) -> None:
         baseline_summary = None
         if args.baseline_theme_counts:
             stored = spark.read.parquet(*args.baseline_theme_counts)
-            burst_input = merge_theme_count_baseline(daily_themes, stored).persist()
+            compatibility = check_theme_count_compatibility(stored, allow_unversioned=args.baseline_allow_unversioned)
+            burst_input = merge_theme_count_baseline(daily_themes, stored, allow_unversioned=args.baseline_allow_unversioned).persist()
             baseline_summary = {
                 "sources": list(args.baseline_theme_counts),
+                "compatibility": compatibility["status"],
                 "requestedBaselineDays": args.baseline_days,
                 "minimumBaselineDays": args.minimum_baseline_days,
                 **summarize_theme_count_history(burst_input, daily_themes),
