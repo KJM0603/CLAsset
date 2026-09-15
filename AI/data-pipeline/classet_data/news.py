@@ -387,7 +387,14 @@ def collect_historical(
             except Exception as exc:
                 code = str(exc) if isinstance(exc, ValueError) and re.fullmatch(r"[A-Z0-9_]+", str(exc)) else type(exc).__name__
                 if not attempts or attempts[-1].get("attemptIndex") != index:
-                    attempts.append({"attemptIndex": index, "sourceId": source_id, "urlSha256": digest(candidate["url"].encode()), "code": code})
+                    attempt = {"attemptIndex": index, "sourceId": source_id, "urlSha256": digest(candidate["url"].encode()), "code": code}
+                    # Keep the stable fallback classification as FetchError.  The bounded
+                    # network code is recorded separately so operational reports can
+                    # distinguish HTTP 403/429 from connection failures without exposing
+                    # an arbitrary exception message.
+                    if isinstance(exc, FetchError) and re.fullmatch(r"[A-Z0-9_]+", str(exc)):
+                        attempt["fetchCode"] = str(exc)
+                    attempts.append(attempt)
                 if code not in allowed_fallback:
                     break
         source_attempts.extend({"storyKey": story_key, **item} for item in attempts)

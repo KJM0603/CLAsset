@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from classet_data.news import publication_time, to_draft, collect
+from classet_data.news import publication_time, to_draft, collect, collect_historical
 from classet_data.network import public_url, FetchError
 from classet_data.source_classification import classify_source_type
 from classet_news.validation import validate_issue
@@ -62,6 +62,40 @@ class NewsTests(unittest.TestCase):
             result = collect(Path(directory), "empty.v1")
         self.assertEqual(result["status"], "PROCESSED")
         self.assertEqual(result["snapshot"]["issues"], [])
+
+    def test_historical_source_attempt_preserves_fetch_code_and_tries_fallback(self):
+        envelope = {
+            "analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"},
+            "intakeManifestSha256": "a" * 64,
+            "candidates": [{
+                "storyKey": "story-1", "selection": {"rank": 1},
+                "sourceOptions": [
+                    {"url": "https://blocked.example/article", "domain": "blocked.example", "title": "Blocked"},
+                    {"url": "https://fallback.example/article", "domain": "fallback.example", "title": "Fallback"},
+                ],
+            }],
+        }
+        selected_source = {
+            "sourceId": "SRC-fallback", "url": "https://fallback.example/article", "title": "Fallback",
+            "publisher": "fallback.example", "publishedAt": "2024-12-03T00:00:00Z", "sourceType": "PRESS", "content": "body",
+        }
+
+        def source_fetcher(candidate, _raw):
+            if candidate["url"] == "https://blocked.example/article":
+                raise FetchError("SOURCE_HTTP_403")
+            return selected_source
+
+        report = {"semanticDeduplication": {}}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("classet_data.candidate_intake.load_candidate_bundle", return_value=(envelope, {})), \
+             patch("classet_data.news.source_from_candidate", side_effect=source_fetcher), \
+             patch("classet_data.news.collect", return_value={"failures": []}), \
+             patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, report)):
+            result = collect_historical(Path(directory), "issues-2024.12.03-1", candidates_path=Path(directory) / "candidates.json", analysis_mode="CATALOG")
+
+        self.assertEqual("FetchError", result["sourceAttempts"][0]["code"])
+        self.assertEqual("SOURCE_HTTP_403", result["sourceAttempts"][0]["fetchCode"])
+        self.assertEqual("SELECTED", result["sourceAttempts"][1]["code"])
 
 
 if __name__ == "__main__":
