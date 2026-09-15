@@ -1,0 +1,142 @@
+package com.classet.learning;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.classet.learning.dto.Chapter3AssetQuery;
+import com.classet.learning.dto.Chapter3AssetResponse;
+import com.classet.learning.service.Chapter3AssetQueryService;
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.MountableFile;
+
+@ActiveProfiles("prod")
+@SpringBootTest
+@Testcontainers
+@Transactional
+class Chapter3AssetQueryIntegrationTest {
+
+    private static final List<LocalDate> TRADING_DAYS = List.of(
+            LocalDate.of(2020, 2, 19),
+            LocalDate.of(2020, 2, 20),
+            LocalDate.of(2020, 2, 21),
+            LocalDate.of(2020, 2, 24),
+            LocalDate.of(2020, 2, 25),
+            LocalDate.of(2020, 2, 26),
+            LocalDate.of(2020, 2, 27),
+            LocalDate.of(2020, 2, 28),
+            LocalDate.of(2020, 3, 2),
+            LocalDate.of(2020, 3, 3),
+            LocalDate.of(2020, 3, 4),
+            LocalDate.of(2020, 3, 23));
+
+    @Container
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")
+            .withDatabaseName("classet_chapter3_asset_test")
+            .withUsername("bootstrap_admin")
+            .withPassword("ephemeral-admin-password")
+            .withEnv("APP_DB_USER", "classet_app")
+            .withEnv("APP_DB_PASSWORD", "ephemeral-app-password")
+            .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("..", "Infra", "db", "init", "01-app-role.sh"), 0744),
+                    "/docker-entrypoint-initdb.d/01-app-role.sh");
+
+    @DynamicPropertySource
+    static void databaseProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("app.database.name", postgres::getDatabaseName);
+        registry.add("app.database.username", () -> "classet_app");
+        registry.add("app.database.password", () -> "ephemeral-app-password");
+        registry.add("classet.jwt.secret", () -> "test-jwt-secret-value-with-at-least-32-bytes");
+        registry.add("classet.jwt.access-seconds", () -> 1800L);
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private Chapter3AssetQueryService service;
+
+    @BeforeEach
+    void seedMarketData() {
+        jdbc.batchUpdate(
+                "INSERT INTO trading_calendar (trade_date) VALUES (?)",
+                TRADING_DAYS.stream().map(date -> new Object[]{date}).toList());
+        jdbc.update("""
+                INSERT INTO asset_master
+                    (asset_id, type, name, symbol, data_start, data_end)
+                VALUES
+                    ('000001', 'ETF', '공통 이름', '000001', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('069500', 'ETF', '공통 이름', '069500', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('111111', 'ETF', '허용 결측', '111111', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('222222', 'ETF', '초과 결측', '222222', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('333333', 'ETF', '늦은 시작', '333333', DATE '2020-02-20', DATE '2020-03-23'),
+                    ('444444', 'ETF', '이른 종료', '444444', DATE '2020-02-19', DATE '2020-03-04'),
+                    ('005930', 'STOCK', '삼성전자', '005930', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('BOND_REP', 'BOND_REP', '채권 대표', 'KTB-TR', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('GOLD_REP', 'GOLD_REP', '금 대표', 'KRX-GOLD-1KG', DATE '2020-02-19', DATE '2020-03-23')
+                """);
+
+        insertPrices("000001", TRADING_DAYS);
+        insertPrices("069500", TRADING_DAYS);
+        insertPrices("111111", withoutRange(1, 5));
+        insertPrices("222222", withoutRange(1, 6));
+        insertPrices("333333", TRADING_DAYS.subList(1, TRADING_DAYS.size()));
+        insertPrices("444444", TRADING_DAYS.subList(0, 11));
+        insertPrices("005930", TRADING_DAYS);
+        insertPrices("BOND_REP", TRADING_DAYS);
+        insertPrices("GOLD_REP", TRADING_DAYS);
+    }
+
+    @Test
+    void filtersByFullPeriodMissingLimitAndTypeThenSortsByNameAndCode() {
+        assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
+                .containsExactly(
+                        new Chapter3AssetResponse("000001", "공통 이름"),
+                        new Chapter3AssetResponse("069500", "공통 이름"),
+                        new Chapter3AssetResponse("111111", "허용 결측"));
+    }
+
+    @Test
+    void stockQueryExcludesEtfsAndRepresentativeSeries() {
+        assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK")))
+                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자"));
+    }
+
+    @Test
+    void noMatchingAssetReturnsEmptyList() {
+        jdbc.update("DELETE FROM daily_price WHERE asset_id = '005930'");
+        jdbc.update("DELETE FROM asset_master WHERE asset_id = '005930'");
+
+        assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK"))).isEmpty();
+    }
+
+    private List<LocalDate> withoutRange(int fromInclusive, int toInclusive) {
+        List<LocalDate> dates = new ArrayList<>(TRADING_DAYS);
+        dates.subList(fromInclusive, toInclusive + 1).clear();
+        return dates;
+    }
+
+    private void insertPrices(String assetId, List<LocalDate> dates) {
+        List<Object[]> rows = dates.stream()
+                .map(date -> new Object[]{assetId, date, BigDecimal.valueOf(100)})
+                .toList();
+        jdbc.batchUpdate(
+                "INSERT INTO daily_price (asset_id, trade_date, close_adj) VALUES (?, ?, ?)",
+                rows);
+    }
+}
