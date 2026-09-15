@@ -12,6 +12,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark.bigquery_input import INPUT_FORMATS, read_input_lines
 from classet_spark.intake_export import export_intake
 from classet_spark.jobs.parse_filter import (
     build_candidates,
@@ -23,7 +24,6 @@ from classet_spark.jobs.parse_filter import (
     check_theme_count_compatibility,
     merge_theme_count_baseline,
     normalize_gkg,
-    read_archive_lines,
     restrict_to_current_dates,
     summarize_theme_count_history,
 )
@@ -34,6 +34,10 @@ from classet_spark.verify.policy_diff import build_policy_diff_report, write_pol
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="Parse, reduce, cluster, and validate GDELT GKG archives")
     result.add_argument("--input", nargs="+", required=True, help="Local or HDFS ZIP paths/globs")
+    result.add_argument(
+        "--input-format", choices=INPUT_FORMATS, default="gdelt-zip",
+        help="gdelt-zip reads GKG CSV ZIPs; bigquery-jsonl reads the 13-column BigQuery detail export (JSONL, optionally .gz)",
+    )
     result.add_argument("--output", required=True, help="Output base path; a run_id partition is appended")
     result.add_argument("--intervals", type=Path, help="JSON interval and expected-event specification")
     result.add_argument("--report", type=Path, help="Local path for interval quality JSON")
@@ -79,7 +83,7 @@ def main(argv: list[str] | None = None) -> None:
     spark.sparkContext.setLogLevel("WARN")
     started = datetime.now(UTC)
     try:
-        lines = read_archive_lines(spark, args.input).persist()
+        lines = read_input_lines(spark, args.input, args.input_format).persist()
         article_index, quarantine = normalize_gkg(lines)
         if args.policy_diff_report:
             write_policy_diff_report(
@@ -140,6 +144,7 @@ def main(argv: list[str] | None = None) -> None:
             "parserVersion": PARSER_VERSION,
             "filterRuleVersion": FILTER_RULE_VERSION,
             "clusterVersion": CLUSTER_VERSION,
+            "inputFormat": args.input_format,
             "archiveCount": lines.select("sourceArchive").distinct().count(),
             "rawRowCount": lines.filter(F.col("rowNumber") > 0).count(),
             "quarantineCount": quarantine.count(),

@@ -57,6 +57,15 @@ burst 판정은 테마별 최근 `--baseline-days`(기본 28)일 기준선이 �
 - 기간이 겹치는 여러 실행의 집계를 함께 넘겨도 된다. 완전히 같은 행은 하나로 합쳐 중앙값·MAD가 중복 가중되지 않게 하고, 같은 키(`eventDate`·`stream`·`theme`·`koreaScope`)에 값이 다른 행이 있으면 `BASELINE_THEME_COUNTS_CONFLICT`로 거부한다.
 Windows에서 Hadoop `winutils`가 없는 경우 `--skip-data-write`로 변환·구간 보고서까지만 검증할 수 있다. Parquet/HDFS 저장 완료 판정은 Linux 데이터 서버에서 수행한다.
 
+### BigQuery 입력
+
+`--input-format bigquery-jsonl`을 주면 ZIP 대신 BigQuery `gkg_partitioned` 상세 export(JSONL, `.gz` 가능)를 읽는다. 어댑터(`classet_spark/bigquery_input.py`)는 13개 컬럼(`GKGRECORDID, DATE, SourceCollectionIdentifier, SourceCommonName, DocumentIdentifier, Themes, V2Themes, V2Locations, V2Persons, V2Organizations, V2Tone, TranslationInfo, Extras`)을 GKG 2.1 위치에 놓은 27필드 탭 구분 `rawLine`으로 되돌려 놓기만 하고, 이후 `normalize_gkg`·정책·집계는 ZIP 경로와 같은 코드가 그대로 돈다. 결과 JSON에는 `inputFormat`이 기록된다.
+
+- 이 export는 취득 사전 필터를 통과한 **상세 행만** 담는다(하루의 약 3%). 모집단이 아니므로 여기서 만든 `daily_theme_counts`를 burst 기준선으로 쓰면 안 된다. 모집단 집계는 `tools/sql/bigquery_population_daily_theme_counts.sql`(설계만, 미실행)처럼 BigQuery 쪽에서 직접 만들고 `tools/compare_daily_theme_counts.py`로 Spark 집계와 키별로 대조한다.
+- `stream` 가정: ZIP 경로는 파일명의 `.translation.`으로 스트림을 정하지만 export에는 파일명이 없다. 어댑터는 `TranslationInfo`가 비어 있지 않으면 `<파일명>.translation.jsonl`, 아니면 `<파일명>.english.jsonl`을 `sourceArchive`로 합성해 같은 규칙이 적용되게 한다.
+- 값 안의 탭·줄바꿈은 공백으로 바꾼다. 키가 13개가 아니거나 JSON이 아닌 줄은 `BIGQUERY_SCHEMA:*`, 압축 해제·디코딩 실패는 `BIGQUERY_FILE:*`로 quarantine에 남고 실행은 멈추지 않는다.
+- `tests/test_bigquery_input.py`는 같은 레코드를 JSONL과 ZIP으로 각각 흘려 정책 컬럼이 필드 단위로 같은지 확인하고, 로컬에 2024-12-03 export와 `20241202150000` 슬롯 ZIP 두 개가 있으면 실제 슬롯 비교도 수행한다(ZIP 경로의 취득 게이트 통과 행이 export에 모두 있는지, 공통 URL의 정책 컬럼이 같은지). 환경 변수 `CLASSET_BQ_SLOT_REPORT`에 경로를 주면 건수 요약 JSON을 남긴다.
+
 ## Job0: GDELT 다운로드·HDFS 적재
 
 GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs-ingest`는 KST 하루를 UTC 전날 15:00부터 당일 15:00 **직전**까지의 15분 슬롯 96개로 바꾸고, English·Translingual GKG를 모두 받아 총 192개 ZIP을 만든다. 다운로드는 기본 동시 4개(1~16 조절 가능)로 제한 병렬 처리하며, HTTPS·ZIP CRC·SHA-256 manifest를 확인한다. 하루치 ZIP과 manifest는 고유 HDFS staging 경로로 한 번에 올린 뒤 `date=YYYY-MM-DD` 경로로 rename한다. 따라서 완료된 대상 경로는 partial input을 뜻하지 않는다.
