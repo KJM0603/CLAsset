@@ -63,7 +63,7 @@ class NewsTests(unittest.TestCase):
         self.assertEqual(result["status"], "PROCESSED")
         self.assertEqual(result["snapshot"]["issues"], [])
 
-    def test_historical_source_attempt_preserves_fetch_code_and_tries_fallback(self):
+    def test_historical_source_attempt_preserves_fetch_codes_and_tries_fallback(self):
         envelope = {
             "analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"},
             "intakeManifestSha256": "a" * 64,
@@ -80,22 +80,24 @@ class NewsTests(unittest.TestCase):
             "publisher": "fallback.example", "publishedAt": "2024-12-03T00:00:00Z", "sourceType": "PRESS", "content": "body",
         }
 
-        def source_fetcher(candidate, _raw):
-            if candidate["url"] == "https://blocked.example/article":
-                raise FetchError("SOURCE_HTTP_403")
-            return selected_source
-
         report = {"semanticDeduplication": {}}
-        with tempfile.TemporaryDirectory() as directory, \
-             patch("classet_data.candidate_intake.load_candidate_bundle", return_value=(envelope, {})), \
-             patch("classet_data.news.source_from_candidate", side_effect=source_fetcher), \
-             patch("classet_data.news.collect", return_value={"failures": []}), \
-             patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, report)):
-            result = collect_historical(Path(directory), "issues-2024.12.03-1", candidates_path=Path(directory) / "candidates.json", analysis_mode="CATALOG")
+        for fetch_code in ("SOURCE_HTTP_403", "SOURCE_HTTP_429", "SOURCE_CONNECTION_FAILED"):
+            with self.subTest(fetch_code=fetch_code):
+                def source_fetcher(candidate, _raw):
+                    if candidate["url"] == "https://blocked.example/article":
+                        raise FetchError(fetch_code)
+                    return selected_source
 
-        self.assertEqual("FetchError", result["sourceAttempts"][0]["code"])
-        self.assertEqual("SOURCE_HTTP_403", result["sourceAttempts"][0]["fetchCode"])
-        self.assertEqual("SELECTED", result["sourceAttempts"][1]["code"])
+                with tempfile.TemporaryDirectory() as directory, \
+                     patch("classet_data.candidate_intake.load_candidate_bundle", return_value=(envelope, {})), \
+                     patch("classet_data.news.source_from_candidate", side_effect=source_fetcher), \
+                     patch("classet_data.news.collect", return_value={"failures": []}), \
+                     patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, report)):
+                    result = collect_historical(Path(directory), "issues-2024.12.03-1", candidates_path=Path(directory) / "candidates.json", analysis_mode="CATALOG")
+
+                self.assertEqual("FetchError", result["sourceAttempts"][0]["code"])
+                self.assertEqual(fetch_code, result["sourceAttempts"][0]["fetchCode"])
+                self.assertEqual("SELECTED", result["sourceAttempts"][1]["code"])
 
 
 if __name__ == "__main__":
