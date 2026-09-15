@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.classet.learning.dto.Chapter3AssetQuery;
 import com.classet.learning.dto.Chapter3AssetResponse;
+import com.classet.learning.scenario.repository.Chapter3AssetAvailabilityRepository;
 import com.classet.learning.service.Chapter3AssetQueryService;
+import com.classet.marketdata.entity.AssetMasterType;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -71,6 +73,9 @@ class Chapter3AssetQueryIntegrationTest {
     @Autowired
     private Chapter3AssetQueryService service;
 
+    @Autowired
+    private Chapter3AssetAvailabilityRepository availabilityRepository;
+
     @BeforeEach
     void seedMarketData() {
         jdbc.batchUpdate(
@@ -123,6 +128,18 @@ class Chapter3AssetQueryIntegrationTest {
         jdbc.update("DELETE FROM asset_master WHERE asset_id = '005930'");
 
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK"))).isEmpty();
+    }
+
+    @Test
+    void requestedCodeFilterUsesTheSameFullPeriodAndTypeRules() {
+        assertThat(availabilityRepository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF,
+                List.of("069500", "111111", "222222", "333333", "444444", "005930"),
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23),
+                5))
+                .extracting("code")
+                .containsExactly("069500", "111111");
     }
 
     private List<LocalDate> withoutRange(int fromInclusive, int toInclusive) {
