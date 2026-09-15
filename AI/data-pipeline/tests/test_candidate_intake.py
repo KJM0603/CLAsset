@@ -14,7 +14,7 @@ def cluster(story_key="story-1", title="Trade shock"):
     return {
         "storyKey": story_key, "eventDate": "2024-12-03", "streams": ["ENGLISH"], "koreaScopes": ["GLOBAL"],
         "candidateReasons": ["GLOBAL_TRANSMISSION"], "transmissionChannels": ["TRADE_EXPORT"], "burstThemes": [],
-        "burstEvidence": "NOT_CONFIRMED", "baselineDaysMax": 7, "articleCount": 3, "publisherCount": 2,
+        "burstEvidence": "NOT_CONFIRMED", "baselineDaysMax": 7, "articleCount": 5, "publisherCount": 3,
         "maxCandidateScore": 38,
         "sourceOptions": [{
             "url": "https://www.cnbc.com/trade", "canonicalUrl": "https://www.cnbc.com/trade", "domain": "cnbc.com",
@@ -49,6 +49,20 @@ class CandidateIntakeTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaisesRegex(CandidateIntakeError, "CANDIDATES_MANIFEST_MISMATCH"):
                 load_candidate_bundle(path)
+
+    def test_major_news_volume_is_rejected_in_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            row = cluster()
+            row.update(publisherCount=1, articleCount=100)
+            export_intake([row], root / "export", run_id="fixture", filter_rule_version="policy",
+                          cluster_version="cluster", writer_mode="DRIVER_LOCAL")
+            result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG",
+                                       start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5)
+            self.assertEqual(0, result["selectedCount"])
+            _, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
+            self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", manifest["skipped"][0]["code"])
+            self.assertEqual(3, manifest["arguments"]["minPublishers"])
 
     def test_writer_and_reader_share_the_golden_canonical_vector(self):
         fixture = Path(__file__).resolve().parents[2] / "fixtures" / "canonical-json-vectors.json"

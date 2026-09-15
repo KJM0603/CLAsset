@@ -137,7 +137,7 @@ class NewsBudgetTests(unittest.TestCase):
         envelope = {
             "analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"}, "intakeManifestSha256": "a" * 64,
             "candidates": [
-                {"storyKey": key, "selection": {"rank": index}, "sourceOptions": [{"url": f"https://{key}.example/a", "domain": f"{key}.example", "title": key}]}
+                {"storyKey": key, "eventDate": "2024-12-03", "selection": {"rank": index, "features": {"publisherCount": 3, "articleCount": 5}}, "sourceOptions": [{"url": f"https://{key}.example/a", "domain": f"{key}.example", "title": key}]}
                 for index, key in enumerate(["story-1", "story-2", "story-3"], start=1)
             ],
         }
@@ -161,7 +161,7 @@ class NewsBudgetTests(unittest.TestCase):
              patch("classet_data.news.collect", side_effect=fake_collect) as collect_mock, \
              patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, REPORT)):
             result = collect_historical(Path(directory), "issues-2024.12.03-1", candidates_path=Path(directory) / "candidates.json",
-                                        analysis_mode="CATALOG", budget=budget, completion_cap=300, cache_root=Path(directory) / "shared")
+                                        analysis_mode="CATALOG", budget=budget, completion_cap=300, cache_root=Path(directory) / "shared", per_day_cap=3)
             ledger = json.loads((Path(directory) / "gms-usage-ledger.json").read_text(encoding="utf-8"))
             self.assertTrue((Path(directory) / "collection-result.json").exists())
             self.assertTrue((Path(directory) / "collection-manifest.json").exists())
@@ -187,6 +187,23 @@ class NewsBudgetTests(unittest.TestCase):
         self.assertEqual(result["status"], "PROCESSED")
         self.assertIsNone(ledger["budget"])
         self.assertEqual(ledger["calls"], [])
+
+    def test_historical_weak_candidate_never_fetches_or_calls_gms(self):
+        envelope = {"analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"},
+                    "intakeManifestSha256": "a" * 64,
+                    "candidates": [{"storyKey": "weak", "eventDate": "2024-12-03",
+                                    "selection": {"features": {"publisherCount": 1, "articleCount": 100}}}]}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("classet_data.candidate_intake.load_candidate_bundle", return_value=(envelope, {})), \
+             patch("classet_data.news.source_from_candidate") as fetch, \
+             patch("classet_data.news.collect") as collect_mock, \
+             patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, REPORT)):
+            result = collect_historical(Path(directory), "v1", candidates_path=Path("candidates.json"), analysis_mode="CATALOG")
+        fetch.assert_not_called()
+        collect_mock.assert_not_called()
+        self.assertEqual([], result["gmsCalls"])
+        self.assertEqual(0, result["costGate"]["selectedCount"])
+        self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", result["failures"][0]["code"])
 
     def test_cli_builds_a_budget_only_when_a_limit_is_given(self):
         with patch("classet_data.news.collect_historical", return_value={"status": "PROCESSED"}) as run, patch("builtins.print"):

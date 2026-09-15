@@ -14,11 +14,14 @@ from typing import Any
 from urllib.parse import urlsplit
 import uuid
 
+from .major_news_gate import (DEFAULT_MIN_ARTICLES, DEFAULT_MIN_PUBLISHERS,
+                              validate_limits, volume_rejection)
+
 
 SCHEMA_VERSION = "spark-intake-export.v1"
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
-INTAKE_POLICY_VERSION = "intake-policy.v1"
+INTAKE_POLICY_VERSION = "intake-policy.v2-major-news"
 FALLBACK_OPTION_CAP = 5
 
 
@@ -245,7 +248,12 @@ def load_market_context(path: str | Path, *, start: str | None = None, end: str 
 def create_candidates(
     intake_export: str | Path, output: str | Path, *, analysis_mode: str, start: str, end: str,
     market_context: str | Path | None, limit: int, per_day_cap: int,
+    min_publishers: int = DEFAULT_MIN_PUBLISHERS, min_articles: int = DEFAULT_MIN_ARTICLES,
 ) -> dict[str, Any]:
+    try:
+        validate_limits(min_publishers, min_articles)
+    except ValueError as exc:
+        raise CandidateIntakeError(str(exc)) from exc
     _require(analysis_mode in {"CATALOG", "RETROSPECTIVE_BACKTEST"}, "ANALYSIS_MODE_INVALID")
     _require(date.fromisoformat(start) <= date.fromisoformat(end) and limit > 0 and per_day_cap > 0, "INTAKE_ARGUMENT_INVALID")
     if analysis_mode == "CATALOG":
@@ -263,6 +271,10 @@ def create_candidates(
         reasons = set(record.get("cluster", {}).get("candidateReasons") or [])
         if not reasons & {"DIRECT_KOREA", "GLOBAL_TRANSMISSION"}:
             skipped.append({"storyKey": record["storyKey"], "code": "CANDIDATE_REASON_INELIGIBLE"})
+            continue
+        code = volume_rejection(record.get("cluster", {}), min_publishers=min_publishers, min_articles=min_articles)
+        if code:
+            skipped.append({"storyKey": record["storyKey"], "code": code})
             continue
         options, code = _source_options(record, denied_domains)
         if not options:
@@ -290,7 +302,8 @@ def create_candidates(
         "schemaVersion": "candidate-intake-manifest.v1", "exportArtifactHash": export_manifest["artifactHash"],
         "marketContextSha256": context_hash, "analysisMode": analysis_mode, "requestedRange": requested_range,
         "intakePolicyVersion": INTAKE_POLICY_VERSION, "fallbackOptionCap": FALLBACK_OPTION_CAP,
-        "arguments": {"limit": limit, "perDayCap": per_day_cap}, "selected": selected_manifest,
+        "arguments": {"limit": limit, "perDayCap": per_day_cap, "minPublishers": min_publishers,
+                      "minArticles": min_articles}, "selected": selected_manifest,
         "counts": {"preDomainEligible": len(eligible), "selected": len(selected), "skipped": len(skipped)}, "skipped": skipped,
     }
     manifest_hash = canonical_sha256(manifest)
@@ -346,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--start", required=True); parser.add_argument("--end", required=True)
     parser.add_argument("--limit", type=int, required=True); parser.add_argument("--per-day-cap", type=int, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--min-publishers", type=int, default=DEFAULT_MIN_PUBLISHERS)
+    parser.add_argument("--min-articles", type=int, default=DEFAULT_MIN_ARTICLES)
     args = parser.parse_args(argv)
     try:
         result = create_candidates(**vars(args))

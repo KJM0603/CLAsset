@@ -25,6 +25,9 @@ from .network import FetchError, fetch
 from .resources import news_resource
 from .source_classification import classify_source_type
 from .storage import digest, write_json
+from .major_news_gate import (POLICY_VERSION as MAJOR_NEWS_POLICY_VERSION,
+                             DEFAULT_MIN_PUBLISHERS, DEFAULT_MIN_ARTICLES,
+                             DEFAULT_PER_DAY_CAP, DEFAULT_STORY_CAP, select_major_news)
 
 NEWS_ROOT = Path(__file__).resolve().parents[2] / "news-pipeline"
 
@@ -407,6 +410,8 @@ def _historical_period_context(source: dict, market_context: dict, context_hash:
 def collect_historical(
     output: Path, version: str, *, candidates_path: Path, analysis_mode: str, market_context_path: Path | None = None,
     budget: GmsBudget | None = None, completion_cap: int | None = None, cache_root: Path | None = None,
+    min_publishers: int = DEFAULT_MIN_PUBLISHERS, min_articles: int = DEFAULT_MIN_ARTICLES,
+    per_day_cap: int = DEFAULT_PER_DAY_CAP, story_cap: int = DEFAULT_STORY_CAP,
 ) -> dict:
     """Run the model only through a verified Spark candidate artifact.
 
@@ -421,6 +426,11 @@ def collect_historical(
     envelope, intake_manifest = load_candidate_bundle(candidates_path, market_context=market_context_path)
     if envelope["analysisMode"] != analysis_mode:
         raise ValueError("CANDIDATES_MANIFEST_MISMATCH")
+    selected_entries, volume_skips = select_major_news(envelope["candidates"], min_publishers=min_publishers,
+                                                     min_articles=min_articles, per_day_cap=per_day_cap, story_cap=story_cap)
+    cost_gate = {"policyVersion": MAJOR_NEWS_POLICY_VERSION, "minPublishers": min_publishers,
+                 "minArticles": min_articles, "perDayCap": per_day_cap, "storyCap": story_cap,
+                 "selectedCount": len(selected_entries), "skippedCount": len(volume_skips)}
     requested_range = envelope["requestedRange"]
     market_context = None
     context_hash = None
@@ -430,9 +440,10 @@ def collect_historical(
             raise ValueError("MARKET_CONTEXT_HASH_MISMATCH")
     output.mkdir(parents=True, exist_ok=True)
     drafts, failures, source_attempts, collection_entries, gms_calls = [], [], [], [], []
+    failures.extend(volume_skips)
     budget_stopped = False
     allowed_fallback = {"FetchError", "ARTICLE_BODY_UNAVAILABLE", "PUBLICATION_TIMESTAMP_UNVERIFIED", "SOURCE_AFTER_ANALYSIS_AS_OF"}
-    for entry in envelope["candidates"]:
+    for entry in selected_entries:
         story_key, selected_source, period_context = entry["storyKey"], None, None
         if budget_stopped:
             # Do not fetch sources or call the model once the guard has refused a call.
@@ -496,6 +507,7 @@ def collect_historical(
         "analysisMode": analysis_mode, "candidateCount": len(envelope["candidates"]), "publishedCount": len(snapshot["issues"]),
         "failures": failures, "sourceAttempts": source_attempts, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
         "gmsCalls": gms_calls, "gmsBudget": budget_snapshot,
+        "costGate": cost_gate,
     }
     manifest = {
         "schemaVersion": "historical-news-collection-manifest.v1", "analysisMode": analysis_mode,
@@ -504,6 +516,7 @@ def collect_historical(
         "outputSchemaSha256": digest(news_resource('schemas', 'relevance-model-output-v2.8.schema.json').read_bytes()),
         "promptSha256": digest(contract()[0].encode()), "extractorVersion": VERSION, "sources": collection_entries,
         "skipped": failures, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
+        "costGate": cost_gate,
     }
     write_json(output / "drafts.json", finalized_draft)
     write_json(output / "issue-snapshot.json", snapshot)
@@ -533,6 +546,10 @@ def main(argv: list[str] | None = None) -> int:
     collect_command.add_argument("--max-credits", type=float, help="추정 크레딧 상한(prompt 0.004, completion 0.01875/token)")
     collect_command.add_argument("--completion-cap", type=int, default=None, help="요청당 max_completion_tokens. 한도(--max-*)를 주면 기본 1500")
     collect_command.add_argument("--gms-cache-dir", type=Path, help="성공한 모델 출력 캐시를 버전 간 공유할 디렉터리")
+    collect_command.add_argument("--min-publishers", type=int, default=DEFAULT_MIN_PUBLISHERS)
+    collect_command.add_argument("--min-articles", type=int, default=DEFAULT_MIN_ARTICLES)
+    collect_command.add_argument("--per-day-cap", type=int, default=DEFAULT_PER_DAY_CAP)
+    collect_command.add_argument("--story-cap", type=int, default=DEFAULT_STORY_CAP)
     args = parser.parse_args(argv)
     limits = {"max_calls": args.max_gms_calls, "max_prompt_tokens": args.max_prompt_tokens,
               "max_completion_tokens": args.max_completion_tokens, "max_estimated_credits": args.max_credits}
@@ -543,7 +560,9 @@ def main(argv: list[str] | None = None) -> int:
         # Without limits the request stays uncapped as before; with limits the reservation and the request share one cap.
         completion_cap = args.completion_cap or (budget.default_completion_cap if budget else None)
         result = collect_historical(args.output, args.version, candidates_path=args.candidates, analysis_mode=args.analysis_mode,
-                                    market_context_path=args.market_context, budget=budget, completion_cap=completion_cap, cache_root=args.gms_cache_dir)
+                                    market_context_path=args.market_context, budget=budget, completion_cap=completion_cap, cache_root=args.gms_cache_dir,
+                                    min_publishers=args.min_publishers, min_articles=args.min_articles,
+                                    per_day_cap=args.per_day_cap, story_cap=args.story_cap)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False))
