@@ -46,3 +46,13 @@ incremental.lock이 있으면 두 번째 작업은 실행하지 않습니다. �
 예약 전에는 위 명령의 실제 한 번 실행 성공, 가상환경 및 KRX/ECOS/GMS 설정, 네트워크 접근, 출력 폴더 쓰기 권한, 충분한 실행 간격과 비용 한도를 확인해야 합니다. OS 예약은 이 모듈에서 생성하지 않습니다. 호출 시점이 달라도 고정된 과거 날짜를 처리하므로 자동으로 오늘 날짜로 바뀌지 않습니다.
 
 발행 시각 검증 불가(PUBLICATION_TIMESTAMP_UNVERIFIED), 기사 본문 없음(ARTICLE_BODY_UNAVAILABLE)은 원천 품질 누락으로 격리합니다. 체크포인트 sourceGaps에 아카이브 UTC 시각·sourceId·오류 코드를 중복 없이 보존하고 sourceGapCount를 제공합니다. 일시적 네트워크 실패처럼 무한 재시도하지 않습니다. 해당 누락이 있으면 모든 시각 처리 종료 상태는 COMPLETE_WITH_GAPS이며 completeHistoricalCoverage는 여전히 false입니다. 게시 성공으로 바꾸거나 시각을 추정하지 않습니다.
+
+## GMS 비용 한도와 캐시 공유 (`classet_data.news collect`)
+
+`python -m classet_data.news collect --candidates ... --analysis-mode CATALOG --output ... --version ...`에 다음 옵션을 붙일 수 있습니다.
+
+- `--max-gms-calls N`, `--max-prompt-tokens N`, `--max-completion-tokens N`, `--max-credits X`: 하나라도 주면 호출 전 `GmsBudget` 가드가 동작합니다. GMS API는 청구 크레딧을 돌려주지 않으므로 크레딧은 토큰 추정치(prompt 0.004, completion 0.01875 크레딧/토큰, 캐시된 prompt도 정가)입니다.
+- 가드는 매 호출 직전에 최악값(prompt 문자수/2 토큰 + `--completion-cap` 토큰, 기본 1500)을 예약하고 한도를 넘으면 요청 없이 `GMS_BUDGET_EXCEEDED`로 그 후보에서 멈춥니다. 응답 후 실제 `usage`로 정산하며, 예외·타임아웃은 청구될 수 있으므로 최악값을 그대로 지출로 남깁니다. 남은 스토리는 원문을 받지 않고 같은 코드로 기록하고 상태는 `BUDGET_STOPPED`, 이미 완료된 초안은 그대로 마무리합니다.
+- `--completion-cap N`: 요청당 `max_completion_tokens`. 한도(`--max-*`)를 주면 기본 1500이 예약·요청에 쓰이고, 한도도 이 값도 주지 않으면 요청에 상한을 넣지 않아 기존 동작과 같습니다.
+- `--gms-cache-dir DIR`: predictions/repairs/reviews/translations/title-reviews 캐시를 출력 디렉터리 대신 DIR에 두어 다른 `--version`/출력에서도 성공한 호출을 재사용합니다. diagnostics는 출력 디렉터리에 남습니다.
+- 매 실행은 `output/gms-usage-ledger.json`(한도 스냅숏 + 호출별 prompt/completion/cached 토큰·추정 크레딧·cacheHit)을 기록하며, 결과 JSON의 `gmsCalls`/`gmsBudget`에도 같은 내용이 있습니다. 한도는 실제 청구 보증이 아니라 상한 추정입니다.

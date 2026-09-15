@@ -24,7 +24,7 @@ class GMSSettings(BaseSettings):
         default="https://gms.ssafy.io/gmsapi/api.openai.com/v1",
         alias="GMS_BASE_URL",
     )
-    model: str = Field(default="gpt-5.4-nano", alias="GMS_MODEL", min_length=1)
+    model: str = Field(default="gpt-5-nano", alias="GMS_MODEL", min_length=1)
 
     @property
     def chat_completions_url(self) -> str:
