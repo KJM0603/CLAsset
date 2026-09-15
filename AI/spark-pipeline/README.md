@@ -43,7 +43,7 @@ Windows에서 Hadoop `winutils`가 없는 경우 `--skip-data-write`로 변환·
 
 ## Job0: GDELT 다운로드·HDFS 적재
 
-GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs-ingest`는 KST 하루를 UTC 전날 15:00부터 당일 15:00 **직전**까지의 15분 슬롯 96개로 바꾸고, English·Translingual GKG를 모두 받아 총 192개 ZIP을 만든다. HTTPS, ZIP CRC, SHA-256 manifest를 확인한 뒤 고유 HDFS staging 경로에 모두 올리고 `date=YYYY-MM-DD` 경로로 한 번에 rename한다. 따라서 완료된 대상 경로는 partial input을 뜻하지 않는다.
+GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs-ingest`는 KST 하루를 UTC 전날 15:00부터 당일 15:00 **직전**까지의 15분 슬롯 96개로 바꾸고, English·Translingual GKG를 모두 받아 총 192개 ZIP을 만든다. 다운로드는 기본 동시 4개(1~16 조절 가능)로 제한 병렬 처리하며, HTTPS·ZIP CRC·SHA-256 manifest를 확인한다. 하루치 ZIP과 manifest는 고유 HDFS staging 경로로 한 번에 올린 뒤 `date=YYYY-MM-DD` 경로로 rename한다. 따라서 완료된 대상 경로는 partial input을 뜻하지 않는다.
 
 먼저 네트워크나 HDFS 변경 없이 입력 범위를 확인한다.
 
@@ -60,8 +60,13 @@ GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs
 ~/venv/bin/classet-gdelt-hdfs-ingest \
   --date 2024-12-03 \
   --cache-dir /var/tmp/classet-gdelt-cache \
+  --download-workers 4 \
   --hdfs-root /classet/gdelt/raw
 ```
+
+기본값 4는 GDELT에 과도한 동시 요청을 보내지 않는 보수적 값이다. 서버 네트워크와 403/429 비율을 확인한 뒤에만 `--download-workers`를 올린다. `1`은 장애 재현용 직렬 모드다.
+
+완료 JSON의 `durationsSeconds.downloadAndVerify`와 `durationsSeconds.hdfsUpload`으로 외부 다운로드·검증과 HDFS 적재 시간을 분리해 기록한다. 두 값을 함께 남겨야 worker 수나 HDFS 설정을 조정할 근거가 된다.
 
 `--download-only`는 HDFS를 건드리지 않고 실제 HTTPS 다운로드·ZIP 검사·local manifest 생성까지만 수행한다. 이는 HDFS 권한을 받기 전 네트워크 검증에만 사용하며, Spark 입력으로 사용하면 안 된다.
 
