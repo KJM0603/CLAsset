@@ -115,7 +115,8 @@ export default function Chapter3StrategyPage() {
   const form: RehearsalForm = {
     startDate: SCENARIO.startDate,
     endDate: SCENARIO.endDate,
-    totalAmount: String(SCENARIO.totalManwon),
+    // 시나리오가 투자금을 소유한다. 합계가 이 값과 같아야 실행할 수 있다.
+    fixedTotal: SCENARIO.totalManwon,
     bondAmount: amounts.bond,
     goldAmount: amounts.gold,
     cashAmount: amounts.cash,
@@ -421,9 +422,6 @@ export default function Chapter3StrategyPage() {
         </div>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-semibold text-text-4">
-              C3-03 · C3-04 · C3-05 · C3-06 · C3-07
-            </span>
             <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
               당시 확인된 사실
             </span>
@@ -480,294 +478,298 @@ export default function Chapter3StrategyPage() {
         </div>
       </Card>
 
-      <Card className="space-y-6 p-5 sm:p-8">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-semibold text-text-4">C3-08 · C3-09</span>
-            <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-              자산 배분
-            </span>
-            <span className="text-text-4">
-              초기 투자금 1,000만원 고정 · 만원 단위 입력
-            </span>
-          </div>
-          <h2 className="text-subtitle text-text-1">자산별 투자 금액</h2>
-          <p className="text-caption text-text-3">
-            금액으로 입력하고 비율은 표시만 해요. 네 자산 금액의 합계가 초기
-            투자금과 정확히 같아야 확정할 수 있어요. 보유하지 않을 자산은
-            0만원으로 둬요.
-          </p>
-        </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="min-w-0 space-y-6">
+          <Card className="space-y-6 p-5 sm:p-8">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-caption">
+                <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
+                  자산 배분
+                </span>
+                <span className="text-text-4">
+                  초기 투자금 1,000만원 고정 · 만원 단위 입력
+                </span>
+              </div>
+              <h2 className="text-subtitle text-text-1">자산별 투자 금액</h2>
+              <p className="text-caption text-text-3">
+                금액으로 입력하고 비율은 표시만 해요. 네 자산 금액의 합계가 초기
+                투자금과 정확히 같아야 확정할 수 있어요. 보유하지 않을 자산은
+                0만원으로 둬요.
+              </p>
+            </div>
 
-        <section
-          aria-labelledby="stock-allocation"
-          className="space-y-4 rounded-control border border-border p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3
-              id="stock-allocation"
-              className="flex items-center gap-2 font-bold text-text-1"
+            <section
+              aria-labelledby="stock-allocation"
+              className="space-y-4 rounded-control border border-border p-4 sm:p-5"
             >
-              <span
-                aria-hidden="true"
-                className="size-2.5 rounded-sm"
-                style={{ backgroundColor: stockAsset.color }}
-              />
-              {stockAsset.label}
-            </h3>
-            <p className="text-caption text-text-3">
-              합계 {manwon(groupAmounts.stock)} · {percent(groupAmounts.stock)}
-            </p>
-          </div>
-          <p className="text-caption text-text-3">
-            ETF와 단일종목을 각각 여러 개 고를 수 있어요. 고른 종목마다 금액을
-            나눠 입력해요.
-          </p>
-          <div className="space-y-5">
-            {assetGroup('ETF')}
-            {assetGroup('STOCK')}
-          </div>
-          <p className="text-caption text-text-4">
-            기준 시각 이후에 상장된 종목과 이후 가격·수익률·차트는 목록에
-            없어요. 목록은 선택지이며 추천이 아니고 기본 선택값도 없어요.
-          </p>
-        </section>
-
-        <div className="space-y-4">
-          {fixedAssets.map((asset) => (
-            <div
-              key={asset.key}
-              className="grid items-start gap-3 rounded-control border border-border p-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
-            >
-              <div className="min-w-0">
-                <h3 className="flex items-center gap-2 font-bold text-text-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="stock-allocation"
+                  className="flex items-center gap-2 font-bold text-text-1"
+                >
                   <span
                     aria-hidden="true"
                     className="size-2.5 rounded-sm"
-                    style={{ backgroundColor: asset.color }}
+                    style={{ backgroundColor: stockAsset.color }}
                   />
-                  {asset.label}
+                  {stockAsset.label}
                 </h3>
-                <p className="mt-1 text-caption text-text-3">
-                  {asset.description}
+                <p className="text-caption text-text-3">
+                  합계 {manwon(groupAmounts.stock)} ·{' '}
+                  {percent(groupAmounts.stock)}
                 </p>
               </div>
-              <Input
-                label={`${asset.label} 투자금`}
-                type="text"
-                inputMode="numeric"
-                suffix="만원"
-                value={amounts[asset.key]}
-                onChange={(event) =>
-                  setAmounts((previous) => ({
-                    ...previous,
-                    [asset.key]: normalizeAmountInput(
-                      event.target.value,
-                      previous[asset.key],
-                    ),
-                  }))
-                }
-                errorMessage={validation.errors[`${asset.key}Amount`]}
-              />
-            </div>
-          ))}
-        </div>
-
-        <dl className="grid gap-3 border-t border-border pt-5 sm:grid-cols-4">
-          <div>
-            <dt className="text-caption text-text-4">초기 투자금</dt>
-            <dd className="font-bold text-text-1">
-              {manwon(SCENARIO.totalManwon)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-caption text-text-4">현재 배분 금액</dt>
-            <dd className="font-bold text-text-1">{manwon(allocated)}</dd>
-          </div>
-          <div>
-            <dt className="text-caption text-text-4">남은 금액</dt>
-            <dd
-              className={`font-bold ${sumOk ? 'text-primary-hover' : 'text-error-text'}`}
-            >
-              {remain >= 0 ? manwon(remain) : `${manwon(-remain)} 초과`}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-caption text-text-4">현재 합계 비율</dt>
-            <dd className="font-bold text-text-1">{percent(allocated)}</dd>
-          </div>
-        </dl>
-      </Card>
-
-      <Card className="space-y-6 p-5 sm:p-8">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-semibold text-text-4">C3-10 · C3-11</span>
-            <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-              최종 확인
-            </span>
-          </div>
-          <h2 className="text-subtitle text-text-1">
-            확정 전에 마지막으로 확인해요
-          </h2>
-          <p className="text-caption text-text-3">
-            확정 전 최종 점검 · 5항목 · 위 2개는 확정을 막는 조건이에요.
-            나머지는 확인만 해요.
-          </p>
-        </div>
-
-        <ul className="space-y-2">
-          <li
-            className={`flex items-start gap-3 rounded-control border p-4 ${sumOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${sumOk ? 'bg-success' : 'bg-error'}`}
-            >
-              {sumOk ? '✓' : '!'}
-            </span>
-            <p className="min-w-0 flex-1 text-caption text-text-1">
-              {sumOk
-                ? '네 자산 금액의 합계가 초기 투자금과 일치해요'
-                : remain > 0
-                  ? `남은 금액 ${manwon(remain)}이 배분되지 않았어요`
-                  : `초기 투자금보다 ${manwon(-remain)} 많아요`}
-            </p>
-            <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
-              확정 차단
-            </span>
-          </li>
-          <li
-            className={`flex items-start gap-3 rounded-control border p-4 ${pickOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${pickOk ? 'bg-success' : 'bg-error'}`}
-            >
-              {pickOk ? '✓' : '!'}
-            </span>
-            <p className="min-w-0 flex-1 text-caption text-text-1">
-              {rows.length === 0
-                ? '주식 몫에 담을 ETF나 단일종목을 한 개 이상 추가해 주세요'
-                : pickOk
-                  ? '고른 종목마다 금액을 입력했어요'
-                  : '금액이 0만원인 종목이 있어요. 금액을 넣거나 종목을 삭제해 주세요'}
-            </p>
-            <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
-              확정 차단
-            </span>
-          </li>
-          {CHECKS.map((label, index) => (
-            <li key={label}>
-              <label
-                className={`flex min-h-touch cursor-pointer items-center gap-3 rounded-control border p-4 ${checked[index] ? 'border-primary bg-tint' : 'border-border'}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked[index]}
-                  onChange={() =>
-                    setChecked((previous) =>
-                      previous.map((value, i) =>
-                        i === index ? !value : value,
-                      ),
-                    )
-                  }
-                />
-                <span className="min-w-0 flex-1 text-caption text-text-1">
-                  {label}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-
-        <div className="grid gap-6 border-t border-border pt-6 md:grid-cols-2">
-          <section aria-labelledby="allocation-summary" className="space-y-4">
-            <h3
-              id="allocation-summary"
-              className="text-caption font-bold text-text-3"
-            >
-              배분 현황
-            </h3>
-            <div
-              role="img"
-              aria-label={`자산 배분 합계 ${percent(allocated)}`}
-              className="mx-auto size-36 rounded-full"
-              style={{ background: donut }}
-            >
-              <div className="relative left-1/2 top-1/2 flex size-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-card">
-                <span className="text-caption text-text-3">합계</span>
-                <output
-                  aria-live="polite"
-                  className={`text-title ${sumOk ? 'text-text-1' : 'text-error-text'}`}
-                >
-                  {percent(allocated)}
-                </output>
+              <p className="text-caption text-text-3">
+                ETF와 단일종목을 각각 여러 개 고를 수 있어요. 고른 종목마다
+                금액을 나눠 입력해요.
+              </p>
+              <div className="space-y-5">
+                {assetGroup('ETF')}
+                {assetGroup('STOCK')}
               </div>
-            </div>
-            <dl className="space-y-2 text-caption">
-              {chapter2Assets.map((asset) => (
+              <p className="text-caption text-text-4">
+                기준 시각 이후에 상장된 종목과 이후 가격·수익률·차트는 목록에
+                없어요. 목록은 선택지이며 추천이 아니고 기본 선택값도 없어요.
+              </p>
+            </section>
+
+            <div className="space-y-4">
+              {fixedAssets.map((asset) => (
                 <div
                   key={asset.key}
-                  className="flex items-center justify-between gap-3"
+                  className="grid items-start gap-3 rounded-control border border-border p-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
                 >
-                  <dt className="flex items-center gap-2 text-text-1">
-                    <span
-                      aria-hidden="true"
-                      className="size-2 rounded-sm"
-                      style={{ backgroundColor: asset.color }}
-                    />
-                    {asset.label} {percent(groupAmounts[asset.key])}
-                  </dt>
-                  <dd className="font-semibold text-text-2">
-                    {manwon(groupAmounts[asset.key])}
-                  </dd>
+                  <div className="min-w-0">
+                    <h3 className="flex items-center gap-2 font-bold text-text-1">
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 rounded-sm"
+                        style={{ backgroundColor: asset.color }}
+                      />
+                      {asset.label}
+                    </h3>
+                    <p className="mt-1 text-caption text-text-3">
+                      {asset.description}
+                    </p>
+                  </div>
+                  <Input
+                    label={`${asset.label} 투자금`}
+                    type="text"
+                    inputMode="numeric"
+                    suffix="만원"
+                    value={amounts[asset.key]}
+                    onChange={(event) =>
+                      setAmounts((previous) => ({
+                        ...previous,
+                        [asset.key]: normalizeAmountInput(
+                          event.target.value,
+                          previous[asset.key],
+                        ),
+                      }))
+                    }
+                    errorMessage={validation.errors[`${asset.key}Amount`]}
+                  />
                 </div>
               ))}
-              <div className="flex justify-between border-t border-border pt-3 font-bold text-text-1">
-                <dt>합계</dt>
-                <dd className={sumOk ? '' : 'text-error-text'}>
-                  {manwon(allocated)}
+            </div>
+
+            <dl className="grid gap-3 border-t border-border pt-5 sm:grid-cols-4">
+              <div>
+                <dt className="text-caption text-text-4">초기 투자금</dt>
+                <dd className="font-bold text-text-1">
+                  {manwon(SCENARIO.totalManwon)}
                 </dd>
               </div>
-            </dl>
-          </section>
-
-          <section aria-labelledby="fixed-conditions" className="space-y-3">
-            <h3
-              id="fixed-conditions"
-              className="text-caption font-bold text-text-3"
-            >
-              고정 운용 조건
-            </h3>
-            <dl className="overflow-hidden rounded-control border border-border text-caption">
-              {FIXED_CONDITIONS.map((condition) => (
-                <div
-                  key={condition.label}
-                  className="flex justify-between gap-3 border-b border-border p-3 last:border-b-0"
+              <div>
+                <dt className="text-caption text-text-4">현재 배분 금액</dt>
+                <dd className="font-bold text-text-1">{manwon(allocated)}</dd>
+              </div>
+              <div>
+                <dt className="text-caption text-text-4">남은 금액</dt>
+                <dd
+                  className={`font-bold ${sumOk ? 'text-primary-hover' : 'text-error-text'}`}
                 >
-                  <dt className="text-text-4">{condition.label}</dt>
-                  <dd className="text-right font-semibold text-text-1">
-                    {condition.value}
-                  </dd>
-                </div>
-              ))}
+                  {remain >= 0 ? manwon(remain) : `${manwon(-remain)} 초과`}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-text-4">현재 합계 비율</dt>
+                <dd className="font-bold text-text-1">{percent(allocated)}</dd>
+              </div>
             </dl>
-            <p className="text-caption text-text-3">
-              초기 투자금 1,000만원과 학습용 평가 기간은 이 학습에서 고정이며
-              변경할 수 없어요. 리허설에서는 직접 정할 수 있어요. 리밸런싱하지
-              않으므로 자산가격이 서로 다르게 움직이면 처음 정한 비중과 평가
-              시점의 비중은 달라질 수 있어요.
-            </p>
-          </section>
-        </div>
+          </Card>
 
-        <p className="border-t border-border pt-5 text-caption text-text-3">
-          실행하면 고정 조건으로 계산해 결과를 보여줘요. 이때 처음으로 기준 시각
-          이후의 가격이 열려요. 과거 결과는 미래 성과를 예측하거나 보장하지
-          않습니다.
-        </p>
-      </Card>
+          <Card className="space-y-6 p-5 sm:p-8">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-caption">
+                <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
+                  최종 확인
+                </span>
+              </div>
+              <h2 className="text-subtitle text-text-1">
+                확정 전에 마지막으로 확인해요
+              </h2>
+              <p className="text-caption text-text-3">
+                확정 전 최종 점검 · 5항목 · 위 2개는 확정을 막는 조건이에요.
+                나머지는 확인만 해요.
+              </p>
+            </div>
+
+            <ul className="space-y-2">
+              <li
+                className={`flex items-start gap-3 rounded-control border p-4 ${sumOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${sumOk ? 'bg-success' : 'bg-error'}`}
+                >
+                  {sumOk ? '✓' : '!'}
+                </span>
+                <p className="min-w-0 flex-1 text-caption text-text-1">
+                  {sumOk
+                    ? '네 자산 금액의 합계가 초기 투자금과 일치해요'
+                    : remain > 0
+                      ? `남은 금액 ${manwon(remain)}이 배분되지 않았어요`
+                      : `초기 투자금보다 ${manwon(-remain)} 많아요`}
+                </p>
+                <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
+                  확정 차단
+                </span>
+              </li>
+              <li
+                className={`flex items-start gap-3 rounded-control border p-4 ${pickOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${pickOk ? 'bg-success' : 'bg-error'}`}
+                >
+                  {pickOk ? '✓' : '!'}
+                </span>
+                <p className="min-w-0 flex-1 text-caption text-text-1">
+                  {rows.length === 0
+                    ? '주식 몫에 담을 ETF나 단일종목을 한 개 이상 추가해 주세요'
+                    : pickOk
+                      ? '고른 종목마다 금액을 입력했어요'
+                      : '금액이 0만원인 종목이 있어요. 금액을 넣거나 종목을 삭제해 주세요'}
+                </p>
+                <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
+                  확정 차단
+                </span>
+              </li>
+              {CHECKS.map((label, index) => (
+                <li key={label}>
+                  <label
+                    className={`flex min-h-touch cursor-pointer items-center gap-3 rounded-control border p-4 ${checked[index] ? 'border-primary bg-tint' : 'border-border'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked[index]}
+                      onChange={() =>
+                        setChecked((previous) =>
+                          previous.map((value, i) =>
+                            i === index ? !value : value,
+                          ),
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1 text-caption text-text-1">
+                      {label}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+        <div className="h-fit lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+          <Card className="space-y-6 p-5 sm:p-8">
+            <h2 className="text-subtitle text-text-1">배분 현황과 고정 조건</h2>
+            <div className="grid gap-6">
+              <section
+                aria-labelledby="allocation-summary"
+                className="space-y-4"
+              >
+                <h3
+                  id="allocation-summary"
+                  className="text-caption font-bold text-text-3"
+                >
+                  배분 현황
+                </h3>
+                <div
+                  role="img"
+                  aria-label={`자산 배분 합계 ${percent(allocated)}`}
+                  className="mx-auto size-36 rounded-full"
+                  style={{ background: donut }}
+                >
+                  <div className="relative left-1/2 top-1/2 flex size-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-card">
+                    <span className="text-caption text-text-3">합계</span>
+                    <output
+                      aria-live="polite"
+                      className={`text-title ${sumOk ? 'text-text-1' : 'text-error-text'}`}
+                    >
+                      {percent(allocated)}
+                    </output>
+                  </div>
+                </div>
+                <dl className="space-y-2 text-caption">
+                  {chapter2Assets.map((asset) => (
+                    <div
+                      key={asset.key}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <dt className="flex items-center gap-2 text-text-1">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 rounded-sm"
+                          style={{ backgroundColor: asset.color }}
+                        />
+                        {asset.label} {percent(groupAmounts[asset.key])}
+                      </dt>
+                      <dd className="font-semibold text-text-2">
+                        {manwon(groupAmounts[asset.key])}
+                      </dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t border-border pt-3 font-bold text-text-1">
+                    <dt>합계</dt>
+                    <dd className={sumOk ? '' : 'text-error-text'}>
+                      {manwon(allocated)}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section aria-labelledby="fixed-conditions" className="space-y-3">
+                <h3
+                  id="fixed-conditions"
+                  className="text-caption font-bold text-text-3"
+                >
+                  고정 운용 조건
+                </h3>
+                <dl className="overflow-hidden rounded-control border border-border text-caption">
+                  {FIXED_CONDITIONS.map((condition) => (
+                    <div
+                      key={condition.label}
+                      className="flex justify-between gap-3 border-b border-border p-3 last:border-b-0"
+                    >
+                      <dt className="text-text-4">{condition.label}</dt>
+                      <dd className="text-right font-semibold text-text-1">
+                        {condition.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="text-caption text-text-3">
+                  초기 투자금 1,000만원과 학습용 평가 기간은 이 학습에서
+                  고정이며 변경할 수 없어요. 리허설에서는 직접 정할 수 있어요.
+                  리밸런싱하지 않으므로 자산가격이 서로 다르게 움직이면 처음
+                  정한 비중과 평가 시점의 비중은 달라질 수 있어요.
+                </p>
+              </section>
+            </div>
+          </Card>
+        </div>
+      </div>
 
       {submitError && (
         <ErrorState
@@ -780,6 +782,12 @@ export default function Chapter3StrategyPage() {
           }
         />
       )}
+
+      <p className="text-caption text-text-3">
+        실행하면 고정 조건으로 계산해 결과를 보여줘요. 이때 처음으로 기준 시각
+        이후의 가격이 열려요. 과거 결과는 미래 성과를 예측하거나 보장하지
+        않습니다.
+      </p>
 
       <nav
         aria-label="Chapter 3 학습 이동"

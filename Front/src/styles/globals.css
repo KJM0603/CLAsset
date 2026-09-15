@@ -107,6 +107,7 @@
   }
 
   .allocation-range {
+    cursor: pointer;
     height: var(--spacing-touch);
     appearance: none;
     background: transparent;

@@ -314,7 +314,7 @@ export default function Chapter2ComparePage() {
             내 배분과 비교 A·B를 나란히 읽어볼게요
           </h1>
           <p className="hidden text-caption text-text-3 md:block">
-            C2-07 결과 확인 · C2-08 성과 기여 · C2-09 비교 A·B · C2-10 성찰
+            결과 확인 · 성과 기여 · 비교 A·B · 성찰
           </p>
         </div>
         <Progress
