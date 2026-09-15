@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from classet_news.gms_client import GMSClient
+from classet_news.settings import GMSSettings
 
 
 class FakeSettings:
@@ -31,6 +32,23 @@ def response_with(content, usage=None):
 
 
 class GMSClientUsageTests(unittest.TestCase):
+    def test_default_model_is_gpt_5_nano_and_is_forwarded(self):
+        with patch.dict("os.environ", {}, clear=True):
+            settings = GMSSettings(api_key="test-key", _env_file=None)
+        self.assertEqual(settings.model, "gpt-5-nano")
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True})) as post:
+            GMSClient(settings).complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        request = post.call_args.kwargs["json"]
+        self.assertEqual(request["model"], "gpt-5-nano")
+        self.assertEqual(request["response_format"]["type"], "json_schema")
+        for unsupported in ("temperature", "top_p", "logprobs"):
+            self.assertNotIn(unsupported, request)
+
+    def test_model_environment_override_is_preserved(self):
+        with patch.dict("os.environ", {"GMS_MODEL": "custom-model"}, clear=True):
+            settings = GMSSettings(api_key="test-key", _env_file=None)
+        self.assertEqual(settings.model, "custom-model")
+
     def test_usage_is_returned_alongside_the_result(self):
         usage = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150, "prompt_tokens_details": {"cached_tokens": 40}}
         with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True}, usage)) as post:
