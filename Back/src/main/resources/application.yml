@@ -48,6 +48,7 @@ assessment:
 learning:
   json:
     chapter1-path: classpath:data/learning/chapter1-content.json
+    chapter3-scenarios-path: classpath:data/learning/chapter3-scenarios.json
 
 server:
   port: 8080
