@@ -11,7 +11,11 @@ public enum LearningErrorCode implements ErrorCode {
     CHAPTER_NOT_FOUND(
             HttpStatus.NOT_FOUND,
             "CHAPTER_NOT_FOUND",
-            "학습 챕터를 찾을 수 없습니다.");
+            "학습 챕터를 찾을 수 없습니다."),
+    LEARNING_SCENARIO_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "LEARNING_SCENARIO_NOT_FOUND",
+            "Chapter 3 시나리오를 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;
