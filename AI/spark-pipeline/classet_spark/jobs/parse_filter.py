@@ -256,7 +256,7 @@ def deduplicate_articles(article_index: DataFrame) -> DataFrame:
     return article_index.withColumn("_rank", F.row_number().over(ordering)).filter(F.col("_rank") == 1).drop("_rank")
 
 
-def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame]:
+def build_daily_tables(article_index: DataFrame, *, population: str | None = None) -> tuple[DataFrame, DataFrame, DataFrame]:
     totals = article_index.groupBy("eventDate", "stream", "sourceLanguage").agg(
         F.count("*").alias("articleCount"),
         F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
@@ -271,7 +271,8 @@ def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, 
             F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
             F.countDistinct("domain").alias("publisherCount"),
             F.avg("tone").alias("avgTone"),
-        )
+        ),
+        population=population or THEME_COUNT_POPULATION,
     )
     geo_codes = F.array_distinct(F.filter(
         F.transform(F.split("v2Locations", ";"), lambda item: F.try_element_at(F.split(item, "#"), F.lit(3))),
@@ -376,10 +377,16 @@ THEME_COUNT_COLUMNS = ["eventDate", "stream", "theme", "koreaScope", "uniqueUrlC
 THEME_COUNT_KEY = ["eventDate", "stream", "theme", "koreaScope"]
 THEME_COUNT_AGGREGATION_VERSION = "daily-theme-counts-v1"
 THEME_COUNT_POPULATION = "DEDUP_ARTICLES_BEFORE_FILTER"
+# Counts built from a prefiltered detail export (about 3% of the rows) describe
+# the export, not the day's news population; they must never feed a baseline.
+THEME_COUNT_POPULATION_DETAIL = "DETAIL_EXPORT_ROWS"
+BURST_MODE_RUN_INPUT = "RUN_INPUT_COUNTS"
+BURST_MODE_POPULATION = "POPULATION_COUNTS"
+BURST_MODE_SKIPPED_DETAIL = "SKIPPED_DETAIL_INPUT"
 THEME_COUNT_METADATA_COLUMNS = ["aggregationVersion", "parserVersion", "filterRuleVersion", "population"]
 
 
-def theme_count_metadata() -> dict[str, str]:
+def theme_count_metadata(population: str = THEME_COUNT_POPULATION) -> dict[str, str]:
     """Rules that decide whether two daily_theme_counts tables share a population.
 
     ``parserVersion`` covers KST event dates, theme parsing and URL
@@ -391,16 +398,45 @@ def theme_count_metadata() -> dict[str, str]:
         "aggregationVersion": THEME_COUNT_AGGREGATION_VERSION,
         "parserVersion": PARSER_VERSION,
         "filterRuleVersion": FILTER_RULE_VERSION,
-        "population": THEME_COUNT_POPULATION,
+        "population": population,
     }
 
 
-def with_theme_count_metadata(theme_counts: DataFrame) -> DataFrame:
+def with_theme_count_metadata(theme_counts: DataFrame, *, population: str = THEME_COUNT_POPULATION) -> DataFrame:
     """Stamp the generation rules onto every row so stored tables stay self-describing."""
     result = theme_counts
-    for column, value in theme_count_metadata().items():
+    for column, value in theme_count_metadata(population).items():
         result = result.withColumn(column, F.lit(value))
     return result
+
+
+def load_theme_counts(spark, paths: list[str]) -> DataFrame:
+    """Read stored theme counts written as Parquet or as JSON lines (e.g. a BigQuery export)."""
+    lowered = [path.lower() for path in paths]
+    if all(path.endswith((".jsonl", ".json", ".jsonl.gz", ".json.gz")) for path in lowered):
+        frame = spark.read.json(paths)
+        return frame.withColumn("eventDate", F.col("eventDate").cast("date")) if "eventDate" in frame.columns else frame
+    if any(path.endswith((".jsonl", ".json", ".jsonl.gz", ".json.gz")) for path in lowered):
+        raise ValueError("THEME_COUNTS_MIXED_FORMATS")
+    return spark.read.parquet(*paths)
+
+
+def select_burst_current_counts(input_format: str, run_counts: DataFrame, population_counts: DataFrame | None) -> tuple[DataFrame | None, str]:
+    """Decide which current-day counts may drive burst detection.
+
+    Full-archive input counts every deduplicated article, so its own counts are
+    the population.  A detail export only contains rows that already passed
+    the acquisition gate; bursts computed from it would measure the gate, not
+    the news day, and the stored counts would poison later baselines.  For
+    detail input, bursts run only when separately produced population counts
+    are supplied; otherwise burst evaluation is skipped and reported as such.
+    """
+    if population_counts is not None:
+        check_theme_count_compatibility(population_counts)
+        return population_counts, BURST_MODE_POPULATION
+    if input_format == "bigquery-jsonl":
+        return None, BURST_MODE_SKIPPED_DETAIL
+    return run_counts, BURST_MODE_RUN_INPUT
 
 
 def check_theme_count_compatibility(stored: DataFrame, *, allow_unversioned: bool = False) -> dict:

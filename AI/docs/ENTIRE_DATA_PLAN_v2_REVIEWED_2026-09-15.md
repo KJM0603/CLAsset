@@ -444,7 +444,7 @@ NodeManager 1개에서는 수평 확장 검증이 불가능하다. 선택지는 
 | GMS `usage` 반환, 호출별 토큰 기록, 호출 수·토큰·추정 크레딧 상한 차단, 호출 전 최악값 예약·사후 정산 | 구현 | `classet_news/gms_client.py` `complete_json_with_usage`, `classet_data/gms_budget.py`, `classet_data/news.py` `--max-gms-calls --max-prompt-tokens --max-completion-tokens --max-credits --completion-cap`, 출력 `gms-usage-ledger.json` |
 | 예측 캐시 공용 경로 | 구현 | `classet_data.news collect --gms-cache-dir` |
 | Spark 기준선 로더 | 구현 | `classet_spark.cli --baseline-theme-counts`, `parse_filter.merge_theme_count_baseline` |
-| BigQuery 상세/전체 모집단 입력 어댑터 | 미구현 | 5단계 PoC 결정 뒤 |
+| BigQuery 상세/전체 모집단 입력 어댑터 | 상세 입력 구현, 모집단 집계 SQL 초안(미실행) | `classet_spark.cli --input-format bigquery-jsonl`(한 슬롯 동등성 확인), 상세 집계는 `DETAIL_EXPORT_ROWS`로 표기되어 기준선 거부, burst는 `--population-theme-counts` 필요. `tools/sql/bigquery_population_daily_theme_counts.sql` |
 | Job0 404·네트워크 오류 분리, HTTP 코드 기록, masterfilelist 대조 슬롯 ledger | 구현 | `gdelt_hdfs_ingest.py` `--masterfilelist --allow-missing-slots`, `ingest-ledger.json` |
 | 날짜 범위 재개 실행기 | 구현 | `classet-gdelt-ingest-range --start --end --ledger-dir`, `range-ledger.json` |
 | HDFS 다중 파일 업로드 1회·병렬 다운로드 | 병합 | `fix/S15P21A607-119-parallel-gdelt-hdfs-ingest`를 이 브랜치에 병합. 서버 재측정 필요 |
@@ -513,8 +513,8 @@ PoC 게이트 통과 시: BigQuery 후보 상세 + 전체 모집단 집계 입�
 - BigQuery 사전 필터 뒤 전송량이 현재 대역폭으로 며칠 안에 옮길 크기다
 - BigQuery에서 Translingual 데이터를 동일하게 재현할 수 있다
 - **월 1TiB 무료 잔여량 또는 자격·잔액이 확인된 체험/승인 예산으로 11년의 두 경로·재실행·저장·외부 전송 총비용을 감당할 수 있다** (14일 실제 성공과 경계 회귀는 전체 구축 비용 검증이 아님)
-- ~~2016~2019년 기사 원문이 인용 검증에 충분한 비율로 열린다~~ → **기각.** 실사이트 15~18%, Wayback 포함 게시시각 확인 22~40%, 본문만 50~53%(§12 2-b 실측). 규칙 변경 없이는 2020년 이전 카탈로그가 후보의 15~30%로만 채워진다
-- **BigQuery 상세 export가 Spark ZIP 경로와 같은 후보를 낸다** → 한 슬롯(6,548행)에서 확인. 게이트 통과 168행 모두 export에 있고 공통 180행의 정책 컬럼 불일치 0. 14일 전수 대조와 모집단 집계 SQL 동등성은 미검증
+- ~~2016~2019년 기사 원문이 인용 검증에 충분한 비율로 열린다~~ → **이 표본에서 기각.** 연도별 상위 후보 40건(English 중심)에서 실사이트 15~18%, Wayback 포함 시점 검증 통과 22~40%, 본문 확보만 50~53%(§12 2-b 실측). 전체 범위·군집 단위 수치는 아직 없으며, 규칙 변경 없이는 이 표본의 후보 URL 15~30%만 시점 검증을 통과한다
+- **BigQuery 상세 export가 Spark ZIP 경로와 같은 후보를 낸다** → 2024년 한 슬롯(6,548행)에서만 관측. 게이트 통과 168행 모두 export에 있고 공통 180행의 정책 컬럼 불일치 0. 14일 전수·초기 연도·스트림별 대조와 모집단 집계 SQL 동등성은 미검증이며 위험 해소로 보지 않음
 - 통합 GMS 호출을 평균 10~15크레딧으로 낮출 수 있다 (35~45도 통합 경로 평균이 아닌 소표본 계획 참고값)
 - **GMS가 `cached_tokens`를 할인 청구한다**
 - **GMS가 병렬 호출을 허용하는 속도 한도** (worker pool 설계의 전제)
@@ -531,7 +531,7 @@ PoC 게이트 통과 시: BigQuery 후보 상세 + 전체 모집단 집계 입�
 3. Spark/YARN 수평 확장 실험을 위해 추가 NodeManager를 제공할 수 있는지(S15P21A607-102와 병합)
 4. 서비스 EC2를 일시적 worker로 사용하는 것이 허용되는지
 5. 원문이 열리지 않는 과거 기사에 Wayback Machine 스냅샷을 출처로 허용할지. 허용 시 출처 URL 옆에 스냅샷 URL·시각을 함께 저장한다
-5-b. 게시 시각 검증에 "GDELT 관측 시각을 상한으로, 사건일 7일 이내 스냅샷 시각으로 재확인" 규칙을 허용할지. 복구 본문 55건 중 52건이 이 조건을 만족하며, 허용하지 않으면 Wayback 복구분의 절반 이상이 `PUBLICATION_TIMESTAMP_UNVERIFIED`로 탈락한다
+5-b. 게시 시각 검증에 "GDELT 관측 시각을 상한으로, 스냅샷 시각으로 재확인" 규칙을 허용할지. 복구 본문 55건 중 52건이 사건일 7일 이내 스냅샷이지만, 스냅샷 본문이 사건 당시 그대로라는 보장은 없어 이후 수정된 사실이 섞일 수 있다(시점 적격성 위험). 허용하지 않으면 Wayback 복구분의 절반 이상이 `PUBLICATION_TIMESTAMP_UNVERIFIED`로 탈락하고, 허용하면 본문 확보율과 시점 검증 통과율을 분리해 기록해야 한다
 5-c. 차단이 확실한 도메인(reuters.com·marketwatch.com 401, openpr.com 403)을 대표 출처 순위에서 낮추거나 denylist에 넣을지
 6. 사건 군집당 대표 출처 수
 7. GMS 검수를 전수에서 표본·중요 이슈 중심으로 바꿔도 되는지

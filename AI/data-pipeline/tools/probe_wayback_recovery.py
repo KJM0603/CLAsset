@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -58,7 +59,10 @@ def probe(record: dict, client: httpx.Client) -> dict:
         delta = (int(timestamp[:8]) - int(record["eventDate"].replace("-", "")))
         out["snapshotDayDeltaRaw"] = delta
         raw_url = f"https://web.archive.org/web/{timestamp}id_/{record['url']}"
-        cache_path = CACHE / (re.sub(r"[^a-z0-9]+", "_", record["url"].lower())[:120] + ".html")
+        # Cache key = exact URL + snapshot timestamp: a re-run that resolves a
+        # different snapshot must fetch again, and two URLs never share a file.
+        cache_path = CACHE / (sha256(f"{record['url']}|{timestamp}".encode()).hexdigest()[:32] + ".html")
+        out["snapshotUrl"] = raw_url
         if cache_path.exists():
             data = cache_path.read_bytes()
         else:
@@ -69,6 +73,7 @@ def probe(record: dict, client: httpx.Client) -> dict:
                 return out
             data = response.content[:5_000_000]
             cache_path.write_bytes(data)
+        out["bodySha256"] = sha256(data).hexdigest()
         html = trafilatura.utils.decode_file(data)
         content = trafilatura.extract(html, include_comments=False, include_tables=False, favor_precision=True)
         if not content or len(content.strip()) < 250:

@@ -45,6 +45,23 @@ def test_compare_reports_missing_keys_and_measure_diffs():
     assert "DIFFERENT" in text and "ECON_TRADE" in text
 
 
+def test_invalid_or_missing_measures_are_rejected_not_equal():
+    fractional = [row("ECON_TRADE", unique=3.9)]
+    with pytest.raises(ValueError, match="INVALID_COUNT:uniqueUrlCount"):
+        compare(fractional, [row("ECON_TRADE", unique=3)])
+    negative = [row("ECON_TRADE", unique=-1)]
+    with pytest.raises(ValueError, match="INVALID_COUNT:uniqueUrlCount"):
+        compare(negative, negative)
+    stripped = [{"eventDate": "2024-12-03", "stream": "ENGLISH", "theme": "ECON_TRADE"}]
+    with pytest.raises(ValueError, match="MISSING_COLUMNS:bigquery:row1:koreaScope,uniqueUrlCount,publisherCount,avgTone"):
+        compare(stripped, stripped)
+    blank = [{**row("ECON_TRADE"), "publisherCount": ""}]
+    with pytest.raises(ValueError, match="MISSING_COUNT:publisherCount"):
+        compare(blank, blank)
+    with pytest.raises(ValueError, match="EMPTY_INPUT:spark"):
+        compare(BIGQUERY, [])
+
+
 def test_identical_inputs_and_duplicate_keys():
     assert compare(BIGQUERY, list(BIGQUERY))["identical"] is True
     with pytest.raises(ValueError, match="DUPLICATE_KEYS"):

@@ -22,11 +22,48 @@ def _key(row: dict) -> tuple[str, ...]:
     return tuple("" if row.get(name) is None else str(row[name])[:10] if name == "eventDate" else str(row[name]) for name in KEY)
 
 
+def _count(value, name: str) -> int:
+    """Counts must be exact non-negative integers; 3.9 is a broken export, not 3."""
+    if isinstance(value, bool):
+        raise ValueError(f"INVALID_COUNT:{name}")
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(f"INVALID_COUNT:{name}")
+        number = int(value)
+    elif isinstance(value, str) and value.strip().lstrip("-").isdigit():
+        number = int(value.strip())
+    else:
+        raise ValueError(f"INVALID_COUNT:{name}")
+    if number < 0:
+        raise ValueError(f"INVALID_COUNT:{name}")
+    return number
+
+
 def _measure(row: dict, name: str):
     value = row.get(name)
     if value is None or value == "":
-        return None
-    return float(value) if name == "avgTone" else int(float(value))
+        if name == "avgTone":
+            return None
+        raise ValueError(f"MISSING_COUNT:{name}")
+    return float(value) if name == "avgTone" else _count(value, name)
+
+
+def validate_rows(rows: list[dict], side: str) -> None:
+    """Every row must carry the key and measure columns; silence is not equality."""
+    if not rows:
+        raise ValueError(f"EMPTY_INPUT:{side}")
+    required = KEY + MEASURES
+    for index, row in enumerate(rows, start=1):
+        missing = [name for name in required if name not in row]
+        if missing:
+            raise ValueError(f"MISSING_COLUMNS:{side}:row{index}:" + ",".join(missing))
+        for name in KEY:
+            if row[name] is None or str(row[name]) == "":
+                raise ValueError(f"MISSING_KEY:{side}:row{index}:{name}")
+        for name in MEASURES:
+            _measure(row, name)
 
 
 def load_rows(path: str | Path) -> list[dict]:
@@ -39,6 +76,8 @@ def load_rows(path: str | Path) -> list[dict]:
 
 def compare(left: list[dict], right: list[dict], *, tone_tolerance: float = 1e-6) -> dict:
     """Return per-key diffs and totals; ``left`` is BigQuery, ``right`` is Spark."""
+    validate_rows(left, "bigquery")
+    validate_rows(right, "spark")
     left_by_key = {_key(row): row for row in left}
     right_by_key = {_key(row): row for row in right}
     if len(left_by_key) != len(left) or len(right_by_key) != len(right):

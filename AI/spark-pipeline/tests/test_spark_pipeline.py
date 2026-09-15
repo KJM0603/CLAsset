@@ -12,8 +12,13 @@ from classet_spark.jobs.parse_filter import (
     cluster_candidates,
     deduplicate_articles,
     detect_theme_bursts,
+    BURST_MODE_POPULATION,
+    BURST_MODE_RUN_INPUT,
+    BURST_MODE_SKIPPED_DETAIL,
+    THEME_COUNT_POPULATION_DETAIL,
     check_theme_count_compatibility,
     detect_theme_burst_observations,
+    select_burst_current_counts,
     merge_theme_count_baseline,
     normalize_gkg,
     read_archive_lines,
@@ -420,3 +425,38 @@ def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path)
         "filterRuleVersion": "three-net-v5.3-domain-boundary",
         "population": "DEDUP_ARTICLES_BEFORE_FILTER",
     }
+
+
+def test_detail_export_counts_are_stamped_and_refused_as_baseline(spark):
+    """Counts built from a prefiltered export must never enter a population baseline."""
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    detail = with_theme_count_metadata(
+        spark.createDataFrame(_theme_rows(["2024-12-01"], unique_urls=1, publishers=1), THEME_COUNT_SCHEMA),
+        population=THEME_COUNT_POPULATION_DETAIL,
+    )
+
+    assert detail.select("population").first()[0] == "DETAIL_EXPORT_ROWS"
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:population"):
+        merge_theme_count_baseline(current, detail)
+    with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:population"):
+        select_burst_current_counts("bigquery-jsonl", current, detail)
+
+
+def test_burst_current_counts_follow_input_format(spark):
+    run_counts = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    population = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=80, publishers=30))
+
+    assert select_burst_current_counts("gdelt-zip", run_counts, None) == (run_counts, BURST_MODE_RUN_INPUT)
+    assert select_burst_current_counts("bigquery-jsonl", run_counts, None) == (None, BURST_MODE_SKIPPED_DETAIL)
+    assert select_burst_current_counts("bigquery-jsonl", run_counts, population) == (population, BURST_MODE_POPULATION)
+    assert select_burst_current_counts("gdelt-zip", run_counts, population) == (population, BURST_MODE_POPULATION)
+
+
+def test_build_daily_tables_can_stamp_detail_population(spark, tmp_path: Path):
+    archive = tmp_path / "20241203000000.gkg.csv.zip"
+    with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        bundle.writestr("20241203000000.gkg.csv", gkg_row("20241203000000", "reuters.com", "https://reuters.com/a", "Korea stocks fall", themes="ECON_STOCKMARKET,1") + "\n")
+    article_index, _ = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
+    _, detail_themes, _ = build_daily_tables(deduplicate_articles(article_index), population=THEME_COUNT_POPULATION_DETAIL)
+
+    assert detail_themes.select("population").distinct().collect()[0][0] == "DETAIL_EXPORT_ROWS"

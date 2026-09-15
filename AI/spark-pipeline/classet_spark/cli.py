@@ -15,6 +15,8 @@ from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
 from classet_spark.bigquery_input import INPUT_FORMATS, read_input_lines
 from classet_spark.intake_export import export_intake
 from classet_spark.jobs.parse_filter import (
+    THEME_COUNT_POPULATION,
+    THEME_COUNT_POPULATION_DETAIL,
     build_candidates,
     build_daily_tables,
     cluster_candidates,
@@ -22,9 +24,11 @@ from classet_spark.jobs.parse_filter import (
     detect_theme_bursts,
     detect_theme_burst_observations,
     check_theme_count_compatibility,
+    load_theme_counts,
     merge_theme_count_baseline,
     normalize_gkg,
     restrict_to_current_dates,
+    select_burst_current_counts,
     summarize_theme_count_history,
 )
 from classet_spark.verify.interval_quality import build_interval_report, load_intervals, write_report
@@ -49,6 +53,10 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument(
         "--baseline-theme-counts", nargs="+", default=None,
         help="Parquet paths of earlier runs' daily_theme_counts; supplies burst history so a bounded run can evaluate its own dates",
+    )
+    result.add_argument(
+        "--population-theme-counts", nargs="+", default=None,
+        help="Current-day daily_theme_counts of the FULL population (Parquet or JSONL); required to evaluate bursts on a detail export input",
     )
     result.add_argument(
         "--baseline-allow-unversioned", action="store_true",
@@ -91,24 +99,35 @@ def main(argv: list[str] | None = None) -> None:
                 build_policy_diff_report(article_index, args.input),
             )
         article_index = deduplicate_articles(article_index).persist()
-        daily_totals, daily_themes, daily_geos = build_daily_tables(article_index)
-        burst_input = daily_themes
+        # A detail export is not the news population: its counts are stamped so
+        # the baseline loader refuses them, and bursts need separate population counts.
+        population = THEME_COUNT_POPULATION if args.input_format == "gdelt-zip" else THEME_COUNT_POPULATION_DETAIL
+        daily_totals, daily_themes, daily_geos = build_daily_tables(article_index, population=population)
+        population_counts = load_theme_counts(spark, args.population_theme_counts) if args.population_theme_counts else None
+        current_counts, burst_mode = select_burst_current_counts(args.input_format, daily_themes, population_counts)
         baseline_summary = None
-        if args.baseline_theme_counts:
-            stored = spark.read.parquet(*args.baseline_theme_counts)
-            compatibility = check_theme_count_compatibility(stored, allow_unversioned=args.baseline_allow_unversioned)
-            burst_input = merge_theme_count_baseline(daily_themes, stored, allow_unversioned=args.baseline_allow_unversioned).persist()
-            baseline_summary = {
-                "sources": list(args.baseline_theme_counts),
-                "compatibility": compatibility["status"],
-                "requestedBaselineDays": args.baseline_days,
-                "minimumBaselineDays": args.minimum_baseline_days,
-                **summarize_theme_count_history(burst_input, daily_themes),
-            }
-        observations = detect_theme_burst_observations(burst_input, args.baseline_days, args.minimum_baseline_days)
-        if args.baseline_theme_counts:
-            # History rows were evaluated too; only this run's dates are reported.
-            observations = restrict_to_current_dates(observations, daily_themes)
+        if current_counts is None:
+            if args.baseline_theme_counts:
+                raise ValueError("POPULATION_THEME_COUNTS_REQUIRED_FOR_DETAIL_INPUT")
+            # Schema-only empty frame: candidates keep burstEvidence NOT_EVALUATED.
+            observations = detect_theme_burst_observations(daily_themes, args.baseline_days, args.minimum_baseline_days).filter(F.lit(False))
+        else:
+            burst_input = current_counts
+            if args.baseline_theme_counts:
+                stored = load_theme_counts(spark, args.baseline_theme_counts)
+                compatibility = check_theme_count_compatibility(stored, allow_unversioned=args.baseline_allow_unversioned)
+                burst_input = merge_theme_count_baseline(current_counts, stored, allow_unversioned=args.baseline_allow_unversioned).persist()
+                baseline_summary = {
+                    "sources": list(args.baseline_theme_counts),
+                    "compatibility": compatibility["status"],
+                    "requestedBaselineDays": args.baseline_days,
+                    "minimumBaselineDays": args.minimum_baseline_days,
+                    **summarize_theme_count_history(burst_input, current_counts),
+                }
+            observations = detect_theme_burst_observations(burst_input, args.baseline_days, args.minimum_baseline_days)
+            if args.baseline_theme_counts:
+                # History rows were evaluated too; only this run's dates are reported.
+                observations = restrict_to_current_dates(observations, current_counts)
         observations = observations.persist()
         bursts = observations.filter("isBurst").persist()
         candidates = build_candidates(article_index, bursts, observations).persist()
@@ -145,6 +164,9 @@ def main(argv: list[str] | None = None) -> None:
             "filterRuleVersion": FILTER_RULE_VERSION,
             "clusterVersion": CLUSTER_VERSION,
             "inputFormat": args.input_format,
+            "themeCountPopulation": population,
+            "burstEvaluation": burst_mode,
+            "populationThemeCounts": list(args.population_theme_counts or []),
             "archiveCount": lines.select("sourceArchive").distinct().count(),
             "rawRowCount": lines.filter(F.col("rowNumber") > 0).count(),
             "quarantineCount": quarantine.count(),

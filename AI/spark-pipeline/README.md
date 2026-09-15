@@ -95,6 +95,10 @@ GDELT 다운로드는 Spark executor에서 하지 않는다. `classet-gdelt-hdfs
 
 `--download-only`는 HDFS를 건드리지 않고 실제 HTTPS 다운로드·ZIP 검사·local manifest 생성까지만 수행한다. 이는 HDFS 권한을 받기 전 네트워크 검증에만 사용하며, Spark 입력으로 사용하면 안 된다.
 
+### 상세 export 입력과 burst
+
+`--input-format bigquery-jsonl` 입력은 획득 게이트를 통과한 약 3%의 상세 행이므로 그 행으로 만든 `daily_theme_counts`는 그날 뉴스 모집단이 아니다. 이 경로의 집계는 `population=DETAIL_EXPORT_ROWS`로 저장되어 `--baseline-theme-counts` 로더가 `BASELINE_THEME_COUNTS_INCOMPATIBLE:population`으로 거부한다. burst는 별도로 만든 전체 모집단의 현재일 집계를 `--population-theme-counts`(Parquet 또는 JSONL, `population=DEDUP_ARTICLES_BEFORE_FILTER` 표기 필수)로 넘길 때만 계산하고, 넘기지 않으면 계산하지 않은 채 결과 JSON에 `burstEvaluation: SKIPPED_DETAIL_INPUT`으로 남긴다. 상세 입력에 `--baseline-theme-counts`만 주면 `POPULATION_THEME_COUNTS_REQUIRED_FOR_DETAIL_INPUT`으로 실패한다.
+
 ### 슬롯 상태와 결손 처리
 
 15분 슬롯 하나(스트림별 ZIP 하나)는 다음 다섯 상태 중 하나로 기록된다.
