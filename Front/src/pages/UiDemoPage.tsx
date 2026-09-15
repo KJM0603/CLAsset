@@ -7,6 +7,35 @@ import InlineFieldError from '@/components/ui/InlineFieldError';
 import Input from '@/components/ui/Input';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
+import DonutChart from '@/components/ui/chart/DonutChart';
+import ValueLineChart from '@/components/ui/chart/ValueLineChart';
+import { assetChartColors } from '@/components/ui/chart/chartColors';
+
+const demoSegments = [
+  { label: '주식', value: 40, color: assetChartColors.STOCK },
+  { label: '채권', value: 30, color: assetChartColors.BOND },
+  { label: '금', value: 10, color: assetChartColors.GOLD },
+  { label: '현금', value: 20, color: assetChartColors.CASH },
+];
+
+const demoPoints = [
+  { date: '2020-01-02', value: 10_000_000 },
+  { date: '2020-03-19', value: 8_200_000 },
+  { date: '2020-08-14', value: 10_600_000 },
+  { date: '2021-01-08', value: 12_900_000 },
+  { date: '2021-12-30', value: 12_100_000 },
+];
+
+const demoOverlay = {
+  label: '위험중립형',
+  points: [
+    { date: '2020-01-02', value: 10_000_000 },
+    { date: '2020-03-19', value: 9_100_000 },
+    { date: '2020-08-14', value: 10_200_000 },
+    { date: '2021-01-08', value: 11_300_000 },
+    { date: '2021-12-30', value: 11_000_000 },
+  ],
+};
 
 export default function UiDemoPage() {
   return (
@@ -146,6 +175,44 @@ export default function UiDemoPage() {
             action={<Button variant="secondary">테스트 시작</Button>}
           />
         </div>
+      </section>
+
+      <section aria-labelledby="chart-demo-title" className="space-y-4">
+        <h2 id="chart-demo-title" className="text-title text-text-1">
+          DonutChart · ValueLineChart
+        </h2>
+        <Card className="space-y-6">
+          <div className="flex flex-wrap items-center gap-6">
+            <DonutChart segments={demoSegments} label="자산 배분 합계 100%">
+              <span className="text-caption text-text-3">합계</span>
+              <output className="text-title text-text-1">100%</output>
+            </DonutChart>
+            <DonutChart
+              segments={demoSegments.slice(0, 2)}
+              size={96}
+              thickness={14}
+              label="자산 배분 합계 70%"
+            />
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-caption text-text-2">
+              {demoSegments.map((segment) => (
+                <li key={segment.label} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 rounded-full"
+                    style={{ background: segment.color }}
+                  />
+                  {segment.label} {segment.value}%
+                </li>
+              ))}
+            </ul>
+          </div>
+          <ValueLineChart
+            points={demoPoints}
+            baseline={10_000_000}
+            overlay={demoOverlay}
+            label="일별 평가금액 그래프 예시. 내 전략과 위험중립형을 함께 보여줍니다."
+          />
+        </Card>
       </section>
     </section>
   );

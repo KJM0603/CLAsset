@@ -151,6 +151,8 @@ await fetch('/api/test/result', {
 - `src/assets/fonts`: 배포할 Pretendard Variable WOFF2입니다. 라이선스 원문은 `public/fonts/LICENSE.txt`에 두어 빌드 결과에도 포함합니다.
 - `scripts/check-hooks.mjs`: 임시 Git 저장소에서 커밋 훅 연결을 검증합니다.
 - `pages`는 페이지 조합, `features/<기능>`는 기능 전용 UI·훅·타입, `components/ui`는 여러 기능에서 쓰는 UI, `lib`는 실제 공통 유틸리티에 사용합니다. 첫 파일을 만들 때 폴더도 생성합니다.
+- `components/ui/chart`: Recharts 기반 공용 차트(`DonutChart`, `ValueLineChart`)와 자산군 색 매핑입니다. 화면은 Recharts를 직접 쓰지 않고 이 컴포넌트를 사용합니다. 색은 `tokens.css`의 `--color-asset-*` 변수를 문자열로 넘깁니다.
+- `src/test/setup.ts`: Vitest 공통 설정입니다. jsdom에 없는 `ResizeObserver`를 고정 크기로 대체해 반응형 차트가 테스트에서도 그려지게 합니다.
 - `@/`는 `src/`입니다. TypeScript와 Vite에 같은 별칭을 설정했습니다.
 - 새 프론트 코드·설정·문서는 Front 안에 둡니다. 기존 공통 설정은 필요한 부분만 수정합니다.
 
