@@ -1,5 +1,9 @@
 import { apiRequest } from '@/api/client';
+import type { AssetResponse, AssetType } from '@/features/rehearsal/types';
 import type {
+  Chapter3BacktestRequest,
+  Chapter3BacktestResponse,
+  Chapter3ScenarioResponse,
   ChapterCompletion,
   ChapterContentResponse,
   LearningProgress,
@@ -45,5 +49,40 @@ export function completeChapter(chapterId: number) {
   return apiRequest<ChapterCompletion>(
     `/api/learning/chapters/${chapterId}/complete`,
     { method: 'POST' },
+  );
+}
+
+/** Chapter 3 시나리오와 고정 투자 조건. MVP의 scenarioId는 SCENARIO_01 하나다. */
+export function getChapter3Scenario(scenarioId: string, signal?: AbortSignal) {
+  return apiRequest<Chapter3ScenarioResponse>(
+    `/api/learning/chapters/3/scenarios/${encodeURIComponent(scenarioId)}`,
+    { signal },
+  );
+}
+
+/** 기간은 서버가 시나리오에서 가져오므로 startDate·endDate를 보내지 않는다. */
+export function getChapter3Assets(
+  scenarioId: string,
+  type: AssetType,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ type });
+  return apiRequest<AssetResponse[]>(
+    `/api/learning/chapters/3/scenarios/${encodeURIComponent(scenarioId)}/assets?${query}`,
+    { signal },
+  );
+}
+
+/**
+ * Chapter 3 전용 실행. 결과를 저장하지 않으므로 응답에 portfolioId가 없고,
+ * 기간·초기 투자금·운용 조건은 서버가 시나리오에서 가져온다.
+ */
+export function runChapter3Backtest(
+  scenarioId: string,
+  body: Chapter3BacktestRequest,
+) {
+  return apiRequest<Chapter3BacktestResponse>(
+    `/api/learning/chapters/3/scenarios/${encodeURIComponent(scenarioId)}/backtest`,
+    { method: 'POST', body },
   );
 }

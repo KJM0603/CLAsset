@@ -4,6 +4,11 @@ import type {
   LearningResponseRequest,
   LearningStatus,
 } from '@/features/learning/types';
+import {
+  mockChapter3Assets,
+  mockChapter3Backtest,
+  mockChapter3Scenario,
+} from '@/mocks/data/chapter3';
 import { mockLearningContent } from '@/mocks/data/learning';
 import type { MockScenario } from '@/mocks/scenario';
 
@@ -34,9 +39,23 @@ export function resetMockLearningStatus() {
 
 const RESPONSE_PATH = /^\/api\/learning\/chapters\/(\d+)\/responses\/([^/]+)$/;
 const COMPLETE_PATH = /^\/api\/learning\/chapters\/(\d+)\/complete$/;
+const SCENARIO_PATH = /^\/api\/learning\/chapters\/3\/scenarios\/([^/]+)$/;
+const SCENARIO_ASSET_PATH =
+  /^\/api\/learning\/chapters\/3\/scenarios\/([^/]+)\/assets$/;
+const SCENARIO_BACKTEST_PATH =
+  /^\/api\/learning\/chapters\/3\/scenarios\/([^/]+)\/backtest$/;
 
 const error = (status: number, code: string, message: string) =>
   Response.json({ status, code, message }, { status });
+
+const delay = () => new Promise((resolve) => setTimeout(resolve, 2000));
+
+const notFoundScenario = () =>
+  error(
+    404,
+    'LEARNING_SCENARIO_NOT_FOUND',
+    'Chapter 3 시나리오를 찾을 수 없습니다.',
+  );
 
 const questions = mockLearningContent.bundles
   .flatMap((b) => b.pages)
@@ -156,6 +175,57 @@ export async function handleLearningRequest(
         '학습 상태를 불러오지 못했습니다.',
       );
     return Response.json(learningStatusOf([...completed]));
+  }
+  const scenarioMatch = SCENARIO_PATH.exec(pathname);
+  if (scenarioMatch) {
+    if (request.method !== 'GET') return null;
+    if (scenario === 'chapter3-scenario-delay') await delay();
+    if (scenario === 'chapter3-scenario-error')
+      return error(
+        500,
+        'INTERNAL_SERVER_ERROR',
+        '시나리오를 불러오지 못했습니다.',
+      );
+    if (
+      scenarioMatch[1] !== mockChapter3Scenario.scenarioId ||
+      scenario === 'chapter3-scenario-not-found'
+    )
+      return notFoundScenario();
+    return Response.json(mockChapter3Scenario);
+  }
+  const assetMatch = SCENARIO_ASSET_PATH.exec(pathname);
+  if (assetMatch) {
+    if (request.method !== 'GET') return null;
+    if (assetMatch[1] !== mockChapter3Scenario.scenarioId)
+      return notFoundScenario();
+    const type = new URL(request.url).searchParams.get('type');
+    if (type !== 'ETF' && type !== 'STOCK')
+      return error(
+        400,
+        'INVALID_REQUEST',
+        'type은 ETF 또는 STOCK이어야 합니다.',
+      );
+    if (scenario === 'chapter3-asset-delay') await delay();
+    if (scenario === 'chapter3-asset-error')
+      return error(500, 'INTERNAL_SERVER_ERROR', '종목을 불러오지 못했습니다.');
+    if (scenario === 'chapter3-asset-empty') return Response.json([]);
+    return Response.json(mockChapter3Assets[type]);
+  }
+  const backtestMatch = SCENARIO_BACKTEST_PATH.exec(pathname);
+  if (backtestMatch) {
+    if (request.method !== 'POST') return null;
+    if (backtestMatch[1] !== mockChapter3Scenario.scenarioId)
+      return notFoundScenario();
+    if (scenario === 'chapter3-backtest-delay') await delay();
+    if (scenario === 'chapter3-backtest-504')
+      return error(504, 'GATEWAY_TIMEOUT', '응답 시간이 초과됐습니다.');
+    if (scenario === 'chapter3-backtest-error')
+      return error(
+        400,
+        'AMOUNT_SUM_MISMATCH',
+        '전체 배분금액의 합계는 10,000,000원이어야 합니다.',
+      );
+    return Response.json(mockChapter3Backtest);
   }
   const completeMatch = COMPLETE_PATH.exec(pathname);
   if (completeMatch) {

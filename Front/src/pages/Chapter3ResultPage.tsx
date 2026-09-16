@@ -1,0 +1,299 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useParams } from 'react-router';
+import Badge from '@/components/ui/Badge';
+import Card from '@/components/ui/Card';
+import ValueLineChart from '@/components/ui/chart/ValueLineChart';
+import { buttonClassName } from '@/components/ui/buttonStyles';
+import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { readChapter3Result } from '@/features/learning/chapter3Result';
+import { isChapterCompleted } from '@/features/learning/learningStatus';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import AllocationList from '@/features/rehearsal/AllocationList';
+import { assetGroups } from '@/features/rehearsal/allocation';
+import {
+  dottedDate,
+  manwon,
+  percent,
+  valueTone,
+} from '@/features/rehearsal/format';
+import { assetGroupNames } from '@/features/rehearsal/issueLabels';
+import queenAnt from '@/assets/landing/char-queen-v4.png';
+import queenAntPop from '@/assets/learning/char-queen-pop.png';
+import type { Chapter3BacktestResponse } from '@/features/learning/types';
+
+const shortDate = (date: string) => dottedDate(date).slice(5);
+
+function mix(
+  allocations: Chapter3BacktestResponse['comparisons'][number]['assetClassAllocations'],
+) {
+  return assetGroups
+    .map(({ type }) => {
+      const ratio = allocations.find((item) => item.type === type)?.ratio ?? 0;
+      return `${assetGroupNames[type]} ${Math.round(ratio * 100)}%`;
+    })
+    .join(' · ');
+}
+
+export default function Chapter3ResultPage() {
+  const { scenarioId = '' } = useParams();
+  const gate = useChapterGate((status) => isChapterCompleted(status, 3));
+  // 저장하지 않는 결과라 이 탭의 sessionStorage가 유일한 출처다.
+  const [execution] = useState(() => readChapter3Result(scenarioId));
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [execution]);
+
+  if (gate) return gate;
+  // 새로고침으로 결과를 잃었으면 다시 실행하도록 입력 화면으로 되돌린다.
+  if (!execution) return <Navigate to="/learning/chapters/3" replace />;
+
+  const { scenario, allocation, result, graph, comparisons } = execution;
+  const startRatios = allocation.assetClassAllocations.map(
+    ({ type, ratio }) => ({ type, ratio }),
+  );
+
+  return (
+    <section className="pb-28 lg:pb-0">
+      <Badge>Chapter 3 · 학습 결과</Badge>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="mt-3 text-display text-text-1 outline-none"
+      >
+        당시 정보만 보고 정한 전략은 이렇게 움직였어요
+      </h1>
+      <p className="mt-2 text-caption text-text-3">
+        결정 기준 {scenario.decisionPointLabel} · 학습용 평가 기간{' '}
+        {dottedDate(result.actualStartDate)} –{' '}
+        {dottedDate(result.actualEndDate)} (고정)
+      </p>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Card className="col-span-2 sm:col-span-1">
+          <p className="text-caption text-text-3">최종 평가금액</p>
+          <strong className="mt-2 block text-title text-text-1">
+            {manwon(result.finalValue)}
+          </strong>
+          <p className="mt-1 text-caption text-text-4">
+            초기 투자금 {manwon(scenario.totalAmount)}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-caption text-text-3">누적 수익률</p>
+          <strong
+            className={`mt-2 block text-title ${valueTone(result.returnRate)}`}
+          >
+            {percent(result.returnRate)}
+          </strong>
+        </Card>
+        <Card>
+          <p className="text-caption text-text-3">최대 낙폭</p>
+          <strong className="mt-2 block text-title text-primary-hover">
+            {percent(result.maxDrawdown)}
+          </strong>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+        <Card>
+          <h2 className="text-subtitle text-text-1">일별 평가금액</h2>
+          <p className="mt-1 text-caption text-text-3">
+            기준 시각 이후의 가격이 처음으로 열린 결과예요.
+          </p>
+          <div className="mt-4">
+            <ValueLineChart
+              points={graph.points}
+              baseline={scenario.totalAmount}
+              formatValue={manwon}
+              formatDate={shortDate}
+              label={`${dottedDate(graph.actualStartDate)}부터 ${dottedDate(graph.actualEndDate)}까지 일별 평가금액 그래프`}
+            />
+          </div>
+        </Card>
+
+        <div className="space-y-4">
+          <Card>
+            <h2 className="text-subtitle text-text-1">전략 요약</h2>
+            <dl className="mt-4 space-y-3 text-body">
+              <div>
+                <dt className="text-caption text-text-3">평가 기간</dt>
+                <dd className="mt-0.5 text-text-1">
+                  {dottedDate(scenario.startDate)} ~{' '}
+                  {dottedDate(scenario.endDate)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-3">초기 투자금</dt>
+                <dd className="font-semibold text-text-1">
+                  {manwon(scenario.totalAmount)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-3">운용 방식</dt>
+                <dd className="text-right text-text-1">일시 투자 · 보유</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-3">리밸런싱</dt>
+                <dd className="text-text-1">없음</dd>
+              </div>
+            </dl>
+          </Card>
+          <Card>
+            <h2 className="text-subtitle text-text-1">시작 자산 비중</h2>
+            <div className="mt-4">
+              <AllocationList ratios={startRatios} />
+            </div>
+          </Card>
+          <Card>
+            <h2 className="text-subtitle text-text-1">최종 자산 비중</h2>
+            <div className="mt-4">
+              <AllocationList ratios={result.endAssetRatios} />
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <Card className="mt-6">
+        <h2 className="text-subtitle text-text-1">
+          같은 조건에서 다르게 나눴다면
+        </h2>
+        <p className="mt-1 text-caption text-text-3">
+          이 비교는 결과를 알고 난 뒤의 것이며, 당시에는 어느 배분이 이렇게 될지
+          알 수 없었습니다. 더 나은 배분을 알려주는 것이 아니라 내 결과가 왜
+          이렇게 나왔는지를 읽는 도구예요.
+        </p>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+          {comparisons.map((comparison) => (
+            <li
+              key={comparison.comparisonType}
+              className="rounded-panel border border-border bg-surface-1 p-4"
+            >
+              <h3 className="text-subtitle text-text-1">{comparison.name}</h3>
+              <p className="mt-1 text-caption text-text-3">
+                {mix(comparison.assetClassAllocations)}
+              </p>
+              <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-4">최종 평가금액</dt>
+                  <dd className="font-semibold text-text-2">
+                    {manwon(comparison.result.finalValue)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-4">누적 수익률</dt>
+                  <dd
+                    className={`font-semibold ${valueTone(comparison.result.returnRate)}`}
+                  >
+                    {percent(comparison.result.returnRate)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-4">최대 낙폭</dt>
+                  <dd className="font-semibold text-primary-hover">
+                    {percent(comparison.result.maxDrawdown)}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="mt-6 border-warning-border bg-warning-bg">
+        <p className="text-body text-warning-text">
+          과거 성과는 미래 수익을 보장하지 않으며, 세금·수수료·시장 충격에 따라
+          실제 결과와 달라질 수 있습니다.
+        </p>
+      </Card>
+
+      <Card className="mt-6 flex items-center gap-4">
+        <img
+          src={queenAnt}
+          alt="여왕개미 캐릭터"
+          className="h-14 w-auto shrink-0 md:hidden"
+        />
+        <div>
+          <h2 className="hidden text-subtitle text-text-1 md:block">
+            학습 완료
+          </h2>
+          <p className="text-body text-text-2 md:mt-2">
+            이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 리허설에서
+            기간과 투자금을 직접 정해 같은 방식으로 해 볼 수 있어요.
+          </p>
+        </div>
+      </Card>
+
+      <nav
+        aria-label="Chapter 3 학습 결과 이동"
+        className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:mt-6 lg:rounded-card lg:border"
+      >
+        <div className="mx-auto flex max-w-[75rem] gap-3 lg:justify-end">
+          <Link
+            to="/home"
+            className={buttonClassName({
+              variant: 'secondary',
+              className: 'px-4',
+            })}
+          >
+            홈으로 이동
+          </Link>
+          <Link
+            to="/rehearsal"
+            className={buttonClassName({
+              className: 'min-w-0 flex-1 lg:flex-none',
+            })}
+          >
+            리허설로 이어가기
+          </Link>
+        </div>
+      </nav>
+
+      <CompletionDialog startRatios={startRatios} />
+    </section>
+  );
+}
+
+/** 수료 팝업은 이 화면에 처음 도착했을 때 한 번만 연다. */
+function CompletionDialog({
+  startRatios,
+}: {
+  startRatios: { type: (typeof assetGroups)[number]['type']; ratio: number }[];
+}) {
+  const { status } = useLearningStatus();
+  const [open, setOpen] = useState(true);
+  if (!open || !status || !isChapterCompleted(status, 3)) return null;
+  return (
+    <ChapterCompletionDialog
+      badge="학습 전 과정 수료"
+      image={queenAntPop}
+      imageAlt="여왕개미 캐릭터"
+      title={
+        <>
+          Chapter 3까지 다 수료해서
+          {'\n'}여왕개미가 되었습니다!
+        </>
+      }
+      description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 리허설에서 기간과 투자금을 직접 정해 볼 수 있어요."
+      rows={[
+        { label: '마친 학습 화면', value: '11 / 11 화면' },
+        {
+          label: '확정한 전략',
+          value: startRatios
+            .map(
+              ({ type, ratio }) =>
+                `${assetGroupNames[type]} ${Math.round(ratio * 100)}`,
+            )
+            .join(' · '),
+        },
+        { label: '다음 단계', value: '리허설 · 기간과 투자금을 직접 정해요' },
+      ]}
+      primary={{ label: '리허설로 넘어가기', to: '/rehearsal' }}
+      secondary={{ label: '홈으로 이동', to: '/home' }}
+      onClose={() => setOpen(false)}
+    />
+  );
+}
