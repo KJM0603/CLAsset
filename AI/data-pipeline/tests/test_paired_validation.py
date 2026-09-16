@@ -284,5 +284,100 @@ class ToolsEndToEndTests(unittest.TestCase):
             self.assertIn("신 시스템 실행 전", (run_dir / "paired-report.md").read_text(encoding="utf-8"))
 
 
+class ReviewSheetFitTests(unittest.TestCase):
+    """Review follow-up: articleFit must survive adjudication and reach the report; sheet must work without --server-root."""
+
+    def _prepare(self, directory: Path):
+        import select_paired_samples, run_paired_extraction
+        root = directory / "S15P21A607-167"
+        build_server_root(root)
+        out = directory / "sample"
+        select_paired_samples.main(["--server-root", str(root), "--output", str(out), "--seed", "s", "--random-size", "3", "--reserve-to", "5", "--policy-size", "2", "--failure-size", "2"])
+        sha = (out / "sample-manifest.sha256").read_text().strip()
+        run_dir = directory / "run"
+        run_paired_extraction.main(["--server-root", str(root), "--manifest", str(out / "sample-manifest.json"), "--manifest-sha256", sha,
+                                    "--output", str(run_dir), "--version", "t", "--dry-run", "--gms-campaign-dir", str(directory / "c"),
+                                    "--expected-gms-model", "gpt-5-nano", "--gms-reasoning-effort", "low", "--completion-cap", "4000",
+                                    "--prompt-credit-per-token", "0.0005", "--completion-credit-per-token", "0.004", "--gms-campaign-max-credits", "2000",
+                                    "--max-credits", "2000", "--max-gms-calls", "500"])
+        return root, out, run_dir
+
+    def test_sheet_without_server_root_and_translation_provenance(self):
+        import build_paired_review_sheet as tool
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            root, out, run_dir = self._prepare(directory)
+            sheet = directory / "sheet"
+            # P2: no --server-root must not crash (output dir created before titles-ko.md)
+            self.assertEqual(0, tool.main(["--run-dir", str(run_dir), "--manifest", str(out / "sample-manifest.json"), "--output", str(sheet), "--seed", "s", "--old-only"]))
+            self.assertTrue((sheet / "titles-ko.md").exists())
+            header = (sheet / "adjudication.csv").read_text(encoding="utf-8-sig").splitlines()[0]
+            self.assertIn("final_articleFit", header)
+            self.assertIn("final_fitNote", header)
+            # translations: undeclared source refused, system source refused, neutral accepted and hashed
+            bad = directory / "bad.json"; bad.write_text(json.dumps({"story-pub1": "제목"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                tool.load_title_translations(bad)
+            system = directory / "sys.json"; system.write_text(json.dumps({"source": "NEW_SYSTEM", "titles": {"story-pub1": "제목"}}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                tool.load_title_translations(system)
+            malformed = directory / "mal.json"; malformed.write_text(json.dumps({"source": "HUMAN_NEUTRAL", "titles": {"story-pub1": 1}}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                tool.load_title_translations(malformed)
+            good = directory / "good.json"; good.write_text(json.dumps({"source": "HUMAN_NEUTRAL", "titles": {"story-pub1": "제목 | 파이프"}}), encoding="utf-8")
+            self.assertEqual(0, tool.main(["--run-dir", str(run_dir), "--manifest", str(out / "sample-manifest.json"), "--output", str(sheet), "--seed", "s", "--old-only",
+                                           "--title-translations", str(good)]))
+            key = json.loads((sheet / "private" / "blind-key.json").read_text(encoding="utf-8"))
+            self.assertEqual(key["titleTranslations"]["source"], "HUMAN_NEUTRAL")
+            self.assertEqual(len(key["titleTranslations"]["sha256"]), 64)
+            self.assertIn(key["titleTranslations"]["sha256"], (sheet / "README.md").read_text(encoding="utf-8"))
+            md = (sheet / "titles-ko.md").read_text(encoding="utf-8")
+            self.assertIn("제목 \\| 파이프", md)  # pipe escaped so the table survives
+            self.assertNotIn("| 적합 |", md.splitlines()[2])  # read-only summary, no input column
+
+    def test_reviewer_input_survives_regeneration_and_reaches_the_report(self):
+        import build_paired_review_sheet as tool, report_paired_run
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            root, out, run_dir = self._prepare(directory)
+            sheet = directory / "sheet"
+            args = ["--run-dir", str(run_dir), "--manifest", str(out / "sample-manifest.json"), "--output", str(sheet), "--seed", "s", "--old-only", "--server-root", str(root)]
+            tool.main(args)
+            import csv
+            with (sheet / "review-sheet-r1.csv").open(encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle); rows = list(reader); columns = reader.fieldnames
+            key = json.loads((sheet / "private" / "blind-key.json").read_text(encoding="utf-8"))["pairs"]
+            for row in rows:
+                story = key[row["pairId"]]["storyKey"]
+                row["articleFit"] = "적합" if story in {"story-pub1", "story-pub2", "story-rej1"} else "부적합"
+                row["fitNote"] = "note-" + row["pairId"]
+            with (sheet / "review-sheet-r1.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=columns); writer.writeheader(); writer.writerows(rows)
+            # regenerate: typed values must be carried over
+            tool.main(args)
+            with (sheet / "review-sheet-r1.csv").open(encoding="utf-8-sig", newline="") as handle:
+                again = {r["pairId"]: r for r in csv.DictReader(handle)}
+            self.assertTrue(all(again[r["pairId"]]["articleFit"] == r["articleFit"] and again[r["pairId"]]["fitNote"] == r["fitNote"] for r in rows))
+            # adjudicate and report
+            with (sheet / "adjudication.csv").open(encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle); adj = list(reader); adj_columns = reader.fieldnames
+            for row in adj:
+                row["final_articleFit"] = again[row["pairId"]]["articleFit"]
+            with (sheet / "adjudication.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=adj_columns); writer.writeheader(); writer.writerows(adj)
+            self.assertEqual(0, report_paired_run.main(["--run-dir", str(run_dir), "--manifest", str(out / "sample-manifest.json"), "--review", str(sheet / "adjudication.csv"),
+                                                        "--reviewer-sheets", str(sheet / "review-sheet-r1.csv"), str(sheet / "review-sheet-r2.csv")]))
+            report = json.loads((run_dir / "paired-report.json").read_text(encoding="utf-8"))
+            fit = report["articleFit"]
+            self.assertEqual(fit["judged"], len(adj))
+            old = fit["old"]
+            # 적합: pub1 (PUBLISH), pub2 (PUBLISH), rej1 (REJECT -> missed) among those in scope
+            self.assertEqual(old["fitMissed"], old["fitEvaluated"] - old["fitKept"])
+            self.assertIn("REJECT", old["missedBy"]) if "story-rej1" in {key[r["pairId"]]["storyKey"] for r in adj} else None
+            self.assertNotIn("new", fit)  # no new-system run in a dry-run
+            self.assertIn("기사 적합 판정", (run_dir / "paired-report.md").read_text(encoding="utf-8"))
+            self.assertEqual(fit["reviewerAgreement"]["bothJudged"], 0)  # r2 never filled -> nothing to compare
+
+
 if __name__ == "__main__":
     unittest.main()

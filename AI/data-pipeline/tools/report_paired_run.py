@@ -28,7 +28,8 @@ def _load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def build_report(manifest: dict, old_system: dict, run: dict | None, ledger: dict | None, review_rows: list[dict] | None) -> dict:
+def build_report(manifest: dict, old_system: dict, run: dict | None, ledger: dict | None, review_rows: list[dict] | None,
+                 reviewer_sheets: list[list[dict]] | None = None) -> dict:
     old_by_key = {r["storyKey"]: r for r in old_system["records"]}
     new_by_key = {s["storyKey"]: s for s in (run or {}).get("stories", [])} if run else {}
     calls = (ledger or {}).get("calls", [])
@@ -90,7 +91,60 @@ def build_report(manifest: dict, old_system: dict, run: dict | None, ledger: dic
 
     if review_rows:
         report["humanReview"] = summarize_review(review_rows)
+        report["articleFit"] = summarize_fit(review_rows, manifest, old_by_key, new_by_key if run else None, reviewer_sheets)
     return report
+
+
+def _old_decision(record: dict | None) -> str | None:
+    if record is None:
+        return None
+    return record.get("decision") or ("CONTRACT_INVALID" if record.get("errors") else None)
+
+
+def _new_decision(story: dict | None) -> str | None:
+    if not story or not story.get("decision"):
+        return None
+    return story["decision"].get("decision") or "CONTRACT_INVALID"
+
+
+def summarize_fit(rows: list[dict], manifest: dict, old_by_key: dict, new_by_key: dict | None, reviewer_sheets: list[list[dict]] | None) -> dict:
+    """Adjudicated article fit (적합/부적합) as ground truth: selection quality and each system's relevance errors.
+
+    * randomPilot.fitRate — share of fetched random candidates worth a catalog issue (candidate-selection quality).
+    * <system>.fitPreservation — 적합 items the system kept (PUBLISH_CANDIDATE or NEEDS_REVIEW); missed = 오탈락.
+    * <system>.falsePublish — 부적합 items the system marked PUBLISH_CANDIDATE (오게시).
+    """
+    fit = {r["storyKey"]: r["final_articleFit"] for r in rows if r.get("final_articleFit") in {"적합", "부적합"}}
+    unknown = sum(1 for r in rows if r.get("final_articleFit") == "모름")
+    out: dict = {"judged": len(fit), "unknown": unknown,
+                 "byLabel": {label: sum(1 for v in fit.values() if v == label) for label in ("적합", "부적합")}}
+    pilot_keys = {s["storyKey"] for s in manifest["randomSample"] if s["tier"] == "PILOT"}
+    pilot_judged = {k: v for k, v in fit.items() if k in pilot_keys}
+    if pilot_judged:
+        k_fit, n = sum(1 for v in pilot_judged.values() if v == "적합"), len(pilot_judged)
+        lower, upper = pv.clopper_pearson(k_fit, n)
+        out["randomPilot"] = {"judged": n, "fit": k_fit, "fitRate": round(k_fit / n, 4), "ci95": [round(lower, 4), round(upper, 4)],
+                              "note": "원문 확보 후보 중 게시할 만한 기사의 비율 = 후보 선별 품질"}
+    systems = [("old", lambda k: _old_decision(old_by_key.get(k)))]
+    if new_by_key is not None:
+        systems.append(("new", lambda k: _new_decision(new_by_key.get(k))))
+    for name, decide in systems:
+        fit_keys = [k for k, v in fit.items() if v == "적합" and decide(k) is not None]
+        unfit_keys = [k for k, v in fit.items() if v == "부적합" and decide(k) is not None]
+        kept = [k for k in fit_keys if decide(k) in {"PUBLISH_CANDIDATE", "NEEDS_REVIEW"}]
+        false_publish = [k for k in unfit_keys if decide(k) == "PUBLISH_CANDIDATE"]
+        out[name] = {"fitEvaluated": len(fit_keys), "fitKept": len(kept), "fitMissed": len(fit_keys) - len(kept),
+                     "fitPreservation": round(len(kept) / len(fit_keys), 4) if fit_keys else None,
+                     "missedBy": {d: sum(1 for k in fit_keys if k not in kept and decide(k) == d) for d in sorted({decide(k) for k in fit_keys if k not in kept})},
+                     "unfitEvaluated": len(unfit_keys), "falsePublish": len(false_publish),
+                     "falsePublishRate": round(len(false_publish) / len(unfit_keys), 4) if unfit_keys else None}
+    if reviewer_sheets and len(reviewer_sheets) >= 2:
+        first = {r["pairId"]: r.get("articleFit", "") for r in reviewer_sheets[0]}
+        second = {r["pairId"]: r.get("articleFit", "") for r in reviewer_sheets[1]}
+        both = [p for p in first if first[p] and second.get(p)]
+        out["reviewerAgreement"] = {"bothJudged": len(both), "disagreements": sum(1 for p in both if first[p] != second[p]),
+                                    "disagreementRate": round(sum(1 for p in both if first[p] != second[p]) / len(both), 4) if both else None}
+    return out
 
 
 def summarize_review(rows: list[dict]) -> dict:
@@ -155,6 +209,24 @@ def render_markdown(report: dict) -> str:
             v = hr[system]
             lines.append(f"| {system} | {v['judged']} | {v['severeErrors']} | {v['fact']} | {v['date']} | {v['type']} | {v['relevance']} |")
         lines += ["", f"검토자 불일치(조정 필요) {hr['adjudicatedPairs']}쌍, 불일치율 {hr['disagreementRate']}", ""]
+    if report.get("articleFit"):
+        af = report["articleFit"]
+        lines += ["## 6. 기사 적합 판정 (조정 후 정답)", "", f"판정 {af['judged']}건 (적합 {af['byLabel']['적합']}, 부적합 {af['byLabel']['부적합']}, 모름 {af['unknown']}건은 제외)"]
+        if af.get("randomPilot"):
+            rp = af["randomPilot"]
+            lines.append(f"- 무작위 표본 적합률(후보 선별 품질): {rp['fit']}/{rp['judged']} = {rp['fitRate']:.1%}, 95% 구간 {rp['ci95'][0]:.1%}~{rp['ci95'][1]:.1%}")
+        lines += ["", "| 시스템 | 적합 평가 | 보존 | 오탈락(원인) | 부적합 평가 | 오게시 |", "| --- | ---: | ---: | --- | ---: | ---: |"]
+        for system in ("old", "new"):
+            if system in af:
+                v = af[system]
+                missed = ", ".join(f"{d} {n}" for d, n in v["missedBy"].items()) or "-"
+                pres = f"{v['fitKept']} ({v['fitPreservation']:.0%})" if v["fitPreservation"] is not None else "-"
+                fp = f"{v['falsePublish']} ({v['falsePublishRate']:.0%})" if v["falsePublishRate"] is not None else "-"
+                lines.append(f"| {system} | {v['fitEvaluated']} | {pres} | {missed} | {v['unfitEvaluated']} | {fp} |")
+        if af.get("reviewerAgreement"):
+            ra = af["reviewerAgreement"]
+            lines.append(f"\n검토자 적합 판정 불일치: {ra['disagreements']}/{ra['bothJudged']}" + (f" = {ra['disagreementRate']:.1%}" if ra["disagreementRate"] is not None else ""))
+        lines.append("")
     lines += ["---", "규칙: 게시율은 k/n과 95% Clopper-Pearson 구간, 게시 0건이면 게시당 비용은 산출 불가, 비용은 코드 purpose명으로 분해, 층화 비용은 별도, 한도 중단 시 검열 표기."]
     return "\n".join(lines) + "\n"
 
@@ -172,7 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, help="Defaults to <run-dir>/sample-manifest.json")
-    parser.add_argument("--review", type=Path, help="Adjudicated review CSV (final_* columns)")
+    parser.add_argument("--review", type=Path, help="Adjudicated review CSV (final_* columns, incl. final_articleFit)")
+    parser.add_argument("--reviewer-sheets", type=Path, nargs="*", help="review-sheet-r1.csv review-sheet-r2.csv for articleFit disagreement")
     args = parser.parse_args(argv)
     manifest = _load(args.manifest or (args.run_dir / "sample-manifest.json"))
     old_system = _load(args.run_dir / "old-system.json")
@@ -183,7 +256,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.review and args.review.exists():
         with args.review.open(encoding="utf-8-sig", newline="") as handle:
             review_rows = list(csv.DictReader(handle))
-    report = build_report(manifest, old_system, run, ledger, review_rows)
+    reviewer_sheets = []
+    for path in args.reviewer_sheets or []:
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            reviewer_sheets.append(list(csv.DictReader(handle)))
+    report = build_report(manifest, old_system, run, ledger, review_rows, reviewer_sheets or None)
     write_json(args.run_dir / "paired-report.json", report)
     (args.run_dir / "paired-report.md").write_text(render_markdown(report), encoding="utf-8")
     print(render_markdown(report))

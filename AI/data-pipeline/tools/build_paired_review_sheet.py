@@ -11,12 +11,22 @@ old/new is written only to ``private/blind-key.json``. Two identical reviewer
 sheets and one adjudication sheet are produced. When the new system has not
 run yet (``--old-only``), B shows PENDING so criteria can be practised on the
 old side. Article text is saved per pair under ``contents/`` for reviewers.
-No GMS, no network.
+
+Reviewer input lives in the CSVs only. ``articleFit`` (적합/부적합/모름) is the
+ground truth about the article itself; its adjudicated value
+(``final_articleFit`` in ``adjudication.csv``) feeds the report. Regenerating
+into an existing output keeps whatever reviewers already typed, matched by
+``pairId`` and title. ``titles-ko.md`` is a read-only summary.
+
+Title translations (``--title-translations``) must declare their source; a
+translation produced by either compared system is refused because it would
+leak system identity into a blind sheet. No GMS, no network.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+from hashlib import sha256
 import json
 from pathlib import Path
 import random
@@ -30,10 +40,35 @@ from classet_data.storage import write_json  # noqa: E402
 
 ERROR_KINDS = ("fact", "date", "type", "relevance")
 SYSTEM_COLUMNS = ("decision", "eventType", "eventStatus", "eventStartDate", "dateBasis", "eventScope", "confidence", "facts")
+FIT_VALUES = ("적합", "부적합", "모름")
+REVIEWER_COLUMNS = ("articleFit", "fitNote", "reviewer", "note") + tuple(f"{label}_{kind}Error" for label in "AB" for kind in ERROR_KINDS) + ("A_severe", "B_severe")
+NEUTRAL_TRANSLATION_SOURCES = {"HUMAN_NEUTRAL", "EXTERNAL", "ASSISTANT_NEUTRAL"}
+SYSTEM_TRANSLATION_SOURCES = {"OLD_SYSTEM", "NEW_SYSTEM"}
 
 
 def _load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _md_cell(value) -> str:
+    return str(value if value is not None else "").replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def load_title_translations(path: Path) -> dict:
+    """Return {'source', 'sha256', 'path', 'titles'}; refuse system-made translations and malformed files."""
+    raw = path.read_bytes()
+    data = json.loads(raw.decode("utf-8"))
+    if isinstance(data, dict) and "titles" in data:
+        source, titles = data.get("source"), data.get("titles")
+    else:
+        source, titles = "UNDECLARED", data
+    if not isinstance(titles, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in titles.items()):
+        raise ValueError("TITLE_TRANSLATIONS_INVALID: expected {storyKey: koreanTitle} strings")
+    if source in SYSTEM_TRANSLATION_SOURCES:
+        raise ValueError(f"TITLE_TRANSLATIONS_FROM_COMPARED_SYSTEM: {source} translations would unblind the sheet")
+    if source not in NEUTRAL_TRANSLATION_SOURCES:
+        raise ValueError(f"TITLE_TRANSLATIONS_SOURCE_UNDECLARED: declare source as one of {sorted(NEUTRAL_TRANSLATION_SOURCES)}")
+    return {"source": source, "sha256": sha256(raw).hexdigest(), "path": str(path), "titles": titles}
 
 
 def _facts_text(record: dict | None) -> str:
@@ -89,7 +124,7 @@ def select_scope(manifest: dict, old_by_key: dict, new_by_key: dict, *, seed: st
 def build_rows(scope: list[dict], old_by_key: dict, new_by_key: dict, *, seed: str, contents_dir: Path, server_root: Path | None, old_only: bool,
                title_translations: dict | None = None) -> tuple[list[dict], dict]:
     rows, key = [], {}
-    title_translations = title_translations or {}
+    titles = (title_translations or {}).get("titles", {})
     rng = random.Random(f"{seed}|blind")
     for index, story in enumerate(sorted(scope, key=lambda s: s["storyKey"]), start=1):
         pair_id = f"P{index:03d}"
@@ -97,19 +132,18 @@ def build_rows(scope: list[dict], old_by_key: dict, new_by_key: dict, *, seed: s
         a_is_old = rng.random() < 0.5
         a, b = (old, new) if a_is_old else (new, old)
         key[pair_id] = {"A": "old" if a_is_old else "new", "B": "new" if a_is_old else "old", "storyKey": story["storyKey"]}
+        title_ko = titles.get(story["storyKey"], "")
         content_file = ""
         if server_root is not None and story.get("predictionPath"):
             source = _load(server_root / story["predictionPath"])["input"]["sources"][0]
             contents_dir.mkdir(parents=True, exist_ok=True)
             content_path = contents_dir / f"{pair_id}.txt"
-            title_ko = title_translations.get(story["storyKey"], "")
             header = f"{title_ko}\n" if title_ko else ""
             content_path.write_text(f"{header}{source.get('title')}\n{source.get('url')}\n{source.get('publishedAt')}\n\n{source.get('content', '')}", encoding="utf-8")
             content_file = str(content_path)
-        row = {"pairId": pair_id, "scopeReason": story["scopeReason"], "title": story.get("title"),
-               "title_ko": title_translations.get(story["storyKey"], ""), "url": story.get("url"),
-               "eventDate": story.get("eventDate"), "language": story.get("language"), "contentFile": content_file,
-               # First-pass human ground truth on the article itself: should this be a catalog issue at all?
+        row = {"pairId": pair_id, "scopeReason": story["scopeReason"], "title": story.get("title"), "title_ko": title_ko,
+               "url": story.get("url"), "eventDate": story.get("eventDate"), "language": story.get("language"), "contentFile": content_file,
+               # Ground truth about the article itself (최종 결과물 기준), independent of A/B.
                "articleFit": "", "fitNote": ""}
         for label, view in (("A", _system_view(a)), ("B", _system_view(b))):
             row.update({f"{label}_{column}": view[column] for column in SYSTEM_COLUMNS})
@@ -121,35 +155,79 @@ def build_rows(scope: list[dict], old_by_key: dict, new_by_key: dict, *, seed: s
     return rows, key
 
 
-def write_sheets(rows: list[dict], key: dict, output: Path) -> None:
+def _carry_over(path: Path, rows: list[dict]) -> int:
+    """Keep reviewer input from an existing sheet when regenerating (matched by pairId and title)."""
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        previous = {r["pairId"]: r for r in csv.DictReader(handle)}
+    kept = 0
+    for row in rows:
+        old = previous.get(row["pairId"])
+        if not old or old.get("title") != row["title"]:
+            continue
+        for column in REVIEWER_COLUMNS:
+            if old.get(column):
+                row[column] = old[column]
+                kept += 1
+    return kept
+
+
+def adjudication_columns() -> list[str]:
+    columns = ["pairId", "storyKey", "scopeReason", "adjudicated", "adjudicator", "final_articleFit", "final_fitNote"]
+    for system in ("old", "new"):
+        columns += [f"final_{system}_{kind}Error" for kind in ERROR_KINDS] + [f"final_{system}_severe"]
+    return columns + ["note"]
+
+
+def write_sheets(rows: list[dict], key: dict, output: Path, *, translation_meta: dict | None) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     columns = list(rows[0].keys()) if rows else []
+    carried = {}
     for name in ("review-sheet-r1.csv", "review-sheet-r2.csv"):
-        with (output / name).open("w", encoding="utf-8-sig", newline="") as handle:
+        path = output / name
+        sheet_rows = [dict(r) for r in rows]
+        carried[name] = _carry_over(path, sheet_rows)
+        with path.open("w", encoding="utf-8-sig", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=columns)
             writer.writeheader()
-            writer.writerows(rows)
-    adjudication_columns = ["pairId", "storyKey", "scopeReason", "adjudicated", "adjudicator"]
-    for system in ("old", "new"):
-        adjudication_columns += [f"final_{system}_{kind}Error" for kind in ERROR_KINDS] + [f"final_{system}_severe"]
-    adjudication_columns.append("note")
-    with (output / "adjudication.csv").open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=adjudication_columns)
+            writer.writerows(sheet_rows)
+    adjudication_path = output / "adjudication.csv"
+    previous_adjudication = {}
+    if adjudication_path.exists():
+        with adjudication_path.open(encoding="utf-8-sig", newline="") as handle:
+            previous_adjudication = {r["pairId"]: r for r in csv.DictReader(handle)}
+    with adjudication_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=adjudication_columns())
         writer.writeheader()
         for row in rows:
-            writer.writerow({"pairId": row["pairId"], "storyKey": key[row["pairId"]]["storyKey"], "scopeReason": row["scopeReason"],
-                             **{c: "" for c in adjudication_columns if c not in {"pairId", "storyKey", "scopeReason"}}})
+            base = {c: "" for c in adjudication_columns()}
+            base.update({"pairId": row["pairId"], "storyKey": key[row["pairId"]]["storyKey"], "scopeReason": row["scopeReason"]})
+            for column, value in previous_adjudication.get(row["pairId"], {}).items():
+                if column in base and value and column not in {"pairId", "storyKey", "scopeReason"}:
+                    base[column] = value
+            writer.writerow(base)
     private = output / "private"
     private.mkdir(exist_ok=True)
-    write_json(private / "blind-key.json", {"note": "검토가 끝나기 전에는 열지 않는다", "pairs": key})
+    meta = {k: v for k, v in (translation_meta or {}).items() if k != "titles"} or None
+    write_json(private / "blind-key.json", {"note": "검토가 끝나기 전에는 열지 않는다", "pairs": key, "titleTranslations": meta})
+    summary = ["| 쌍 | 제목(한국어) | 원제 | 범위 |", "| --- | --- | --- | --- |"]
+    for row in rows:
+        original = row["title"] if row["title_ko"] and row["title_ko"] != row["title"] else ""
+        summary.append(f"| {row['pairId']} | {_md_cell(row['title_ko'] or row['title'])} | {_md_cell(original)} | {row['scopeReason']} |")
+    (output / "titles-ko.md").write_text("읽기 전용 요약이다. 판정은 `review-sheet-r1.csv`/`r2.csv`의 `articleFit`·`fitNote` 열에 적는다.\n\n" + "\n".join(summary) + "\n", encoding="utf-8")
+    translation_line = (f"- 한국어 제목 출처 {meta['source']}, sha256 `{meta['sha256']}`. 비교 대상 시스템이 만든 번역은 아니다."
+                        if meta else "- 한국어 제목 없음(원제만).")
     lines = ["# 짝비교 눈가림 검토 안내", "",
              "- A/B 중 어느 쪽이 구·신 시스템인지는 `private/blind-key.json`에만 있다. 검토 중에는 열지 않는다.",
              "- 각 쌍의 원문은 `contents/<pairId>.txt`. 판정은 원문만 근거로 한다.",
-             "- 먼저 `articleFit`에 기사 자체가 카탈로그에 게시할 만한 경제 사건인지 적합/부적합/모름을 적는다(최종 결과물 기준). 이 칸은 A/B와 무관한 정답이다.",
+             "- 먼저 `articleFit`에 기사 자체가 카탈로그에 게시할 만한 경제 사건인지 적합/부적합/모름을 적는다(최종 결과물 기준: 그 기간에 한국 시장 전체를 실제로 움직였거나 그 파장의 원인인가). 이 칸은 A/B와 무관한 정답이며 `fitNote`에 이유를 적는다.",
              "- 채점: A_factError, A_dateError, A_typeError, A_relevanceError, A_severe (각 Y/N). B도 같다. 판정이 CONTRACT_INVALID/REJECT/PENDING인 쪽은 '관련 있는 기사를 버렸는가'를 relevanceError로 적는다.",
              "- 검토자 2인이 r1/r2를 독립으로 채운다. 불일치 항목은 adjudication.csv에서 합의하고, 합의 실패는 제3자가 adjudicator에 이름을 적고 판정한다. adjudicated=Y는 원래 불일치했던 쌍.",
-             "- final_* 열이 report 도구의 입력이다.", "", f"쌍 수: {len(rows)}"]
+             "- adjudication.csv의 `final_articleFit`·`final_fitNote`·`final_*` 열이 report 도구의 입력이다. 검토표를 다시 만들어도 이미 적은 값은 pairId·제목이 같으면 보존된다.",
+             translation_line, "", f"쌍 수: {len(rows)}"]
     (output / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return carried
 
 
 def _utf8_stdout() -> None:
@@ -169,16 +247,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", required=True)
     parser.add_argument("--old-only", action="store_true", help="New system not run yet; B shows PENDING")
-    parser.add_argument("--title-translations", type=Path, help="JSON {storyKey: Korean title} shown as title_ko for reviewers")
+    parser.add_argument("--title-translations", type=Path,
+                        help='JSON {"source": "HUMAN_NEUTRAL|EXTERNAL|ASSISTANT_NEUTRAL", "titles": {storyKey: koreanTitle}}')
     args = parser.parse_args(argv)
-    title_translations = _load(args.title_translations) if args.title_translations else None
-    manifest = _load(args.manifest or (args.run_dir / "sample-manifest.json"))
+    translation_meta = load_title_translations(args.title_translations) if args.title_translations else None
+    manifest_path = args.manifest or (args.run_dir / "sample-manifest.json")
+    manifest = _load(manifest_path)
     old_by_key = {r["storyKey"]: r for r in _load(args.run_dir / "old-system.json")["records"]}
     run_path = args.run_dir / "paired-run-result.json"
     new_by_key = {}
     if run_path.exists() and not args.old_only:
         new_by_key = {s["storyKey"]: s.get("decision") for s in _load(run_path)["stories"] if s.get("decision")}
-    manifest_path = args.manifest or (args.run_dir / "sample-manifest.json")
     population_path = next((p for p in (args.run_dir / "population.json", manifest_path.with_name("population.json")) if p.exists()), None)
     if population_path is not None:
         population = {s["storyKey"]: s for s in _load(population_path)["stories"]}
@@ -189,15 +268,13 @@ def main(argv: list[str] | None = None) -> int:
     scope = select_scope(manifest, old_by_key, new_by_key, seed=args.seed, old_only=args.old_only)
     for story in scope:
         story.setdefault("predictionPath", population.get(story["storyKey"], {}).get("predictionPath"))
+    args.output.mkdir(parents=True, exist_ok=True)
     rows, key = build_rows(scope, old_by_key, new_by_key, seed=args.seed, contents_dir=args.output / "contents",
-                           server_root=args.server_root, old_only=args.old_only, title_translations=title_translations)
-    with (args.output / "titles-ko.md").open("w", encoding="utf-8") as handle:
-        handle.write("| 쌍 | 제목(한국어) | 원제 | 범위 | 적합 |\n| --- | --- | --- | --- | --- |\n")
-        for row in rows:
-            original = row["title"] if row["title_ko"] and row["title_ko"] != row["title"] else ""
-            handle.write(f"| {row['pairId']} | {row['title_ko'] or row['title']} | {original} | {row['scopeReason']} |  |\n")
-    write_sheets(rows, key, args.output)
-    print(json.dumps({"pairs": len(rows), "byScope": pv._count(scope, "scopeReason"), "output": str(args.output)}, ensure_ascii=False, indent=2))
+                           server_root=args.server_root, old_only=args.old_only, title_translations=translation_meta)
+    carried = write_sheets(rows, key, args.output, translation_meta=translation_meta)
+    print(json.dumps({"pairs": len(rows), "byScope": pv._count(scope, "scopeReason"), "output": str(args.output),
+                      "carriedOverReviewerCells": carried,
+                      "titleTranslations": {k: v for k, v in (translation_meta or {}).items() if k != "titles"} or None}, ensure_ascii=False, indent=2))
     return 0
 
 
