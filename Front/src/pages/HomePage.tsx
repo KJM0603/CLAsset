@@ -3,11 +3,17 @@ import { Link } from 'react-router';
 import { useAuth } from '@/features/auth/AuthProvider';
 import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import Button from '@/components/ui/Button';
+import ErrorState from '@/components/ui/ErrorState';
 import { getLearningProgress } from '@/features/learning/api';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
-  readCompletedChapters,
-  type CompletedChapter,
-} from '@/features/learning/completion';
+  EMPTY_LEARNING_STATUS,
+  completedChapterCount,
+  isChapterCompleted,
+  isChapterUnlocked,
+} from '@/features/learning/learningStatus';
+import type { LearningStatus } from '@/features/learning/types';
 import mapEgg from '@/assets/home/world-map-egg-v2.png';
 import mapLittleAnt from '@/assets/home/world-map-little-ant-v2.png';
 import mapQueenAnt from '@/assets/home/world-map-queen-ant-v2.png';
@@ -122,7 +128,7 @@ interface SpotProps {
   chapter: MapSpot;
   /** Chapter 1에서 이어서 볼 묶음 번호. 학습 이력이 없으면 null */
   resumeBundle: number | null;
-  completedChapters: CompletedChapter[];
+  status: LearningStatus;
 }
 
 function chapterPath(chapter: MapSpot) {
@@ -131,25 +137,15 @@ function chapterPath(chapter: MapSpot) {
   return `/learning/chapters/${chapter.id}`;
 }
 
-function requiredChapter(chapter: MapSpot): CompletedChapter | null {
-  if (chapter.id === 2) return 1;
-  if (chapter.id === 3) return 2;
-  return null;
+/** 리허설은 잠기지 않고, Chapter는 서버가 준 해금 값만 따른다. */
+function isLocked(chapter: MapSpot, status: LearningStatus) {
+  return chapter.id !== 0 && !isChapterUnlocked(status, chapter.id);
 }
 
-function isLocked(chapter: MapSpot, completedChapters: CompletedChapter[]) {
-  const required = requiredChapter(chapter);
-  return required !== null && !completedChapters.includes(required);
-}
-
-function ChapterContent({
-  chapter,
-  resumeBundle,
-  completedChapters,
-}: SpotProps) {
+function ChapterContent({ chapter, resumeBundle, status }: SpotProps) {
   const resuming = chapter.id === 1 && resumeBundle !== null;
-  const locked = isLocked(chapter, completedChapters);
-  const completed = chapter.id !== 0 && completedChapters.includes(chapter.id);
+  const locked = isLocked(chapter, status);
+  const completed = chapter.id !== 0 && isChapterCompleted(status, chapter.id);
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -197,12 +193,12 @@ function ChapterContent({
   );
 }
 
-function MapMarker({ chapter, resumeBundle, completedChapters }: SpotProps) {
+function MapMarker({ chapter, resumeBundle, status }: SpotProps) {
   return (
     <div
       className={styles.marker}
       style={{ left: chapter.left, top: chapter.top }}
-      data-locked={isLocked(chapter, completedChapters)}
+      data-locked={isLocked(chapter, status)}
       data-spot={chapter.id}
     >
       <div className={styles.pill}>
@@ -216,7 +212,7 @@ function MapMarker({ chapter, resumeBundle, completedChapters }: SpotProps) {
           <ChapterContent
             chapter={chapter}
             resumeBundle={resumeBundle}
-            completedChapters={completedChapters}
+            status={status}
           />
         </div>
       </div>
@@ -227,8 +223,14 @@ function MapMarker({ chapter, resumeBundle, completedChapters }: SpotProps) {
 export default function HomePage() {
   const { session } = useAuth();
   const userId = session?.userId;
-  const completedChapters = readCompletedChapters(userId);
-  const stageMap = stageMaps[completedChapters.length]!;
+  const {
+    status: serverStatus,
+    error: statusError,
+    refresh,
+  } = useLearningStatus();
+  // 응답 전에는 Chapter 1만 열린 기본값으로 그리고, 도착하면 서버 값으로 바뀐다.
+  const status = serverStatus ?? EMPTY_LEARNING_STATUS;
+  const stageMap = stageMaps[completedChapterCount(status)]!;
   const [resumeBundle, setResumeBundle] = useState<number | null>(() =>
     readCachedBundle(userId),
   );
@@ -268,6 +270,13 @@ export default function HomePage() {
           학습 전체 보기
         </Link>
       </div>
+      {statusError && (
+        <ErrorState
+          title="학습 상태를 불러오지 못했어요"
+          description={statusError}
+          action={<Button onClick={refresh}>다시 시도</Button>}
+        />
+      )}
       <div className="relative">
         <img
           src={stageMap.src}
@@ -282,7 +291,7 @@ export default function HomePage() {
               key={spot.id}
               chapter={spot}
               resumeBundle={resumeBundle}
-              completedChapters={completedChapters}
+              status={status}
             />
           ))}
         </div>
@@ -292,12 +301,12 @@ export default function HomePage() {
           <article
             key={chapter.id}
             className={styles.mobileCard}
-            data-locked={isLocked(chapter, completedChapters)}
+            data-locked={isLocked(chapter, status)}
           >
             <ChapterContent
               chapter={chapter}
               resumeBundle={resumeBundle}
-              completedChapters={completedChapters}
+              status={status}
             />
           </article>
         ))}

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from classet_data.gms_budget import GmsBudget
-from classet_data.news import GMSModelMismatch, PUBLISHABLE_EVENT_SCOPES, collect, collect_historical, main, require_gms_model, cache_with_reasoning, is_empty_length_response
+from classet_data.news import GMSModelMismatch, PAYLOAD_EVENT_SCOPES, collect, collect_historical, main, require_gms_model, cache_with_reasoning, is_empty_length_response
 from classet_news.gms_client import GMSResponseError
 from classet_news.settings import DEFAULT_GMS_MODEL
 from classet_data.storage import digest
@@ -444,7 +444,7 @@ class ExtractionRetryPolicyTests(unittest.TestCase):
 
 class EventScopeGateTests(unittest.TestCase):
     def test_publishable_scopes_come_from_the_handoff_schema(self):
-        self.assertEqual(PUBLISHABLE_EVENT_SCOPES, ("DAILY", "MULTI_DAY", "STRUCTURAL"))
+        self.assertEqual(PAYLOAD_EVENT_SCOPES, frozenset({"DAILY", "MULTI_DAY", "STRUCTURAL"}))
 
     def test_unknown_event_scope_is_not_published_and_costs_no_review_calls(self):
         client = FakeClient()

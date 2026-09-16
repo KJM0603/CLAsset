@@ -135,7 +135,7 @@ export default function IssueDetailPage() {
   const portfolioId = Number(rawPortfolioId);
   const issueId = Number(rawIssueId);
   const issueDataVersion = searchParams.get('issueDataVersion') ?? undefined;
-  // 학습 결과에서 들어왔으면 학습 결과로 돌아간다. 돌아갈 경로는 결과 화면이 state로 넘겨 준다.
+  // 돌아갈 경로는 결과 화면이 state로 넘겨 준다. 없으면 URL의 결과로 되돌린다.
   const stateBackTo: unknown = (state as { backTo?: unknown } | null)?.backTo;
   const backTo =
     typeof stateBackTo === 'string'

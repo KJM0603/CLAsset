@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import DatePicker from '@/components/ui/DatePicker';
+import InlineFieldError from '@/components/ui/InlineFieldError';
 import Input from '@/components/ui/Input';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
@@ -16,7 +17,11 @@ import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
 import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
 import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
 import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
-import { getLearningProgress } from '@/features/learning/api';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import {
+  EMPTY_LEARNING_STATUS,
+  completedChapterCount,
+} from '@/features/learning/learningStatus';
 import {
   getArchiveList,
   loadArchivePortfolio,
@@ -38,6 +43,8 @@ import {
   QUICK_PERIOD_YEARS,
 } from '@/features/rehearsal/rehearsalDate';
 import { percent } from '@/features/rehearsal/format';
+import DonutChart from '@/components/ui/chart/DonutChart';
+import { assetChartColors } from '@/components/ui/chart/chartColors';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
 import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type {
@@ -52,7 +59,6 @@ const STAGE_CHARACTERS = [
   { name: '일개미', manual: stage3Manual, vault: stage3Vault },
   { name: '여왕개미', manual: stage4Manual, vault: stage4Vault },
 ] as const;
-// ponytail: 별도 성장 단계 API가 생기면 chapterId 임시 매핑을 그 값으로 교체한다.
 
 function StepTitle({ number, children }: { number: number; children: string }) {
   return (
@@ -81,7 +87,10 @@ export default function RehearsalPage() {
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
-  const [stageNumber, setStageNumber] = useState(1);
+  // 성장 단계는 홈 지도와 같은 기준(수료한 Chapter 수)이다.
+  const { status: learningStatus } = useLearningStatus();
+  const stageNumber =
+    completedChapterCount(learningStatus ?? EMPTY_LEARNING_STATUS) + 1;
   const lock = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -89,20 +98,6 @@ export default function RehearsalPage() {
     return () => {
       mounted.current = false;
     };
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    getLearningProgress(controller.signal)
-      .then(({ chapterId }) => {
-        if (!controller.signal.aborted)
-          setStageNumber(
-            Number.isInteger(chapterId) && chapterId >= 1 && chapterId <= 4
-              ? chapterId
-              : 1,
-          );
-      })
-      .catch(() => {});
-    return () => controller.abort();
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -134,25 +129,33 @@ export default function RehearsalPage() {
   const stockAmount = form.rows
     .filter((row) => row.type === 'STOCK')
     .reduce((sum, row) => sum + amountOf(row.amountInput), 0);
-  const allocationAmounts = [
-    etfAmount,
-    stockAmount,
-    amountOf(form.bondAmount),
-    amountOf(form.goldAmount),
-    amountOf(form.cashAmount),
-  ];
-  const totalAmount = validation.total ?? 0;
+  const totalAmount = validation.total;
   const ratio = (amount: number) =>
     totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
-  let donutProgress = 0;
-  const donutColors = ['#1b64da', '#7fa9f0', '#46b6de', '#f2c66d', '#12a15d'];
-  const donut = `conic-gradient(${allocationAmounts
-    .map((amount, index) => {
-      const start = donutProgress;
-      donutProgress += ratio(amount);
-      return `${donutColors[index]} ${start}% ${Math.min(donutProgress, 100)}%`;
-    })
-    .join(', ')}, #eef1f4 ${Math.min(donutProgress, 100)}% 100%)`;
+  // 도넛과 범례가 같은 순서로 쓰는 자산 구성. ETF·단일종목·채권·금·현금
+  const composition = [
+    { label: '주식 ETF', value: etfAmount, color: assetChartColors.STOCK },
+    {
+      label: '주식 단일종목',
+      value: stockAmount,
+      color: assetChartColors.SINGLE_STOCK,
+    },
+    {
+      label: '채권',
+      value: amountOf(form.bondAmount),
+      color: assetChartColors.BOND,
+    },
+    {
+      label: '금',
+      value: amountOf(form.goldAmount),
+      color: assetChartColors.GOLD,
+    },
+    {
+      label: '현금',
+      value: amountOf(form.cashAmount),
+      color: assetChartColors.CASH,
+    },
+  ];
   const unavailable = form.rows.some(
     (row) =>
       !(row.type === 'ETF' ? assets.etf : assets.stocks).items.some(
@@ -167,9 +170,9 @@ export default function RehearsalPage() {
         : []),
     ]),
   );
-  const showIssues =
-    unavailable ||
-    (Object.keys(touched).length > 0 && issueMessages.length > 0);
+  // 아무것도 만지지 않은 첫 화면에서는 합계 0을 오류로 알리지 않는다.
+  const anyTouched = Object.keys(touched).length > 0;
+  const showIssues = unavailable || (anyTouched && issueMessages.length > 0);
   const canSubmit =
     validation.valid && assets.ready && !unavailable && !submitting;
   const updateRow = (id: string, patch: Partial<AllocationRow>) =>
@@ -229,7 +232,7 @@ export default function RehearsalPage() {
     }
   }
   const field = (
-    key: 'totalAmount' | 'bondAmount' | 'goldAmount' | 'cashAmount',
+    key: 'bondAmount' | 'goldAmount' | 'cashAmount',
     label: string,
   ) => (
     <Input
@@ -606,48 +609,12 @@ export default function RehearsalPage() {
                 {REHEARSAL_POLICY.supportEnd.replaceAll('-', '.')}
               </div>
             </Card>
-            <Card className="space-y-4 p-5 sm:p-6">
-              <StepTitle number={2}>초기 투자금</StepTitle>
-              <div className="max-w-sm">
-                {field('totalAmount', '투자 금액')}
-              </div>
-              <p className="text-caption leading-relaxed text-text-3">
-                만원 단위로 입력해요. 최소 10만원, 최대 100,000만원(10억원)까지
-                입력할 수 있어요.
-              </p>
-            </Card>
             <Card className="space-y-6 p-5 sm:p-6">
-              <StepTitle number={3}>자산별 투자 금액</StepTitle>
+              <StepTitle number={2}>자산별 투자 금액</StepTitle>
               <p className="text-caption text-text-3">
-                입력한 금액의 합계가 초기 투자금과 같아야 실행할 수 있어요.
+                여기에 입력한 금액을 모두 더한 값이 초기 투자금이 돼요. 최소
+                10만원, 최대 100,000만원(10억원)까지 가능해요.
               </p>
-              <div className="grid grid-cols-2 gap-3 rounded-control bg-surface-1 p-4 sm:grid-cols-4">
-                {[
-                  ['초기 투자금', totalAmount],
-                  ['현재 배분 금액', validation.sum],
-                  [
-                    '남은 금액',
-                    Number.isSafeInteger(validation.sum)
-                      ? totalAmount - validation.sum
-                      : 0,
-                  ],
-                  [
-                    '현재 합계',
-                    totalAmount > 0 && Number.isSafeInteger(validation.sum)
-                      ? `${ratio(validation.sum).toFixed(1)}%`
-                      : '—',
-                  ],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <p className="text-caption text-text-3">{label}</p>
-                    <strong className="mt-1 block">
-                      {typeof value === 'number'
-                        ? `${money.format(value)}만원`
-                        : value}
-                    </strong>
-                  </div>
-                ))}
-              </div>
               {assetFields('ETF')}
               {assetFields('STOCK')}
               <fieldset className="space-y-4">
@@ -660,7 +627,7 @@ export default function RehearsalPage() {
               </fieldset>
             </Card>
             <Card className="space-y-5 p-5 sm:p-6">
-              <StepTitle number={4}>고정 운용 조건</StepTitle>
+              <StepTitle number={3}>고정 운용 조건</StepTitle>
               <p className="text-caption text-text-3">
                 이 조건은 변경할 수 없어요.
               </p>
@@ -682,12 +649,18 @@ export default function RehearsalPage() {
             <Card className="space-y-4 p-5 sm:p-6" variant="accent">
               <h2 className="text-subtitle text-text-1">설정 요약</h2>
               <div aria-live="polite" className="space-y-2">
-                <div className="flex justify-between gap-3 text-caption">
-                  <span className="text-text-3">초기 투자금</span>
-                  <strong>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-caption text-text-3">초기 투자금</span>
+                  <output
+                    aria-label="초기 투자금"
+                    className="text-title font-extrabold text-text-1"
+                  >
                     {totalAmount ? `${money.format(totalAmount)}만원` : '—'}
-                  </strong>
+                  </output>
                 </div>
+                {anyTouched && validation.errors.total && (
+                  <InlineFieldError>{validation.errors.total}</InlineFieldError>
+                )}
                 <div className="flex justify-between gap-3 border-t border-border pt-3 text-caption">
                   <span className="text-text-3">분석 기간</span>
                   <strong className="text-right">
@@ -696,22 +669,18 @@ export default function RehearsalPage() {
                   </strong>
                 </div>
                 <div className="border-t border-border pt-4">
-                  <div
-                    className="mx-auto size-32 rounded-full"
-                    style={{ background: donut }}
-                  >
-                    <div className="relative left-1/2 top-1/2 size-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card" />
-                  </div>
+                  <DonutChart
+                    segments={composition}
+                    // 금액을 넣기 전에는 빈 원 대신 회색 링으로 자리를 지킨다.
+                    total={totalAmount || 1}
+                    size={128}
+                    thickness={24}
+                    className="mx-auto"
+                  />
                   <p className="mb-2 mt-4 text-caption text-text-3">
                     자산 구성
                   </p>
-                  {[
-                    ['주식 ETF', etfAmount, donutColors[0]],
-                    ['주식 단일종목', stockAmount, donutColors[1]],
-                    ['채권', amountOf(form.bondAmount), donutColors[2]],
-                    ['금', amountOf(form.goldAmount), donutColors[3]],
-                    ['현금', amountOf(form.cashAmount), donutColors[4]],
-                  ].map(([label, amount, color]) => (
+                  {composition.map(({ label, value: amount, color }) => (
                     <div
                       key={label}
                       className="flex justify-between py-1 text-caption"
@@ -797,7 +766,17 @@ export default function RehearsalPage() {
           </div>
         </fieldset>
         <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:hidden">
-          <div className="mx-auto max-w-md">
+          <div className="mx-auto max-w-md space-y-2">
+            {/* 설정 요약은 모바일에서 맨 아래에 있어, 합계는 여기서도 보여 준다. */}
+            <div
+              aria-live="polite"
+              className="flex items-baseline justify-between gap-3 px-1"
+            >
+              <span className="text-caption text-text-3">초기 투자금</span>
+              <strong className="text-subtitle text-text-1">
+                {totalAmount ? `${money.format(totalAmount)}만원` : '—'}
+              </strong>
+            </div>
             <Button
               type="submit"
               className="w-full"

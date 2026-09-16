@@ -6,15 +6,21 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Chapter3StrategyPage from './Chapter3StrategyPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
-import { getRehearsalAssets, runBacktest } from '@/features/rehearsal/api';
-import type { ExecutionResultResponse } from '@/features/rehearsal/types';
+  completeChapter,
+  getChapter3Assets,
+  getChapter3Scenario,
+  getLearningStatus,
+  runChapter3Backtest,
+} from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import {
+  mockChapter3Assets,
+  mockChapter3Backtest,
+  mockChapter3Scenario,
+} from '@/mocks/data/chapter3';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 
-vi.mock('@/features/rehearsal/api');
-
-const execution = { portfolioId: 7 } as ExecutionResultResponse;
+vi.mock('@/features/learning/api');
 
 beforeEach(() => {
   window.localStorage.setItem(
@@ -26,18 +32,22 @@ beforeEach(() => {
     }),
   );
   vi.stubGlobal('scrollTo', vi.fn());
-  vi.mocked(getRehearsalAssets).mockImplementation((type) =>
-    Promise.resolve(
-      type === 'ETF'
-        ? [{ code: '069500', name: 'KODEX 200' }]
-        : [{ code: '005930', name: '삼성전자' }],
-    ),
+  vi.mocked(getChapter3Scenario).mockResolvedValue(mockChapter3Scenario);
+  vi.mocked(getChapter3Assets).mockImplementation((_scenarioId, type) =>
+    Promise.resolve(mockChapter3Assets[type]),
   );
-  vi.mocked(runBacktest).mockResolvedValue(execution);
+  vi.mocked(runChapter3Backtest).mockResolvedValue(mockChapter3Backtest);
+  // 기본은 Chapter 2까지 수료한 사용자. 잠금 테스트만 따로 비운다.
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
+  vi.mocked(completeChapter).mockResolvedValue({
+    chapterId: 3,
+    completed: true,
+  });
 });
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
@@ -50,19 +60,21 @@ function Destination() {
 function setup() {
   return render(
     <AuthProvider>
-      <MemoryRouter initialEntries={['/learning/chapters/3']}>
-        <Routes>
-          <Route
-            path="/learning/chapters/3"
-            element={<Chapter3StrategyPage />}
-          />
-          <Route path="/home" element={<Destination />} />
-          <Route
-            path="/learning/chapters/3/result/:portfolioId"
-            element={<Destination />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={['/learning/chapters/3']}>
+          <Routes>
+            <Route
+              path="/learning/chapters/3"
+              element={<Chapter3StrategyPage />}
+            />
+            <Route path="/home" element={<Destination />} />
+            <Route
+              path="/learning/chapter3/:scenarioId/result"
+              element={<Destination />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </LearningStatusProvider>
     </AuthProvider>,
   );
 }
@@ -85,38 +97,90 @@ async function pickEtf(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Chapter 3 전략 확정', () => {
-  it('Chapter 2를 수료하지 않으면 홈으로 보낸다', () => {
+  it('서버 상태에서 Chapter 3이 잠겨 있으면 홈으로 보낸다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
     setup();
 
-    expect(screen.getByLabelText('현재 주소').textContent).toBe('/home');
+    expect(await screen.findByLabelText('현재 주소')).toHaveProperty(
+      'textContent',
+      '/home',
+    );
   });
 
-  it('기준 시각을 시작일로 종목을 조회한다', async () => {
-    markChapterCompleted(1, 1);
-    markChapterCompleted(1, 2);
+  it('기간을 보내지 않고 시나리오 전용 API로 종목을 조회한다', async () => {
     setup();
 
     await waitFor(() => {
-      expect(getRehearsalAssets).toHaveBeenCalledWith(
+      expect(getChapter3Assets).toHaveBeenCalledWith(
+        'SCENARIO_01',
         'ETF',
-        '2020-02-17',
         expect.anything(),
       );
     });
-    expect(getRehearsalAssets).toHaveBeenCalledWith(
+    expect(getChapter3Assets).toHaveBeenCalledWith(
+      'SCENARIO_01',
       'STOCK',
-      '2020-02-17',
+      expect.anything(),
+    );
+    expect(getChapter3Scenario).toHaveBeenCalledWith(
+      'SCENARIO_01',
       expect.anything(),
     );
   });
 
+  it('서버가 준 결정 시점과 평가 기간을 고정 조건으로 보여준다', async () => {
+    setup();
+
+    expect(await screen.findByText('2020년 2월 18일 장 마감')).toBeTruthy();
+    expect(
+      screen.getAllByText('2020.02.19 – 2020.03.23').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('시나리오를 못 불러오면 다시 시도할 수 있다', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getChapter3Scenario).mockRejectedValueOnce(
+      new Error('시나리오 조회 실패'),
+    );
+    setup();
+
+    expect(
+      await screen.findByText('시나리오를 불러오지 못했어요'),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByText('2020년 2월 18일 장 마감')).toBeTruthy();
+  });
+
+  it('고를 수 있는 종목이 없으면 추가 버튼을 막고 안내한다', async () => {
+    vi.mocked(getChapter3Assets).mockImplementation((_scenarioId, type) =>
+      Promise.resolve(type === 'ETF' ? [] : mockChapter3Assets.STOCK),
+    );
+    setup();
+
+    expect(
+      await screen.findByText(
+        /이 학습용 평가 기간에 고를 수 있는 ETF가 없어요/,
+      ),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: '＋ ETF 추가' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '＋ 단일종목 추가',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
   it('합계가 맞아도 금액이 0인 종목이 있으면 확정을 막는다', async () => {
-    markChapterCompleted(1, 1);
-    markChapterCompleted(1, 2);
     const user = userEvent.setup();
     setup();
 
-    expect(runButton().disabled).toBe(true);
+    await waitFor(() => expect(runButton().disabled).toBe(true));
 
     await pickEtf(user);
     await user.clear(screen.getByLabelText('채권 투자금'));
@@ -130,9 +194,7 @@ describe('Chapter 3 전략 확정', () => {
     expect(runButton().disabled).toBe(true);
   });
 
-  it('고정 투자금과 학습용 평가 기간으로 백테스트를 실행한다', async () => {
-    markChapterCompleted(1, 1);
-    markChapterCompleted(1, 2);
+  it('기간과 총액을 빼고 배분만 보내 실행하고 결과를 탭에 남긴다', async () => {
     const user = userEvent.setup();
     setup();
 
@@ -145,10 +207,7 @@ describe('Chapter 3 전략 확정', () => {
     });
     await user.click(runButton());
 
-    expect(runBacktest).toHaveBeenCalledWith({
-      totalAmount: 10_000_000,
-      startDate: '2020-02-17',
-      endDate: '2025-12-31',
+    expect(runChapter3Backtest).toHaveBeenCalledWith('SCENARIO_01', {
       etf: [{ code: '069500', amount: 10_000_000 }],
       stocks: [],
       bondAmount: 0,
@@ -157,16 +216,17 @@ describe('Chapter 3 전략 확정', () => {
     });
     await waitFor(() => {
       expect(screen.getByLabelText('현재 주소').textContent).toBe(
-        '/learning/chapters/3/result/7',
+        '/learning/chapter3/SCENARIO_01/result',
       );
     });
-    expect(readCompletedChapters(1)).toEqual([1, 2, 3]);
+    expect(completeChapter).toHaveBeenCalledWith(3);
+    expect(
+      window.sessionStorage.getItem('chapter3:SCENARIO_01:backtest-result'),
+    ).toBe(JSON.stringify(mockChapter3Backtest));
   });
 
   it('실행이 실패하면 Chapter 3을 수료로 기록하지 않는다', async () => {
-    markChapterCompleted(1, 1);
-    markChapterCompleted(1, 2);
-    vi.mocked(runBacktest).mockRejectedValue(new Error('실행 실패'));
+    vi.mocked(runChapter3Backtest).mockRejectedValue(new Error('실행 실패'));
     const user = userEvent.setup();
     setup();
 
@@ -179,6 +239,6 @@ describe('Chapter 3 전략 확정', () => {
     await user.click(runButton());
 
     expect(await screen.findByText('전략을 실행하지 못했어요')).toBeTruthy();
-    expect(readCompletedChapters(1)).toEqual([1, 2]);
+    expect(completeChapter).not.toHaveBeenCalled();
   });
 });

@@ -12,10 +12,20 @@ public enum LearningErrorCode implements ErrorCode {
             HttpStatus.NOT_FOUND,
             "CHAPTER_NOT_FOUND",
             "학습 챕터를 찾을 수 없습니다."),
+
+    PREVIOUS_CHAPTER_NOT_COMPLETED(
+            HttpStatus.CONFLICT,
+            "PREVIOUS_CHAPTER_NOT_COMPLETED",
+            "선행 Chapter를 먼저 완료해 주세요."),
+
     LEARNING_SCENARIO_NOT_FOUND(
             HttpStatus.NOT_FOUND,
             "LEARNING_SCENARIO_NOT_FOUND",
-            "Chapter 3 시나리오를 찾을 수 없습니다.");
+            "Chapter 3 시나리오를 찾을 수 없습니다."),
+    INVALID_SCENARIO_ASSET_TYPE(
+            HttpStatus.BAD_REQUEST,
+            "INVALID_REQUEST",
+            "type은 ETF 또는 STOCK이어야 합니다.");
 
     private final HttpStatus status;
     private final String code;

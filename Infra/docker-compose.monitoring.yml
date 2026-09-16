@@ -37,6 +37,8 @@ services:
       # 관리자 비밀번호. 없으면 admin/admin 으로 조용히 뜨는 대신 기동 실패를 택한다 (.env.example)
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      # 알림 채널(provisioning/alerting/classet-alerts.yml 이 $MATTERMOST_WEBHOOK_URL 로 읽는다). Jenkins 배포 알림과 같은 .env 값 (S15P21A607-150)
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?MATTERMOST_WEBHOOK_URL is required}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       TZ: Asia/Seoul

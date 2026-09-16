@@ -112,14 +112,14 @@ it('이슈 식별자가 잘못되면 조회하지 않고 안내한다', () => {
   expect(getIssueDetail).not.toHaveBeenCalled();
 });
 
-it('학습 결과에서 들어왔으면 결과로 돌아가기가 학습 결과 경로를 가리킨다', () => {
+it('결과 화면이 넘겨 준 backTo가 있으면 그 경로로 돌아간다', () => {
   vi.mocked(getIssueDetail).mockResolvedValue(detail);
   renderPage(undefined, {
     execution,
-    backTo: '/learning/chapters/3/result/1',
+    backTo: '/rehearsal/result/9',
   });
 
   expect(
     screen.getByRole('link', { name: '결과로 돌아가기' }).getAttribute('href'),
-  ).toBe('/learning/chapters/3/result/1');
+  ).toBe('/rehearsal/result/9');
 });

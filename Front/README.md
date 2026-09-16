@@ -63,6 +63,8 @@ npm --prefix Front run dev:mock
 - `GET /api/test/content`: 전체 8문항 조회
 - `POST /api/test/result`: 전체 답변 제출, 판별 결과 조회
 - `GET /api/learning/chapters/1`: Chapter 1의 7개 묶음·31개 학습 페이지 조회
+- `GET /api/learning/status`: Chapter별 수료·해금 상태 조회. 수료는 개발 서버 메모리에만 남는다
+- `POST /api/learning/chapters/{id}/complete`: 수료 저장. 직전 Chapter 미수료면 `409 PREVIOUS_CHAPTER_NOT_COMPLETED`
 
 리허설 목 API는 아래의 별도 시연 절에서 설명합니다.
 
@@ -85,6 +87,8 @@ npm --prefix Front run dev:mock
 | `?mockScenario=result-error`           | 결과 제출 `500`         |
 | `?mockScenario=learning-content-delay` | Chapter 1 조회 2초 지연 |
 | `?mockScenario=learning-content-error` | Chapter 1 조회 `500`    |
+| `?mockScenario=learning-status-delay`  | 학습 상태 조회 2초 지연 |
+| `?mockScenario=learning-status-error`  | 학습 상태 조회 `500`    |
 
 예를 들어 `http://localhost:5173/diagnosis?mockScenario=result-error`로 접근하면 문항 조회는 정상 처리되고 결과 제출만 실패합니다. 알 수 없는 시나리오 값은 정상 응답으로 처리합니다.
 
@@ -105,7 +109,7 @@ await fetch('/api/test/result', {
 
 ### 리허설 목 시연
 
-`npm run dev:mock` 실행 후 목 로그인 → 홈 → 리허설로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 시각화는 후속 기능이며 현재 결과 경로에는 준비 화면이 표시됩니다.
+`npm run dev:mock` 실행 후 목 로그인 → 홈 → 리허설로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 화면의 일별 평가금액 그래프는 `components/ui/chart`의 `ValueLineChart`로 그립니다.
 
 리허설 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
 
@@ -151,6 +155,8 @@ await fetch('/api/test/result', {
 - `src/assets/fonts`: 배포할 Pretendard Variable WOFF2입니다. 라이선스 원문은 `public/fonts/LICENSE.txt`에 두어 빌드 결과에도 포함합니다.
 - `scripts/check-hooks.mjs`: 임시 Git 저장소에서 커밋 훅 연결을 검증합니다.
 - `pages`는 페이지 조합, `features/<기능>`는 기능 전용 UI·훅·타입, `components/ui`는 여러 기능에서 쓰는 UI, `lib`는 실제 공통 유틸리티에 사용합니다. 첫 파일을 만들 때 폴더도 생성합니다.
+- `components/ui/chart`: Recharts 기반 공용 차트(`DonutChart`, `ValueLineChart`)와 자산군 색 매핑입니다. 화면은 Recharts를 직접 쓰지 않고 이 컴포넌트를 사용합니다. 색은 `tokens.css`의 `--color-asset-*` 변수를 문자열로 넘깁니다.
+- `src/test/setup.ts`: Vitest 공통 설정입니다. jsdom에 없는 `ResizeObserver`를 고정 크기로 대체해 반응형 차트가 테스트에서도 그려지게 합니다.
 - `@/`는 `src/`입니다. TypeScript와 Vite에 같은 별칭을 설정했습니다.
 - 새 프론트 코드·설정·문서는 Front 안에 둡니다. 기존 공통 설정은 필요한 부분만 수정합니다.
 

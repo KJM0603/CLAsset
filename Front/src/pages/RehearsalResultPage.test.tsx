@@ -6,7 +6,9 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalResultPage from './RehearsalResultPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { markChapterCompleted } from '@/features/learning/completion';
+import { getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import {
   getResultComparison,
   getResultGraph,
@@ -22,8 +24,10 @@ import {
 } from '@/mocks/handlers/rehearsal';
 
 vi.mock('@/features/rehearsal/api');
+vi.mock('@/features/learning/api');
 
 beforeEach(() => {
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
   vi.mocked(loadRehearsalResult).mockResolvedValue(mockExecutionResult);
   vi.mocked(getResultGraph).mockResolvedValue(mockResultGraph);
   vi.mocked(getResultIssues).mockResolvedValue(mockResultIssues);
@@ -47,10 +51,6 @@ function ResultRoutes() {
           path="/rehearsal/result/:portfolioId"
           element={<RehearsalResultPage />}
         />
-        <Route
-          path="/learning/chapters/3/result/:portfolioId"
-          element={<RehearsalResultPage mode="learning" />}
-        />
         <Route path="/home" element={<p>홈 화면</p>} />
       </Routes>
     </>
@@ -60,26 +60,13 @@ function ResultRoutes() {
 function renderPage(path = '/rehearsal/result/1') {
   render(
     <AuthProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <ResultRoutes />
-      </MemoryRouter>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <ResultRoutes />
+        </MemoryRouter>
+      </LearningStatusProvider>
     </AuthProvider>,
   );
-}
-
-/** 학습 모드는 로그인 세션과 Chapter 3 수료 기록을 전제로 한다. */
-function completeChapter3() {
-  window.localStorage.setItem(
-    'classet.auth',
-    JSON.stringify({
-      userId: 1,
-      nickname: '테스트 사용자',
-      accessToken: 'test-token',
-    }),
-  );
-  markChapterCompleted(1, 1);
-  markChapterCompleted(1, 2);
-  markChapterCompleted(1, 3);
 }
 
 it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복원한다', async () => {
@@ -89,13 +76,13 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
   // 그래프가 그려지면 요약·선택 지점·연도별 행에 같은 값이 함께 나온다.
   expect(screen.getAllByText('+10.0%').length).toBeGreaterThan(0);
   expect(screen.getAllByText('−20.0%').length).toBeGreaterThan(0);
-  const chart = await screen.findByRole('img', {
+  const chart = await screen.findByRole('figure', {
     name: /일별 평가금액 그래프/,
   });
   expect(chart.classList.contains('touch-pan-y')).toBe(true);
-  expect(chart.querySelector('rect')?.getAttribute('fill')).toBe(
-    'var(--color-primary)',
-  );
+  expect(
+    chart.querySelector('.recharts-reference-area path')?.getAttribute('fill'),
+  ).toBe('var(--color-primary)');
   expect(screen.getByText('시작 자산 비중')).toBeTruthy();
   expect(screen.getByText('최종 자산 비중')).toBeTruthy();
   expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
@@ -129,7 +116,7 @@ it('그래프 조회만 실패하면 핵심 지표를 유지하고 그래프만 
     screen.getByRole('button', { name: '그래프 다시 불러오기' }),
   );
   expect(
-    await screen.findByRole('img', { name: /일별 평가금액 그래프/ }),
+    await screen.findByRole('figure', { name: /일별 평가금액 그래프/ }),
   ).toBeTruthy();
   expect(getResultGraph).toHaveBeenCalledTimes(2);
   expect(loadRehearsalResult).toHaveBeenCalledTimes(1);
@@ -152,7 +139,7 @@ it('이슈 데이터가 없어도 핵심 결과와 그래프를 유지한다', a
 
   expect(await screen.findByText('1,100만원')).toBeTruthy();
   expect(
-    await screen.findByRole('img', { name: /일별 평가금액 그래프/ }),
+    await screen.findByRole('figure', { name: /일별 평가금액 그래프/ }),
   ).toBeTruthy();
   expect(
     await screen.findByText('경제 이슈 데이터를 준비하고 있어요.'),
@@ -383,10 +370,10 @@ it('비교를 그래프에 겹쳤다가 다시 뺄 수 있다', async () => {
 
   await userEvent.click(overlayButton!);
 
-  const chart = await screen.findByRole('img', {
+  const chart = await screen.findByRole('figure', {
     name: /가장 많이 올랐던 배분을 함께 보여줍니다/,
   });
-  expect(chart.querySelectorAll('polyline')).toHaveLength(2);
+  expect(chart.querySelectorAll('.recharts-line')).toHaveLength(2);
   expect(getResultGraph).toHaveBeenCalledWith(901, expect.anything());
 
   await userEvent.click(
@@ -394,7 +381,7 @@ it('비교를 그래프에 겹쳤다가 다시 뺄 수 있다', async () => {
   );
 
   expect(
-    screen.getByRole('img', { name: /^일별 평가금액 그래프\. 좌우/ }),
+    screen.getByRole('figure', { name: /^일별 평가금액 그래프\. 좌우/ }),
   ).toBeTruthy();
 });
 
@@ -416,8 +403,8 @@ it('비교 그래프 조회가 실패하면 기준 그래프는 그대로 두고
   ).toBeTruthy();
   expect(
     screen
-      .getByRole('img', { name: /일별 평가금액 그래프/ })
-      .querySelectorAll('polyline'),
+      .getByRole('figure', { name: /일별 평가금액 그래프/ })
+      .querySelectorAll('.recharts-line'),
   ).toHaveLength(1);
 });
 
@@ -511,86 +498,7 @@ it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를
   expect(getResultGraph).not.toHaveBeenCalledWith(901, expect.anything());
   expect(
     screen
-      .getByRole('img', { name: /일별 평가금액 그래프/ })
-      .querySelectorAll('polyline'),
+      .getByRole('figure', { name: /일별 평가금액 그래프/ })
+      .querySelectorAll('.recharts-line'),
   ).toHaveLength(1);
-});
-
-it('학습 모드는 같은 결과를 Chapter 3 문구로 보여주고 저장 버튼을 감춘다', async () => {
-  completeChapter3();
-  renderPage('/learning/chapters/3/result/1');
-
-  expect(
-    await screen.findByRole('heading', {
-      name: '당시 정보만 보고 정한 전략은 이렇게 움직였어요',
-    }),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(
-      /결정 기준 시각 2020년 2월 14일 16:00 KST · 학습용 평가 기간 2020\.01\.02 – 2020\.12\.30 \(고정\)/,
-    ),
-  ).toBeTruthy();
-  expect(screen.getByText('출처').nextElementSibling?.textContent).toBe(
-    'Chapter 3',
-  );
-  expect(screen.getAllByText('1,100만원').length).toBeGreaterThan(0);
-  expect(screen.queryByRole('button', { name: '이 전략 저장하기' })).toBeNull();
-  expect(
-    screen
-      .getByRole('link', { name: '리허설로 이어가기' })
-      .getAttribute('href'),
-  ).toBe('/rehearsal');
-  expect(
-    screen
-      .getAllByRole('link', { name: '홈으로 이동' })[0]
-      ?.getAttribute('href'),
-  ).toBe('/home');
-});
-
-it('Chapter 3을 수료하지 않았으면 학습 결과 대신 홈으로 보낸다', () => {
-  renderPage('/learning/chapters/3/result/1');
-
-  expect(screen.getByText('홈 화면')).toBeTruthy();
-  expect(loadRehearsalResult).not.toHaveBeenCalled();
-});
-
-it('학습 모드에서 결과가 없으면 전략 확정 화면으로 안내한다', async () => {
-  completeChapter3();
-  vi.mocked(loadRehearsalResult).mockRejectedValue(
-    new ApiError({
-      status: 404,
-      code: 'RESULT_NOT_FOUND',
-      message: '결과를 찾을 수 없습니다.',
-    }),
-  );
-  renderPage('/learning/chapters/3/result/1');
-
-  expect(
-    await screen.findByText('저장된 학습 결과를 찾지 못했어요'),
-  ).toBeTruthy();
-  expect(
-    screen
-      .getByRole('link', { name: '전략 확정 화면으로' })
-      .getAttribute('href'),
-  ).toBe('/learning/chapters/3');
-});
-
-it('학습 완료를 누르면 확정한 전략과 함께 전 과정 수료 팝업을 연다', async () => {
-  completeChapter3();
-  renderPage('/learning/chapters/3/result/1');
-  await screen.findByText('1,100만원');
-
-  await userEvent.click(screen.getByRole('button', { name: '학습 완료' }));
-
-  const dialog = screen.getByRole('dialog');
-  expect(dialog.textContent).toContain('여왕개미가 되었습니다!');
-  expect(dialog.textContent).toContain('주식 40 · 채권 30 · 금 20 · 현금 10');
-  expect(
-    screen
-      .getByRole('link', { name: '리허설로 넘어가기' })
-      .getAttribute('href'),
-  ).toBe('/rehearsal');
-
-  await userEvent.click(screen.getByRole('button', { name: '수료 팝업 닫기' }));
-  expect(screen.queryByRole('dialog')).toBeNull();
 });

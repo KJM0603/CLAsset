@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -99,6 +100,28 @@ class NewsTests(unittest.TestCase):
                 self.assertEqual("FetchError", result["sourceAttempts"][0]["code"])
                 self.assertEqual(fetch_code, result["sourceAttempts"][0]["fetchCode"])
                 self.assertEqual("SELECTED", result["sourceAttempts"][1]["code"])
+
+    def test_publish_candidate_without_a_resolved_event_scope_is_dropped(self):
+        source = {"sourceId": "SRC-a", "sourceType": "PRESS", "publisher": "a.example", "title": "OPEC+ extends output cuts",
+                  "url": "https://a.example/1", "publishedAt": "2024-12-05T00:00:00Z", "language": "en",
+                  "contentStatus": "AVAILABLE", "content": "OPEC+ extended output cuts. " * 20}
+        finalized = {"decision": "PUBLISH_CANDIDATE", "eventScope": "UNKNOWN",
+                     "eventStartDate": "2024-12-05", "eventEndDate": "2024-12-05",
+                     "reportedFactDrafts": [{"text": "감산을 연장했습니다.", "evidence": [{"sourceId": "SRC-a", "quote": "OPEC+ extended output cuts."}]}]}
+        report = {"semanticDeduplication": {}, "rejectedCount": 0, "rejected": []}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model="test-model")), \
+             patch("classet_data.news.GMSClient"), \
+             patch("classet_data.news.validate_relevance_input", return_value=[]), \
+             patch("classet_data.news._gms_call", return_value={"rawExtraction": True}), \
+             patch("classet_data.news.finalize_and_validate", return_value=(finalized, [])), \
+             patch("classet_data.news.to_draft", side_effect=AssertionError("범위가 정해지지 않은 이슈는 초안으로 만들지 않는다")), \
+             patch("classet_data.news.finalize_for_publication", return_value=({"issues": []}, {"issues": []}, report)):
+            result = collect(Path(directory), "issues-2024.12.08-1", limit=5,
+                             candidates=[{"url": source["url"], "title": source["title"], "domain": source["publisher"]}],
+                             prepared_sources={source["url"]: source})
+        self.assertEqual(["EVENT_SCOPE_UNKNOWN"], [failure["code"] for failure in result["failures"]])
+        self.assertEqual(0, result["publishedCount"])
 
 
 if __name__ == "__main__":

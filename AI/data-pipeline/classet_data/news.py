@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from hashlib import md5
 from html.parser import HTMLParser
+from importlib.resources import files
 from io import BytesIO
 import json
 from pathlib import Path
@@ -55,10 +56,8 @@ def cache_with_reasoning(value: dict, reasoning_effort: str | None) -> dict:
 # The extraction contract lets the model answer UNKNOWN for eventScope, but the
 # handoff payload (and the receiving service) only accept the settled values.
 # The producer decides scope; an undecided draft is therefore not publishable.
-PUBLISHABLE_EVENT_SCOPES: tuple[str, ...] = tuple(
-    json.loads((Path(__file__).with_name("issue-payload-schema-v2.json")).read_text(encoding="utf-8"))
-    ["$defs"]["issue"]["properties"]["eventScope"]["enum"]
-)
+# Publishable eventScope values come from the handoff payload schema (single definition, shared with dev's S15P21A607-148 gate).
+PAYLOAD_EVENT_SCOPES = frozenset(json.loads(files("classet_data").joinpath("issue-payload-schema-v2.json").read_text(encoding="utf-8"))["$defs"]["issue"]["properties"]["eventScope"]["enum"])
 
 
 def utc_now():
@@ -235,13 +234,18 @@ def _cache_hit_entry(purpose: str, source_id: str) -> dict:
     return {"purpose": purpose, "sourceId": source_id, "cacheHit": True, "promptTokens": 0, "completionTokens": 0, "cachedTokens": 0, "estimatedCredits": 0.0}
 
 
+def _client_effort(client) -> str | None:
+    effort = getattr(client, "reasoning_effort", None)
+    return effort if isinstance(effort, str) else None
+
+
 def _gms_call(
     client, budget: GmsBudget | None, *, purpose: str, developer_prompt: str, user_payload: dict, output_schema: dict,
     completion_cap: int | None, ledger: list, source_id: str | None = None,
 ) -> dict:
     """One measured GMS call: reserve worst case, call, settle to reported usage, append to ``ledger``."""
     entry = {"purpose": purpose, **({"sourceId": source_id} if source_id else {}), "cacheHit": False,
-             "reasoningEffort": getattr(client, "reasoning_effort", None)}
+             "reasoningEffort": _client_effort(client)}
     if budget is None:
         result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
                                                         output_schema=output_schema, max_completion_tokens=completion_cap)
@@ -292,7 +296,7 @@ def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, 
     try:
         prediction = _gms_call(client, budget, purpose="EXTRACT", developer_prompt=prompt, user_payload=model_payload, output_schema=schema,
                                completion_cap=completion_cap, ledger=ledger, source_id=source_id)
-        return prediction, getattr(client, "reasoning_effort", None), False
+        return prediction, _client_effort(client), False
     except GMSResponseError as exc:
         _record_provider_failure(output, source_id, "EXTRACT", exc)
         if not is_empty_length_response(exc):
@@ -300,7 +304,7 @@ def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, 
         retry_client = retry_client or client
         prediction = _gms_call(retry_client, budget, purpose="EXTRACT_RETRY", developer_prompt=prompt, user_payload=model_payload,
                                output_schema=schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
-        return prediction, getattr(retry_client, "reasoning_effort", None), True
+        return prediction, _client_effort(retry_client), True
 
 
 def _load_cached_prediction(cache: Path, key: str) -> tuple[dict, dict] | None:
@@ -370,7 +374,7 @@ def collect(
     # Empty "length" responses at minimal effort are retried once with a slightly higher effort.
     retry_client = GMSClient(settings, reasoning_effort="low") if reasoning_effort == "minimal" else client
     result["gmsReasoningEffort"] = reasoning_effort
-    result["gmsRetryReasoningEffort"] = getattr(retry_client, "reasoning_effort", None) if retry_client is not client else None
+    result["gmsRetryReasoningEffort"] = _client_effort(retry_client) if retry_client is not client else None
     prompt, schema = contract()
     result['extractorVersion'] = VERSION
     result['semanticReview'] = 'REQUIRED_MODEL_REVIEW_NOT_ACCURACY_GUARANTEE'
@@ -447,7 +451,7 @@ def collect(
             ):
                 result["failures"].append({"sourceId": source_id, "code": "EVENT_OUTSIDE_REQUESTED_RANGE"})
                 continue
-            if finalized.get("eventScope") not in PUBLISHABLE_EVENT_SCOPES:
+            if finalized.get("eventScope") not in PAYLOAD_EVENT_SCOPES:
                 # Checked before review/translation so an undecided draft costs no further GMS calls.
                 result["failures"].append({"sourceId": source_id, "code": "EVENT_SCOPE_UNKNOWN", "eventScope": finalized.get("eventScope")})
                 continue

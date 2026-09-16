@@ -1,7 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockLearningContent } from '@/mocks/data/learning';
 import { handleMockRequest } from '@/mocks/handlers';
-import type { ChapterContentResponse } from '@/features/learning/types';
+import {
+  learningStatusOf,
+  resetMockLearningStatus,
+} from '@/mocks/handlers/learning';
+import type {
+  Chapter3ScenarioResponse,
+  ChapterContentResponse,
+  LearningStatus,
+} from '@/features/learning/types';
+import type { AssetResponse } from '@/features/rehearsal/types';
 
 const request = () => new Request('http://localhost/api/learning/chapters/1');
 describe('Chapter 1 콘텐츠 계약', () => {
@@ -188,14 +197,26 @@ describe('Chapter 수료 저장', () => {
       ),
       '',
     );
-  it('1~3장은 수료로 응답하고 그 외는 404, POST가 아니면 처리하지 않는다', async () => {
-    const first = await post(2);
-    expect(first?.status).toBe(200);
-    expect(await first?.json()).toEqual({ chapterId: 2, completed: true });
-    expect(await (await post(2))?.json()).toEqual({
-      chapterId: 2,
-      completed: true,
+  const status = (search = '') =>
+    handleMockRequest(
+      new Request('http://localhost/api/learning/status'),
+      search,
+    );
+  beforeEach(resetMockLearningStatus);
+
+  it('직전 장을 수료해야 다음 장을 수료할 수 있고, 중복 수료는 멱등이다', async () => {
+    // 서버와 같은 순서 검증: 1장 전에 2장은 409
+    const early = await post(2);
+    expect(early?.status).toBe(409);
+    expect(await early?.json()).toMatchObject({
+      code: 'PREVIOUS_CHAPTER_NOT_COMPLETED',
     });
+
+    const first = await post(1);
+    expect(first?.status).toBe(200);
+    expect(await first?.json()).toEqual({ chapterId: 1, completed: true });
+    expect((await post(1))?.status).toBe(200);
+    expect((await post(2))?.status).toBe(200);
     expect((await post(4))?.status).toBe(404);
     expect(
       await handleMockRequest(
@@ -203,5 +224,83 @@ describe('Chapter 수료 저장', () => {
         '',
       ),
     ).toBeNull();
+  });
+
+  it('상태 조회는 수료 여부와 해금을 함께 돌려주고, 수료하면 다음 장이 열린다', async () => {
+    expect(await (await status())?.json()).toEqual(learningStatusOf([]));
+    expect(learningStatusOf([]).chapters.map((c) => c.unlocked)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+
+    await post(1);
+    const after = (await (await status())?.json()) as LearningStatus;
+    expect(after.chapters[0]).toEqual({
+      chapterId: 1,
+      completed: true,
+      unlocked: true,
+    });
+    expect(after.chapters[1]?.unlocked).toBe(true);
+    expect(after.chapters[2]?.unlocked).toBe(false);
+
+    expect((await status('?mockScenario=learning-status-error'))?.status).toBe(
+      500,
+    );
+    expect(
+      await handleMockRequest(
+        new Request('http://localhost/api/learning/status', {
+          method: 'POST',
+        }),
+        '',
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('Chapter 3 시나리오·종목 계약', () => {
+  const get = (path: string, pageSearch = '') =>
+    handleMockRequest(new Request(`http://localhost${path}`), pageSearch);
+  const base = '/api/learning/chapters/3/scenarios';
+
+  it('시나리오는 고정 기간·투자금과 배분 규칙을 함께 준다', async () => {
+    const response = await get(`${base}/SCENARIO_01`);
+    const body = (await response?.json()) as Chapter3ScenarioResponse;
+
+    expect(response?.status).toBe(200);
+    expect(body.investmentPeriod).toEqual({
+      startDate: '2020-02-19',
+      endDate: '2020-03-23',
+    });
+    expect(body.totalAmount).toBe(body.allocationRules.requiredTotalAmount);
+    expect(body.totalAmount % body.allocationRules.amountUnit).toBe(0);
+    expect(body.allocationRules.zeroAmountSecurityIncluded).toBe(false);
+  });
+
+  it('등록되지 않은 시나리오는 404다', async () => {
+    const response = await get(`${base}/SCENARIO_99`);
+    expect(response?.status).toBe(404);
+    expect(((await response?.json()) as { code: string }).code).toBe(
+      'LEARNING_SCENARIO_NOT_FOUND',
+    );
+  });
+
+  it('종목은 type으로만 조회하고 잘못된 type은 400이다', async () => {
+    const etf = await get(`${base}/SCENARIO_01/assets?type=ETF`);
+    expect(((await etf?.json()) as AssetResponse[]).length).toBeGreaterThan(0);
+
+    const invalid = await get(`${base}/SCENARIO_01/assets?type=BOND`);
+    expect(invalid?.status).toBe(400);
+    expect(((await invalid?.json()) as { code: string }).code).toBe(
+      'INVALID_REQUEST',
+    );
+  });
+
+  it('조건에 맞는 종목이 없으면 빈 배열을 준다', async () => {
+    const response = await get(
+      `${base}/SCENARIO_01/assets?type=ETF`,
+      '?mockScenario=chapter3-asset-empty',
+    );
+    expect(await response?.json()).toEqual([]);
   });
 });

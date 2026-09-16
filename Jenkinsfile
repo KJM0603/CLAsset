@@ -11,7 +11,7 @@
 // 받고, 서비스 중인 것은 절대 덮어쓰거나 지우지 않는다 (S15P21A607-97). 배포 기록은 RELEASES/deploy-<빌드번호>.json 하나에
 // 운영 변경 전(prev)·후(result) 를 순서대로 적는다. 수동 롤백은 마지막 성공 기록(latest.json)의 backend.tag·frontend.dir 을 쓴다 (05 §14).
 //
-// 아직 골격인 단계 (01 §12 일정 9/15~): 4 테스트, 6 Trivy. 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
+// 아직 골격인 단계: 6 Trivy. 4 테스트는 경고 모드(실패해도 배포를 막지 않음)다. 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
 // jenkins 자기 자신은 이 파이프라인이 갱신하지 않는다. 이미지·casc.yaml·compose 의 jenkins/nginx 정의가 바뀌면 사람이 05 §13.3 을 다시 한다.
 
 // 배포 기록. 2단계에서 prev 를 채워 먼저 저장하고, 10단계·post 에서 결과를 덧붙인다
@@ -160,10 +160,90 @@ pipeline {
       }
     }
 
+    // 경고 모드다. 테스트가 깨져도 배포를 막지 않고 UNSTABLE 로 알리기만 한다 — 팀 전체가 쓰는 dev 배포 경로라
+    // 처음부터 차단으로 걸면 배포가 멈춘다. 차단으로 바꿀지는 몇 번 돌려 보고 정한다 (S15P21A607-163).
+    // 병합 전 차단은 이 잡이 아니라 MR 검증 잡이 할 일이다 (S15P21A607-89).
     stage('4 테스트·품질 게이트') {
-      steps {
-        script { env.FAILED_STAGE = env.STAGE_NAME }
-        echo '[예정] 최종 dev SHA 에서 gradle test · npm check/test (계획 P3). MR 단계 검증은 classet-verify 잡 (Jenkinsfile.verify)'
+      parallel {
+        stage('BE 테스트') {
+          when { environment name: 'BE_CHANGED', value: 'true' }
+          steps {
+            script {
+              env.FAILED_STAGE = env.STAGE_NAME
+              // 저장소 루트를 마운트한다. 통합 테스트가 ../Infra/db/init/01-app-role.sh 로 앱 계정을 만들고 ../AI/fixtures 를 읽어서,
+              // Back 만 걸면 classet_app 인증 실패로 통합 테스트가 전부 깨진다.
+              // Testcontainers 의 postgres 는 DooD 라 호스트에 뜬다. --network host 라야 그 매핑 포트에 닿는다.
+              // uid 1000 + docker 그룹으로 돌려 산출물이 root 소유가 되지 않게 한다 (다음 동기화가 지울 수 있어야 함).
+              def rc = sh(script: '''
+                mkdir -p /home/ubuntu/jenkins-work/cache/gradle
+                docker run --rm -u 1000:1000 --group-add "$(stat -c %g /var/run/docker.sock)" --network host \
+                  -e HOME=/tmp -e CI=true -e GRADLE_USER_HOME=/gradle-cache \
+                  -v /var/run/docker.sock:/var/run/docker.sock \
+                  -v "$REPO:/repo" -w /repo/Back \
+                  -v /home/ubuntu/jenkins-work/cache/gradle:/gradle-cache \
+                  eclipse-temurin:21-jdk-jammy ./gradlew --no-daemon test
+              ''', returnStatus: true)
+              // 결과는 성공이든 실패든 워크스페이스로 옮긴다. junit·archiveArtifacts 는 워크스페이스만 본다
+              sh '''
+                rm -rf be-test-results be-coverage
+                mkdir -p be-test-results be-coverage
+                cp "$REPO"/Back/build/test-results/test/*.xml be-test-results/ 2>/dev/null || true
+                cp -r "$REPO"/Back/build/reports/jacoco/test/html be-coverage/ 2>/dev/null || true
+                cp "$REPO"/Back/build/reports/jacoco/test/jacocoTestReport.csv be-coverage/ 2>/dev/null || true
+              '''
+              // 커버리지는 CSV 합계(라인 기준)로 한 줄만 남긴다. 리포트 전체는 아카이브에 있다
+              env.BE_COVERAGE = sh(
+                script: '''awk -F, 'NR>1 {lm+=$8; lc+=$9} END {if (lm+lc > 0) printf "%.1f%%", lc*100/(lm+lc)}' be-coverage/jacocoTestReport.csv 2>/dev/null || true''',
+                returnStdout: true
+              ).trim()
+              echo "BE 라인 커버리지: ${env.BE_COVERAGE ?: '(리포트 없음)'}"
+              if (rc != 0) {
+                env.WARNINGS = "${env.WARNINGS ?: ''}BE 테스트 실패(rc=${rc}); "
+                unstable('BE 테스트 실패. 경고만 남기고 배포는 계속')
+              }
+            }
+          }
+          post {
+            always {
+              junit testResults: 'be-test-results/*.xml', allowEmptyResults: true
+              archiveArtifacts artifacts: 'be-coverage/**', allowEmptyArchive: true
+            }
+          }
+        }
+        stage('FE 검사') {
+          when { environment name: 'FE_CHANGED', value: 'true' }
+          steps {
+            script {
+              env.FAILED_STAGE = env.STAGE_NAME
+              // 5단계 FE 빌드와 같은 이미지·권한으로 돌린다. check 는 lint·서식·타입, test 는 vitest.
+              // 결과 XML 은 호스트와 컨테이너 경로가 같은 jenkins-work 로 받는다 (워크스페이스는 jenkins 볼륨 안이라 -v 로 못 쓴다)
+              def rc = sh(script: '''
+                cd "$REPO"
+                NODE_VERSION=$(cat Front/.nvmrc)
+                mkdir -p /home/ubuntu/jenkins-work/fe-results
+                rm -f /home/ubuntu/jenkins-work/fe-results/fe-junit.xml
+                docker run --rm -u 1000:1000 -e HOME=/tmp -e CI=true \
+                  -v "$REPO/Front:/app" -w /app -v /home/ubuntu/jenkins-work/fe-results:/out \
+                  "node:${NODE_VERSION}-alpine" \
+                  sh -c "npm ci --no-audit --no-fund && npm run check && npm test -- --reporter=default --reporter=junit --outputFile.junit=/out/fe-junit.xml"
+              ''', returnStatus: true)
+              sh '''
+                rm -rf fe-test-results
+                mkdir -p fe-test-results
+                cp /home/ubuntu/jenkins-work/fe-results/fe-junit.xml fe-test-results/ 2>/dev/null || true
+              '''
+              if (rc != 0) {
+                env.WARNINGS = "${env.WARNINGS ?: ''}FE 검사 실패(rc=${rc}); "
+                unstable('FE 검사(lint·서식·타입·vitest) 실패. 경고만 남기고 배포는 계속')
+              }
+            }
+          }
+          post {
+            always {
+              junit testResults: 'fe-test-results/*.xml', allowEmptyResults: true
+            }
+          }
+        }
       }
     }
 

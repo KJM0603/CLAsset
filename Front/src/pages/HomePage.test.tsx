@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { getLearningProgress } from '@/features/learning/api';
-import { markChapterCompleted } from '@/features/learning/completion';
+import {
+  getLearningProgress,
+  getLearningStatus,
+} from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import HomePage from '@/pages/HomePage';
 
 vi.mock('@/features/learning/api');
@@ -15,7 +19,13 @@ beforeEach(() => {
     bundleId: null,
     pageId: null,
   });
+  completed([]);
 });
+
+/** 서버가 돌려줄 수료 목록. 해금은 서버 규칙(직전 장 수료)으로 계산된다. */
+function completed(chapters: number[]) {
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf(chapters));
+}
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -33,7 +43,9 @@ function setup() {
   return render(
     <MemoryRouter>
       <AuthProvider>
-        <HomePage />
+        <LearningStatusProvider>
+          <HomePage />
+        </LearningStatusProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -44,7 +56,9 @@ describe('HomePage', () => {
     const markup = renderToStaticMarkup(
       <MemoryRouter>
         <AuthProvider>
-          <HomePage />
+          <LearningStatusProvider>
+            <HomePage />
+          </LearningStatusProvider>
         </AuthProvider>
       </MemoryRouter>,
     );
@@ -156,24 +170,30 @@ describe('HomePage', () => {
     expect(screen.queryByText('묶음 1 / 7')).toBeNull();
   });
 
-  it('Chapter 1 수료 사용자는 Chapter 2를 시작할 수 있다', () => {
+  it('Chapter 1 수료 사용자는 Chapter 2를 시작할 수 있다', async () => {
     signIn(7);
-    markChapterCompleted(7, 1);
+    completed([1]);
     setup();
-    expect(screen.queryByText('Chapter 1을 완료하면 열려요.')).toBeNull();
+    // 서버 응답 전에는 잠금으로 그리고, 응답이 오면 열린다.
+    expect(screen.getAllByText('Chapter 1을 완료하면 열려요.')).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.queryByText('Chapter 1을 완료하면 열려요.')).toBeNull(),
+    );
     expect(
       screen
         .getAllByRole('link', { name: '학습 시작하기' })
         .filter((link) => link.getAttribute('href') === '/learning/chapters/2'),
     ).toHaveLength(2);
+    expect(getLearningStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('Chapter 2까지 수료한 사용자는 Chapter 3을 시작할 수 있다', () => {
+  it('Chapter 2까지 수료한 사용자는 Chapter 3을 시작할 수 있다', async () => {
     signIn(7);
-    markChapterCompleted(7, 1);
-    markChapterCompleted(7, 2);
+    completed([1, 2]);
     setup();
-    expect(screen.queryByText('Chapter 2를 완료하면 열려요.')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText('Chapter 2를 완료하면 열려요.')).toBeNull(),
+    );
     expect(
       screen
         .getAllByRole('link', { name: '학습 시작하기' })
@@ -181,21 +201,20 @@ describe('HomePage', () => {
     ).toHaveLength(2);
   });
 
-  it('선행 챕터가 빠진 수료 데이터로 Chapter 3을 열지 않는다', () => {
+  it('학습 상태 조회에 실패하면 안내와 함께 다시 시도할 수 있다', async () => {
     signIn(7);
-    localStorage.setItem(
-      'classet.learning.completed-chapters.7',
-      JSON.stringify([2]),
-    );
+    vi.mocked(getLearningStatus)
+      .mockRejectedValueOnce(new Error('상태 서버 오류'))
+      .mockResolvedValueOnce(learningStatusOf([1]));
     setup();
-
-    expect(screen.getAllByText('Chapter 1을 완료하면 열려요.')).toHaveLength(2);
-    expect(screen.getAllByText('Chapter 2를 완료하면 열려요.')).toHaveLength(2);
     expect(
-      screen
-        .queryAllByRole('link')
-        .some((link) => link.getAttribute('href') === '/learning/chapters/3'),
-    ).toBe(false);
+      await screen.findByText('학습 상태를 불러오지 못했어요'),
+    ).toBeTruthy();
+    screen.getByRole('button', { name: '다시 시도' }).click();
+    await waitFor(() =>
+      expect(screen.queryByText('학습 상태를 불러오지 못했어요')).toBeNull(),
+    );
+    expect(screen.queryByText('Chapter 1을 완료하면 열려요.')).toBeNull();
   });
 });
 
@@ -204,39 +223,32 @@ describe('학습 단계 지도', () => {
     (screen.getByRole('img', { name: /단계의 학습 지도/ }) as HTMLImageElement)
       .alt;
 
-  it('수료한 챕터 수에 따라 캐릭터 단계가 바뀐다', () => {
+  it('수료한 챕터 수에 따라 캐릭터 단계가 바뀐다', async () => {
     signIn(7);
-    setup();
-    expect(mapAlt()).toBe('알 단계의 학습 지도');
-    cleanup();
-
-    markChapterCompleted(7, 1);
-    setup();
-    expect(mapAlt()).toBe('작은 개미 단계의 학습 지도');
-    cleanup();
-
-    markChapterCompleted(7, 2);
-    setup();
-    expect(mapAlt()).toBe('일개미 단계의 학습 지도');
-    cleanup();
-
-    markChapterCompleted(7, 3);
-    setup();
-    expect(mapAlt()).toBe('여왕개미 단계의 학습 지도');
+    for (const [chapters, name] of [
+      [[], '알'],
+      [[1], '작은 개미'],
+      [[1, 2], '일개미'],
+      [[1, 2, 3], '여왕개미'],
+    ] as const) {
+      completed([...chapters]);
+      setup();
+      await waitFor(() => expect(mapAlt()).toBe(`${name} 단계의 학습 지도`));
+      cleanup();
+    }
   });
 
-  it('로그인하지 않았으면 알 단계로 보여준다', () => {
+  it('로그인하지 않았으면 상태를 조회하지 않고 알 단계로 보여준다', () => {
     setup();
     expect(mapAlt()).toBe('알 단계의 학습 지도');
+    expect(getLearningStatus).not.toHaveBeenCalled();
   });
 
-  it('Chapter 3까지 수료하면 세 카드 모두 수료로 표시한다', () => {
+  it('Chapter 3까지 수료하면 세 카드 모두 수료로 표시한다', async () => {
     signIn(7);
-    markChapterCompleted(7, 1);
-    markChapterCompleted(7, 2);
-    markChapterCompleted(7, 3);
+    completed([1, 2, 3]);
     setup();
 
-    expect(screen.getAllByText('수료')).toHaveLength(6);
+    await waitFor(() => expect(screen.getAllByText('수료')).toHaveLength(6));
   });
 });
