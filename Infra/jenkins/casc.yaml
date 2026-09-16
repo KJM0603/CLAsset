@@ -79,3 +79,34 @@ jobs:
           }
         }
       }
+  # MR 검증 잡. dev 로 가는 MR 이 열리거나 갱신되면 돈다. 정의는 레포 루트 Jenkinsfile.verify
+  - script: >
+      pipelineJob('classet-verify') {
+        description('dev 대상 MR 검증. 소스 브랜치의 BE 테스트·FE 검사를 돌리고 GitLab 커밋 상태를 게시한다 (05 §19). 정의는 레포 루트 Jenkinsfile.verify.')
+        logRotator { numToKeep(50) }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://lab.ssafy.com/s15-bigdata-dist-sub1/S15P21A607.git') }
+                // 파이프라인 정의는 항상 dev 의 것을 읽는다. MR 이 자기를 검사하는 파이프라인을 고쳐 검사를 건너뛸 수 없어야 한다.
+                // 검사 대상 코드(MR 소스 브랜치)는 Jenkinsfile.verify 1단계가 직접 체크아웃한다
+                branch('*/dev')
+              }
+            }
+            scriptPath('Jenkinsfile.verify')
+            lightweight(true)
+          }
+        }
+        triggers {
+          gitlab {
+            triggerOnPush(false)
+            triggerOnMergeRequest(true)
+            triggerOnNoteRequest(false)
+            // MR 의 타깃 브랜치로 거른다. dev 로 가는 MR 만 검사한다 (master 릴리스 MR 은 이미 dev 에서 검사된 코드다)
+            branchFilterType('NameBasedFilter')
+            includeBranchesSpec('dev')
+            secretToken('${GITLAB_WEBHOOK_SECRET}')
+          }
+        }
+      }
