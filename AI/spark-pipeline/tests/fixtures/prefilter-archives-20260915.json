@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "gdelt-prefilter-samples.v1",
+  "baseUrl": "https://data.gdeltproject.org/gdeltv2/",
+  "measuredAtUtc": "2026-09-15T05:01:27.520498+00:00",
+  "note": "Pinned inputs for the original 24-archive measurement; ZIP data and result JSON are not included.",
+  "archives": [
+    {
+      "name": "20160516000000.gkg.csv.zip",
+      "sha256": "e9df7a1a6755c00f514df759b6cb5afd06dcc04ddd3e27147de1ca232aab2cc0"
+    },
+    {
+      "name": "20160516000000.translation.gkg.csv.zip",
+      "sha256": "d709ea152c2e84e520d0507b8cd5ddc2f2a36464162cb065fb4f95292e2b95cd"
+    },
+    {
+      "name": "20181115000000.gkg.csv.zip",
+      "sha256": "7280ec1e3bd1d39ea4ea8051b6a0ac89ddb40d36fb7ba8da861446b502aafc00"
+    },
+    {
+      "name": "20181115000000.translation.gkg.csv.zip",
+      "sha256": "99ddd3579e4dc1c333cf9cbeb765efd7e54b9fa66599941485f2087ec638929d"
+    },
+    {
+      "name": "20200316000000.gkg.csv.zip",
+      "sha256": "0b6cfaad5168ff3ea09f9bb6268bee6fff54f37af77cadb10868c2cd80bed4aa"
+    },
+    {
+      "name": "20200316000000.translation.gkg.csv.zip",
+      "sha256": "2de9f2fa480c85551516899d734347488b3d1521cc620a8f8786bb49d9bf5dc2"
+    },
+    {
+      "name": "20220225000000.gkg.csv.zip",
+      "sha256": "85e41ab0e4e7613be3dc2c7894446c6f807db092f6675308b7e10452c6b7a4d5"
+    },
+    {
+      "name": "20220225000000.translation.gkg.csv.zip",
+      "sha256": "7e249b9288d4f27f4dcb03d1eba8fbc9130eeb5f661c149cdffed41d94849279"
+    },
+    {
+      "name": "20241104000000.gkg.csv.zip",
+      "sha256": "1befa8769b8caa59b55ad9308fb2cda2c9a8a8b51c16bf91a3c0b81623bf215a"
+    },
+    {
+      "name": "20241104000000.translation.gkg.csv.zip",
+      "sha256": "b19b75b63e11e6868b25cc99ccdc2d77aa27cb931c251ca822fa9dd37489b587"
+    },
+    {
+      "name": "20241111000000.gkg.csv.zip",
+      "sha256": "c227ecb87dadc6f1171e9efe07561dc2a057cc7815c27aa14d1de0a9fd4f6c8d"
+    },
+    {
+      "name": "20241111000000.translation.gkg.csv.zip",
+      "sha256": "a6728164fb270245c9bacb0be8ab8267a460fa82242a2c50cde5ed051db03e5d"
+    },
+    {
+      "name": "20241125000000.gkg.csv.zip",
+      "sha256": "a6ce965c8ab5dfd479f182f9a9ed6c1f722fadd1b2e4decdd32eca90b7d50b4b"
+    },
+    {
+      "name": "20241125000000.translation.gkg.csv.zip",
+      "sha256": "e849c9c756550506dc16487dcd436b9060dd41e6da74d40ddc921b27289bb2a0"
+    },
+    {
+      "name": "20241203150000.gkg.csv.zip",
+      "sha256": "058faa633e8ff530d03ad13dd324882dec65ac1c3e8747da2b26437b8921dfcb"
+    },
+    {
+      "name": "20241203150000.translation.gkg.csv.zip",
+      "sha256": "be4ca5587cef7058591dbdb99ec293b95abc75f42618d8fc45bccd293c0355a3"
+    },
+    {
+      "name": "20241203151500.gkg.csv.zip",
+      "sha256": "33c00b6f6462d6676dcc16fd76d2c91dad90842cc3c0f170529f8522e46b31a3"
+    },
+    {
+      "name": "20241203151500.translation.gkg.csv.zip",
+      "sha256": "fd4beacc8632730a76c1bd08ed64c879acc2bd491b068c75e056a2e6ff136ebc"
+    },
+    {
+      "name": "20241203153000.gkg.csv.zip",
+      "sha256": "0c83b448e18d5600852d90196c9619498a29cdf67606deab1b0752420476a5c8"
+    },
+    {
+      "name": "20241203153000.translation.gkg.csv.zip",
+      "sha256": "99efd4c5ca35f2288e5f9ab0028c1e8033e5617e9061ae4cba9e34960563c56b"
+    },
+    {
+      "name": "20241203154500.gkg.csv.zip",
+      "sha256": "f8f9239bb3c5cce8243baf154e5bac16cf061e324f3416651b07b801294df784"
+    },
+    {
+      "name": "20241203154500.translation.gkg.csv.zip",
+      "sha256": "2833681b4093f06b12fcff494b3a578e421639884250a586c79b2d9fd0d7fc5d"
+    },
+    {
+      "name": "20250715000000.gkg.csv.zip",
+      "sha256": "d708aa40273894e7557036a51d88caf67da6b5989bc7e62249e41e8a8987da40"
+    },
+    {
+      "name": "20250715000000.translation.gkg.csv.zip",
+      "sha256": "cb30f6ade6c9439c99beeab45d2fb78755312418a53ad7ebe5d1f81cdd7a2248"
+    }
+  ]
+}

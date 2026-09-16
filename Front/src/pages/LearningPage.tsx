@@ -5,17 +5,17 @@ import Card from '@/components/ui/Card';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
-import { useAuth } from '@/features/auth/AuthProvider';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
 import {
   answersFromContent,
   emptyChapter1Answers,
   getChapter1AnswerProgress,
 } from '@/features/learning/chapter1Answers';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
+  EMPTY_LEARNING_STATUS,
+  isChapterCompleted,
+} from '@/features/learning/learningStatus';
 import {
   getChapter1Content,
   getLearningProgress,
@@ -36,7 +36,13 @@ import littleAntPop from '@/assets/learning/char-little-pop.png';
 const PROGRESS_WAIT_MS = 5000;
 
 export default function LearningPage() {
-  const { session } = useAuth();
+  const {
+    status: learningStatus,
+    loading: statusLoading,
+    complete: completeOnServer,
+  } = useLearningStatus();
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
   const { pageId } = useParams();
   const { search, key: entryKey, state: entryState } = useLocation();
   const navigate = useNavigate();
@@ -198,7 +204,17 @@ export default function LearningPage() {
     );
   }
   const answered = getChapter1AnswerProgress(content, answers);
-  const chapterCompleted = readCompletedChapters(session?.userId).includes(1);
+  // 정리 화면은 수료 여부로 진입을 판단하므로 서버 상태가 오기 전에는 그리지 않는다.
+  if (complete && statusLoading)
+    return (
+      <div className="py-20 text-center" role="status">
+        <Spinner label="학습 상태 확인 중" className="mx-auto" />
+      </div>
+    );
+  const chapterCompleted = isChapterCompleted(
+    learningStatus ?? EMPTY_LEARNING_STATUS,
+    1,
+  );
   if (complete && !answered.complete && !chapterCompleted)
     return (
       <Navigate
@@ -207,7 +223,7 @@ export default function LearningPage() {
       />
     );
   const current = pages[complete ? pages.length - 1 : index];
-  const moveNext = () => {
+  const moveNext = async () => {
     if (index < pages.length - 1) {
       void navigate(target(pages[index + 1].page.pageId));
       return;
@@ -216,8 +232,20 @@ export default function LearningPage() {
       void navigate(target(answered.firstUnanswered ?? pages[0].page.pageId));
       return;
     }
-    markChapterCompleted(session?.userId, 1);
-    void navigate(target('complete'));
+    // 서버에 수료가 남아야 Chapter 2가 열린다. 저장이 끝난 뒤에만 정리 화면으로 간다.
+    if (completing) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      await completeOnServer(1);
+      void navigate(target('complete'));
+    } catch (error) {
+      setCompleteError(
+        error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
+      );
+    } finally {
+      setCompleting(false);
+    }
   };
   return (
     <section
@@ -325,7 +353,7 @@ export default function LearningPage() {
             >
               이전
             </Button>
-            <Button onClick={moveNext}>
+            <Button onClick={() => void moveNext()} loading={completing}>
               {index !== pages.length - 1
                 ? '다음'
                 : answered.complete
@@ -333,6 +361,14 @@ export default function LearningPage() {
                   : '미응답 확인 문제 보기'}
             </Button>
           </div>
+          {completeError && (
+            <p
+              role="alert"
+              className="mx-auto mt-2 max-w-4xl text-right text-caption text-error-text"
+            >
+              {completeError} 다시 시도해 주세요.
+            </p>
+          )}
         </nav>
       )}
       {complete && (
@@ -366,7 +402,6 @@ export default function LearningPage() {
             to: '/learning/chapters/2',
           }}
           secondary={{ label: '나중에 하기', to: '/home' }}
-          disclaimer="캐릭터 단계는 학습 진행을 보여주는 장식이며 금융지식 수준이나 예상 수익을 평가하지 않아요."
           onClose={() =>
             void navigate(target(pages.at(-1)!.page.pageId), { replace: true })
           }

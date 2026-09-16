@@ -63,6 +63,8 @@ npm --prefix Front run dev:mock
 - `GET /api/test/content`: 전체 8문항 조회
 - `POST /api/test/result`: 전체 답변 제출, 판별 결과 조회
 - `GET /api/learning/chapters/1`: Chapter 1의 7개 묶음·31개 학습 페이지 조회
+- `GET /api/learning/status`: Chapter별 수료·해금 상태 조회. 수료는 개발 서버 메모리에만 남는다
+- `POST /api/learning/chapters/{id}/complete`: 수료 저장. 직전 Chapter 미수료면 `409 PREVIOUS_CHAPTER_NOT_COMPLETED`
 
 리허설 목 API는 아래의 별도 시연 절에서 설명합니다.
 
@@ -85,6 +87,8 @@ npm --prefix Front run dev:mock
 | `?mockScenario=result-error`           | 결과 제출 `500`         |
 | `?mockScenario=learning-content-delay` | Chapter 1 조회 2초 지연 |
 | `?mockScenario=learning-content-error` | Chapter 1 조회 `500`    |
+| `?mockScenario=learning-status-delay`  | 학습 상태 조회 2초 지연 |
+| `?mockScenario=learning-status-error`  | 학습 상태 조회 `500`    |
 
 예를 들어 `http://localhost:5173/diagnosis?mockScenario=result-error`로 접근하면 문항 조회는 정상 처리되고 결과 제출만 실패합니다. 알 수 없는 시나리오 값은 정상 응답으로 처리합니다.
 
@@ -105,7 +109,7 @@ await fetch('/api/test/result', {
 
 ### 리허설 목 시연
 
-`npm run dev:mock` 실행 후 목 로그인 → 홈 → 리허설로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 시각화는 후속 기능이며 현재 결과 경로에는 준비 화면이 표시됩니다.
+`npm run dev:mock` 실행 후 목 로그인 → 홈 → 리허설로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 화면의 일별 평가금액 그래프는 `components/ui/chart`의 `ValueLineChart`로 그립니다.
 
 리허설 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
 

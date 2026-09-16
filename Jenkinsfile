@@ -11,7 +11,7 @@
 // 받고, 서비스 중인 것은 절대 덮어쓰거나 지우지 않는다 (S15P21A607-97). 배포 기록은 RELEASES/deploy-<빌드번호>.json 하나에
 // 운영 변경 전(prev)·후(result) 를 순서대로 적는다. 수동 롤백은 마지막 성공 기록(latest.json)의 backend.tag·frontend.dir 을 쓴다 (05 §14).
 //
-// 아직 골격인 단계 (01 §12 일정 9/15~): 4 테스트, 6 Trivy. 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
+// 4 테스트와 6 이미지 스캔은 경고 모드다 (깨져도 배포를 막지 않고 UNSTABLE 로 알린다). 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
 // jenkins 자기 자신은 이 파이프라인이 갱신하지 않는다. 이미지·casc.yaml·compose 의 jenkins/nginx 정의가 바뀌면 사람이 05 §13.3 을 다시 한다.
 
 // 배포 기록. 2단계에서 prev 를 채워 먼저 저장하고, 10단계·post 에서 결과를 덧붙인다
@@ -72,6 +72,8 @@ pipeline {
     LAST_DEPLOY = '/var/jenkins_home/classet-last-deployed-sha'
     KEEP = '5'
     DOMAIN = 'j15a607.p.ssafy.io'
+    // 6단계 이미지 스캔. 버전을 고정한다 (latest 로 두면 어느 날 결과가 조용히 달라진다)
+    TRIVY_VERSION = '0.74.0'
   }
 
   stages {
@@ -160,10 +162,90 @@ pipeline {
       }
     }
 
+    // 경고 모드다. 테스트가 깨져도 배포를 막지 않고 UNSTABLE 로 알리기만 한다 — 팀 전체가 쓰는 dev 배포 경로라
+    // 처음부터 차단으로 걸면 배포가 멈춘다. 차단으로 바꿀지는 몇 번 돌려 보고 정한다 (S15P21A607-163).
+    // 병합 전 차단은 이 잡이 아니라 MR 검증 잡이 할 일이다 (S15P21A607-89).
     stage('4 테스트·품질 게이트') {
-      steps {
-        script { env.FAILED_STAGE = env.STAGE_NAME }
-        echo '[예정] 최종 dev SHA 에서 gradle test · npm check/test (계획 P3). MR 단계 검증은 classet-verify 잡 (Jenkinsfile.verify)'
+      parallel {
+        stage('BE 테스트') {
+          when { environment name: 'BE_CHANGED', value: 'true' }
+          steps {
+            script {
+              env.FAILED_STAGE = env.STAGE_NAME
+              // 저장소 루트를 마운트한다. 통합 테스트가 ../Infra/db/init/01-app-role.sh 로 앱 계정을 만들고 ../AI/fixtures 를 읽어서,
+              // Back 만 걸면 classet_app 인증 실패로 통합 테스트가 전부 깨진다.
+              // Testcontainers 의 postgres 는 DooD 라 호스트에 뜬다. --network host 라야 그 매핑 포트에 닿는다.
+              // uid 1000 + docker 그룹으로 돌려 산출물이 root 소유가 되지 않게 한다 (다음 동기화가 지울 수 있어야 함).
+              def rc = sh(script: '''
+                mkdir -p /home/ubuntu/jenkins-work/cache/gradle
+                docker run --rm -u 1000:1000 --group-add "$(stat -c %g /var/run/docker.sock)" --network host \
+                  -e HOME=/tmp -e CI=true -e GRADLE_USER_HOME=/gradle-cache \
+                  -v /var/run/docker.sock:/var/run/docker.sock \
+                  -v "$REPO:/repo" -w /repo/Back \
+                  -v /home/ubuntu/jenkins-work/cache/gradle:/gradle-cache \
+                  eclipse-temurin:21-jdk-jammy ./gradlew --no-daemon test
+              ''', returnStatus: true)
+              // 결과는 성공이든 실패든 워크스페이스로 옮긴다. junit·archiveArtifacts 는 워크스페이스만 본다
+              sh '''
+                rm -rf be-test-results be-coverage
+                mkdir -p be-test-results be-coverage
+                cp "$REPO"/Back/build/test-results/test/*.xml be-test-results/ 2>/dev/null || true
+                cp -r "$REPO"/Back/build/reports/jacoco/test/html be-coverage/ 2>/dev/null || true
+                cp "$REPO"/Back/build/reports/jacoco/test/jacocoTestReport.csv be-coverage/ 2>/dev/null || true
+              '''
+              // 커버리지는 CSV 합계(라인 기준)로 한 줄만 남긴다. 리포트 전체는 아카이브에 있다
+              env.BE_COVERAGE = sh(
+                script: '''awk -F, 'NR>1 {lm+=$8; lc+=$9} END {if (lm+lc > 0) printf "%.1f%%", lc*100/(lm+lc)}' be-coverage/jacocoTestReport.csv 2>/dev/null || true''',
+                returnStdout: true
+              ).trim()
+              echo "BE 라인 커버리지: ${env.BE_COVERAGE ?: '(리포트 없음)'}"
+              if (rc != 0) {
+                env.WARNINGS = "${env.WARNINGS ?: ''}BE 테스트 실패(rc=${rc}); "
+                unstable('BE 테스트 실패. 경고만 남기고 배포는 계속')
+              }
+            }
+          }
+          post {
+            always {
+              junit testResults: 'be-test-results/*.xml', allowEmptyResults: true
+              archiveArtifacts artifacts: 'be-coverage/**', allowEmptyArchive: true
+            }
+          }
+        }
+        stage('FE 검사') {
+          when { environment name: 'FE_CHANGED', value: 'true' }
+          steps {
+            script {
+              env.FAILED_STAGE = env.STAGE_NAME
+              // 5단계 FE 빌드와 같은 이미지·권한으로 돌린다. check 는 lint·서식·타입, test 는 vitest.
+              // 결과 XML 은 호스트와 컨테이너 경로가 같은 jenkins-work 로 받는다 (워크스페이스는 jenkins 볼륨 안이라 -v 로 못 쓴다)
+              def rc = sh(script: '''
+                cd "$REPO"
+                NODE_VERSION=$(cat Front/.nvmrc)
+                mkdir -p /home/ubuntu/jenkins-work/fe-results
+                rm -f /home/ubuntu/jenkins-work/fe-results/fe-junit.xml
+                docker run --rm -u 1000:1000 -e HOME=/tmp -e CI=true \
+                  -v "$REPO/Front:/app" -w /app -v /home/ubuntu/jenkins-work/fe-results:/out \
+                  "node:${NODE_VERSION}-alpine" \
+                  sh -c "npm ci --no-audit --no-fund && npm run check && npm test -- --reporter=default --reporter=junit --outputFile.junit=/out/fe-junit.xml"
+              ''', returnStatus: true)
+              sh '''
+                rm -rf fe-test-results
+                mkdir -p fe-test-results
+                cp /home/ubuntu/jenkins-work/fe-results/fe-junit.xml fe-test-results/ 2>/dev/null || true
+              '''
+              if (rc != 0) {
+                env.WARNINGS = "${env.WARNINGS ?: ''}FE 검사 실패(rc=${rc}); "
+                unstable('FE 검사(lint·서식·타입·vitest) 실패. 경고만 남기고 배포는 계속')
+              }
+            }
+          }
+          post {
+            always {
+              junit testResults: 'fe-test-results/*.xml', allowEmptyResults: true
+            }
+          }
+        }
       }
     }
 
@@ -196,11 +278,72 @@ pipeline {
       }
     }
 
+    // 보고 전용이다. 지금 이미지에 이미 CRITICAL 이 있어(2026-09-16 첫 스캔 3건, 전부 tomcat-embed-core) 매 빌드를 UNSTABLE 로
+    // 만들면 알림이 의미를 잃는다. 그래서 "직전 스캔보다 CRITICAL 이 늘었을 때"만 경고한다 — 새로 생긴 취약점이 신호다.
+    // 기준값은 배포 기록(deploy-<번호>.json 의 trivy.critical)에서 읽는다. 기준이 없으면(첫 스캔) 기록만 남긴다.
+    // 차단으로 올리는 것은 지금 있는 CRITICAL 을 먼저 없앤 뒤에 정한다.
     stage('6 이미지 스캔') {
       when { environment name: 'BE_CHANGED', value: 'true' }
       steps {
-        script { env.FAILED_STAGE = env.STAGE_NAME }
-        echo '[예정] Trivy image (CRITICAL 만 실패). 9/15~ 게이트 보강'
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          // DooD 라 이미지는 호스트 데몬에 있다. docker.sock 을 넘겨 방금 빌드한 로컬 이미지를 그대로 스캔한다 (레지스트리 불필요).
+          // DB 는 jenkins-work/cache/trivy 에 남긴다. 처음 한 번만 취약점 DB 113MB + Java DB 922MB 를 받고 이후는 재사용한다.
+          // --exit-code 0 이라 rc 가 0 이 아니면 취약점이 아니라 '스캔 자체 실패'(DB 다운로드 실패·이미지 없음)를 뜻한다.
+          def rc = sh(script: '''
+            mkdir -p /home/ubuntu/jenkins-work/cache/trivy /home/ubuntu/jenkins-work/trivy-out
+            rm -f /home/ubuntu/jenkins-work/trivy-out/trivy.json /home/ubuntu/jenkins-work/trivy-out/trivy-report.txt
+            docker run --rm -u 1000:1000 --group-add "$(stat -c %g /var/run/docker.sock)" \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /home/ubuntu/jenkins-work/cache/trivy:/trivy-cache \
+              -v /home/ubuntu/jenkins-work/trivy-out:/out \
+              -e TRIVY_CACHE_DIR=/trivy-cache -e TMPDIR=/out \
+              "aquasec/trivy:$TRIVY_VERSION" image --scanners vuln,secret --severity HIGH,CRITICAL \
+                --exit-code 0 --no-progress --format json --output /out/trivy.json "classet-backend:$BUILD_TAG_ID"
+          ''', returnStatus: true)
+          // 사람이 읽는 표는 이미 만든 JSON 을 변환해 얻는다 (재스캔 없음). 결과는 워크스페이스로 옮겨 아카이브한다
+          sh '''
+            docker run --rm -u 1000:1000 -v /home/ubuntu/jenkins-work/trivy-out:/out -e TRIVY_CACHE_DIR=/tmp \
+              "aquasec/trivy:$TRIVY_VERSION" convert --format table --output /out/trivy-report.txt /out/trivy.json || true
+            mkdir -p trivy
+            rm -f trivy/trivy.json trivy/trivy-report.txt
+            cp /home/ubuntu/jenkins-work/trivy-out/trivy.json trivy/ 2>/dev/null || true
+            cp /home/ubuntu/jenkins-work/trivy-out/trivy-report.txt trivy/ 2>/dev/null || true
+          '''
+          // 집계·기준 비교는 셸에서 한다 (Groovy 형변환은 파이프라인 샌드박스 승인이 필요할 수 있다).
+          // 한 줄로 "CRITICAL HIGH 직전CRITICAL 늘었나" 를 받는다. 기준이 없으면 세 번째 칸이 '-'
+          def s = sh(script: '''
+            J=trivy/trivy.json
+            C=$(grep -o '"Severity": *"CRITICAL"' "$J" 2>/dev/null | wc -l | tr -d " ")
+            H=$(grep -o '"Severity": *"HIGH"' "$J" 2>/dev/null | wc -l | tr -d " ")
+            P=""
+            f=$(grep -l '"trivy"' "$RELEASES"/deploy-*.json 2>/dev/null | sort -V | tail -1)
+            if [ -n "$f" ]; then P=$(grep -o '"critical": *"*[0-9][0-9]*"*' "$f" | head -1 | tr -dc "0-9"); fi
+            NEW=no
+            if [ -n "$P" ] && [ "$C" -gt "$P" ]; then NEW=yes; fi
+            echo "$C $H ${P:--} $NEW"
+          ''', returnStdout: true).trim().split(' ')
+          if (rc != 0) {
+            // 스캔을 못 했으면 '취약점 없음'이 아니라 '모른다'다. 개수를 기록에 남기면 다음 빌드의 기준이 0 으로 내려가,
+            // 그대로인 이미지가 '새 CRITICAL' 로 보인다. 그래서 실패한 스캔은 기록하지 않고 경고만 남긴다
+            echo "Trivy 스캔 실패 (rc=${rc}). classet-backend:${env.BUILD_TAG_ID} 의 취약점을 확인하지 못했다"
+            env.WARNINGS = "${env.WARNINGS ?: ''}Trivy 스캔 실패(rc=${rc}); "
+            unstable('Trivy 스캔 자체가 실패했다. 이미지 취약점을 확인하지 못한 채 배포한다')
+          } else {
+            env.TRIVY_CRITICAL = s[0]
+            env.TRIVY_HIGH = s[1]
+            echo "Trivy ${env.TRIVY_VERSION} classet-backend:${env.BUILD_TAG_ID} → CRITICAL ${s[0]} / HIGH ${s[1]} (직전 CRITICAL ${s[2]}). 자세한 내용은 아카이브의 trivy-report.txt"
+            if (s[3] == 'yes') {
+              env.WARNINGS = "${env.WARNINGS ?: ''}새 CRITICAL 취약점(${s[2]}→${s[0]}); "
+              unstable("CRITICAL 취약점이 늘었다 (${s[2]} → ${s[0]}). 배포는 계속하고 경고만 남긴다")
+            }
+          }
+        }
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'trivy/**', allowEmptyArchive: true
+        }
       }
     }
 
@@ -309,6 +452,12 @@ pipeline {
           record.flyway_after = flywayAfter
           record.env_hash = env.ENV_HASH
           record.checks = [db_integration: 'skipped']
+          // 6단계 스캔 결과. 다음 빌드가 이 값을 기준으로 "CRITICAL 이 늘었는지"를 본다.
+          // 스캔이 돌지 않았으면(BE 변경 없음) 넣지 않는다 — 넣으면 기준이 0 으로 리셋된다
+          if (env.TRIVY_CRITICAL) {
+            record.trivy = [scanner: "trivy ${env.TRIVY_VERSION}", image: "classet-backend:${env.BUILD_TAG_ID}",
+                            critical: env.TRIVY_CRITICAL, high: env.TRIVY_HIGH]
+          }
           record.warnings = env.WARNINGS ?: ''
           record.status = 'deployed'
           record.finished_at = nowIso()

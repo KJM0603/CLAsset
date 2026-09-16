@@ -115,7 +115,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "호스트 CPU·메모리 사용률",
+      "title": "호스트 CPU·메모리 사용률 (서버별)",
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
@@ -123,13 +123,13 @@
       "targets": [
         {
           "refId": "cpu",
-          "legendFormat": "CPU",
+          "legendFormat": "CPU {{server}}",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "100 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100"
+          "expr": "100 - avg by (server) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100"
         },
         {
           "refId": "mem",
-          "legendFormat": "Memory",
+          "legendFormat": "Memory {{server}}",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100"
         }
@@ -150,7 +150,25 @@
       },
       "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
       "targets": [
-        { "refId": "A", "legendFormat": "{{job}}", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "up" }
+        { "refId": "A", "legendFormat": "{{job}} {{server}}", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "up" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "호스트 루트 디스크 사용률 (서버별)",
+      "description": "데이터 서버는 HDFS가 같은 디스크라 Spark 실행 중 크게 늘어난다. 알림 classet-disk-low의 그림 쪽",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "refId": "disk",
+          "legendFormat": "{{server}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype=~\"ext4|xfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype=~\"ext4|xfs\"}) * 100"
+        }
       ]
     }
   ]

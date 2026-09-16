@@ -10,9 +10,13 @@ import {
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Chapter2AllocationPage from './Chapter2AllocationPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { getChapter2Situations } from '@/features/learning/api';
+import {
+  getChapter2Situations,
+  getLearningStatus,
+} from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import { writeChapter2Draft } from '@/features/learning/chapter2Draft';
-import { markChapterCompleted } from '@/features/learning/completion';
 import type { Chapter2Situation } from '@/features/learning/types';
 
 vi.mock('@/features/learning/api');
@@ -46,8 +50,9 @@ beforeEach(() => {
     }),
   );
   window.sessionStorage.clear();
-  markChapterCompleted(1, 1);
   vi.stubGlobal('scrollTo', vi.fn());
+  // 해금 판단은 서버 학습 상태를 따른다. Chapter 1 수료 = Chapter 2 해금.
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
   vi.mocked(getChapter2Situations).mockResolvedValue(situations);
 });
 afterEach(() => {
@@ -68,18 +73,20 @@ function Destination() {
 function setup() {
   return render(
     <AuthProvider>
-      <MemoryRouter initialEntries={['/learning/chapters/2']}>
-        <Routes>
-          <Route
-            path="/learning/chapters/2"
-            element={<Chapter2AllocationPage />}
-          />
-          <Route
-            path="/learning/chapters/2/compare"
-            element={<Destination />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={['/learning/chapters/2']}>
+          <Routes>
+            <Route
+              path="/learning/chapters/2"
+              element={<Chapter2AllocationPage />}
+            />
+            <Route
+              path="/learning/chapters/2/compare"
+              element={<Destination />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </LearningStatusProvider>
     </AuthProvider>,
   );
 }
@@ -89,7 +96,7 @@ describe('Chapter 2 자산 배분', () => {
     setup();
 
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         level: 1,
         name: '전체 돈 100%를 네 자산에 나눠보세요',
       }),

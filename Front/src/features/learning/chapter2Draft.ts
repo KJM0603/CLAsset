@@ -1,29 +1,31 @@
+import { assetChartColors } from '@/components/ui/chart/chartColors';
+
 export const chapter2Assets = [
   {
     key: 'stock',
     label: '주식',
-    color: '#1b64da',
+    color: assetChartColors.STOCK,
     description:
       '기업 성장과 배당에 참여해요. 큰 가격 변동과 손실 가능성을 함께 감수해요.',
   },
   {
     key: 'bond',
     label: '채권',
-    color: '#46b6de',
+    color: assetChartColors.BOND,
     description:
       '이자와 상환을 약속받아요. 금리·신용·물가·유동성 위험이 함께 있어요.',
   },
   {
     key: 'gold',
     label: '금',
-    color: '#f2c66d',
+    color: assetChartColors.GOLD,
     description:
       '이자와 배당이 없어요. 국제 금가격·환율·수급에 따라 결과가 달라질 수 있어요.',
   },
   {
     key: 'cash',
     label: '현금',
-    color: '#12a15d',
+    color: assetChartColors.CASH,
     description:
       '바로 쓸 수 있는 여유가 돼요. 물가가 오르면 구매력이 줄 수 있어요.',
   },

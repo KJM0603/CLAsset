@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
   calculateChapter2Allocation,
+  completeChapter,
   getChapter2Situations,
+  getLearningStatus,
 } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import type { Chapter2Allocation } from '@/features/learning/chapter2Draft';
 import { writeChapter2Draft } from '@/features/learning/chapter2Draft';
 import { readClearedSituations } from '@/features/learning/chapter2Stage';
-import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
 import type {
   Chapter2AssetType,
   Chapter2Plan,
@@ -184,8 +184,12 @@ beforeEach(() => {
     'classet.auth',
     JSON.stringify({ userId: 7, nickname: '지은', accessToken: 'token' }),
   );
-  markChapterCompleted(7, 1);
   vi.stubGlobal('scrollTo', vi.fn());
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+  vi.mocked(completeChapter).mockResolvedValue({
+    chapterId: 2,
+    completed: true,
+  });
   vi.mocked(getChapter2Situations).mockResolvedValue(situations);
   vi.mocked(calculateChapter2Allocation).mockResolvedValue(
     result(situations[0]),
@@ -206,15 +210,23 @@ function setup(state?: unknown) {
       initialEntries={[{ pathname: '/learning/chapters/2/compare', state }]}
     >
       <AuthProvider>
-        <Routes>
-          <Route
-            path="/learning/chapters/2/compare"
-            element={<Chapter2ComparePage />}
-          />
-          <Route path="/learning/chapters/2" element={<p>배분 설정 화면</p>} />
-          <Route path="/learning/chapters/3" element={<p>Chapter 3 화면</p>} />
-          <Route path="/home" element={<p>홈 화면</p>} />
-        </Routes>
+        <LearningStatusProvider>
+          <Routes>
+            <Route
+              path="/learning/chapters/2/compare"
+              element={<Chapter2ComparePage />}
+            />
+            <Route
+              path="/learning/chapters/2"
+              element={<p>배분 설정 화면</p>}
+            />
+            <Route
+              path="/learning/chapters/3"
+              element={<p>Chapter 3 화면</p>}
+            />
+            <Route path="/home" element={<p>홈 화면</p>} />
+          </Routes>
+        </LearningStatusProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -225,7 +237,7 @@ describe('Chapter 2 배분 비교 결과', () => {
     setup({ situation: 'RATE_UP', allocation, reasons });
 
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         level: 1,
         name: '내 배분과 투자성향 네 유형을 나란히 읽어볼게요',
       }),
@@ -298,16 +310,16 @@ describe('Chapter 2 배분 비교 결과', () => {
     );
   });
 
-  it('유효한 배분이 없으면 배분 설정 화면으로 돌려보낸다', () => {
+  it('유효한 배분이 없으면 배분 설정 화면으로 돌려보낸다', async () => {
     setup();
-    expect(screen.getByText('배분 설정 화면')).toBeTruthy();
+    expect(await screen.findByText('배분 설정 화면')).toBeTruthy();
     expect(calculateChapter2Allocation).not.toHaveBeenCalled();
   });
 
-  it('Chapter 1을 수료하지 않았으면 홈으로 돌려보낸다', () => {
-    localStorage.removeItem('classet.learning.completed-chapters.7');
+  it('Chapter 2가 잠겨 있으면 홈으로 돌려보낸다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
     setup({ situation: 'RATE_UP', allocation, reasons });
-    expect(screen.getByText('홈 화면')).toBeTruthy();
+    expect(await screen.findByText('홈 화면')).toBeTruthy();
   });
 
   it('마지막이 아닌 상황은 클리어만 기록하고 다음 상황으로 보낸다', async () => {
@@ -319,7 +331,7 @@ describe('Chapter 2 배분 비교 결과', () => {
       }),
     );
     expect(readClearedSituations(7)).toEqual(['RATE_UP']);
-    expect(readCompletedChapters(7)).toEqual([1]);
+    expect(completeChapter).not.toHaveBeenCalled();
     expect(screen.getByText('배분 설정 화면')).toBeTruthy();
   });
 
@@ -338,12 +350,12 @@ describe('Chapter 2 배분 비교 결과', () => {
         name: 'Chapter 2 수료하고 Chapter 3 열기',
       }),
     );
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(
       screen.getByRole('heading', { name: /일개미가 되었습니다/ }),
     ).toBeTruthy();
     expect(readClearedSituations(7)).toEqual(['RATE_UP', 'SLOWDOWN']);
-    expect(readCompletedChapters(7)).toEqual([1, 2]);
+    expect(completeChapter).toHaveBeenCalledWith(2);
     expect(screen.getByText('2 / 2개')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Chapter 3 시작하기' }));
     expect(screen.getByText('Chapter 3 화면')).toBeTruthy();

@@ -12,7 +12,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalPage from './RehearsalPage';
-import { getLearningProgress } from '@/features/learning/api';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 import {
   getArchiveList,
   getRehearsalAssets,
@@ -31,6 +34,7 @@ const execution = { portfolioId: 7 } as ExecutionResultResponse;
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  localStorage.clear();
 });
 function Destination() {
   const location = useLocation();
@@ -43,26 +47,33 @@ function Destination() {
 function setup(
   portfolios: ArchivePortfolioSummary[] = [],
   assetItems: AssetResponse[] = stock,
-  chapterId = 1,
+  completedChapters: number[] = [],
 ) {
-  vi.mocked(getLearningProgress).mockResolvedValue({
-    chapterId,
-    bundleId: null,
-    pageId: null,
-  });
+  // 성장 단계는 로그인 사용자의 수료 상태에서 나온다.
+  localStorage.setItem(
+    'classet.auth',
+    JSON.stringify({ userId: 7, nickname: '지은', accessToken: 'token' }),
+  );
+  vi.mocked(getLearningStatus).mockResolvedValue(
+    learningStatusOf(completedChapters),
+  );
   vi.mocked(getArchiveList).mockResolvedValue({ portfolios });
   vi.mocked(getRehearsalAssets).mockResolvedValue(assetItems);
   vi.mocked(runBacktest).mockResolvedValue(execution);
   render(
-    <MemoryRouter initialEntries={['/rehearsal']}>
-      <Routes>
-        <Route path="/rehearsal" element={<RehearsalPage />} />
-        <Route
-          path="/rehearsal/result/:portfolioId"
-          element={<Destination />}
-        />
-      </Routes>
-    </MemoryRouter>,
+    <AuthProvider>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={['/rehearsal']}>
+          <Routes>
+            <Route path="/rehearsal" element={<RehearsalPage />} />
+            <Route
+              path="/rehearsal/result/:portfolioId"
+              element={<Destination />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </LearningStatusProvider>
+    </AuthProvider>,
   );
 }
 function change(label: string, value: string) {
@@ -88,7 +99,7 @@ function selectDate(label: string, value: string) {
 async function fill() {
   selectDate('시작일', '2020-01-01');
   selectDate('종료일', '2025-01-01');
-  change('투자 금액', '10');
+  // 자산 금액의 합계가 곧 초기 투자금이라 현금 10만원만 넣으면 실행 조건이 채워진다.
   change('현금 투자금', '10');
   await waitFor(() =>
     expect(
@@ -102,7 +113,7 @@ async function fill() {
 }
 describe('리허설 실행 화면', () => {
   it('학습 단계에 맞는 보관함·직접 입력 캐릭터를 표시한다', async () => {
-    setup([], stock, 4);
+    setup([], stock, [1, 2, 3]);
     expect(
       await screen.findByAltText(
         '여왕개미 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림',
@@ -131,8 +142,10 @@ describe('리허설 실행 화면', () => {
     ).toBeTruthy();
     expect(
       (
-        screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement
-      ).closest('fieldset')!.disabled,
+        screen
+          .getByText('리허설 입력')
+          .closest('fieldset') as HTMLFieldSetElement
+      ).disabled,
     ).toBe(true);
     await act(async () => finish(execution));
   });
@@ -169,10 +182,11 @@ describe('리허설 실행 화면', () => {
       }),
     );
   });
-  it('합계 불일치와 잘못된 금액에서 실행을 막는다', async () => {
+  it('합계가 지원 범위를 벗어나거나 잘못된 금액이면 실행을 막는다', async () => {
     setup();
     await fill();
-    change('현금 투자금', '99999');
+    // 합계가 곧 초기 투자금이라 100,000만원을 넘으면 실행할 수 없다.
+    change('현금 투자금', '100001');
     expect(
       (
         screen.getByRole('button', {
@@ -187,7 +201,7 @@ describe('리허설 실행 화면', () => {
           exact: false,
         }) as HTMLInputElement
       ).value,
-    ).toBe('99999');
+    ).toBe('100001');
     expect(
       (
         screen.getByRole('button', {
@@ -198,15 +212,21 @@ describe('리허설 실행 화면', () => {
   });
   it('금액 입력에서 숫자 이외의 문자를 받지 않는다', () => {
     setup();
-    change('투자 금액', '1,000');
+    change('현금 투자금', '1,000');
     expect(
-      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
-        .value,
+      (
+        screen.getByLabelText('현금 투자금', {
+          exact: false,
+        }) as HTMLInputElement
+      ).value,
     ).toBe('1000');
-    change('투자 금액', '1e3');
+    change('현금 투자금', '1e3');
     expect(
-      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
-        .value,
+      (
+        screen.getByLabelText('현금 투자금', {
+          exact: false,
+        }) as HTMLInputElement
+      ).value,
     ).toBe('1000');
     change('현금 투자금', '만원');
     expect(
@@ -215,7 +235,7 @@ describe('리허설 실행 화면', () => {
           exact: false,
         }) as HTMLInputElement
       ).value,
-    ).toBe('0');
+    ).toBe('1000');
   });
   it('시작일에서 빠른 기간을 계산하고 종목을 다시 조회하지 않는다', async () => {
     setup();
@@ -242,8 +262,11 @@ describe('리허설 실행 화면', () => {
       await screen.findByText('리허설 결과를 계산하지 못했어요'),
     ).toBeTruthy();
     expect(
-      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
-        .value,
+      (
+        screen.getByLabelText('현금 투자금', {
+          exact: false,
+        }) as HTMLInputElement
+      ).value,
     ).toBe('10');
     await userEvent.click(
       screen.getByRole('button', { name: '리허설 실행하기' }),
@@ -341,10 +364,8 @@ describe('리허설 실행 화면', () => {
       await screen.findByRole('button', { name: /보관함 전략/ }),
     );
     await userEvent.click(screen.getByRole('button', { name: /안정형 전략/ }));
-    expect(
-      (screen.getByLabelText('투자 금액', { exact: false }) as HTMLInputElement)
-        .value,
-    ).toBe('1000');
+    // 총액은 입력이 아니라 자산 합계의 계산 결과로 표시된다.
+    expect(screen.getByLabelText('초기 투자금').textContent).toBe('1,000만원');
     expect(
       (
         screen.getByLabelText('현금 투자금', {

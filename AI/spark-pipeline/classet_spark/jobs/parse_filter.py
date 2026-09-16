@@ -167,12 +167,19 @@ def normalize_gkg(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
     return normalized, quarantine
 
 
+def _domain_matches(value: F.Column, domains: tuple[str, ...]) -> F.Column:
+    """SQL-native exact/subdomain match, aligned with candidate_policy."""
+    domain = F.lower(F.coalesce(value, F.lit("")))
+    matched = F.lit(False)
+    for item in domains:
+        matched = matched | (domain == item) | domain.endswith("." + item)
+    return matched
+
+
 def add_policy_columns(frame: DataFrame) -> DataFrame:
     semantic_text = F.lower(F.when(F.length(F.trim("title")) > 0, F.col("title")).otherwise(F.col("url")))
     direct_geo = F.col("v2Locations").rlike(r"(?i)#(?:KS|KN)#")
-    korean_source_domain = F.lit(False)
-    for item in KOREAN_SOURCE_DOMAINS:
-        korean_source_domain = korean_source_domain | F.col("domain").endswith(item)
+    korean_source_domain = _domain_matches(F.col("domain"), KOREAN_SOURCE_DOMAINS)
     korean_language = F.col("translationInfo").rlike(r"(?i)(?:^|;)srclc:kor(?:;|$)")
     scope = (
         F.when(direct_geo, F.lit("DIRECT_GEO"))
@@ -208,9 +215,7 @@ def add_policy_columns(frame: DataFrame) -> DataFrame:
         F.when(global_reason, F.array(F.lit("GLOBAL_TRANSMISSION"))).otherwise(_empty_strings()),
         F.when(watch_reason, F.array(F.lit("CONTEXT_WATCH"))).otherwise(_empty_strings()),
     )
-    trusted = F.lit(False)
-    for item in TRUSTED_DOMAINS:
-        trusted = trusted | F.col("domain").endswith(item)
+    trusted = _domain_matches(F.col("domain"), TRUSTED_DOMAINS)
     direct_score = (
         F.when(direct_reason & title_korea & explicit_economy, 20)
         .when(direct_reason & (korean_language | korean_source_domain) & explicit_economy, 16)
@@ -251,7 +256,7 @@ def deduplicate_articles(article_index: DataFrame) -> DataFrame:
     return article_index.withColumn("_rank", F.row_number().over(ordering)).filter(F.col("_rank") == 1).drop("_rank")
 
 
-def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame]:
+def build_daily_tables(article_index: DataFrame, *, population: str | None = None) -> tuple[DataFrame, DataFrame, DataFrame]:
     totals = article_index.groupBy("eventDate", "stream", "sourceLanguage").agg(
         F.count("*").alias("articleCount"),
         F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
@@ -261,10 +266,13 @@ def build_daily_tables(article_index: DataFrame) -> tuple[DataFrame, DataFrame, 
         "eventDate", "stream", "koreaScope", "canonicalUrl", "domain", "tone",
         F.explode("themes").alias("theme"),
     ).filter(F.length("theme") > 0)
-    themes = article_themes.groupBy("eventDate", "stream", "theme", "koreaScope").agg(
-        F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
-        F.countDistinct("domain").alias("publisherCount"),
-        F.avg("tone").alias("avgTone"),
+    themes = with_theme_count_metadata(
+        article_themes.groupBy("eventDate", "stream", "theme", "koreaScope").agg(
+            F.countDistinct("canonicalUrl").alias("uniqueUrlCount"),
+            F.countDistinct("domain").alias("publisherCount"),
+            F.avg("tone").alias("avgTone"),
+        ),
+        population=population or THEME_COUNT_POPULATION,
     )
     geo_codes = F.array_distinct(F.filter(
         F.transform(F.split("v2Locations", ";"), lambda item: F.try_element_at(F.split(item, "#"), F.lit(3))),
@@ -363,6 +371,143 @@ def detect_theme_burst_observations(
 def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7) -> DataFrame:
     """Compatibility projection containing only confirmed burst observations."""
     return detect_theme_burst_observations(theme_counts, baseline_days, minimum_baseline_days).filter("isBurst")
+
+
+THEME_COUNT_COLUMNS = ["eventDate", "stream", "theme", "koreaScope", "uniqueUrlCount", "publisherCount", "avgTone"]
+THEME_COUNT_KEY = ["eventDate", "stream", "theme", "koreaScope"]
+THEME_COUNT_AGGREGATION_VERSION = "daily-theme-counts-v1"
+THEME_COUNT_POPULATION = "DEDUP_ARTICLES_BEFORE_FILTER"
+# Counts built from a prefiltered detail export (about 3% of the rows) describe
+# the export, not the day's news population; they must never feed a baseline.
+THEME_COUNT_POPULATION_DETAIL = "DETAIL_EXPORT_ROWS"
+BURST_MODE_RUN_INPUT = "RUN_INPUT_COUNTS"
+BURST_MODE_POPULATION = "POPULATION_COUNTS"
+BURST_MODE_SKIPPED_DETAIL = "SKIPPED_DETAIL_INPUT"
+THEME_COUNT_METADATA_COLUMNS = ["aggregationVersion", "parserVersion", "filterRuleVersion", "population"]
+
+
+def theme_count_metadata(population: str = THEME_COUNT_POPULATION) -> dict[str, str]:
+    """Rules that decide whether two daily_theme_counts tables share a population.
+
+    ``parserVersion`` covers KST event dates, theme parsing and URL
+    canonicalisation; ``filterRuleVersion`` covers ``koreaScope``; the
+    aggregation version covers the counting rule itself (unique canonical URLs
+    per theme/day over every deduplicated article, before any candidate filter).
+    """
+    return {
+        "aggregationVersion": THEME_COUNT_AGGREGATION_VERSION,
+        "parserVersion": PARSER_VERSION,
+        "filterRuleVersion": FILTER_RULE_VERSION,
+        "population": population,
+    }
+
+
+def with_theme_count_metadata(theme_counts: DataFrame, *, population: str = THEME_COUNT_POPULATION) -> DataFrame:
+    """Stamp the generation rules onto every row so stored tables stay self-describing."""
+    result = theme_counts
+    for column, value in theme_count_metadata(population).items():
+        result = result.withColumn(column, F.lit(value))
+    return result
+
+
+def load_theme_counts(spark, paths: list[str]) -> DataFrame:
+    """Read stored theme counts written as Parquet or as JSON lines (e.g. a BigQuery export)."""
+    lowered = [path.lower() for path in paths]
+    if all(path.endswith((".jsonl", ".json", ".jsonl.gz", ".json.gz")) for path in lowered):
+        frame = spark.read.json(paths)
+        return frame.withColumn("eventDate", F.col("eventDate").cast("date")) if "eventDate" in frame.columns else frame
+    if any(path.endswith((".jsonl", ".json", ".jsonl.gz", ".json.gz")) for path in lowered):
+        raise ValueError("THEME_COUNTS_MIXED_FORMATS")
+    return spark.read.parquet(*paths)
+
+
+def select_burst_current_counts(input_format: str, run_counts: DataFrame, population_counts: DataFrame | None) -> tuple[DataFrame | None, str]:
+    """Decide which current-day counts may drive burst detection.
+
+    Full-archive input counts every deduplicated article, so its own counts are
+    the population.  A detail export only contains rows that already passed
+    the acquisition gate; bursts computed from it would measure the gate, not
+    the news day, and the stored counts would poison later baselines.  For
+    detail input, bursts run only when separately produced population counts
+    are supplied; otherwise burst evaluation is skipped and reported as such.
+    """
+    if population_counts is not None:
+        check_theme_count_compatibility(population_counts)
+        return population_counts, BURST_MODE_POPULATION
+    if input_format == "bigquery-jsonl":
+        return None, BURST_MODE_SKIPPED_DETAIL
+    return run_counts, BURST_MODE_RUN_INPUT
+
+
+def check_theme_count_compatibility(stored: DataFrame, *, allow_unversioned: bool = False) -> dict:
+    """Refuse stored counts produced under different rules or without provenance."""
+    missing = [column for column in THEME_COUNT_COLUMNS if column not in stored.columns]
+    if missing:
+        raise ValueError("BASELINE_THEME_COUNTS_SCHEMA_INVALID:" + ",".join(missing))
+    missing_metadata = [column for column in THEME_COUNT_METADATA_COLUMNS if column not in stored.columns]
+    if missing_metadata:
+        if not allow_unversioned:
+            raise ValueError("BASELINE_THEME_COUNTS_UNVERSIONED:" + ",".join(missing_metadata))
+        return {"status": "UNVERSIONED_ALLOWED", "metadata": None}
+    observed = [row.asDict() for row in stored.select(*THEME_COUNT_METADATA_COLUMNS).distinct().collect()]
+    expected = theme_count_metadata()
+    for item in observed:
+        mismatched = [column for column in THEME_COUNT_METADATA_COLUMNS if item[column] != expected[column]]
+        if mismatched:
+            raise ValueError("BASELINE_THEME_COUNTS_INCOMPATIBLE:" + ",".join(mismatched))
+    return {"status": "VERSIONED", "metadata": expected}
+
+
+def merge_theme_count_baseline(current: DataFrame, stored: DataFrame, *, allow_unversioned: bool = False) -> DataFrame:
+    """Place stored ``daily_theme_counts`` history under the current run's counts.
+
+    Job runs are bounded to a few KST days, so the burst baseline would otherwise
+    start empty on every run.  Rows from ``stored`` whose ``eventDate`` is also
+    present in ``current`` are dropped: the current run is the authority for the
+    dates it parsed, and a re-run must not double count.  Dates absent from both
+    frames stay absent, so ``baselineDays`` reflects real history rather than
+    treating a missing day as zero articles.
+
+    Stored inputs may come from overlapping runs.  Identical rows are collapsed
+    so the median/MAD baseline is not weighted by repetition, and two stored
+    rows with the same key but different counts are rejected: they cannot both
+    describe the same population, and silently picking one would change the
+    burst decision.
+    """
+    check_theme_count_compatibility(stored, allow_unversioned=allow_unversioned)
+    current_dates = current.select("eventDate").distinct()
+    history = (
+        stored.select(*THEME_COUNT_COLUMNS)
+        .withColumn("eventDate", F.col("eventDate").cast("date"))
+        .join(current_dates, "eventDate", "left_anti")
+        .dropDuplicates(THEME_COUNT_COLUMNS)
+    )
+    conflicts = history.groupBy(*THEME_COUNT_KEY).count().filter(F.col("count") > 1)
+    if conflicts.limit(1).count() > 0:
+        raise ValueError("BASELINE_THEME_COUNTS_CONFLICT")
+    return current.select(*THEME_COUNT_COLUMNS).unionByName(history)
+
+
+def restrict_to_current_dates(frame: DataFrame, current: DataFrame) -> DataFrame:
+    """Keep only rows whose ``eventDate`` was parsed in this run."""
+    return frame.join(current.select("eventDate").distinct(), "eventDate", "left_semi")
+
+
+def summarize_theme_count_history(merged: DataFrame, current: DataFrame) -> dict:
+    """Describe the history rows that merge_theme_count_baseline contributed."""
+    history = merged.join(current.select("eventDate").distinct(), "eventDate", "left_anti")
+    row = history.agg(
+        F.count("*").alias("rowCount"),
+        F.countDistinct("eventDate").alias("dayCount"),
+        F.min("eventDate").alias("minDate"),
+        F.max("eventDate").alias("maxDate"),
+    ).first()
+    return {
+        "historyRowCount": int(row["rowCount"]),
+        "historyDayCount": int(row["dayCount"]),
+        "historyMinDate": row["minDate"].isoformat() if row["minDate"] else None,
+        "historyMaxDate": row["maxDate"].isoformat() if row["maxDate"] else None,
+    }
 
 
 def build_candidates(

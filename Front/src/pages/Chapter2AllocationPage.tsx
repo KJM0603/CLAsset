@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import Button from '@/components/ui/Button';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
@@ -20,7 +21,8 @@ import {
   currentSituation,
   readClearedSituations,
 } from '@/features/learning/chapter2Stage';
-import { readCompletedChapters } from '@/features/learning/completion';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type { Chapter2Situation } from '@/features/learning/types';
 
 const reasons = [
@@ -38,11 +40,6 @@ interface SituationsQuery {
   error?: string;
 }
 
-/** 상황 순서가 곧 학습 단계이고, 진도 화면 번호 C2-01~C2-04와 짝을 이룬다. */
-function bundleId(stage: number) {
-  return `C2-${String(stage).padStart(2, '0')}`;
-}
-
 function clampPercentage(value: number) {
   if (!Number.isFinite(value)) return 0;
   return Math.min(100, Math.max(0, Math.round(value)));
@@ -55,18 +52,6 @@ function AllocationSummary({
   allocation: Allocation;
   total: number;
 }) {
-  const scale = total > 100 ? 100 / total : 1;
-  const donutData = assets.reduce(
-    (result, asset) => {
-      const end = result.end + allocation[asset.key] * scale;
-      return {
-        end,
-        segments: [...result.segments, `${asset.color} ${result.end}% ${end}%`],
-      };
-    },
-    { end: 0, segments: [] as string[] },
-  );
-  const donut = `conic-gradient(${donutData.segments.join(', ')}, #eef1f4 ${Math.min(donutData.end, 100)}% 100%)`;
   const complete = total === 100;
   const status = complete
     ? '설정 완료'
@@ -93,22 +78,24 @@ function AllocationSummary({
       >
         {total}%
       </output>
-      <div
-        role="img"
-        aria-label={`자산 배분 합계 ${total}%`}
-        className="mx-auto size-40 rounded-full md:size-36"
-        style={{ background: donut }}
+      <DonutChart
+        segments={assets.map((asset) => ({
+          label: asset.label,
+          value: allocation[asset.key],
+          color: asset.color,
+        }))}
+        thickness={32}
+        label={`자산 배분 합계 ${total}%`}
+        className="mx-auto"
       >
-        <div className="relative left-1/2 top-1/2 flex size-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-card md:size-20">
-          <span className="text-caption text-text-3 md:hidden">합계</span>
-          <output
-            aria-live="polite"
-            className={`text-title md:hidden ${complete ? 'text-text-1' : 'text-error-text'}`}
-          >
-            {total}%
-          </output>
-        </div>
-      </div>
+        <span className="text-caption text-text-3 md:hidden">합계</span>
+        <output
+          aria-live="polite"
+          className={`text-title md:hidden ${complete ? 'text-text-1' : 'text-error-text'}`}
+        >
+          {total}%
+        </output>
+      </DonutChart>
       <dl className="space-y-2">
         {assets.map((asset) => (
           <div
@@ -207,9 +194,6 @@ function SituationForm({
     <>
       <Card className="space-y-5 p-5 sm:p-8">
         <div className="flex flex-wrap items-center gap-2 text-caption">
-          <span className="hidden font-semibold text-text-4 md:inline">
-            {bundleId(situation.stage)}
-          </span>
           <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
             학습 상황 {situation.stage} / {totalStages}
           </span>
@@ -368,10 +352,43 @@ function SituationForm({
 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <AllocationSummary allocation={allocation} total={total} />
-          <Card className="hidden text-caption text-text-3 lg:block">
-            합계가 정확히 100%가 되고 선택 이유가 하나 이상 있으면{' '}
-            <strong className="text-text-1">배분 결과 확인하기</strong>가
-            활성화돼요.
+          <nav
+            aria-label="Chapter 2 학습 이동"
+            className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
+          >
+            <div className="mx-auto flex max-w-[75rem] gap-3 lg:flex-col">
+              <Link
+                to="/learning/chapters/1/C1-31"
+                className={buttonClassName({
+                  variant: 'secondary',
+                  className: 'px-4 lg:w-full',
+                })}
+              >
+                <span className="md:hidden">← 이전 학습</span>
+                <span className="hidden md:inline">이전 학습으로</span>
+              </Link>
+              <Button
+                className="min-w-0 flex-1 lg:w-full lg:flex-none"
+                disabled={!canContinue}
+                onClick={() => onSubmit(allocation, selectedReasons)}
+              >
+                배분 결과 확인하기
+              </Button>
+            </div>
+            {!canContinue && (
+              <p className="mt-2 text-center text-caption text-error-text">
+                {total !== 100
+                  ? `합계를 100%로 맞춰 주세요. 현재 ${total}%입니다.`
+                  : '이유를 하나 이상 선택해 주세요.'}
+              </p>
+            )}
+          </nav>
+
+          <Card className="text-caption text-text-3">
+            이 상황과 결과는 자산배분의 원리를 연습하기 위해 단순화한 교육용
+            예시입니다. 실제 시장 데이터가 아니라 상황에서 일반적으로 기대되는
+            방향을 숫자로 옮긴 값이며, 개인에게 적합한 비중이나 정답 비중을
+            제공하지 않습니다.
           </Card>
         </aside>
 
@@ -461,45 +478,6 @@ function SituationForm({
           </p>
         </Card>
       </div>
-
-      <Card className="text-caption text-text-3">
-        이 상황과 결과는 자산배분의 원리를 연습하기 위해 단순화한 교육용
-        예시입니다. 실제 시장 데이터가 아니라 상황에서 일반적으로 기대되는
-        방향을 숫자로 옮긴 값이며, 개인에게 적합한 비중이나 정답 비중을 제공하지
-        않습니다.
-      </Card>
-
-      <nav
-        aria-label="Chapter 2 학습 이동"
-        className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
-      >
-        <div className="mx-auto flex max-w-[75rem] gap-3 lg:justify-end">
-          <Link
-            to="/learning/chapters/1/C1-31"
-            className={buttonClassName({
-              variant: 'secondary',
-              className: 'px-4',
-            })}
-          >
-            <span className="md:hidden">← 이전 학습</span>
-            <span className="hidden md:inline">이전 학습으로</span>
-          </Link>
-          <Button
-            className="min-w-0 flex-1 lg:flex-none"
-            disabled={!canContinue}
-            onClick={() => onSubmit(allocation, selectedReasons)}
-          >
-            배분 결과 확인하기
-          </Button>
-        </div>
-        {!canContinue && (
-          <p className="mt-2 text-center text-caption text-error-text lg:text-right">
-            {total !== 100
-              ? `합계를 100%로 맞춰 주세요. 현재 ${total}%입니다.`
-              : '이유를 하나 이상 선택해 주세요.'}
-          </p>
-        )}
-      </nav>
     </>
   );
 }
@@ -516,7 +494,7 @@ export default function Chapter2AllocationPage() {
 
   const cleared = readClearedSituations(session?.userId);
   const situation = currentSituation(query.items, cleared);
-  const chapter1Completed = readCompletedChapters(session?.userId).includes(1);
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -538,12 +516,14 @@ export default function Chapter2AllocationPage() {
     return () => controller.abort();
   }, [retry]);
 
+  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
   useEffect(() => {
+    if (gate) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  }, [gate]);
 
-  if (!chapter1Completed) return <Navigate to="/home" replace />;
+  if (gate) return gate;
 
   const stageLabel = situation
     ? `상황 ${situation.stage} / ${query.items.length}`

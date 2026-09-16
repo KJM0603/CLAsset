@@ -1,4 +1,10 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 
@@ -16,7 +22,6 @@ interface ChapterCompletionDialogProps {
   rows: { label: string; value: string }[];
   primary: CompletionAction;
   secondary: CompletionAction;
-  disclaimer?: string;
   onClose: () => void;
 }
 
@@ -29,6 +34,24 @@ const confettiColors = [
   '#5fc79a',
 ];
 
+const CONFETTI_PER_SIDE = 20;
+
+/**
+ * 조각마다 다른 방향·거리·회전을 CSS 변수로 준다.
+ * 같은 경로로 날면 한 줄기로 보여 축하 효과가 나지 않는다. 난수 대신 인덱스로 정해 렌더마다 같다.
+ */
+function confettiStyle(side: 'left' | 'right', index: number): CSSProperties {
+  const direction = side === 'left' ? 1 : -1;
+  const spread = index / (CONFETTI_PER_SIDE - 1);
+  return {
+    '--dx': `${direction * (3 + spread * 16)}rem`,
+    '--dy': `${-(7 + ((index * 7) % 9))}rem`,
+    '--rot': `${direction * (280 + ((index * 53) % 420))}deg`,
+    backgroundColor: confettiColors[index % confettiColors.length],
+    animationDelay: `${(index % 5) * 0.06}s`,
+  } as CSSProperties;
+}
+
 export default function ChapterCompletionDialog({
   badge,
   image,
@@ -38,7 +61,6 @@ export default function ChapterCompletionDialog({
   rows,
   primary,
   secondary,
-  disclaimer,
   onClose,
 }: ChapterCompletionDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
@@ -89,14 +111,8 @@ export default function ChapterCompletionDialog({
           aria-hidden="true"
           className={`completion-confetti completion-confetti-${side}`}
         >
-          {Array.from({ length: 12 }, (_, index) => (
-            <span
-              key={index}
-              style={{
-                backgroundColor: confettiColors[index % confettiColors.length],
-                animationDelay: `${index * 0.04}s`,
-              }}
-            />
+          {Array.from({ length: CONFETTI_PER_SIDE }, (_, index) => (
+            <span key={index} style={confettiStyle(side, index)} />
           ))}
         </div>
       ))}
@@ -161,11 +177,6 @@ export default function ChapterCompletionDialog({
               {secondary.label}
             </Link>
           </div>
-          {disclaimer && (
-            <p className="mt-4 text-center text-caption leading-6 text-text-4">
-              {disclaimer}
-            </p>
-          )}
         </div>
       </div>
     </div>

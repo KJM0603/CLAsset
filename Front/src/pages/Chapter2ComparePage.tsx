@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
@@ -23,10 +24,9 @@ import {
   isLastSituation,
   markSituationCleared,
 } from '@/features/learning/chapter2Stage';
-import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type {
   Chapter2AssetType,
   Chapter2ComparisonType,
@@ -134,17 +134,16 @@ function writeLastSituation(userId: number | undefined, situation: string) {
   }
 }
 
-function donutBackground(allocation: Chapter2Allocation, active: boolean) {
-  const inactive = ['#4e5968', '#8b95a1', '#adb5bd', '#d1d6db'];
-  let start = 0;
-  return `conic-gradient(${chapter2Assets
-    .map((asset, index) => {
-      const end = start + allocation[asset.key];
-      const stop = `${active ? asset.color : inactive[index]} ${start}% ${end}%`;
-      start = end;
-      return stop;
-    })
-    .join(', ')})`;
+/** 선택되지 않은 카드는 자산을 회색 4단계로 구분한다. 도넛과 범례 점이 같은 색을 쓴다. */
+const inactiveColors = [
+  'var(--color-text-2)',
+  'var(--color-text-4)',
+  'var(--color-text-disabled)',
+  'var(--color-border-strong)',
+];
+
+function assetColor(index: number, active: boolean) {
+  return active ? chapter2Assets[index]!.color : inactiveColors[index]!;
 }
 
 function mixLine(allocation: Chapter2Allocation) {
@@ -240,25 +239,23 @@ function PlanCard({
       </div>
       <p className="font-bold text-text-1">{mixLine(plan.allocation)}</p>
       <div className="flex items-center gap-5">
-        <div
-          role="img"
-          aria-label={`${label} 자산 배분`}
-          className="relative size-32 shrink-0 rounded-full sm:size-36"
-          style={{ background: donutBackground(plan.allocation, active) }}
-        >
-          <span className="absolute left-1/2 top-1/2 size-[4.75rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-card sm:size-[5.25rem]" />
-        </div>
+        <DonutChart
+          segments={chapter2Assets.map((asset, index) => ({
+            label: asset.label,
+            value: plan.allocation[asset.key],
+            color: assetColor(index, active),
+          }))}
+          size={144}
+          thickness={26}
+          label={`${label} 자산 배분`}
+        />
         <dl className="min-w-0 flex-1 space-y-2">
           {chapter2Assets.map((asset, index) => (
             <div key={asset.key} className="flex items-center gap-2 text-sm">
               <dt className="flex flex-1 items-center gap-2 text-text-2">
                 <span
                   className="size-2.5 rounded-sm"
-                  style={{
-                    backgroundColor: active
-                      ? asset.color
-                      : ['#4e5968', '#8b95a1', '#adb5bd', '#d1d6db'][index],
-                  }}
+                  style={{ backgroundColor: assetColor(index, active) }}
                 />
                 {asset.label}
               </dt>
@@ -356,6 +353,9 @@ export default function Chapter2ComparePage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<PlanKey>('MINE');
   const [completionOpen, setCompletionOpen] = useState(false);
+  const { complete } = useLearningStatus();
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const routeState = (location.state ?? {}) as CompareState;
   // 제출 내용은 이 화면에 들어온 시점으로 고정한다. 새로고침이면 마지막으로 본 상황의 임시 저장에서 되살린다.
@@ -382,7 +382,7 @@ export default function Chapter2ComparePage() {
       block: 'nearest',
     });
   };
-  const chapter1Completed = readCompletedChapters(session?.userId).includes(1);
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
   useEffect(() => {
     if (submitted) writeLastSituation(session?.userId, submitted.situation);
@@ -416,12 +416,14 @@ export default function Chapter2ComparePage() {
     return () => controller.abort();
   }, [retry, submitted]);
 
+  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
   useEffect(() => {
+    if (gate) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  }, [gate]);
 
-  if (!chapter1Completed) return <Navigate to="/home" replace />;
+  if (gate) return gate;
   if (!submitted) return <Navigate to="/learning/chapters/2" replace />;
 
   const result = query.result;
@@ -435,15 +437,26 @@ export default function Chapter2ComparePage() {
     ? `상황 ${situation.stage} / ${totalStages}`
     : '';
 
-  const finishSituation = () => {
-    if (!situation) return;
+  // 마지막 상황은 서버에 수료가 남아야 다음 장이 열린다. 저장이 끝난 뒤에만 팝업을 띄운다.
+  const finishSituation = async () => {
+    if (!situation || completing) return;
     markSituationCleared(session?.userId, situation.code);
     if (!last) {
       void navigate('/learning/chapters/2');
       return;
     }
-    markChapterCompleted(session?.userId, 2);
-    setCompletionOpen(true);
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      await complete(2);
+      setCompletionOpen(true);
+    } catch (error) {
+      setCompleteError(
+        error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
+      );
+    } finally {
+      setCompleting(false);
+    }
   };
 
   return (
@@ -683,18 +696,29 @@ export default function Chapter2ComparePage() {
           </Link>
           <button
             type="button"
-            disabled={!situation}
-            onClick={finishSituation}
+            disabled={!situation || completing}
+            aria-busy={completing}
+            onClick={() => void finishSituation()}
             className={buttonClassName({
               size: 'lg',
               className: 'order-1 sm:order-2',
             })}
           >
-            {last
-              ? 'Chapter 2 수료하고 Chapter 3 열기'
-              : '이 상황 마치고 다음 상황으로'}
+            {completing
+              ? '수료 저장 중…'
+              : last
+                ? 'Chapter 2 수료하고 Chapter 3 열기'
+                : '이 상황 마치고 다음 상황으로'}
           </button>
         </div>
+        {completeError && (
+          <p
+            role="alert"
+            className="mx-auto mt-2 max-w-[75rem] text-caption text-error-text lg:text-right"
+          >
+            {completeError} 다시 시도해 주세요.
+          </p>
+        )}
       </nav>
 
       {completionOpen && (
@@ -725,7 +749,6 @@ export default function Chapter2ComparePage() {
             to: '/learning/chapters/3',
           }}
           secondary={{ label: '나중에 하기', to: '/home' }}
-          disclaimer="캐릭터 단계는 학습 진행을 보여주는 장식이에요. 비중의 정답 여부나 성과를 평가한 결과가 아니에요."
           onClose={() => {
             setCompletionOpen(false);
             void navigate('/learning/chapters/2/compare', { replace: true });

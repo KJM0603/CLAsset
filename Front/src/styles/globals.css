@@ -46,76 +46,68 @@
       transform: translateY(0) scale(1);
     }
   }
-  @keyframes completion-confetti-left {
+  /* 조각별 방향·거리·회전은 인라인 CSS 변수(--dx, --dy, --rot)로 받는다. 위로 튀어 오른 뒤 떨어진다. */
+  @keyframes completion-confetti {
     0% {
       opacity: 0;
       transform: translate(0, 0) rotate(0);
     }
-    15% {
+    10% {
       opacity: 1;
+    }
+    55% {
+      opacity: 1;
+      transform: translate(calc(var(--dx) * 0.75), var(--dy))
+        rotate(calc(var(--rot) * 0.6));
     }
     100% {
       opacity: 0;
-      transform: translate(9rem, -11rem) rotate(520deg);
-    }
-  }
-  @keyframes completion-confetti-right {
-    0% {
-      opacity: 0;
-      transform: translate(0, 0) rotate(0);
-    }
-    15% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate(-9rem, -11rem) rotate(-520deg);
+      transform: translate(var(--dx), calc(var(--dy) + 9rem)) rotate(var(--rot));
     }
   }
   .completion-dialog {
     animation: completion-dialog-enter 420ms cubic-bezier(0.2, 0.8, 0.25, 1)
       both;
   }
+  /* 팝업 상단 양 모서리 근처에서 터진다. 팝업 폭(32.5rem)의 절반 안쪽이 시작점이다. */
   .completion-confetti {
     position: fixed;
-    top: 55%;
+    top: calc(50% - 12rem);
     z-index: 20;
     width: 0;
     height: 0;
     pointer-events: none;
   }
   .completion-confetti-left {
-    left: 8%;
+    left: calc(50% - 13rem);
   }
   .completion-confetti-right {
-    right: 8%;
+    right: calc(50% - 13rem);
   }
   .completion-confetti span {
     position: absolute;
-    width: 0.5rem;
-    height: 0.75rem;
+    width: 0.625rem;
+    height: 0.9375rem;
     border-radius: 0.125rem;
     opacity: 0;
-    animation-duration: 1.8s;
-    animation-timing-function: cubic-bezier(0.16, 0.72, 0.32, 1);
-    animation-fill-mode: both;
-  }
-  .completion-confetti-left span {
-    animation-name: completion-confetti-left;
-  }
-  .completion-confetti-right span {
-    animation-name: completion-confetti-right;
+    animation: completion-confetti 2.6s cubic-bezier(0.16, 0.72, 0.32, 1) both;
   }
   .completion-confetti span:nth-child(3n) {
-    width: 0.375rem;
-    height: 0.375rem;
+    width: 0.5rem;
+    height: 0.5rem;
     border-radius: 9999px;
   }
   .completion-confetti span:nth-child(2n) {
-    animation-duration: 2.2s;
+    animation-duration: 3s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .completion-confetti {
+      display: none;
+    }
   }
 
   .allocation-range {
+    cursor: pointer;
     height: var(--spacing-touch);
     appearance: none;
     background: transparent;

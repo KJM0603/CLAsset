@@ -5,6 +5,7 @@ import {
   getChapter1Content,
   getChapter2Situations,
   getLearningProgress,
+  getLearningStatus,
   saveLearningProgress,
   saveLearningResponse,
 } from './api';
@@ -135,4 +136,11 @@ it('Chapter 2 계산은 모르는 상황이나 합계 100이 아닌 비중을 �
       allocation: { stock: 40, bond: 30, gold: 10, cash: 10 },
     }),
   ).rejects.toMatchObject({ code: 'INVALID_REQUEST', status: 400 });
+});
+
+it('학습 상태 조회는 Chapter 3개의 수료·해금 상태를 돌려준다', async () => {
+  stubFetch();
+  const status = await getLearningStatus();
+  expect(status.chapters.map((c) => c.chapterId)).toEqual([1, 2, 3]);
+  expect(status.chapters[0]).toMatchObject({ unlocked: true });
 });

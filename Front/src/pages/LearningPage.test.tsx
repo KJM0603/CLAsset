@@ -22,8 +22,10 @@ import {
   saveLearningProgress,
   saveLearningResponse,
 } from '@/features/learning/api';
-import { markChapterCompleted } from '@/features/learning/completion';
+import { completeChapter, getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
 import { mockLearningContent } from '@/mocks/data/learning';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 
 vi.mock('@/features/learning/api');
 beforeEach(() => {
@@ -38,6 +40,11 @@ beforeEach(() => {
     pageId: null,
   });
   vi.mocked(saveLearningProgress).mockResolvedValue(undefined);
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
+  vi.mocked(completeChapter).mockResolvedValue({
+    chapterId: 1,
+    completed: true,
+  });
   vi.mocked(saveLearningResponse).mockResolvedValue({
     elementId: '',
     type: 'QUIZ',
@@ -70,14 +77,16 @@ function setup(url = '/learning') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <AuthProvider>
-        <Location />
-        <Routes>
-          <Route path="/learning" element={<LearningPage />} />
-          <Route
-            path="/learning/chapters/1/:pageId?"
-            element={<LearningPage />}
-          />
-        </Routes>
+        <LearningStatusProvider>
+          <Location />
+          <Routes>
+            <Route path="/learning" element={<LearningPage />} />
+            <Route
+              path="/learning/chapters/1/:pageId?"
+              element={<LearningPage />}
+            />
+          </Routes>
+        </LearningStatusProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -395,7 +404,7 @@ describe('학습 진도', () => {
       }),
     );
     view.unmount();
-    markChapterCompleted(1, 1);
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
     setup('/learning/chapters/1/complete');
     await screen.findByRole('dialog');
     expect(saveLearningProgress).toHaveBeenCalledTimes(1);
@@ -462,7 +471,7 @@ describe('학습 진도', () => {
 
 describe('Chapter 1 정리', () => {
   it('정리 화면은 마지막 학습 페이지가 아니라 서버가 준 정리 내용을 보여준다', async () => {
-    markChapterCompleted(1, 1);
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
     setup('/learning/chapters/1/complete');
 
     await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' });
@@ -477,7 +486,7 @@ describe('Chapter 1 정리', () => {
   });
 
   it('수료 팝업의 묶음·화면 수를 학습 콘텐츠에서 계산한다', async () => {
-    markChapterCompleted(1, 1);
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
     setup('/learning/chapters/1/complete');
 
     await screen.findByRole('dialog');

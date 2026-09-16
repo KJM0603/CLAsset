@@ -1,104 +1,188 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import ErrorState from '@/components/ui/ErrorState';
 import Input from '@/components/ui/Input';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { useAuth } from '@/features/auth/AuthProvider';
+import {
+  getChapter3Assets,
+  getChapter3Scenario,
+  runChapter3Backtest,
+} from '@/features/learning/api';
+import {
+  capAmountInput,
+  toChapter3Request,
+  validateChapter3Allocation,
+  type FixedAmounts,
+} from '@/features/learning/chapter3Allocation';
+import {
+  chapter3ResultPath,
+  writeChapter3Result,
+} from '@/features/learning/chapter3Result';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
-import {
-  markChapterCompleted,
-  readCompletedChapters,
-} from '@/features/learning/completion';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import { useChapterGate } from '@/features/learning/chapterGate';
+import { isChapterUnlocked } from '@/features/learning/learningStatus';
+import type { Chapter3ScenarioResponse } from '@/features/learning/types';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
-import { runBacktest } from '@/features/rehearsal/api';
+import { dottedDate } from '@/features/rehearsal/format';
+import { assetGroupName } from '@/features/rehearsal/issueLabels';
+import domesticCasesImage from '@/assets/learning/chapter3/domestic-cases.png';
+import pandemicDeclarationImage from '@/assets/learning/chapter3/pandemic-declaration.png';
+import supplyChainImage from '@/assets/learning/chapter3/supply-chain.png';
 import {
+  REHEARSAL_POLICY,
   normalizeAmountInput,
   parseAmount,
-  toBacktestRequest,
-  validateForm,
   type AllocationRow,
-  type RehearsalForm,
 } from '@/features/rehearsal/rehearsalForm';
-import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
+import { useAssetQueries } from '@/features/rehearsal/useRehearsalAssets';
 import type { AssetType } from '@/features/rehearsal/types';
 
-// ponytail: 학습 시나리오 API가 생기면 아래 고정 콘텐츠를 그 응답으로 교체한다.
-export const SCENARIO = {
-  decisionTime: '2020년 2월 14일 16:00 KST',
-  lastUsableAt: '2020-02-14 16:00 KST',
-  startDate: '2020-02-17',
-  endDate: '2025-12-31',
-  period: '2020.02.17 – 2025.12.31',
-  totalManwon: 1000,
-} as const;
-
-const FACTS = [
-  {
-    text: '한국은행 금융통화위원회는 2020년 1월 17일 기준금리를 1.25%로 유지하기로 결정했다.',
-    org: '한국은행',
-    document: '통화정책방향',
-    publishedAt: '2020-01-17 · 원문에 분 단위 시각이 없어 날짜만 표시',
-  },
-  {
-    text: 'WHO는 2020년 1월 30일 신종 코로나바이러스 발생을 국제적 공중보건 비상사태로 선언했다.',
-    org: '세계보건기구(WHO)',
-    document: 'IHR (2005) Emergency Committee statement',
-    publishedAt: '2020-01-30',
-  },
-  {
-    text: '통계청은 2020년 2월 4일 1월 소비자물가지수가 전년동월대비 1.5% 상승했다고 발표했다.',
-    org: '통계청',
-    document: '2020년 1월 소비자물가동향',
-    publishedAt: '2020-02-04',
-  },
-] as const;
-
-const FIXED_CONDITIONS = [
-  { label: '기준 투자금', value: '1,000만원' },
-  { label: '학습용 평가 기간', value: SCENARIO.period },
-  { label: '투자 방식', value: '시작일 일시 투자' },
-  { label: '운용 방식', value: '매수 후 보유' },
-  { label: '리밸런싱', value: '없음' },
-  { label: '자산군', value: '주식·채권·금·현금' },
-] as const;
+/** MVP의 Chapter 3 시나리오는 하나뿐이라 화면이 식별자를 소유한다. */
+const SCENARIO_ID = 'SCENARIO_01';
 
 const CHECKS = [
-  '결정 기준 시각과 당시 확인한 공식 자료를 확인했어요',
+  '결정 기준 시각과 당시 사회·경제 상황을 확인했어요',
   '고정 조건(투자금·학습용 평가 기간·매수 후 보유)을 확인했어요',
   '주식 몫의 ETF·단일종목 금액과 종목을 확인했어요',
 ] as const;
 
+/**
+ * 5.4가 이슈별 이미지를 주지 않아 화면이 제목으로 짝지어 들고 있다.
+ * 짝이 없으면 이미지 없이 제목과 설명만 그린다.
+ */
+const issueImages: Record<string, string> = {
+  '국제적 감염병 비상사태 선언': pandemicDeclarationImage,
+  '생산과 물류 차질': supplyChainImage,
+  '국내 감염 사례 증가': domesticCasesImage,
+};
+
+/** ETF와 단일종목은 화면에서 모두 주식 몫으로 읽으므로 하나로 합쳐 보여 준다. */
+function allowedAssetLabels(types: string[]) {
+  const names = types.map((type) =>
+    type === 'ETF' || type === 'STOCK' ? '주식' : assetGroupName(type),
+  );
+  return [...new Set(names)].join('·');
+}
+
 const money = new Intl.NumberFormat('ko-KR');
 const manwon = (value: number) => `${money.format(value)}만원`;
-const percent = (value: number) =>
-  `${((value / SCENARIO.totalManwon) * 100).toFixed(1)}%`;
 
 const [stockAsset, ...fixedAssets] = chapter2Assets;
-type FixedAssetKey = (typeof fixedAssets)[number]['key'];
 
 export default function Chapter3StrategyPage() {
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 3));
+  const [scenario, setScenario] = useState<Chapter3ScenarioResponse | null>(
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  const reload = () => {
+    setScenario(null);
+    setError(null);
+    setRetry((value) => value + 1);
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getChapter3Scenario(SCENARIO_ID, controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        // 만원 단위로 입력받는 화면이라 초기 투자금이 만원으로 떨어져야 배분이 성립한다.
+        if (response.totalAmount % REHEARSAL_POLICY.wonPerManwon !== 0) {
+          setError('시나리오의 초기 투자금을 만원 단위로 표시할 수 없습니다.');
+          return;
+        }
+        setScenario(response);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : '시나리오를 불러오지 못했습니다.',
+        );
+      });
+    return () => controller.abort();
+  }, [retry]);
+
+  if (gate) return gate;
+  if (error)
+    return (
+      <ErrorState
+        title="시나리오를 불러오지 못했어요"
+        description={error}
+        action={<Button onClick={reload}>다시 시도</Button>}
+      />
+    );
+  if (!scenario)
+    return (
+      <div className="py-20 text-center" role="status">
+        <Spinner label="시나리오 불러오는 중" className="mx-auto" />
+      </div>
+    );
+  return <Chapter3Strategy scenario={scenario} />;
+}
+
+function Chapter3Strategy({
+  scenario,
+}: {
+  scenario: Chapter3ScenarioResponse;
+}) {
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { complete } = useLearningStatus();
   const heading = useRef<HTMLHeadingElement>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
   const [rows, setRows] = useState<AllocationRow[]>([]);
-  const [amounts, setAmounts] = useState<Record<FixedAssetKey, string>>({
+  const [amounts, setAmounts] = useState<FixedAmounts>({
     bond: '0',
     gold: '0',
     cash: '0',
   });
   const [checked, setChecked] = useState([false, false, false]);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
+  // 카드를 한 장씩 보여 주고 마지막에서 처음으로 돌아온다.
+  const [issueIndex, setIssueIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const assets = useRehearsalAssets(SCENARIO.startDate);
-  const chapter2Completed = readCompletedChapters(session?.userId).includes(2);
+  const assets = useAssetQueries(SCENARIO_ID, (type, signal) =>
+    getChapter3Assets(SCENARIO_ID, type, signal),
+  );
+
+  const { startDate, endDate } = scenario.investmentPeriod;
+  const totalManwon = scenario.totalAmount / REHEARSAL_POLICY.wonPerManwon;
+  const period = `${dottedDate(startDate)} – ${dottedDate(endDate)}`;
+  const percent = (value: number) =>
+    `${((value / totalManwon) * 100).toFixed(1)}%`;
+  const { investmentPolicy } = scenario;
+  const issueCount = scenario.economicIssues.length;
+  // 서버가 빈 배열을 주면 캐러셀 자체를 그리지 않는다.
+  const issue =
+    issueCount > 0
+      ? scenario.economicIssues[issueIndex % issueCount]
+      : undefined;
+  const fixedConditions = [
+    { label: '기준 투자금', value: manwon(totalManwon) },
+    { label: '학습용 평가 기간', value: period },
+    { label: '투자 방식', value: investmentPolicy.investmentMethodLabel },
+    { label: '운용 방식', value: investmentPolicy.holdingMethodLabel },
+    {
+      label: '리밸런싱',
+      value: investmentPolicy.rebalancing ? '있음' : '없음',
+    },
+    {
+      label: '자산군',
+      value: allowedAssetLabels(investmentPolicy.allowedAssetTypes),
+    },
+  ];
 
   useEffect(() => {
     mounted.current = true;
@@ -107,21 +191,17 @@ export default function Chapter3StrategyPage() {
     };
   }, []);
 
+  // 시나리오가 도착해 제목이 그려진 뒤에 포커스를 옮긴다.
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  const form: RehearsalForm = {
-    startDate: SCENARIO.startDate,
-    endDate: SCENARIO.endDate,
-    totalAmount: String(SCENARIO.totalManwon),
-    bondAmount: amounts.bond,
-    goldAmount: amounts.gold,
-    cashAmount: amounts.cash,
+  const validation = validateChapter3Allocation(
     rows,
-  };
-  const validation = validateForm(form);
+    amounts,
+    scenario.allocationRules,
+  );
   const amountOf = (value: string) => parseAmount(value) ?? 0;
   const sumOf = (type: AssetType) =>
     rows
@@ -139,7 +219,7 @@ export default function Chapter3StrategyPage() {
     (sum, value) => sum + value,
     0,
   );
-  const remain = SCENARIO.totalManwon - allocated;
+  const remain = totalManwon - allocated;
   const sumOk = remain === 0;
   const pickOk =
     rows.length > 0 && rows.every((row) => amountOf(row.amountInput) > 0);
@@ -151,21 +231,11 @@ export default function Chapter3StrategyPage() {
   );
   const canRun =
     validation.valid && pickOk && assets.ready && !unavailable && !submitting;
-  const donutScale =
-    allocated > SCENARIO.totalManwon ? SCENARIO.totalManwon / allocated : 1;
-  const donutData = chapter2Assets.reduce(
-    (result, asset) => {
-      const end =
-        result.end +
-        (groupAmounts[asset.key] / SCENARIO.totalManwon) * 100 * donutScale;
-      return {
-        end,
-        segments: [...result.segments, `${asset.color} ${result.end}% ${end}%`],
-      };
-    },
-    { end: 0, segments: [] as string[] },
-  );
-  const donut = `conic-gradient(${donutData.segments.join(', ')}, #eef1f4 ${Math.min(donutData.end, 100)}% 100%)`;
+  // 이 칸이 가질 수 있는 최대. 나머지 자산이 이미 쓴 몫을 뺀 값이다.
+  const budgetFor = (previous: string) =>
+    totalManwon - (allocated - amountOf(previous));
+  const takeAmount = (next: string, previous: string) =>
+    capAmountInput(normalizeAmountInput(next, previous), budgetFor(previous));
 
   const updateRow = (id: string, amountInput: string) =>
     setRows((previous) =>
@@ -204,30 +274,30 @@ export default function Chapter3StrategyPage() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const execution = await runBacktest(toBacktestRequest(form));
+      const execution = await runChapter3Backtest(
+        SCENARIO_ID,
+        toChapter3Request(rows, amounts),
+      );
+      // 저장하지 않는 실행이라 이 탭에 남기지 못하면 결과 화면이 빈손이 된다.
+      writeChapter3Result(SCENARIO_ID, execution);
       if (!mounted.current) return;
-      if (
-        !Number.isSafeInteger(execution.portfolioId) ||
-        execution.portfolioId <= 0
-      )
-        throw new Error('실행 결과를 확인할 수 없습니다.');
       // 전략을 확정해 실행한 시점이 Chapter 3 수료다.
-      markChapterCompleted(session?.userId, 3);
-      await navigate(`/learning/chapters/3/result/${execution.portfolioId}`, {
-        state: { execution },
-      });
+      await complete(3);
+      if (!mounted.current) return;
+      await navigate(chapter3ResultPath(SCENARIO_ID));
     } catch (error) {
       if (!mounted.current) return;
       setSubmitError(
         error instanceof ApiError && error.status === 504
-          ? '응답 시간이 초과됐어요. 결과가 생성됐을 수 있어 자동으로 다시 실행하지 않습니다. 잠시 후 수동으로 다시 시도해 주세요.'
+          ? '응답 시간이 초과됐어요. 결과를 저장하지 않는 실행이라 다시 실행해도 안전해요. 잠시 후 다시 시도해 주세요.'
           : error instanceof Error
             ? error.message
             : '실행하지 못했습니다. 다시 시도해 주세요.',
       );
       if (
         error instanceof ApiError &&
-        error.code === 'ASSET_NOT_AVAILABLE_AT_START_DATE'
+        (error.code === 'ASSET_NOT_AVAILABLE_AT_START_DATE' ||
+          error.code === 'ASSET_DATA_NOT_AVAILABLE')
       )
         assets.retry();
     } finally {
@@ -241,6 +311,8 @@ export default function Chapter3StrategyPage() {
     const label = type === 'ETF' ? 'ETF' : '단일종목';
     const groupRows = rows.filter((row) => row.type === type);
     const sum = type === 'ETF' ? etfSum : singleSum;
+    // 5.5는 조건에 맞는 종목이 없으면 빈 배열을 준다. 고를 것이 없음을 알려야 한다.
+    const empty = query.status === 'success' && query.items.length === 0;
     return (
       <fieldset className="min-w-0 space-y-3">
         <legend className="mb-2 flex w-full items-center justify-between gap-3">
@@ -267,7 +339,16 @@ export default function Chapter3StrategyPage() {
             }
           />
         )}
-        {query.status === 'success' && groupRows.length === 0 && (
+        {query.status === 'success' && empty && (
+          <p
+            role="status"
+            className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4 text-caption text-text-3"
+          >
+            이 학습용 평가 기간에 고를 수 있는 {label}
+            {type === 'ETF' ? '가' : '이'} 없어요. 다른 자산으로 배분해 주세요.
+          </p>
+        )}
+        {query.status === 'success' && !empty && groupRows.length === 0 && (
           <p
             role="status"
             className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4 text-caption text-text-3"
@@ -295,7 +376,7 @@ export default function Chapter3StrategyPage() {
                 <p className="mt-1 text-caption text-text-3">{row.code}</p>
                 {missing && (
                   <p className="mt-2 text-caption text-error-text">
-                    기준 시각에 투자할 수 없는 종목이에요. 삭제하고 다시 골라
+                    이 평가 기간에 투자할 수 없는 종목이에요. 삭제하고 다시 골라
                     주세요.
                   </p>
                 )}
@@ -309,7 +390,7 @@ export default function Chapter3StrategyPage() {
                 onChange={(event) =>
                   updateRow(
                     row.id,
-                    normalizeAmountInput(event.target.value, row.amountInput),
+                    takeAmount(event.target.value, row.amountInput),
                   )
                 }
                 errorMessage={validation.errors[`${row.id}-amount`]}
@@ -334,7 +415,7 @@ export default function Chapter3StrategyPage() {
           type="button"
           variant="secondary"
           className="w-full border-dashed"
-          disabled={query.status !== 'success'}
+          disabled={query.status !== 'success' || empty}
           onClick={() => setPickerType(type)}
         >
           ＋ {label} 추가
@@ -342,8 +423,6 @@ export default function Chapter3StrategyPage() {
       </fieldset>
     );
   }
-
-  if (!chapter2Completed) return <Navigate to="/home" replace />;
 
   return (
     <section
@@ -402,371 +481,404 @@ export default function Chapter3StrategyPage() {
               결정 기준 시각 · 잠금
             </p>
             <p className="mt-1 text-title text-text-1">
-              {SCENARIO.decisionTime}
+              {scenario.decisionPointLabel}
             </p>
           </div>
           <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption md:mt-0 md:w-80 md:shrink-0 md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <div className="flex justify-between gap-4">
-              <dt className="text-text-4">사용할 수 있는 마지막 시각</dt>
+              <dt className="text-text-4">판단 기준일</dt>
               <dd className="font-semibold text-text-2">
-                {SCENARIO.lastUsableAt}
+                {dottedDate(scenario.decisionDate)}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-text-4">학습용 평가 기간</dt>
-              <dd className="font-semibold text-text-2">{SCENARIO.period}</dd>
+              <dd className="font-semibold text-text-2">{period}</dd>
             </div>
           </dl>
         </div>
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-semibold text-text-4">
-              C3-03 · C3-04 · C3-05 · C3-06 · C3-07
-            </span>
-            <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-              당시 확인된 사실
-            </span>
-          </div>
-          <p className="text-caption text-text-3">
-            기준 시각 이전에 공개된 공식 자료만 담고 있어요. 기관·문서명·발행
-            시각을 함께 확인하세요.
-          </p>
+        <div className="space-y-3">
+          <p className="text-body text-text-2">{scenario.introduction}</p>
+          <ul className="flex flex-wrap gap-2">
+            {scenario.concepts.map((concept) => (
+              <li
+                key={concept}
+                className="rounded-md bg-tint px-2 py-1 text-caption font-semibold text-primary-hover"
+              >
+                {concept}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="grid gap-4 md:grid-cols-3">
-          {FACTS.map((fact) => (
-            <li
-              key={fact.document}
-              className="rounded-control border border-tint-border bg-tint-weak p-4"
+        {issue && (
+          <div
+            aria-roledescription="carousel"
+            aria-label="당시 사회·경제 상황"
+            className="flex flex-wrap items-center justify-center gap-2 sm:gap-3"
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="이전 상황 보기"
+              className="order-2 size-11 rounded-full px-0 text-body sm:order-1"
+              onClick={() =>
+                setIssueIndex(
+                  (current) => (current - 1 + issueCount) % issueCount,
+                )
+              }
             >
-              <p className="font-semibold text-text-1">{fact.text}</p>
-              <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption">
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">기관</dt>
-                  <dd className="text-right font-semibold text-text-2">
-                    {fact.org}
-                  </dd>
+              <span aria-hidden="true">‹</span>
+            </Button>
+            <article
+              aria-label={`${issueCount}개 중 ${issueIndex + 1}번째`}
+              className="order-1 w-full min-w-0 rounded-control border border-tint-border bg-tint-weak p-4 sm:order-2 sm:w-auto sm:flex-1 sm:p-5"
+            >
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] sm:items-start sm:gap-6">
+                {issueImages[issue.title] && (
+                  <img
+                    // 제목과 설명이 같은 내용을 전하므로 삽화는 장식으로 둔다.
+                    alt=""
+                    src={issueImages[issue.title]}
+                    className="aspect-square w-full rounded-control object-cover"
+                  />
+                )}
+                <div className="min-w-0">
+                  <h3 className="text-subtitle text-text-1">{issue.title}</h3>
+                  <p className="mt-2 text-body text-text-2">
+                    {issue.description}
+                  </p>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">문서명</dt>
-                  <dd className="text-right font-semibold text-text-2">
-                    {fact.document}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">발행 시각</dt>
-                  <dd className="text-right font-semibold text-text-2">
-                    {fact.publishedAt}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">기준 시각과 관계</dt>
-                  <dd className="text-right font-semibold text-success-text">
-                    이전 공개 · 사용 가능
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
+              </div>
+            </article>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="다음 상황 보기"
+              className="order-4 size-11 rounded-full px-0 text-body sm:order-3"
+              onClick={() =>
+                setIssueIndex((current) => (current + 1) % issueCount)
+              }
+            >
+              <span aria-hidden="true">›</span>
+            </Button>
+            {/* 위치는 카드의 "n개 중 m번째"가 읽어 주므로 점은 장식으로 둔다. */}
+            <ol
+              aria-hidden="true"
+              className="order-3 flex justify-center gap-2 sm:order-4 sm:w-full"
+            >
+              {scenario.economicIssues.map((item, index) => (
+                <li
+                  key={item.title}
+                  className={`size-2 rounded-full ${index === issueIndex ? 'bg-primary' : 'bg-border-strong'}`}
+                />
+              ))}
+            </ol>
+          </div>
+        )}
+        <section
+          aria-labelledby="market-conditions"
+          className="rounded-control border border-border p-4"
+        >
+          <h3 id="market-conditions" className="font-bold text-text-1">
+            당시 확인된 시장 조건
+          </h3>
+          <ul className="mt-3 grid gap-2 text-caption text-text-2 sm:grid-cols-2">
+            {scenario.marketConditions.map((condition) => (
+              <li key={condition} className="flex gap-2">
+                <span aria-hidden="true" className="text-text-4">
+                  ·
+                </span>
+                {condition}
+              </li>
+            ))}
+          </ul>
+        </section>
         <div className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4">
           <p className="font-bold text-text-1">사용할 수 없는 자료</p>
           <p className="mt-1 text-caption text-text-3">
-            2020년 3월 11일 이후 발표된 자료는 공식 기관의 자료여도 결정 기준
-            시각 뒤에 공개되었기 때문에 당시 판단 근거가 될 수 없습니다. 기준
-            시각 이후의 가격, 최종 수익률, 최대 낙폭도 전략 확정 전까지 보이지
-            않습니다.
+            {scenario.decisionPointLabel} 뒤에 공개된 자료는 공식 기관의
+            자료여도 당시 판단 근거가 될 수 없습니다. 기준 시각 이후의 가격,
+            최종 수익률, 최대 낙폭도 전략 확정 전까지 보이지 않습니다.
           </p>
         </div>
       </Card>
 
-      <Card className="space-y-6 p-5 sm:p-8">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-semibold text-text-4">C3-08 · C3-09</span>
-            <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-              자산 배분
-            </span>
-            <span className="text-text-4">
-              초기 투자금 1,000만원 고정 · 만원 단위 입력
-            </span>
-          </div>
-          <h2 className="text-subtitle text-text-1">자산별 투자 금액</h2>
-          <p className="text-caption text-text-3">
-            금액으로 입력하고 비율은 표시만 해요. 네 자산 금액의 합계가 초기
-            투자금과 정확히 같아야 확정할 수 있어요. 보유하지 않을 자산은
-            0만원으로 둬요.
-          </p>
-        </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="min-w-0 space-y-6">
+          <Card className="space-y-6 p-5 sm:p-8">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-caption">
+                <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
+                  자산 배분
+                </span>
+                <span className="text-text-4">
+                  초기 투자금 {manwon(totalManwon)} 고정 · 만원 단위 입력
+                </span>
+              </div>
+              <h2 className="text-subtitle text-text-1">자산별 투자 금액</h2>
+              <p className="text-caption text-text-3">
+                금액으로 입력하고 비율은 표시만 해요. 네 자산 금액의 합계가 초기
+                투자금과 정확히 같아야 확정할 수 있어요. 보유하지 않을 자산은
+                0만원으로 둬요.
+              </p>
+            </div>
 
-        <section
-          aria-labelledby="stock-allocation"
-          className="space-y-4 rounded-control border border-border p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3
-              id="stock-allocation"
-              className="flex items-center gap-2 font-bold text-text-1"
+            <section
+              aria-labelledby="stock-allocation"
+              className="space-y-4 rounded-control border border-border p-4 sm:p-5"
             >
-              <span
-                aria-hidden="true"
-                className="size-2.5 rounded-sm"
-                style={{ backgroundColor: stockAsset.color }}
-              />
-              {stockAsset.label}
-            </h3>
-            <p className="text-caption text-text-3">
-              합계 {manwon(groupAmounts.stock)} · {percent(groupAmounts.stock)}
-            </p>
-          </div>
-          <p className="text-caption text-text-3">
-            ETF와 단일종목을 각각 여러 개 고를 수 있어요. 고른 종목마다 금액을
-            나눠 입력해요.
-          </p>
-          <div className="space-y-5">
-            {assetGroup('ETF')}
-            {assetGroup('STOCK')}
-          </div>
-          <p className="text-caption text-text-4">
-            기준 시각 이후에 상장된 종목과 이후 가격·수익률·차트는 목록에
-            없어요. 목록은 선택지이며 추천이 아니고 기본 선택값도 없어요.
-          </p>
-        </section>
-
-        <div className="space-y-4">
-          {fixedAssets.map((asset) => (
-            <div
-              key={asset.key}
-              className="grid items-start gap-3 rounded-control border border-border p-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
-            >
-              <div className="min-w-0">
-                <h3 className="flex items-center gap-2 font-bold text-text-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="stock-allocation"
+                  className="flex items-center gap-2 font-bold text-text-1"
+                >
                   <span
                     aria-hidden="true"
                     className="size-2.5 rounded-sm"
-                    style={{ backgroundColor: asset.color }}
+                    style={{ backgroundColor: stockAsset.color }}
                   />
-                  {asset.label}
+                  {stockAsset.label}
                 </h3>
-                <p className="mt-1 text-caption text-text-3">
-                  {asset.description}
+                <p className="text-caption text-text-3">
+                  합계 {manwon(groupAmounts.stock)} ·{' '}
+                  {percent(groupAmounts.stock)}
                 </p>
               </div>
-              <Input
-                label={`${asset.label} 투자금`}
-                type="text"
-                inputMode="numeric"
-                suffix="만원"
-                value={amounts[asset.key]}
-                onChange={(event) =>
-                  setAmounts((previous) => ({
-                    ...previous,
-                    [asset.key]: normalizeAmountInput(
-                      event.target.value,
-                      previous[asset.key],
-                    ),
-                  }))
-                }
-                errorMessage={validation.errors[`${asset.key}Amount`]}
-              />
-            </div>
-          ))}
-        </div>
-
-        <dl className="grid gap-3 border-t border-border pt-5 sm:grid-cols-4">
-          <div>
-            <dt className="text-caption text-text-4">초기 투자금</dt>
-            <dd className="font-bold text-text-1">
-              {manwon(SCENARIO.totalManwon)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-caption text-text-4">현재 배분 금액</dt>
-            <dd className="font-bold text-text-1">{manwon(allocated)}</dd>
-          </div>
-          <div>
-            <dt className="text-caption text-text-4">남은 금액</dt>
-            <dd
-              className={`font-bold ${sumOk ? 'text-primary-hover' : 'text-error-text'}`}
-            >
-              {remain >= 0 ? manwon(remain) : `${manwon(-remain)} 초과`}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-caption text-text-4">현재 합계 비율</dt>
-            <dd className="font-bold text-text-1">{percent(allocated)}</dd>
-          </div>
-        </dl>
-      </Card>
-
-      <Card className="space-y-6 p-5 sm:p-8">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-semibold text-text-4">C3-10 · C3-11</span>
-            <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-              최종 확인
-            </span>
-          </div>
-          <h2 className="text-subtitle text-text-1">
-            확정 전에 마지막으로 확인해요
-          </h2>
-          <p className="text-caption text-text-3">
-            확정 전 최종 점검 · 5항목 · 위 2개는 확정을 막는 조건이에요.
-            나머지는 확인만 해요.
-          </p>
-        </div>
-
-        <ul className="space-y-2">
-          <li
-            className={`flex items-start gap-3 rounded-control border p-4 ${sumOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${sumOk ? 'bg-success' : 'bg-error'}`}
-            >
-              {sumOk ? '✓' : '!'}
-            </span>
-            <p className="min-w-0 flex-1 text-caption text-text-1">
-              {sumOk
-                ? '네 자산 금액의 합계가 초기 투자금과 일치해요'
-                : remain > 0
-                  ? `남은 금액 ${manwon(remain)}이 배분되지 않았어요`
-                  : `초기 투자금보다 ${manwon(-remain)} 많아요`}
-            </p>
-            <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
-              확정 차단
-            </span>
-          </li>
-          <li
-            className={`flex items-start gap-3 rounded-control border p-4 ${pickOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${pickOk ? 'bg-success' : 'bg-error'}`}
-            >
-              {pickOk ? '✓' : '!'}
-            </span>
-            <p className="min-w-0 flex-1 text-caption text-text-1">
-              {rows.length === 0
-                ? '주식 몫에 담을 ETF나 단일종목을 한 개 이상 추가해 주세요'
-                : pickOk
-                  ? '고른 종목마다 금액을 입력했어요'
-                  : '금액이 0만원인 종목이 있어요. 금액을 넣거나 종목을 삭제해 주세요'}
-            </p>
-            <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
-              확정 차단
-            </span>
-          </li>
-          {CHECKS.map((label, index) => (
-            <li key={label}>
-              <label
-                className={`flex min-h-touch cursor-pointer items-center gap-3 rounded-control border p-4 ${checked[index] ? 'border-primary bg-tint' : 'border-border'}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked[index]}
-                  onChange={() =>
-                    setChecked((previous) =>
-                      previous.map((value, i) =>
-                        i === index ? !value : value,
-                      ),
-                    )
-                  }
-                />
-                <span className="min-w-0 flex-1 text-caption text-text-1">
-                  {label}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-
-        <div className="grid gap-6 border-t border-border pt-6 md:grid-cols-2">
-          <section aria-labelledby="allocation-summary" className="space-y-4">
-            <h3
-              id="allocation-summary"
-              className="text-caption font-bold text-text-3"
-            >
-              배분 현황
-            </h3>
-            <div
-              role="img"
-              aria-label={`자산 배분 합계 ${percent(allocated)}`}
-              className="mx-auto size-36 rounded-full"
-              style={{ background: donut }}
-            >
-              <div className="relative left-1/2 top-1/2 flex size-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-card">
-                <span className="text-caption text-text-3">합계</span>
-                <output
-                  aria-live="polite"
-                  className={`text-title ${sumOk ? 'text-text-1' : 'text-error-text'}`}
-                >
-                  {percent(allocated)}
-                </output>
+              <p className="text-caption text-text-3">
+                ETF와 단일종목을 각각 여러 개 고를 수 있어요. 고른 종목마다
+                금액을 나눠 입력해요.
+              </p>
+              <div className="space-y-5">
+                {assetGroup('ETF')}
+                {assetGroup('STOCK')}
               </div>
-            </div>
-            <dl className="space-y-2 text-caption">
-              {chapter2Assets.map((asset) => (
+              <p className="text-caption text-text-4">
+                평가 기간 전체를 계산할 수 없는 종목과 기준 시각 이후의
+                가격·수익률·차트는 목록에 없어요. 목록은 선택지이며 추천이
+                아니고 기본 선택값도 없어요.
+              </p>
+            </section>
+
+            <div className="space-y-4">
+              {fixedAssets.map((asset) => (
                 <div
                   key={asset.key}
-                  className="flex items-center justify-between gap-3"
+                  className="grid items-start gap-3 rounded-control border border-border p-4 sm:grid-cols-[minmax(0,1fr)_10rem]"
                 >
-                  <dt className="flex items-center gap-2 text-text-1">
-                    <span
-                      aria-hidden="true"
-                      className="size-2 rounded-sm"
-                      style={{ backgroundColor: asset.color }}
-                    />
-                    {asset.label} {percent(groupAmounts[asset.key])}
-                  </dt>
-                  <dd className="font-semibold text-text-2">
-                    {manwon(groupAmounts[asset.key])}
-                  </dd>
+                  <div className="min-w-0">
+                    <h3 className="flex items-center gap-2 font-bold text-text-1">
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 rounded-sm"
+                        style={{ backgroundColor: asset.color }}
+                      />
+                      {asset.label}
+                    </h3>
+                    <p className="mt-1 text-caption text-text-3">
+                      {asset.description}
+                    </p>
+                  </div>
+                  <Input
+                    label={`${asset.label} 투자금`}
+                    type="text"
+                    inputMode="numeric"
+                    suffix="만원"
+                    value={amounts[asset.key]}
+                    onChange={(event) =>
+                      setAmounts((previous) => ({
+                        ...previous,
+                        [asset.key]: takeAmount(
+                          event.target.value,
+                          previous[asset.key],
+                        ),
+                      }))
+                    }
+                    errorMessage={validation.errors[`${asset.key}Amount`]}
+                  />
                 </div>
               ))}
-              <div className="flex justify-between border-t border-border pt-3 font-bold text-text-1">
-                <dt>합계</dt>
-                <dd className={sumOk ? '' : 'text-error-text'}>
-                  {manwon(allocated)}
-                </dd>
+            </div>
+          </Card>
+
+          <Card className="space-y-6 p-5 sm:p-8">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-caption">
+                <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
+                  최종 확인
+                </span>
               </div>
-            </dl>
-          </section>
+              <h2 className="text-subtitle text-text-1">
+                확정 전에 마지막으로 확인해요
+              </h2>
+              <p className="text-caption text-text-3">
+                확정 전 최종 점검 · 5항목 · 위 2개는 확정을 막는 조건이에요.
+                나머지는 확인만 해요.
+              </p>
+            </div>
 
-          <section aria-labelledby="fixed-conditions" className="space-y-3">
-            <h3
-              id="fixed-conditions"
-              className="text-caption font-bold text-text-3"
-            >
-              고정 운용 조건
-            </h3>
-            <dl className="overflow-hidden rounded-control border border-border text-caption">
-              {FIXED_CONDITIONS.map((condition) => (
-                <div
-                  key={condition.label}
-                  className="flex justify-between gap-3 border-b border-border p-3 last:border-b-0"
+            <ul className="space-y-2">
+              <li
+                className={`flex items-start gap-3 rounded-control border p-4 ${sumOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${sumOk ? 'bg-success' : 'bg-error'}`}
                 >
-                  <dt className="text-text-4">{condition.label}</dt>
-                  <dd className="text-right font-semibold text-text-1">
-                    {condition.value}
-                  </dd>
-                </div>
+                  {sumOk ? '✓' : '!'}
+                </span>
+                <p className="min-w-0 flex-1 text-caption text-text-1">
+                  {sumOk
+                    ? '네 자산 금액의 합계가 초기 투자금과 일치해요'
+                    : remain > 0
+                      ? `남은 금액 ${manwon(remain)}이 배분되지 않았어요`
+                      : `초기 투자금보다 ${manwon(-remain)} 많아요`}
+                </p>
+                <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
+                  확정 차단
+                </span>
+              </li>
+              <li
+                className={`flex items-start gap-3 rounded-control border p-4 ${pickOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-5 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white ${pickOk ? 'bg-success' : 'bg-error'}`}
+                >
+                  {pickOk ? '✓' : '!'}
+                </span>
+                <p className="min-w-0 flex-1 text-caption text-text-1">
+                  {rows.length === 0
+                    ? '주식 몫에 담을 ETF나 단일종목을 한 개 이상 추가해 주세요'
+                    : pickOk
+                      ? '고른 종목마다 금액을 입력했어요'
+                      : '금액이 0만원인 종목이 있어요. 금액을 넣거나 종목을 삭제해 주세요'}
+                </p>
+                <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
+                  확정 차단
+                </span>
+              </li>
+              {CHECKS.map((label, index) => (
+                <li key={label}>
+                  <label
+                    className={`flex min-h-touch cursor-pointer items-center gap-3 rounded-control border p-4 ${checked[index] ? 'border-primary bg-tint' : 'border-border'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked[index]}
+                      onChange={() =>
+                        setChecked((previous) =>
+                          previous.map((value, i) =>
+                            i === index ? !value : value,
+                          ),
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1 text-caption text-text-1">
+                      {label}
+                    </span>
+                  </label>
+                </li>
               ))}
-            </dl>
-            <p className="text-caption text-text-3">
-              초기 투자금 1,000만원과 학습용 평가 기간은 이 학습에서 고정이며
-              변경할 수 없어요. 리허설에서는 직접 정할 수 있어요. 리밸런싱하지
-              않으므로 자산가격이 서로 다르게 움직이면 처음 정한 비중과 평가
-              시점의 비중은 달라질 수 있어요.
-            </p>
-          </section>
+            </ul>
+          </Card>
         </div>
+        <div className="h-fit lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+          <Card className="space-y-6 p-5 sm:p-8">
+            <h2 className="text-subtitle text-text-1">배분 현황과 고정 조건</h2>
+            <div className="grid gap-6">
+              <section
+                aria-labelledby="allocation-summary"
+                className="space-y-4"
+              >
+                <h3
+                  id="allocation-summary"
+                  className="text-caption font-bold text-text-3"
+                >
+                  배분 현황
+                </h3>
+                <DonutChart
+                  segments={chapter2Assets.map((asset) => ({
+                    label: asset.label,
+                    value: groupAmounts[asset.key],
+                    color: asset.color,
+                  }))}
+                  total={totalManwon}
+                  size={144}
+                  thickness={24}
+                  label={`자산 배분 합계 ${percent(allocated)}`}
+                  className="mx-auto"
+                >
+                  <span className="text-caption text-text-3">합계</span>
+                  <output
+                    aria-live="polite"
+                    className={`text-title ${sumOk ? 'text-text-1' : 'text-error-text'}`}
+                  >
+                    {percent(allocated)}
+                  </output>
+                </DonutChart>
+                <dl className="space-y-2 text-caption">
+                  {chapter2Assets.map((asset) => (
+                    <div
+                      key={asset.key}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <dt className="flex items-center gap-2 text-text-1">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 rounded-sm"
+                          style={{ backgroundColor: asset.color }}
+                        />
+                        {asset.label} {percent(groupAmounts[asset.key])}
+                      </dt>
+                      <dd className="font-semibold text-text-2">
+                        {manwon(groupAmounts[asset.key])}
+                      </dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t border-border pt-3 font-bold text-text-1">
+                    <dt>합계</dt>
+                    <dd className={sumOk ? '' : 'text-error-text'}>
+                      {manwon(allocated)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between font-bold">
+                    <dt className="text-text-1">남은 금액</dt>
+                    <dd
+                      className={
+                        sumOk ? 'text-primary-hover' : 'text-error-text'
+                      }
+                    >
+                      {remain >= 0 ? manwon(remain) : `${manwon(-remain)} 초과`}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
 
-        <p className="border-t border-border pt-5 text-caption text-text-3">
-          실행하면 고정 조건으로 계산해 결과를 보여줘요. 이때 처음으로 기준 시각
-          이후의 가격이 열려요. 과거 결과는 미래 성과를 예측하거나 보장하지
-          않습니다.
-        </p>
-      </Card>
+              <section aria-labelledby="fixed-conditions" className="space-y-3">
+                <h3
+                  id="fixed-conditions"
+                  className="text-caption font-bold text-text-3"
+                >
+                  고정 운용 조건
+                </h3>
+                <dl className="overflow-hidden rounded-control border border-border text-caption">
+                  {fixedConditions.map((condition) => (
+                    <div
+                      key={condition.label}
+                      className="flex justify-between gap-3 border-b border-border p-3 last:border-b-0"
+                    >
+                      <dt className="text-text-4">{condition.label}</dt>
+                      <dd className="text-right font-semibold text-text-1">
+                        {condition.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            </div>
+          </Card>
+        </div>
+      </div>
 
       {submitError && (
         <ErrorState
@@ -779,6 +891,12 @@ export default function Chapter3StrategyPage() {
           }
         />
       )}
+
+      <p className="text-caption text-text-3">
+        실행하면 고정 조건으로 계산해 결과를 보여줘요. 이때 처음으로 기준 시각
+        이후의 가격이 열려요. 과거 결과는 미래 성과를 예측하거나 보장하지
+        않습니다.
+      </p>
 
       <nav
         aria-label="Chapter 3 학습 이동"
@@ -822,8 +940,8 @@ export default function Chapter3StrategyPage() {
           selectedCodes={rows
             .filter((row) => row.type === pickerType)
             .map((row) => row.code)}
-          title={`기준 시각 이전에 상장된 ${pickerType === 'ETF' ? 'ETF' : '단일종목'}만 골라요`}
-          description="기준 시각 이후에 상장된 종목은 목록에 없어요. 기준 시각 이후의 가격·수익률·차트도 전략을 확정할 때까지 보이지 않아요."
+          title={`평가 기간 내내 투자할 수 있는 ${pickerType === 'ETF' ? 'ETF' : '단일종목'}만 골라요`}
+          description={`시작일에 투자할 수 없거나 ${period} 전체 가격이 없는 종목은 목록에 없어요. 기준 시각 이후의 가격·수익률·차트도 전략을 확정할 때까지 보이지 않아요.`}
           onClose={() => setPickerType(null)}
           onConfirm={(codes) => confirmAssets(pickerType, codes)}
         />
