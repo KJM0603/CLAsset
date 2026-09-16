@@ -1,5 +1,11 @@
 /* 로고 모핑 프로토타입 전용 스타일. 배치가 정해지면 랜딩 CSS로 옮기고 이 파일은 지운다. */
 .morph-page {
+  /*
+   * 스크럽 구간 길이. 화면 높이의 몇 배를 스크롤해야 모핑이 끝나는지를 정한다.
+   * 키우면 같은 연출이 더 천천히 진행되고, 대신 다음 섹션까지 더 많이 스크롤해야 한다.
+   */
+  --scrub: 340svh;
+
   /* 마크 상자는 로고 전체 폭(지름의 4.09배)이라 글자가 안 보이는 구간에도 화면 밖으로 나간다. */
   min-height: 100svh;
   overflow-x: clip;
@@ -9,8 +15,7 @@
 }
 
 .morph-stage {
-  /* 스크럽 구간 길이. 실제 적용 시 여기를 줄여 접힘 위 메시지를 지킨다. */
-  height: 220svh;
+  height: var(--scrub);
   background:
     radial-gradient(
       42rem 30rem at 50% 38%,
@@ -189,8 +194,9 @@
 }
 
 @media (max-width: 48rem) {
-  .morph-stage {
-    height: 180svh;
+  /* 모바일은 한 번의 스와이프가 길어서 데스크톱보다 조금 짧게 잡는다. */
+  .morph-page {
+    --scrub: 260svh;
   }
 
   .morph-scrubber {
