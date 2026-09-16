@@ -9,9 +9,9 @@ import {
 import { Link } from 'react-router';
 
 import eggImage from '@/assets/landing/char-egg-v3.png';
-import littleAntImage from '@/assets/landing/char-little-v2.png';
+import littleAntImage from '@/assets/landing/char-little-v3.png';
 import queenAntImage from '@/assets/landing/char-queen-v4.png';
-import workerAntImage from '@/assets/landing/char-worker-v2.png';
+import workerAntImage from '@/assets/landing/char-worker-v3.png';
 import logoImage from '@/assets/landing/logo-classet.png';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import DonutChart from '@/components/ui/chart/DonutChart';
@@ -37,13 +37,13 @@ const HERO_STAGES = [
   {
     image: littleAntImage,
     alt: '작은 개미 캐릭터',
-    height: 464,
+    height: 756,
     label: '개념을 익히는 단계',
   },
   {
     image: workerAntImage,
     alt: '일개미 캐릭터',
-    height: 524,
+    height: 465,
     label: '전략을 구성하는 단계',
   },
   {
