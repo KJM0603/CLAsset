@@ -86,7 +86,7 @@ it('Chapter 2 상황 목록은 단계 순서대로 조건과 영향 경로를 �
   );
 });
 
-it('Chapter 2 배분 계산은 상황 코드와 비중을 보내고 mine·a·b를 받는다', async () => {
+it('Chapter 2 배분 계산은 상황 코드와 비중을 보내고 내 배분과 비교 유형 넷을 받는다', async () => {
   const fetch = stubFetch();
   const result = await calculateChapter2Allocation({
     situation: 'RATE_UP',

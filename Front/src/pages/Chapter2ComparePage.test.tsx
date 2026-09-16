@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -267,6 +273,18 @@ describe('Chapter 2 배분 비교 결과', () => {
       ),
     ).toBeTruthy();
 
+    // 카드는 버튼이 아니라 article 이고, 선택은 카드 안의 버튼이 맡는다.
+    const mineCard = screen.getByRole('article', { name: '내 배분' });
+    expect(
+      within(mineCard).getByRole('button', { name: '✓ 선택됨' }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('article', { name: '공격투자형' })).getByRole(
+        'button',
+        { name: '이 배분 선택' },
+      ),
+    ).toBeTruthy();
+
     // 다섯 장이 한 줄에 모두 그려지고, 탭은 그 줄에서 카드를 골라주는 역할이다.
     expect(
       screen.getByRole('group', { name: '배분 카드 가로 목록' }).children,
@@ -359,6 +377,28 @@ describe('Chapter 2 배분 비교 결과', () => {
     expect(screen.getByText('2 / 2개')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Chapter 3 시작하기' }));
     expect(screen.getByText('Chapter 3 화면')).toBeTruthy();
+  });
+
+  it('주식 100%면 플러스 기여가 없고, 상황이 아니라 배분 기준으로 설명한다', async () => {
+    const allStock = { stock: 100, bond: 0, gold: 0, cash: 0 };
+    const base = result(situations[0]);
+    vi.mocked(calculateChapter2Allocation).mockResolvedValue({
+      ...base,
+      plans: [plan('MINE', '내 배분', allStock), ...base.plans.slice(1)],
+    });
+    setup({ situation: 'RATE_UP', allocation: allStock, reasons });
+
+    const mineCard = await screen.findByRole('article', { name: '내 배분' });
+    expect(
+      within(mineCard).getByText(
+        '이 배분에서는 플러스로 기여한 자산이 없었어요. 비중을 둔 자산이 모두 내려갔어요.',
+      ),
+    ).toBeTruthy();
+    expect(within(mineCard).getByText('없음')).toBeTruthy();
+    // 현금 수익률 +3%는 해설용으로 그대로 보이지만 비중이 0이라 기여는 0이다.
+    const cashRow = within(mineCard).getByRole('row', { name: /현금/ });
+    expect(within(cashRow).getByText('+3.0%')).toBeTruthy();
+    expect(within(cashRow).getByText('0.00%p')).toBeTruthy();
   });
 
   it('계산에 실패하면 다시 계산할 수 있다', async () => {

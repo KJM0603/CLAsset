@@ -1,8 +1,8 @@
 # API 명세서 v11 부분수정안 — Learning Chapter 2
 
-> 대상: `docs/API 명세서 v11.md` · 작성: 백엔드 2 (S15P21A607-140) · 2026-09-15
+> 대상: `docs/API 명세서 v11.md`(v12에도 그대로 적용) · 작성: 백엔드 2 (S15P21A607-140) · 2026-09-15, 2026-09-16 갱신
 >
-> v11은 `Learning Chapter 2` API를 "상세 계약 확정 후 추가"(1장 안내, 10장 추후 확정 대상)로 비워 두었다. 이 문서는 백엔드가 구현·테스트를 마친 계약을 v11 본문 형식으로 옮긴 것이다. 명세 담당이 §A~§D를 v11(또는 v12)에 반영한다. 구현 위치와 배경은 `Back/docs/api-contract-chapter2.md`, 학습 내용 구성은 `docs/Chapter2-개념구성.md`.
+> v11·v12 모두 `Learning Chapter 2` API를 "상세 계약 확정 후 추가"(1장 안내, 10장 추후 확정 대상)로 비워 두었다. 이 문서는 백엔드가 구현·테스트를 마친 계약을 v11 본문 형식으로 옮긴 것이다. 명세 담당이 §A~§D를 v11(또는 v12)에 반영한다. 구현 위치와 배경은 `Back/docs/api-contract-chapter2.md`, 학습 내용 구성은 `docs/Chapter2-개념구성.md`.
 
 ---
 
@@ -12,7 +12,7 @@
 
 ```markdown
 | Learning | `GET` | `/api/learning/chapters/2/situations` | O | Chapter 2 실습 상황 목록(단계 순서·확인된 조건·영향 경로) 조회 |
-| Learning | `POST` | `/api/learning/chapters/2/allocation` | O | Chapter 2 자산 배분 실습 계산(내 배분 + 비교 A·B, 저장 없음) |
+| Learning | `POST` | `/api/learning/chapters/2/allocation` | O | Chapter 2 자산 배분 실습 계산(내 배분 + 투자성향 비교 4유형, 저장 없음) |
 ```
 
 ---
@@ -149,7 +149,7 @@ Authorization: Bearer {accessToken}
 | Method | `POST` |
 | Endpoint | `/api/learning/chapters/2/allocation` |
 | 인증 | 필요 |
-| 설명 | 사용자가 정한 네 자산군 비중을 제시된 상황의 개념 반응표로 계산하고, 같은 표로 계산한 비교 A·B를 함께 반환한다. 교육용 계산이며 저장하지 않는다. |
+| 설명 | 사용자가 정한 네 자산군 비중을 제시된 상황의 개념 반응표로 계산하고, 같은 표로 계산한 고정 비교 유형 넷(안정추구형·위험중립형·적극투자형·공격투자형)을 함께 반환한다. 교육용 계산이며 저장하지 않는다. |
 
 #### Request Body
 
@@ -187,12 +187,20 @@ Authorization: Bearer {accessToken}
 1. JWT Access Token을 기준으로 사용자를 인증한다.
 2. 요청 형식과 비중 범위, 합계 100을 검증한다.
 3. `situation`에 해당하는 상황의 개념 반응표(자산군 4종의 수익률·낙폭·해설)를 읽는다.
-4. 내 배분(`mine`)과 서버 고정 비교안 `a`(주식 70 · 채권 15 · 금 5 · 현금 10), `b`(주식 25 · 채권 45 · 금 10 · 현금 20)를 같은 규칙으로 계산한다.
+4. 내 배분(`MINE`)과 서버 고정 비교 유형 넷을 같은 규칙으로 계산한다. 유형의 코드·이름·비중은 5.6 Chapter 3 백테스트의 "고정 비교 전략"과 같다.
+
+   | `comparisonType` | `name` | 주식 | 채권 | 금 | 현금 |
+   | --- | --- | ---: | ---: | ---: | ---: |
+   | `CONSERVATIVE` | 안정추구형 | 10 | 50 | 10 | 30 |
+   | `MODERATE` | 위험중립형 | 30 | 40 | 10 | 20 |
+   | `GROWTH` | 적극투자형 | 50 | 30 | 10 | 10 |
+   | `AGGRESSIVE` | 공격투자형 | 70 | 20 | 5 | 5 |
+
    - 배분 수익률 = Σ(비중 × 자산군 수익률), 배분 낙폭 = Σ(비중 × 자산군 낙폭)
    - 자산군 기여 = 비중 × 자산군 수익률, 낙폭 기여 = 비중 × 자산군 낙폭
    - 기간 끝 가치 = 100 × (1 + 배분 수익률)
 5. 배분별로 양(+)의 기여 중 최대와 음(−)의 기여 중 최소를 뽑는다.
-6. 계산에 쓴 상황, 반응표 버전, 세 배분의 결과를 반환한다. 저장하지 않는다.
+6. 계산에 쓴 상황, 반응표 버전, 다섯 배분(내 배분 + 유형 넷)의 결과를 반환한다. 저장하지 않는다.
 
 #### Response `200 OK`
 
@@ -218,7 +226,8 @@ Authorization: Bearer {accessToken}
   "baseValue": 100,
   "plans": [
     {
-      "key": "mine",
+      "comparisonType": "MINE",
+      "name": "내 배분",
       "allocation": { "stock": 40, "bond": 30, "gold": 10, "cash": 20 },
       "endValue": 96.70,
       "returnRate": -0.03300000,
@@ -269,24 +278,48 @@ Authorization: Bearer {accessToken}
       "worstContribution": { "type": "STOCK", "contribution": -0.03200000, "chainId": 4 }
     },
     {
-      "key": "a",
-      "allocation": { "stock": 70, "bond": 15, "gold": 5, "cash": 10 },
-      "endValue": 94.35,
-      "returnRate": -0.05650000,
-      "maxDrawdown": -0.11400000,
-      "assets": [ "mine과 같은 구조" ],
-      "topContribution": { "type": "CASH", "contribution": 0.00300000, "chainId": 1 },
-      "worstContribution": { "type": "STOCK", "contribution": -0.05600000, "chainId": 4 }
+      "comparisonType": "CONSERVATIVE",
+      "name": "안정추구형",
+      "allocation": { "stock": 10, "bond": 50, "gold": 10, "cash": 30 },
+      "endValue": 99.00,
+      "returnRate": -0.01000000,
+      "maxDrawdown": -0.04100000,
+      "assets": [ "MINE과 같은 구조" ],
+      "topContribution": { "type": "CASH", "contribution": 0.00900000, "chainId": 1 },
+      "worstContribution": { "type": "BOND", "contribution": -0.01000000, "chainId": 3 }
     },
     {
-      "key": "b",
-      "allocation": { "stock": 25, "bond": 45, "gold": 10, "cash": 20 },
-      "endValue": 97.60,
-      "returnRate": -0.02400000,
-      "maxDrawdown": -0.06150000,
-      "assets": [ "mine과 같은 구조" ],
+      "comparisonType": "MODERATE",
+      "name": "위험중립형",
+      "allocation": { "stock": 30, "bond": 40, "gold": 10, "cash": 20 },
+      "endValue": 97.30,
+      "returnRate": -0.02700000,
+      "maxDrawdown": -0.06700000,
+      "assets": [ "MINE과 같은 구조" ],
       "topContribution": { "type": "CASH", "contribution": 0.00600000, "chainId": 1 },
-      "worstContribution": { "type": "STOCK", "contribution": -0.02000000, "chainId": 4 }
+      "worstContribution": { "type": "STOCK", "contribution": -0.02400000, "chainId": 4 }
+    },
+    {
+      "comparisonType": "GROWTH",
+      "name": "적극투자형",
+      "allocation": { "stock": 50, "bond": 30, "gold": 10, "cash": 10 },
+      "endValue": 95.60,
+      "returnRate": -0.04400000,
+      "maxDrawdown": -0.09300000,
+      "assets": [ "MINE과 같은 구조" ],
+      "topContribution": { "type": "CASH", "contribution": 0.00300000, "chainId": 1 },
+      "worstContribution": { "type": "STOCK", "contribution": -0.04000000, "chainId": 4 }
+    },
+    {
+      "comparisonType": "AGGRESSIVE",
+      "name": "공격투자형",
+      "allocation": { "stock": 70, "bond": 20, "gold": 5, "cash": 5 },
+      "endValue": 94.10,
+      "returnRate": -0.05900000,
+      "maxDrawdown": -0.11600000,
+      "assets": [ "MINE과 같은 구조" ],
+      "topContribution": { "type": "CASH", "contribution": 0.00150000, "chainId": 1 },
+      "worstContribution": { "type": "STOCK", "contribution": -0.05600000, "chainId": 4 }
     }
   ]
 }
@@ -299,9 +332,10 @@ Authorization: Bearer {accessToken}
 | `situation` | Object | 계산에 쓴 상황. 5.10 항목과 같은 구조. 결과 화면 상단에 제목과 조건 카드를 다시 보여준다 |
 | `modelVersion` | String | 개념 반응표 버전. 문구·숫자·상황이 바뀌면 올라간다 |
 | `baseValue` | Number | 기간 끝 가치의 기준 금액. 항상 `100`(원) |
-| `plans` | Array | `mine` → `a` → `b` 순서 고정 |
-| `plans[].key` | String | `mine` 내 배분 · `a` 비교 A · `b` 비교 B |
-| `plans[].allocation` | Object | 비중 %. `a`·`b`는 서버 고정값 |
+| `plans` | Array | `MINE` → `CONSERVATIVE` → `MODERATE` → `GROWTH` → `AGGRESSIVE` 순서 고정. 항상 5건 |
+| `plans[].comparisonType` | String | 비교 유형 코드. 넷의 코드·이름·비중은 5.6 Chapter 3 "고정 비교 전략"과 같다. `MINE`만 요청의 비중을 쓴다 |
+| `plans[].name` | String | 유형 이름. `내 배분` · `안정추구형` · `위험중립형` · `적극투자형` · `공격투자형`. 화면이 그대로 라벨로 쓴다 |
+| `plans[].allocation` | Object | 비중 %. 비교 유형 넷은 서버 고정값 |
 | `plans[].endValue` | Number | `100 × (1 + returnRate)`. 소수 2자리. 화면 "100원 → 96.7원" |
 | `plans[].returnRate` | Number | 배분 수익률. 소수 8자리 |
 | `plans[].maxDrawdown` | Number | 배분 낙폭. 0 이하. 단순 가중 합이며 교육용 |
@@ -314,14 +348,14 @@ Authorization: Bearer {accessToken}
 | `plans[].assets[].drawdownContribution` | Number | `ratio × maxDrawdown` |
 | `plans[].assets[].chainId` | Number | 자산 해설 번호 고정. `1` 현금 · `3` 채권 · `4` 주식 · `5` 금 |
 | `plans[].assets[].chain` | String | 결과 해설 한 줄. 인과를 단정하지 않는 서술 |
-| `plans[].topContribution` | Object \| null | 양(+)의 기여 중 최대와 해설 번호. 없으면 `null`. 화면 "가장 큰 성과 기여 현금 +0.6%p" |
-| `plans[].worstContribution` | Object \| null | 음(−)의 기여 중 최소. 없으면 `null`. 화면 "가장 큰 하락 기여" |
+| `plans[].topContribution` | Object \| null | 그 배분에서 양(+)의 기여가 가장 큰 자산과 해설 번호. 없으면 `null`. 자산군 수익률이 양수여도 그 배분의 비중이 0이면 기여가 0이라 제외된다(예: 주식 100%면 `null`). 화면 "가장 큰 성과 기여 현금 +0.6%p" |
+| `plans[].worstContribution` | Object \| null | 그 배분에서 음(−)의 기여가 가장 큰 자산. 없으면 `null`. 화면 "가장 큰 하락 기여" |
 
 #### 프론트 연동 규칙
 
 - 비교 화면의 고정값(`mineResult` · `comparisonPlans`)을 이 응답으로 대체한다.
 - "기대할 수 있었던 점 / 감수해야 했던 점" 문구는 응답에 없다. 프론트가 `topContribution` · `worstContribution`과 해당 자산의 `chain`으로 만든다. "금리가 올라서 떨어졌다"처럼 인과를 단정하는 표현은 쓰지 않는다.
-- 세 배분을 정답·오답이나 우열로 표시하지 않는다. 수익률이 가장 높은 배분에 승자 표시를 두지 않는다.
+- 다섯 배분을 정답·오답이나 우열로 표시하지 않는다. 수익률이 가장 높은 배분에 승자 표시를 두지 않는다. 비교 유형 이름은 응답의 `name`을 그대로 쓰고 화면에서 다시 짓지 않는다.
 - 화면에 "교육용으로 단순화한 값이며 실제 과거 투자 결과나 미래 예측이 아니다"를 항상 표시한다.
 
 #### Error
@@ -359,9 +393,10 @@ Authorization: Bearer {accessToken}
 ## D. 11장 변경 이력에 추가
 
 ```markdown
-### 11-x v11 부분수정 — Learning Chapter 2 (2026-09-15)
+### 11-x v11 부분수정 — Learning Chapter 2 (2026-09-15, 2026-09-16 갱신)
 
 - 5.10 Chapter 2 실습 상황 목록 조회, 5.11 Chapter 2 자산 배분 실습 계산 추가. 개념 반응표 기반 계산이며 실제 시장 데이터·DB를 쓰지 않고 저장하지 않는다.
+- (2026-09-16) 5.11 비교 배분을 `mine`/`a`/`b` 셋에서 `MINE` + 투자성향 비교 4유형으로 교체했다. 식별자는 `plans[].key` → `plans[].comparisonType` + `plans[].name`이며, 유형의 코드·이름·비중은 5.6 Chapter 3 고정 비교 전략과 같다.
 - 2장 Endpoint Summary에 두 행 추가, 10.1 추후 확정 대상에서 Chapter 2 실행 연결 제외.
 - 오류 코드는 v8 공통 규칙대로 `INVALID_REQUEST` 하나로 통일하고 message로 원인을 구분한다.
 ```

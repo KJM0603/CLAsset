@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-/** 반응표 가중 계산, 세 배분 구성, 기여도 선정, 상황·합계 검증을 본다. 반응표는 테스트 안에서 만든다. */
+/** 반응표 가중 계산, 다섯 배분(내 배분 + 비교 유형 넷) 구성, 기여도 선정, 상황·합계 검증을 본다. 반응표는 테스트 안에서 만든다. */
 class Chapter2PracticeServiceTest {
 
     private static final Chapter2ConceptModel MODEL = new Chapter2ConceptModel("test.v1", List.of(

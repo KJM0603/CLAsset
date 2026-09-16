@@ -157,10 +157,15 @@ function ratioPercent(ratio: number) {
 }
 
 /** 해설은 서버가 고른 기여 자산과 그 자산의 사슬 한 줄로 만든다. 프론트가 문구를 지어내지 않는다. */
+/**
+ * topContribution·worstContribution 은 그 배분의 기여 기준이다. 비중이 0인 자산은
+ * 반응표 수익률이 양수여도 기여가 0이라 빠진다(예: 주식 100%면 top 이 null).
+ * 그래서 "이 상황에는 오른 자산이 없다"가 아니라 "이 배분에는 없다"로 읽어야 한다.
+ */
 function expectedLine(plan: Chapter2Plan) {
   const top = plan.topContribution;
   if (!top)
-    return '이 상황에서는 플러스로 기여한 자산이 없었어요. 네 자산이 모두 내려가는 상황이에요.';
+    return '이 배분에서는 플러스로 기여한 자산이 없었어요. 비중을 둔 자산이 모두 내려갔어요.';
   const asset = plan.assets.find((item) => item.type === top.type);
   return `${assetOf(top.type).label} ${ratioPercent(asset?.ratio ?? 0)}%가 ${percentPoint(top.contribution)}를 보탰어요 · ${asset?.chain ?? ''}`;
 }
@@ -168,7 +173,7 @@ function expectedLine(plan: Chapter2Plan) {
 function tradeoffLine(plan: Chapter2Plan) {
   const worst = plan.worstContribution;
   if (!worst)
-    return `이 상황에서는 깎아내린 자산이 없었어요. 최대 낙폭은 ${percent(plan.maxDrawdown)}였어요.`;
+    return `이 배분에서는 깎아내린 자산이 없었어요. 최대 낙폭은 ${percent(plan.maxDrawdown)}였어요.`;
   const asset = plan.assets.find((item) => item.type === worst.type);
   return `${assetOf(worst.type).label} ${ratioPercent(asset?.ratio ?? 0)}%가 ${percentPoint(worst.contribution)}로 가장 많이 깎았어요 · ${asset?.chain ?? ''}`;
 }
@@ -220,22 +225,28 @@ function PlanCard({
   onSelect: () => void;
 }) {
   const label = plan.name;
+  const titleId = `plan-${plan.comparisonType}-title`;
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onSelect}
-      className={`flex w-full flex-col gap-4 rounded-card bg-card p-5 text-left transition sm:p-7 ${active ? '-translate-y-1 border-[1.5px] border-primary shadow-lg' : 'border border-border lg:text-text-3'}`}
+    // 카드 안에 표·제목·목록이 들어가므로 루트를 버튼으로 두지 않는다. 선택은 아래 버튼이 맡는다.
+    <article
+      aria-labelledby={titleId}
+      className={`flex h-full w-full flex-col gap-4 rounded-card bg-card p-5 text-left transition sm:p-7 ${active ? '-translate-y-1 border-[1.5px] border-primary shadow-lg' : 'border border-border lg:text-text-3'}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <span
+        <h2
+          id={titleId}
           className={`rounded-md px-2.5 py-1 text-caption font-bold ${active ? 'bg-tint text-primary-hover' : 'bg-surface-2 text-text-3'}`}
         >
           {label}
-        </span>
-        <span className="text-caption font-bold text-primary-hover">
-          {active ? '✓ 선택' : ''}
-        </span>
+        </h2>
+        <button
+          type="button"
+          aria-pressed={active}
+          onClick={onSelect}
+          className={`min-h-touch rounded-md px-2.5 text-caption font-bold ${active ? 'text-primary-hover' : 'text-text-3 hover:text-text-1'}`}
+        >
+          {active ? '✓ 선택됨' : '이 배분 선택'}
+        </button>
       </div>
       <p className="font-bold text-text-1">{mixLine(plan.allocation)}</p>
       <div className="flex items-center gap-5">
@@ -342,7 +353,7 @@ function PlanCard({
           선택 이유 · {reasons.join(' / ')}
         </p>
       )}
-    </button>
+    </article>
   );
 }
 
