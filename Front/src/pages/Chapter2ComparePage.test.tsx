@@ -1,33 +1,205 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
-  readChapter2Draft,
-  writeChapter2Draft,
-} from '@/features/learning/chapter2Draft';
-import { completeChapter, getLearningStatus } from '@/features/learning/api';
+  calculateChapter2Allocation,
+  completeChapter,
+  getChapter2Situations,
+  getLearningStatus,
+} from '@/features/learning/api';
 import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
 import { learningStatusOf } from '@/mocks/handlers/learning';
+import type { Chapter2Allocation } from '@/features/learning/chapter2Draft';
+import { writeChapter2Draft } from '@/features/learning/chapter2Draft';
+import { readClearedSituations } from '@/features/learning/chapter2Stage';
+import type {
+  Chapter2AssetType,
+  Chapter2Plan,
+  Chapter2PracticeResult,
+  Chapter2Situation,
+} from '@/features/learning/types';
 import Chapter2ComparePage from './Chapter2ComparePage';
 
 vi.mock('@/features/learning/api');
 
-const allocation = { stock: 35, bond: 35, gold: 10, cash: 20 } as const;
+const situations: Chapter2Situation[] = [
+  {
+    stage: 1,
+    code: 'RATE_UP',
+    title: '금리가 오른 시장',
+    conditions: ['시장금리가 이전보다 높은 수준에 있습니다'],
+    influencePaths: [
+      { condition: '높은 시장금리', path: '예적금 및 채권 수요 자금 증가' },
+    ],
+  },
+  {
+    stage: 2,
+    code: 'SLOWDOWN',
+    title: '경기가 식는 시장',
+    conditions: ['기업 이익 전망이 나빠지고 있습니다'],
+    influencePaths: [{ condition: '이익 전망 악화', path: '주식 평가에 부담' }],
+  },
+];
+
+// 서버 반응표와 같은 모양의 고정 값. 프론트는 계산하지 않고 이 응답을 그대로 읽는다.
+const reactions: Record<
+  Chapter2AssetType,
+  { returnRate: number; maxDrawdown: number; chainId: number; chain: string }
+> = {
+  STOCK: {
+    returnRate: -0.08,
+    maxDrawdown: -0.15,
+    chainId: 4,
+    chain: '높은 차입비용과 미래이익 평가 하락으로 주식 평가에 부담',
+  },
+  BOND: {
+    returnRate: -0.02,
+    maxDrawdown: -0.04,
+    chainId: 3,
+    chain: '새 채권의 이자가 높아져 기존 고정금리 채권 가격은 하락',
+  },
+  GOLD: {
+    returnRate: -0.01,
+    maxDrawdown: -0.06,
+    chainId: 5,
+    chain: '이자 없는 금의 보유 기회비용이 커져 수요 압력 감소 가능',
+  },
+  CASH: {
+    returnRate: 0.03,
+    maxDrawdown: 0,
+    chainId: 1,
+    chain: '예적금·현금성 자산의 이자 수익 증가',
+  },
+};
+
+const allocation: Chapter2Allocation = {
+  stock: 35,
+  bond: 35,
+  gold: 10,
+  cash: 20,
+};
 const reasons = ['한 자산에 대한 집중을 줄이려 했다'];
+
+function plan(
+  comparisonType: Chapter2Plan['comparisonType'],
+  name: string,
+  mix: Chapter2Allocation,
+): Chapter2Plan {
+  const keys = {
+    STOCK: 'stock',
+    BOND: 'bond',
+    GOLD: 'gold',
+    CASH: 'cash',
+  } as const;
+  const assets = (['STOCK', 'BOND', 'GOLD', 'CASH'] as const).map((type) => {
+    const reaction = reactions[type];
+    const ratio = mix[keys[type]] / 100;
+    return {
+      type,
+      ratio,
+      returnRate: reaction.returnRate,
+      contribution: Number((ratio * reaction.returnRate).toFixed(8)),
+      maxDrawdown: reaction.maxDrawdown,
+      drawdownContribution: Number((ratio * reaction.maxDrawdown).toFixed(8)),
+      chainId: reaction.chainId,
+      chain: reaction.chain,
+    };
+  });
+  const returnRate = Number(
+    assets.reduce((sum, asset) => sum + asset.contribution, 0).toFixed(8),
+  );
+  const maxDrawdown = Number(
+    assets
+      .reduce((sum, asset) => sum + asset.drawdownContribution, 0)
+      .toFixed(8),
+  );
+  const best = assets.filter((asset) => asset.contribution > 0)[0];
+  const worst = [...assets]
+    .filter((asset) => asset.contribution < 0)
+    .sort((a, b) => a.contribution - b.contribution)[0];
+  return {
+    comparisonType,
+    name,
+    allocation: mix,
+    endValue: Number((100 * (1 + returnRate)).toFixed(2)),
+    returnRate,
+    maxDrawdown,
+    assets,
+    topContribution: best
+      ? {
+          type: best.type,
+          contribution: best.contribution,
+          chainId: best.chainId,
+        }
+      : null,
+    worstContribution: worst
+      ? {
+          type: worst.type,
+          contribution: worst.contribution,
+          chainId: worst.chainId,
+        }
+      : null,
+  };
+}
+
+function result(situation: Chapter2Situation): Chapter2PracticeResult {
+  return {
+    situation,
+    modelVersion: 'chapter2-concept.v3',
+    baseValue: 100,
+    plans: [
+      plan('MINE', '내 배분', allocation),
+      plan('CONSERVATIVE', '안정추구형', {
+        stock: 10,
+        bond: 50,
+        gold: 10,
+        cash: 30,
+      }),
+      plan('MODERATE', '위험중립형', {
+        stock: 30,
+        bond: 40,
+        gold: 10,
+        cash: 20,
+      }),
+      plan('GROWTH', '적극투자형', {
+        stock: 50,
+        bond: 30,
+        gold: 10,
+        cash: 10,
+      }),
+      plan('AGGRESSIVE', '공격투자형', {
+        stock: 70,
+        bond: 20,
+        gold: 5,
+        cash: 5,
+      }),
+    ],
+  };
+}
 
 beforeEach(() => {
   localStorage.setItem(
     'classet.auth',
     JSON.stringify({ userId: 7, nickname: '지은', accessToken: 'token' }),
   );
+  vi.stubGlobal('scrollTo', vi.fn());
   vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
   vi.mocked(completeChapter).mockResolvedValue({
     chapterId: 2,
     completed: true,
   });
-  vi.stubGlobal('scrollTo', vi.fn());
+  vi.mocked(getChapter2Situations).mockResolvedValue(situations);
+  vi.mocked(calculateChapter2Allocation).mockResolvedValue(
+    result(situations[0]),
+  );
 });
 
 afterEach(() => {
@@ -35,6 +207,7 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.unstubAllGlobals();
+  vi.resetAllMocks();
 });
 
 function setup(state?: unknown) {
@@ -66,58 +239,130 @@ function setup(state?: unknown) {
 }
 
 describe('Chapter 2 배분 비교 결과', () => {
-  it('사용자 배분과 이유, 비교 A·B를 표시하고 모바일 탭을 전환한다', async () => {
-    setup({ allocation, reasons });
+  it('상황 코드와 비중을 보내고 받은 결과로 다섯 배분을 그린다', async () => {
+    setup({ situation: 'RATE_UP', allocation, reasons });
+
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: '내 배분과 비교 A·B를 나란히 읽어볼게요',
+        name: '내 배분과 투자성향 네 유형을 나란히 읽어볼게요',
       }),
     ).toBeTruthy();
+    expect(
+      await screen.findByText('상황 1 / 2 · 금리가 오른 시장'),
+    ).toBeTruthy();
+    expect(calculateChapter2Allocation).toHaveBeenCalledWith(
+      { situation: 'RATE_UP', allocation },
+      expect.anything(),
+    );
     expect(
       screen.getAllByText('주식 35 · 채권 35 · 금 10 · 현금 20'),
     ).not.toHaveLength(0);
     expect(screen.getByText(`선택 이유 · ${reasons[0]}`)).toBeTruthy();
+    expect(screen.getAllByText('100원 → 97.00원')).not.toHaveLength(0);
+    expect(screen.getAllByText('−3.0%')).not.toHaveLength(0);
+    // 위험중립형도 현금 20%라 같은 문구가 두 카드에 나온다.
+    expect(
+      screen.getAllByText(
+        /현금 20%가 \+0.60%p를 보탰어요 · 예적금·현금성 자산의 이자 수익 증가/,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      screen.getByText(
+        /주식 35%가 −2.80%p로 가장 많이 깎았어요 · 높은 차입비용/,
+      ),
+    ).toBeTruthy();
+
+    // 카드는 버튼이 아니라 article 이고, 선택은 카드 안의 버튼이 맡는다.
+    const mineCard = screen.getByRole('article', { name: '내 배분' });
+    expect(
+      within(mineCard).getByRole('button', { name: '✓ 선택됨' }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('article', { name: '공격투자형' })).getByRole(
+        'button',
+        { name: '이 배분 선택' },
+      ),
+    ).toBeTruthy();
+
+    // 다섯 장이 한 줄에 모두 그려지고, 탭은 그 줄에서 카드를 골라주는 역할이다.
+    expect(
+      screen.getByRole('group', { name: '배분 카드 가로 목록' }).children,
+    ).toHaveLength(5);
+    expect(
+      screen.getAllByText('주식 10 · 채권 50 · 금 10 · 현금 30'),
+    ).not.toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: '공격투자형' }));
     expect(
       screen
-        .getByRole('tab', { name: '내 배분' })
+        .getByRole('tab', { name: '공격투자형' })
         .getAttribute('aria-selected'),
     ).toBe('true');
-    fireEvent.click(screen.getByRole('tab', { name: '비교 A' }));
     expect(
-      screen.getByRole('tab', { name: '비교 A' }).getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(
-      screen.getAllByText('주식 70 · 채권 15 · 금 5 · 현금 10'),
+      screen.getAllByText('주식 70 · 채권 20 · 금 5 · 현금 5'),
     ).not.toHaveLength(0);
+    expect(screen.getByRole('tab', { name: '안정추구형' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '위험중립형' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '적극투자형' })).toBeTruthy();
   });
 
-  it('새로고침해도 사용자별 임시 저장 배분을 복구한다', async () => {
-    writeChapter2Draft(7, {
+  it('새로고침해도 마지막 상황의 임시 저장으로 다시 계산한다', async () => {
+    sessionStorage.setItem(
+      'classet.learning.chapter2-last-situation.7',
+      'RATE_UP',
+    );
+    writeChapter2Draft(7, 'RATE_UP', {
       allocation,
       selectedReasons: reasons,
       customReasons: [],
     });
     setup();
-    expect(readChapter2Draft(7)?.allocation).toEqual(allocation);
+
     expect(
-      await screen.findAllByText('주식 35 · 채권 35 · 금 10 · 현금 20'),
-    ).not.toHaveLength(0);
+      await screen.findByText('상황 1 / 2 · 금리가 오른 시장'),
+    ).toBeTruthy();
+    expect(calculateChapter2Allocation).toHaveBeenCalledWith(
+      { situation: 'RATE_UP', allocation },
+      expect.anything(),
+    );
   });
 
   it('유효한 배분이 없으면 배분 설정 화면으로 돌려보낸다', async () => {
     setup();
     expect(await screen.findByText('배분 설정 화면')).toBeTruthy();
+    expect(calculateChapter2Allocation).not.toHaveBeenCalled();
   });
 
-  it('서버 상태에서 Chapter 2가 잠겨 있으면 홈으로 돌려보낸다', async () => {
+  it('Chapter 2가 잠겨 있으면 홈으로 돌려보낸다', async () => {
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
-    setup({ allocation, reasons });
+    setup({ situation: 'RATE_UP', allocation, reasons });
     expect(await screen.findByText('홈 화면')).toBeTruthy();
   });
 
-  it('수료를 서버에 저장한 뒤 일개미 팝업을 띄우고 Chapter 3을 연다', async () => {
-    setup({ allocation, reasons });
+  it('마지막이 아닌 상황은 클리어만 기록하고 다음 상황으로 보낸다', async () => {
+    setup({ situation: 'RATE_UP', allocation, reasons });
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: '이 상황 마치고 다음 상황으로',
+      }),
+    );
+    expect(readClearedSituations(7)).toEqual(['RATE_UP']);
+    expect(completeChapter).not.toHaveBeenCalled();
+    expect(screen.getByText('배분 설정 화면')).toBeTruthy();
+  });
+
+  it('마지막 상황을 마치면 일개미 팝업을 띄우고 Chapter 3을 연다', async () => {
+    localStorage.setItem(
+      'classet.learning.chapter2-cleared.7',
+      JSON.stringify(['RATE_UP']),
+    );
+    vi.mocked(calculateChapter2Allocation).mockResolvedValue(
+      result(situations[1]),
+    );
+    setup({ situation: 'SLOWDOWN', allocation, reasons });
+
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Chapter 2 수료하고 Chapter 3 열기',
@@ -127,35 +372,45 @@ describe('Chapter 2 배분 비교 결과', () => {
     expect(
       screen.getByRole('heading', { name: /일개미가 되었습니다/ }),
     ).toBeTruthy();
+    expect(readClearedSituations(7)).toEqual(['RATE_UP', 'SLOWDOWN']);
     expect(completeChapter).toHaveBeenCalledWith(2);
+    expect(screen.getByText('2 / 2개')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Chapter 3 시작하기' }));
     expect(screen.getByText('Chapter 3 화면')).toBeTruthy();
   });
 
-  it('이미 수료한 장은 서버에 다시 저장하지 않고 팝업만 연다', async () => {
-    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
-    setup({ allocation, reasons });
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Chapter 2 수료하고 Chapter 3 열기',
-      }),
-    );
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    expect(completeChapter).not.toHaveBeenCalled();
+  it('주식 100%면 플러스 기여가 없고, 상황이 아니라 배분 기준으로 설명한다', async () => {
+    const allStock = { stock: 100, bond: 0, gold: 0, cash: 0 };
+    const base = result(situations[0]);
+    vi.mocked(calculateChapter2Allocation).mockResolvedValue({
+      ...base,
+      plans: [plan('MINE', '내 배분', allStock), ...base.plans.slice(1)],
+    });
+    setup({ situation: 'RATE_UP', allocation: allStock, reasons });
+
+    const mineCard = await screen.findByRole('article', { name: '내 배분' });
+    expect(
+      within(mineCard).getByText(
+        '이 배분에서는 플러스로 기여한 자산이 없었어요. 비중을 둔 자산이 모두 내려갔어요.',
+      ),
+    ).toBeTruthy();
+    expect(within(mineCard).getByText('없음')).toBeTruthy();
+    // 현금 수익률 +3%는 해설용으로 그대로 보이지만 비중이 0이라 기여는 0이다.
+    const cashRow = within(mineCard).getByRole('row', { name: /현금/ });
+    expect(within(cashRow).getByText('+3.0%')).toBeTruthy();
+    expect(within(cashRow).getByText('0.00%p')).toBeTruthy();
   });
 
-  it('수료 저장에 실패하면 팝업을 열지 않고 안내한다', async () => {
-    vi.mocked(completeChapter).mockRejectedValue(new Error('저장 서버 오류'));
-    setup({ allocation, reasons });
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Chapter 2 수료하고 Chapter 3 열기',
-      }),
-    );
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      '저장 서버 오류 다시 시도해 주세요.',
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it('계산에 실패하면 다시 계산할 수 있다', async () => {
+    vi.mocked(calculateChapter2Allocation)
+      .mockRejectedValueOnce(new Error('서버에 연결할 수 없습니다.'))
+      .mockResolvedValueOnce(result(situations[0]));
+    setup({ situation: 'RATE_UP', allocation, reasons });
+
+    expect(await screen.findByText('배분 결과 계산 실패')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '다시 계산' }));
+    expect(
+      await screen.findByText('상황 1 / 2 · 금리가 오른 시장'),
+    ).toBeTruthy();
   });
 });

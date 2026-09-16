@@ -34,11 +34,12 @@ export const chapter2Assets = [
 export type Chapter2AssetKey = (typeof chapter2Assets)[number]['key'];
 export type Chapter2Allocation = Record<Chapter2AssetKey, number>;
 
+/** 실습은 빈 상태에서 시작한다. 기본 비중을 주면 그 배분을 정답처럼 읽게 된다. */
 export const initialChapter2Allocation: Chapter2Allocation = {
-  stock: 40,
-  bond: 30,
-  gold: 10,
-  cash: 20,
+  stock: 0,
+  bond: 0,
+  gold: 0,
+  cash: 0,
 };
 
 export interface Chapter2Draft {
@@ -49,8 +50,9 @@ export interface Chapter2Draft {
 
 const DRAFT_KEY_PREFIX = 'classet.learning.chapter2-allocation';
 
-function draftKey(userId: number) {
-  return `${DRAFT_KEY_PREFIX}.${userId}`;
+// 상황마다 배분을 따로 기억한다. 단계를 오가도 앞 상황에서 고른 비중이 덮이지 않는다.
+function draftKey(userId: number, situation: string) {
+  return `${DRAFT_KEY_PREFIX}.${userId}.${situation}`;
 }
 
 export function isChapter2Allocation(
@@ -71,11 +73,12 @@ export function isChapter2Allocation(
 
 export function readChapter2Draft(
   userId: number | undefined,
+  situation: string,
 ): Chapter2Draft | null {
   if (userId === undefined || typeof window === 'undefined') return null;
   try {
     const value: unknown = JSON.parse(
-      window.sessionStorage.getItem(draftKey(userId)) ?? 'null',
+      window.sessionStorage.getItem(draftKey(userId, situation)) ?? 'null',
     );
     if (typeof value !== 'object' || value === null) return null;
     const draft = value as Partial<Chapter2Draft>;
@@ -95,11 +98,15 @@ export function readChapter2Draft(
 
 export function writeChapter2Draft(
   userId: number | undefined,
+  situation: string,
   draft: Chapter2Draft,
 ) {
   if (userId === undefined || typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(draftKey(userId), JSON.stringify(draft));
+    window.sessionStorage.setItem(
+      draftKey(userId, situation),
+      JSON.stringify(draft),
+    );
   } catch {
     // ponytail: 서버 저장 API가 생기면 이 임시 탭 저장을 교체한다.
   }

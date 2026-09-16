@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  calculateChapter2Allocation,
   completeChapter,
   getChapter1Content,
+  getChapter2Situations,
   getLearningProgress,
   getLearningStatus,
   saveLearningProgress,
@@ -67,6 +69,73 @@ it('Chapter 수료는 본문 없이 POST로 보내고 수료 결과를 받는다
     '/api/learning/chapters/1/complete',
     expect.objectContaining({ method: 'POST' }),
   );
+});
+
+it('Chapter 2 상황 목록은 단계 순서대로 조건과 영향 경로를 준다', async () => {
+  const fetch = stubFetch();
+  const situations = await getChapter2Situations();
+  expect(situations.map((situation) => situation.stage)).toEqual([1, 2, 3, 4]);
+  expect(situations[0]).toMatchObject({
+    code: 'RATE_UP',
+    title: '금리가 오른 시장',
+  });
+  expect(situations[0].influencePaths.length).toBeGreaterThan(0);
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/learning/chapters/2/situations',
+    expect.anything(),
+  );
+});
+
+it('Chapter 2 배분 계산은 상황 코드와 비중을 보내고 내 배분과 비교 유형 넷을 받는다', async () => {
+  const fetch = stubFetch();
+  const result = await calculateChapter2Allocation({
+    situation: 'RATE_UP',
+    allocation: { stock: 40, bond: 30, gold: 10, cash: 20 },
+  });
+  expect(result.plans.map((plan) => plan.comparisonType)).toEqual([
+    'MINE',
+    'CONSERVATIVE',
+    'MODERATE',
+    'GROWTH',
+    'AGGRESSIVE',
+  ]);
+  expect(result.plans.map((plan) => plan.name)).toEqual([
+    '내 배분',
+    '안정추구형',
+    '위험중립형',
+    '적극투자형',
+    '공격투자형',
+  ]);
+  expect(result.plans[4].allocation).toEqual({
+    stock: 70,
+    bond: 20,
+    gold: 5,
+    cash: 5,
+  });
+  expect(result.baseValue).toBe(100);
+  expect(result.plans[0].returnRate).toBeCloseTo(-0.033, 8);
+  expect(result.plans[0].topContribution?.type).toBe('CASH');
+  expect(result.plans[0].worstContribution?.type).toBe('STOCK');
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/learning/chapters/2/allocation',
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+it('Chapter 2 계산은 모르는 상황이나 합계 100이 아닌 비중을 거절한다', async () => {
+  stubFetch();
+  await expect(
+    calculateChapter2Allocation({
+      situation: 'UNKNOWN',
+      allocation: { stock: 40, bond: 30, gold: 10, cash: 20 },
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_REQUEST', status: 400 });
+  await expect(
+    calculateChapter2Allocation({
+      situation: 'RATE_UP',
+      allocation: { stock: 40, bond: 30, gold: 10, cash: 10 },
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_REQUEST', status: 400 });
 });
 
 it('학습 상태 조회는 Chapter 3개의 수료·해금 상태를 돌려준다', async () => {

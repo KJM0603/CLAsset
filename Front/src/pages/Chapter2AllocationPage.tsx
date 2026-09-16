@@ -3,9 +3,12 @@ import { Link, useNavigate } from 'react-router';
 import Card from '@/components/ui/Card';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import Button from '@/components/ui/Button';
+import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
+import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { getChapter2Situations } from '@/features/learning/api';
 import {
   chapter2Assets as assets,
   initialChapter2Allocation,
@@ -14,8 +17,13 @@ import {
   type Chapter2Allocation as Allocation,
   type Chapter2AssetKey as AssetKey,
 } from '@/features/learning/chapter2Draft';
+import {
+  currentSituation,
+  readClearedSituations,
+} from '@/features/learning/chapter2Stage';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { isChapterUnlocked } from '@/features/learning/learningStatus';
+import type { Chapter2Situation } from '@/features/learning/types';
 
 const reasons = [
   '기업 성장과 배당에 참여할 몫을 두었다',
@@ -26,25 +34,11 @@ const reasons = [
   '금리·물가·경기 조건의 불확실성을 고려했다',
 ] as const;
 
-const initialReasons = [reasons[1], reasons[4]];
-
-const influencePaths = [
-  {
-    condition: '높은 시장금리',
-    path: '기존 고정금리 채권 가격 부담, 새 이자기회 증가 가능',
-    factor: '만기·신용·향후 금리 기대',
-  },
-  {
-    condition: '높은 차입비용',
-    path: '기업의 투자와 이익에 부담 가능',
-    factor: '실제 실적·가격 전가·이미 반영된 기대',
-  },
-  {
-    condition: '물가 불확실성',
-    path: '현금과 고정 현금흐름의 구매력 변화',
-    factor: '명목금리·실질 구매력·정책 대응',
-  },
-] as const;
+interface SituationsQuery {
+  status: 'loading' | 'success' | 'error';
+  items: Chapter2Situation[];
+  error?: string;
+}
 
 function clampPercentage(value: number) {
   if (!Number.isFinite(value)) return 0;
@@ -130,19 +124,30 @@ function AllocationSummary({
   );
 }
 
-export default function Chapter2AllocationPage() {
-  const navigate = useNavigate();
-  const { session } = useAuth();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [savedDraft] = useState(() => readChapter2Draft(session?.userId));
+/**
+ * 한 상황의 배분 입력. 상황이 바뀌면 key로 다시 마운트해 그 상황의 임시 저장에서 시작한다.
+ */
+function SituationForm({
+  situation,
+  totalStages,
+  userId,
+  onSubmit,
+}: {
+  situation: Chapter2Situation;
+  totalStages: number;
+  userId: number | undefined;
+  onSubmit: (allocation: Allocation, reasons: string[]) => void;
+}) {
+  const [saved] = useState(() => readChapter2Draft(userId, situation.code));
   const [allocation, setAllocation] = useState<Allocation>(
-    savedDraft?.allocation ?? initialChapter2Allocation,
+    saved?.allocation ?? initialChapter2Allocation,
   );
+  // 배분과 마찬가지로 이유도 고른 것 없이 시작한다.
   const [selectedReasons, setSelectedReasons] = useState<string[]>(
-    savedDraft?.selectedReasons ?? initialReasons,
+    saved?.selectedReasons ?? [],
   );
   const [customReasons, setCustomReasons] = useState<string[]>(
-    savedDraft?.customReasons ?? [],
+    saved?.customReasons ?? [],
   );
   const [customOpen, setCustomOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -151,22 +156,14 @@ export default function Chapter2AllocationPage() {
     0,
   );
   const canContinue = total === 100 && selectedReasons.length > 0;
-  const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
   useEffect(() => {
-    writeChapter2Draft(session?.userId, {
+    writeChapter2Draft(userId, situation.code, {
       allocation,
       selectedReasons,
       customReasons,
     });
-  }, [allocation, customReasons, selectedReasons, session?.userId]);
-
-  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
-  useEffect(() => {
-    if (gate) return;
-    heading.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [gate]);
+  }, [allocation, customReasons, selectedReasons, situation.code, userId]);
 
   const updateAllocation = (key: AssetKey, value: number) =>
     setAllocation((current) => ({
@@ -193,154 +190,82 @@ export default function Chapter2AllocationPage() {
     setCustomOpen(false);
   };
 
-  if (gate) return gate;
-
   return (
-    <section
-      className="mx-auto max-w-[75rem] space-y-6 pb-28 lg:pb-0"
-      aria-labelledby="chapter2-title"
-    >
-      <div className="space-y-5">
-        <ol
-          aria-label="학습 단계"
-          className="hidden items-center gap-3 text-caption font-semibold md:flex"
-        >
-          <li className="text-success-text">✓ Chapter 1 기초 언어</li>
-          <li aria-hidden="true" className="h-px flex-1 bg-border" />
-          <li aria-current="step" className="text-primary-hover">
-            2 Chapter 2 자산 배분
-          </li>
-          <li aria-hidden="true" className="h-px flex-1 bg-border" />
-          <li className="text-text-disabled">3 Chapter 3 전략 확정</li>
-        </ol>
-        <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
-          <div className="flex items-center justify-between gap-3 text-caption">
-            <p>
-              <strong className="text-primary-hover">CHAPTER 2</strong>
-              <span className="ml-2 text-text-3">자산 배분 연습</span>
-            </p>
-            <strong className="text-primary-hover">1–6 / 10</strong>
-          </div>
-          <Progress
-            value={6}
-            max={10}
-            label="Chapter 2 학습 화면 1–6 / 10"
-            showLabel={false}
-            showValue={false}
-          />
-        </div>
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <h1
-            id="chapter2-title"
-            ref={heading}
-            tabIndex={-1}
-            className="text-display text-text-1 outline-none"
-          >
-            전체 돈 100%를 네 자산에 나눠보세요
-          </h1>
-          <Progress
-            value={6}
-            max={10}
-            label="Chapter 2 학습 화면 1–6 / 10"
-            className="hidden w-full md:block md:max-w-[16.25rem]"
-          />
-        </div>
-      </div>
-
+    <>
       <Card className="space-y-5 p-5 sm:p-8">
-        <div className="hidden flex-wrap items-center gap-2 text-caption md:flex">
+        <div className="flex flex-wrap items-center gap-2 text-caption">
           <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-            학습 상황
+            학습 상황 {situation.stage} / {totalStages}
+          </span>
+          <span className="text-text-4">
+            상황을 하나씩 마치며 Chapter 2를 진행해요
           </span>
         </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          <section aria-labelledby="known-conditions" className="space-y-2">
-            <h2
-              id="known-conditions"
-              className="text-caption font-bold text-primary-hover"
-            >
-              확인된 현재 조건
-            </h2>
-            <p className="rounded-control border border-tint-border bg-tint-weak p-4">
-              시장금리가 이전보다 높은 수준에 있습니다.
-            </p>
-            <p className="rounded-control border border-tint-border bg-tint-weak p-4">
-              주식시장의 가격 변동이 커진 상태입니다.
-            </p>
-          </section>
-          <section aria-labelledby="unknown-conditions" className="space-y-2">
-            <h2
-              id="unknown-conditions"
-              className="text-caption font-bold text-text-4"
-            >
-              아직 모르는 것
-            </h2>
-            <p className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4">
-              물가상승률이 둔화되는 모습은 있으나 앞으로의 속도는 불확실합니다.
-            </p>
-            <p className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4">
-              앞으로 금리·경기·환율·자산가격이 어느 방향으로 움직일지는 알 수
-              없습니다.
-            </p>
-          </section>
-        </div>
+        <h2 className="text-subtitle text-text-1">{situation.title}</h2>
+        <section aria-labelledby="known-conditions" className="space-y-2">
+          <h3
+            id="known-conditions"
+            className="text-caption font-bold text-primary-hover"
+          >
+            확인된 현재 조건
+          </h3>
+          <div className="grid gap-2 md:grid-cols-2">
+            {situation.conditions.map((condition) => (
+              <p
+                key={condition}
+                className="rounded-control border border-tint-border bg-tint-weak p-4"
+              >
+                {condition}
+              </p>
+            ))}
+          </div>
+        </section>
         <section
           aria-labelledby="influence-title"
           className="space-y-3 border-t border-border pt-5"
         >
-          <h2
+          <h3
             id="influence-title"
             className="text-caption font-bold text-text-3"
           >
             조건은 경로를 만들지만 결과를 확정하지 않아요
-          </h2>
+          </h3>
           <div className="hidden overflow-hidden rounded-control border border-border md:block">
             <table className="w-full border-collapse text-left text-caption">
               <thead className="bg-surface-1 text-text-2">
                 <tr>
-                  <th className="p-3 font-semibold">조건</th>
+                  <th className="w-1/4 p-3 font-semibold">조건</th>
                   <th className="p-3 font-semibold">가능한 영향 경로</th>
-                  <th className="p-3 font-semibold">함께 확인할 다른 요인</th>
                 </tr>
               </thead>
               <tbody>
-                {influencePaths.map((item) => (
+                {situation.influencePaths.map((item) => (
                   <tr key={item.condition} className="border-t border-border">
                     <th className="p-3 font-semibold text-text-1">
                       {item.condition}
                     </th>
                     <td className="p-3">{item.path}</td>
-                    <td className="p-3 text-text-3">{item.factor}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="space-y-3 md:hidden">
-            {influencePaths.map((item) => (
+            {situation.influencePaths.map((item) => (
               <article
                 key={item.condition}
                 className="overflow-hidden rounded-control border border-border"
               >
-                <h3 className="bg-surface-1 px-4 py-3 font-semibold text-text-1">
+                <h4 className="bg-surface-1 px-4 py-3 font-semibold text-text-1">
                   {item.condition}
-                </h3>
-                <dl className="divide-y divide-border text-caption">
-                  <div className="p-4">
-                    <dt className="mb-1 text-text-4">가능한 영향 경로</dt>
-                    <dd>{item.path}</dd>
-                  </div>
-                  <div className="p-4">
-                    <dt className="mb-1 text-text-4">함께 확인할 다른 요인</dt>
-                    <dd>{item.factor}</dd>
-                  </div>
-                </dl>
+                </h4>
+                <p className="p-4 text-caption">{item.path}</p>
               </article>
             ))}
           </div>
         </section>
         <p className="border-t border-border pt-4 font-semibold text-text-1">
-          확인된 조건과 아직 모르는 것을 나눈 뒤, 전체 돈 100%를 네 자산에
+          확인된 조건과 가능한 영향 경로를 읽은 뒤, 전체 돈 100%를 네 자산에
           나눠보세요.
         </p>
       </Card>
@@ -445,11 +370,7 @@ export default function Chapter2AllocationPage() {
               <Button
                 className="min-w-0 flex-1 lg:w-full lg:flex-none"
                 disabled={!canContinue}
-                onClick={() =>
-                  void navigate('/learning/chapters/2/compare', {
-                    state: { allocation, reasons: selectedReasons },
-                  })
-                }
+                onClick={() => onSubmit(allocation, selectedReasons)}
               >
                 배분 결과 확인하기
               </Button>
@@ -465,8 +386,9 @@ export default function Chapter2AllocationPage() {
 
           <Card className="text-caption text-text-3">
             이 상황과 결과는 자산배분의 원리를 연습하기 위해 단순화한 교육용
-            예시입니다. 실제 과거 투자 결과나 미래 예측이 아니며, 개인에게
-            적합한 비중이나 정답 비중을 제공하지 않습니다.
+            예시입니다. 실제 시장 데이터가 아니라 상황에서 일반적으로 기대되는
+            방향을 숫자로 옮긴 값이며, 개인에게 적합한 비중이나 정답 비중을
+            제공하지 않습니다.
           </Card>
         </aside>
 
@@ -556,6 +478,152 @@ export default function Chapter2AllocationPage() {
           </p>
         </Card>
       </div>
+    </>
+  );
+}
+
+export default function Chapter2AllocationPage() {
+  const navigate = useNavigate();
+  const { session } = useAuth();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [query, setQuery] = useState<SituationsQuery>({
+    status: 'loading',
+    items: [],
+  });
+  const [retry, setRetry] = useState(0);
+
+  const cleared = readClearedSituations(session?.userId);
+  const situation = currentSituation(query.items, cleared);
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getChapter2Situations(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setQuery({ status: 'success', items });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setQuery({
+          status: 'error',
+          items: [],
+          error:
+            error instanceof Error
+              ? error.message
+              : '학습 상황을 불러오지 못했습니다.',
+        });
+      });
+    return () => controller.abort();
+  }, [retry]);
+
+  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
+  useEffect(() => {
+    if (gate) return;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [gate]);
+
+  if (gate) return gate;
+
+  const stageLabel = situation
+    ? `상황 ${situation.stage} / ${query.items.length}`
+    : '';
+
+  return (
+    <section
+      className="mx-auto max-w-[75rem] space-y-6 pb-28 lg:pb-0"
+      aria-labelledby="chapter2-title"
+    >
+      <div className="space-y-5">
+        <ol
+          aria-label="학습 단계"
+          className="hidden items-center gap-3 text-caption font-semibold md:flex"
+        >
+          <li className="text-success-text">✓ Chapter 1 기초 언어</li>
+          <li aria-hidden="true" className="h-px flex-1 bg-border" />
+          <li aria-current="step" className="text-primary-hover">
+            2 Chapter 2 자산 배분
+          </li>
+          <li aria-hidden="true" className="h-px flex-1 bg-border" />
+          <li className="text-text-disabled">3 Chapter 3 전략 확정</li>
+        </ol>
+        {situation && (
+          <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
+            <div className="flex items-center justify-between gap-3 text-caption">
+              <p>
+                <strong className="text-primary-hover">CHAPTER 2</strong>
+                <span className="ml-2 text-text-3">자산 배분 연습</span>
+              </p>
+              <strong className="text-primary-hover">{stageLabel}</strong>
+            </div>
+            <Progress
+              value={situation.stage}
+              max={query.items.length}
+              label={stageLabel}
+              showLabel={false}
+              showValue={false}
+            />
+          </div>
+        )}
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <h1
+            id="chapter2-title"
+            ref={heading}
+            tabIndex={-1}
+            className="text-display text-text-1 outline-none"
+          >
+            전체 돈 100%를 네 자산에 나눠보세요
+          </h1>
+          {situation && (
+            <Progress
+              value={situation.stage}
+              max={query.items.length}
+              label={stageLabel}
+              className="hidden w-full md:block md:max-w-[16.25rem]"
+            />
+          )}
+        </div>
+      </div>
+
+      {query.status === 'loading' && (
+        <Card className="flex items-center gap-3 text-caption text-text-3">
+          <Spinner label="학습 상황 조회 중" />
+          <p>학습 상황을 불러오는 중이에요.</p>
+        </Card>
+      )}
+
+      {query.status === 'error' && (
+        <ErrorState
+          title="학습 상황 조회 실패"
+          description={query.error}
+          action={
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setQuery({ status: 'loading', items: [] });
+                setRetry((value) => value + 1);
+              }}
+            >
+              다시 조회
+            </Button>
+          }
+        />
+      )}
+
+      {situation && (
+        <SituationForm
+          key={situation.code}
+          situation={situation}
+          totalStages={query.items.length}
+          userId={session?.userId}
+          onSubmit={(allocation, reasons) =>
+            void navigate('/learning/chapters/2/compare', {
+              state: { situation: situation.code, allocation, reasons },
+            })
+          }
+        />
+      )}
     </section>
   );
 }
