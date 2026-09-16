@@ -56,6 +56,22 @@ describe('LogoMorphPrototypePage', () => {
     expect(wedges()[5].getAttribute('fill')).toBe('rgb(52 139 253)');
   });
 
+  it('끝에서는 직접 그린 C가 원본 로고 이미지로 교체된다', () => {
+    const { scrubTo } = renderPage();
+    const svg = document.querySelector<SVGSVGElement>('.morph-mark__svg')!;
+    const logoC = document.querySelector<HTMLImageElement>(
+      '.morph-mark__logo-c',
+    )!;
+
+    scrubTo(0.5);
+    expect(svg.style.opacity).toBe('1');
+    expect(logoC.style.opacity).toBe('0');
+
+    scrubTo(1);
+    expect(svg.style.opacity).toBe('0');
+    expect(logoC.style.opacity).toBe('1');
+  });
+
   it('로고 글자는 모핑이 끝날 무렵에만 나타난다', () => {
     const { scrubTo } = renderPage();
     const letters = document.querySelector<HTMLImageElement>(

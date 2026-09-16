@@ -58,7 +58,8 @@
   overflow: visible;
 }
 
-.morph-mark__letters {
+/* 글자 레이어와 C 레이어 모두 같은 로고 이미지를 같은 자리에 깔고 clip-path로 나눠 쓴다. */
+.morph-mark__layer {
   position: absolute;
   top: 0;
   left: 0;

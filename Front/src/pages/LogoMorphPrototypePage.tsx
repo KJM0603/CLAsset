@@ -145,9 +145,19 @@ function MorphMark({ t }: { t: number }) {
   const shape = easeInOut(phase(t, 0.08, 0.68));
   const letters = phase(t, 0.6, 0.92);
   const shrink = easeInOut(phase(t, 0.4, 1));
+  /*
+   * 마지막에 직접 그린 C를 원본 로고 이미지로 바꿔 끼운다.
+   * 조각 각도를 그 이미지에서 계측했으므로 자리는 그대로고 점토 질감과 음영만 올라온다.
+   */
+  const swap = phase(t, 0.78, 0.98);
 
   const innerRatio = lerp(0.68, 0.36, shape);
+  // 모서리를 둥글게 보이려고 같은 색 stroke를 두른다. 그만큼 조각이 사방으로 커진다.
   const strokeWidth = lerp(3, 10, shape);
+  const innerRadius = LOGO.outer * innerRatio + strokeWidth / 2;
+  const outerRadius = LOGO.outer - strokeWidth / 2;
+  const angleInset =
+    ((strokeWidth / 2 / ((innerRadius + outerRadius) / 2)) * 180) / Math.PI;
   // 지름: 처음엔 화면을 채우고, 끝에서는 헤더 로고만 한 크기로 줄어든다.
   const diameter = lerp(1, 0.23, shrink);
   // C만 가운데 두다가 글자가 나타나면 로고 전체가 가운데 오도록 밀어 준다.
@@ -157,6 +167,8 @@ function MorphMark({ t }: { t: number }) {
   return (
     <div
       className="morph-mark"
+      role="img"
+      aria-label={t < 0.5 ? '자산 배분 도넛' : 'CLAsset 로고'}
       style={{
         // 지름 기준값을 CSS에서 받아 화면 크기에 맞춘다.
         ['--diameter' as string]: diameter,
@@ -165,10 +177,9 @@ function MorphMark({ t }: { t: number }) {
       }}
     >
       <img
-        className="morph-mark__letters"
+        className="morph-mark__layer morph-mark__letters"
         src={logoImage}
         alt=""
-        aria-hidden="true"
         style={{
           opacity: letters,
           transform: `translateX(${lerp(3, 0, letters)}%)`,
@@ -178,21 +189,22 @@ function MorphMark({ t }: { t: number }) {
       <svg
         className="morph-mark__svg"
         viewBox={`0 0 ${LOGO.imageHeight} ${LOGO.imageHeight}`}
-        role="img"
-        aria-label={t < 0.5 ? '자산 배분 도넛' : 'CLAsset 로고'}
+        aria-hidden="true"
+        style={{ opacity: 1 - swap }}
       >
         {WEDGES.map((wedge, index) => {
-          const start = lerp(wedge.from[0], wedge.to[0], shape);
-          const end = lerp(wedge.from[1], wedge.to[1], shape);
           const color = mixColor(wedge.fromColor, wedge.toColor, shape);
+          // stroke가 조각을 사방으로 넓히므로 그만큼 각도를 미리 깎아야 틈이 계측값과 맞는다.
+          const start = lerp(wedge.from[0], wedge.to[0], shape) + angleInset;
+          const end = lerp(wedge.from[1], wedge.to[1], shape) - angleInset;
           return (
             <path
               key={index}
               d={arcPath(
                 LOGO.cx,
                 LOGO.cy,
-                LOGO.outer * innerRatio,
-                LOGO.outer - strokeWidth / 2,
+                innerRadius,
+                outerRadius,
                 start,
                 end,
               )}
@@ -204,6 +216,16 @@ function MorphMark({ t }: { t: number }) {
           );
         })}
       </svg>
+      {/* 글자 레이어와 겹치지 않게 원본 이미지의 C 부분만 잘라 SVG 위에 덮는다. */}
+      <img
+        className="morph-mark__layer morph-mark__logo-c"
+        src={logoImage}
+        alt=""
+        style={{
+          opacity: swap,
+          clipPath: `inset(0 ${(1 - LOGO.lettersClip) * 100}% 0 0)`,
+        }}
+      />
     </div>
   );
 }
