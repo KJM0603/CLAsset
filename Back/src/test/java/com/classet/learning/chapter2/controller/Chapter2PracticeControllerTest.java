@@ -16,6 +16,7 @@ import com.classet.global.exception.BusinessException;
 import com.classet.global.exception.GlobalExceptionHandler;
 import com.classet.global.security.JwtAuthenticationFilter;
 import com.classet.learning.chapter2.dto.Chapter2Allocation;
+import com.classet.learning.chapter2.dto.Chapter2ComparisonType;
 import com.classet.learning.chapter2.dto.Chapter2PracticeRequest;
 import com.classet.learning.chapter2.dto.Chapter2PracticeResponse;
 import com.classet.learning.chapter2.dto.Chapter2PracticeResponse.AssetPerformance;
@@ -93,7 +94,7 @@ class Chapter2PracticeControllerTest {
     }
 
     @Test
-    void 계산_성공은_200과_plans_세_건이다() throws Exception {
+    void 계산_성공은_200과_내_배분_더하기_비교_유형_넷이다() throws Exception {
         when(practiceService.calculate(new Chapter2PracticeRequest("RATE_UP", Chapter2Allocation.of(40, 30, 10, 20))))
                 .thenReturn(sampleResponse());
 
@@ -110,8 +111,9 @@ class Chapter2PracticeControllerTest {
                 .andExpect(jsonPath("$.situation.influencePaths[0].condition").value("높은 시장금리"))
                 .andExpect(jsonPath("$.modelVersion").value("chapter2-concept.v3"))
                 .andExpect(jsonPath("$.baseValue").value(100))
-                .andExpect(jsonPath("$.plans.length()").value(3))
-                .andExpect(jsonPath("$.plans[0].key").value("mine"))
+                .andExpect(jsonPath("$.plans.length()").value(5))
+                .andExpect(jsonPath("$.plans[0].comparisonType").value("MINE"))
+                .andExpect(jsonPath("$.plans[0].name").value("내 배분"))
                 .andExpect(jsonPath("$.plans[0].allocation.stock").value(40))
                 .andExpect(jsonPath("$.plans[0].endValue").value(96.70))
                 .andExpect(jsonPath("$.plans[0].returnRate").value(-0.033))
@@ -121,9 +123,15 @@ class Chapter2PracticeControllerTest {
                 .andExpect(jsonPath("$.plans[0].assets[0].chain").value("주식 사슬"))
                 .andExpect(jsonPath("$.plans[0].topContribution.type").value("CASH"))
                 .andExpect(jsonPath("$.plans[0].worstContribution.type").value("STOCK"))
-                .andExpect(jsonPath("$.plans[1].key").value("a"))
-                .andExpect(jsonPath("$.plans[1].topContribution").doesNotExist())
-                .andExpect(jsonPath("$.plans[2].key").value("b"))
+                .andExpect(jsonPath("$.plans[1].comparisonType").value("CONSERVATIVE"))
+                .andExpect(jsonPath("$.plans[1].name").value("안정추구형"))
+                .andExpect(jsonPath("$.plans[1].allocation.bond").value(50))
+                .andExpect(jsonPath("$.plans[2].comparisonType").value("MODERATE"))
+                .andExpect(jsonPath("$.plans[3].comparisonType").value("GROWTH"))
+                .andExpect(jsonPath("$.plans[4].comparisonType").value("AGGRESSIVE"))
+                .andExpect(jsonPath("$.plans[4].name").value("공격투자형"))
+                .andExpect(jsonPath("$.plans[4].topContribution").doesNotExist())
+                .andExpect(jsonPath("$.plans[0].key").doesNotExist())
                 .andExpect(jsonPath("$.condition").doesNotExist())
                 .andExpect(jsonPath("$.period").doesNotExist());
     }
@@ -193,19 +201,30 @@ class Chapter2PracticeControllerTest {
                 new AssetPerformance(AssetClass.BOND, bd("0.3"), bd("-0.02"), bd("-0.006"), bd("-0.04"), bd("-0.012"), 3, "채권 사슬"),
                 new AssetPerformance(AssetClass.GOLD, bd("0.1"), bd("-0.01"), bd("-0.001"), bd("-0.06"), bd("-0.006"), 5, "금 사슬"),
                 new AssetPerformance(AssetClass.CASH, bd("0.2"), bd("0.03"), bd("0.006"), bd("0"), bd("0"), 1, "현금 사슬"));
-        Plan mine = new Plan("mine", Chapter2Allocation.of(40, 30, 10, 20), bd("96.70"), bd("-0.033"), bd("-0.078"),
-                assets, new Contribution(AssetClass.CASH, bd("0.006"), 1), new Contribution(AssetClass.STOCK, bd("-0.032"), 4));
-        Plan a = new Plan("a", Chapter2Allocation.of(70, 15, 5, 10), bd("94.35"), bd("-0.0565"), bd("-0.114"),
-                assets, null, new Contribution(AssetClass.STOCK, bd("-0.056"), 4));
-        Plan b = new Plan("b", Chapter2Allocation.of(25, 45, 10, 20), bd("97.60"), bd("-0.024"), bd("-0.0615"),
-                assets, new Contribution(AssetClass.CASH, bd("0.006"), 1), new Contribution(AssetClass.STOCK, bd("-0.02"), 4));
+        Plan mine = plan(Chapter2ComparisonType.MINE, Chapter2Allocation.of(40, 30, 10, 20), "96.70", "-0.033", "-0.078",
+                assets, new Contribution(AssetClass.CASH, bd("0.006"), 1));
+        Plan conservative = plan(Chapter2ComparisonType.CONSERVATIVE, Chapter2ComparisonType.CONSERVATIVE.allocation(),
+                "99.00", "-0.01", "-0.041", assets, new Contribution(AssetClass.CASH, bd("0.009"), 1));
+        Plan moderate = plan(Chapter2ComparisonType.MODERATE, Chapter2ComparisonType.MODERATE.allocation(),
+                "97.30", "-0.027", "-0.067", assets, new Contribution(AssetClass.CASH, bd("0.006"), 1));
+        Plan growth = plan(Chapter2ComparisonType.GROWTH, Chapter2ComparisonType.GROWTH.allocation(),
+                "95.60", "-0.044", "-0.093", assets, new Contribution(AssetClass.CASH, bd("0.003"), 1));
+        // 공격투자형은 플러스 기여가 있어도 이 표본에서는 top 을 비워 null 직렬화를 확인한다.
+        Plan aggressive = plan(Chapter2ComparisonType.AGGRESSIVE, Chapter2ComparisonType.AGGRESSIVE.allocation(),
+                "94.10", "-0.059", "-0.116", assets, null);
         return new Chapter2PracticeResponse(
                 new Situation(1, "RATE_UP", "금리가 오른 시장",
                         List.of("시장금리가 이전보다 높은 수준에 있습니다", "주식시장의 가격 변동이 커진 상태입니다"),
                         List.of(new InfluencePath("높은 시장금리", "예적금 및 채권 수요 자금 증가"))),
                 "chapter2-concept.v3",
                 100,
-                List.of(mine, a, b));
+                List.of(mine, conservative, moderate, growth, aggressive));
+    }
+
+    private static Plan plan(Chapter2ComparisonType type, Chapter2Allocation allocation, String endValue,
+                             String returnRate, String maxDrawdown, List<AssetPerformance> assets, Contribution top) {
+        return new Plan(type, type.label(), allocation, bd(endValue), bd(returnRate), bd(maxDrawdown),
+                assets, top, new Contribution(AssetClass.STOCK, bd("-0.032"), 4));
     }
 
     private static BigDecimal bd(String value) {

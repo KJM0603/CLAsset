@@ -5,13 +5,13 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Chapter 2 실습 계산 응답. 제시된 상황의 개념 반응표로 내 배분과 비교 A·B 를 계산해 한 번에 돌려준다.
+ * Chapter 2 실습 계산 응답. 제시된 상황의 개념 반응표로 내 배분과 비교 유형 넷을 계산해 한 번에 돌려준다.
  * 실제 시장 데이터가 아니라 상황에서 일반적으로 기대되는 방향을 숫자로 옮긴 교육용 값이다. 저장하지 않는다.
  *
  * @param situation    계산에 쓴 상황 (코드·제목·확인된 조건·영향 경로 표). 결과 화면 상단에 그대로 다시 보여준다
  * @param modelVersion 반응표 버전. 어떤 표로 계산했는지 남긴다
  * @param baseValue    정규화 기준 금액. 항상 100 (원)
- * @param plans        mine · a · b 순서 고정
+ * @param plans        MINE → CONSERVATIVE → MODERATE → GROWTH → AGGRESSIVE 순서 고정
  */
 public record Chapter2PracticeResponse(
         Situation situation,
@@ -33,9 +33,10 @@ public record Chapter2PracticeResponse(
     }
 
     /**
-     * @param key               mine / a / b
-     * @param allocation        비중(%). 비교안은 서버 고정값
-     * @param endValue          100원 기준 기간 끝 가치. 소수 2자리
+     * @param comparisonType    MINE · CONSERVATIVE · MODERATE · GROWTH · AGGRESSIVE. 코드는 명세 5.6 Chapter 3 고정 비교 전략과 같다
+     * @param name              유형 이름 (내 배분 · 안정추구형 · 위험중립형 · 적극투자형 · 공격투자형)
+     * @param allocation        비중(%). 비교 유형 넷은 서버 고정값
+     * @param endValue          100원 기준 상황 끝 가치. 소수 2자리
      * @param returnRate        Σ(비중 × 자산군 개념 수익률). 소수 8자리
      * @param maxDrawdown       Σ(비중 × 자산군 개념 낙폭). 0 이하
      * @param assets            STOCK · BOND · GOLD · CASH 순서 고정, 비중 0 이어도 포함
@@ -43,7 +44,8 @@ public record Chapter2PracticeResponse(
      * @param worstContribution 음(−)의 기여 중 최소. 없으면 null
      */
     public record Plan(
-            String key,
+            Chapter2ComparisonType comparisonType,
+            String name,
             Chapter2Allocation allocation,
             BigDecimal endValue,
             BigDecimal returnRate,

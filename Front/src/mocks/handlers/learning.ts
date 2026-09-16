@@ -1,8 +1,18 @@
+import type { Chapter2Allocation } from '@/features/learning/chapter2Draft';
 import type {
+  Chapter2AssetType,
+  Chapter2ComparisonType,
+  Chapter2Plan,
+  Chapter2Situation,
   ChapterContentResponse,
   LearningProgress,
   LearningResponseRequest,
 } from '@/features/learning/types';
+import {
+  mockChapter2ModelVersion,
+  mockChapter2Situations,
+  type MockChapter2Situation,
+} from '@/mocks/data/chapter2';
 import { mockLearningContent } from '@/mocks/data/learning';
 import type { MockScenario } from '@/mocks/scenario';
 
@@ -113,6 +123,176 @@ async function handleResponseSave(
   });
 }
 
+const CHAPTER2_ASSET_ORDER: Chapter2AssetType[] = [
+  'STOCK',
+  'BOND',
+  'GOLD',
+  'CASH',
+];
+
+const chapter2AssetKeys: Record<Chapter2AssetType, keyof Chapter2Allocation> = {
+  STOCK: 'stock',
+  BOND: 'bond',
+  GOLD: 'gold',
+  CASH: 'cash',
+};
+
+/** 서버 고정 비교 유형. Back 의 Chapter2ComparisonType 과 같은 코드·이름·비중이다. */
+const chapter2Comparisons: {
+  comparisonType: Chapter2ComparisonType;
+  name: string;
+  allocation: Chapter2Allocation;
+}[] = [
+  {
+    comparisonType: 'CONSERVATIVE',
+    name: '안정추구형',
+    allocation: { stock: 10, bond: 50, gold: 10, cash: 30 },
+  },
+  {
+    comparisonType: 'MODERATE',
+    name: '위험중립형',
+    allocation: { stock: 30, bond: 40, gold: 10, cash: 20 },
+  },
+  {
+    comparisonType: 'GROWTH',
+    name: '적극투자형',
+    allocation: { stock: 50, bond: 30, gold: 10, cash: 10 },
+  },
+  {
+    comparisonType: 'AGGRESSIVE',
+    name: '공격투자형',
+    allocation: { stock: 70, bond: 20, gold: 5, cash: 5 },
+  },
+];
+
+/** 서버는 비율을 소수 8자리, 100원 기준 가치를 소수 2자리로 돌려준다. */
+const rate8 = (value: number) => Number(value.toFixed(8));
+
+function chapter2Plan(
+  comparisonType: Chapter2ComparisonType,
+  name: string,
+  allocation: Chapter2Allocation,
+  situation: MockChapter2Situation,
+): Chapter2Plan {
+  const assets = CHAPTER2_ASSET_ORDER.map((type) => {
+    const reaction = situation.assets.find((asset) => asset.type === type)!;
+    const ratio = allocation[chapter2AssetKeys[type]] / 100;
+    return {
+      type,
+      ratio: rate8(ratio),
+      returnRate: rate8(reaction.returnRate),
+      contribution: rate8(ratio * reaction.returnRate),
+      maxDrawdown: rate8(reaction.maxDrawdown),
+      drawdownContribution: rate8(ratio * reaction.maxDrawdown),
+      chainId: reaction.chainId,
+      chain: reaction.chain,
+    };
+  });
+  const returnRate = rate8(
+    assets.reduce((sum, asset) => sum + asset.contribution, 0),
+  );
+  const maxDrawdown = rate8(
+    assets.reduce((sum, asset) => sum + asset.drawdownContribution, 0),
+  );
+  const best = assets
+    .filter((asset) => asset.contribution > 0)
+    .sort((a, b) => b.contribution - a.contribution)[0];
+  const worst = assets
+    .filter((asset) => asset.contribution < 0)
+    .sort((a, b) => a.contribution - b.contribution)[0];
+  return {
+    comparisonType,
+    name,
+    allocation,
+    endValue: Number((100 * (1 + returnRate)).toFixed(2)),
+    returnRate,
+    maxDrawdown,
+    assets,
+    topContribution: best
+      ? {
+          type: best.type,
+          contribution: best.contribution,
+          chainId: best.chainId,
+        }
+      : null,
+    worstContribution: worst
+      ? {
+          type: worst.type,
+          contribution: worst.contribution,
+          chainId: worst.chainId,
+        }
+      : null,
+  };
+}
+
+function isChapter2Percentage(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 100
+  );
+}
+
+async function handleChapter2Allocation(request: Request) {
+  const body = (await request.json().catch(() => null)) as {
+    situation?: unknown;
+    allocation?: Record<string, unknown>;
+  } | null;
+  const situation = mockChapter2Situations.find(
+    (item) => item.code === body?.situation,
+  );
+  if (!situation)
+    return error(400, 'INVALID_REQUEST', '지원하지 않는 학습 상황입니다.');
+  const values = CHAPTER2_ASSET_ORDER.map(
+    (type) => body?.allocation?.[chapter2AssetKeys[type]],
+  );
+  if (!values.every(isChapter2Percentage))
+    return error(400, 'INVALID_REQUEST', '유효하지 않은 비중입니다.');
+  const allocation: Chapter2Allocation = {
+    stock: values[0],
+    bond: values[1],
+    gold: values[2],
+    cash: values[3],
+  };
+  const sum = values.reduce((total, value) => total + value, 0);
+  if (sum !== 100)
+    return error(
+      400,
+      'INVALID_REQUEST',
+      '네 자산 비중의 합계는 100이어야 합니다.',
+    );
+  return Response.json({
+    situation: toChapter2Situation(situation),
+    modelVersion: mockChapter2ModelVersion,
+    baseValue: 100,
+    plans: [
+      chapter2Plan('MINE', '내 배분', allocation, situation),
+      ...chapter2Comparisons.map((comparison) =>
+        chapter2Plan(
+          comparison.comparisonType,
+          comparison.name,
+          comparison.allocation,
+          situation,
+        ),
+      ),
+    ],
+  });
+}
+
+/** 목록·계산 응답의 상황 부분은 반응표 숫자를 빼고 화면이 그리는 값만 담는다. */
+function toChapter2Situation(
+  situation: MockChapter2Situation,
+): Chapter2Situation {
+  return {
+    stage: situation.stage,
+    code: situation.code,
+    title: situation.title,
+    conditions: situation.conditions,
+    influencePaths: situation.influencePaths,
+  };
+}
+
 export async function handleLearningRequest(
   request: Request,
   scenario: MockScenario | null,
@@ -123,6 +303,14 @@ export async function handleLearningRequest(
     if (request.method !== 'PUT') return null;
     progress = (await request.json()) as LearningProgress;
     return new Response(null, { status: 204 });
+  }
+  if (pathname === '/api/learning/chapters/2/situations') {
+    if (request.method !== 'GET') return null;
+    return Response.json(mockChapter2Situations.map(toChapter2Situation));
+  }
+  if (pathname === '/api/learning/chapters/2/allocation') {
+    if (request.method !== 'POST') return null;
+    return handleChapter2Allocation(request);
   }
   const completeMatch = COMPLETE_PATH.exec(pathname);
   if (completeMatch) {

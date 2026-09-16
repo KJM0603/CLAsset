@@ -3,6 +3,7 @@ package com.classet.learning.chapter2.service;
 import com.classet.engine.api.AssetClass;
 import com.classet.global.exception.BusinessException;
 import com.classet.learning.chapter2.dto.Chapter2Allocation;
+import com.classet.learning.chapter2.dto.Chapter2ComparisonType;
 import com.classet.learning.chapter2.dto.Chapter2PracticeRequest;
 import com.classet.learning.chapter2.dto.Chapter2PracticeResponse;
 import com.classet.learning.chapter2.dto.Chapter2PracticeResponse.AssetPerformance;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Service;
  * Chapter 2 자산 배분 실습 계산 (개념형).
  *
  * <p>실제 시장 데이터를 쓰지 않는다. 제시된 상황의 개념 반응표(자산군별 기대 수익률·낙폭)에 사용자 비중을 가중해
- * 결과를 만든다. 내 배분과 비교 A·B 를 같은 표로 계산해 한 응답에 담고, 저장하지 않는다.
+ * 결과를 만든다. 내 배분과 비교 유형 넷을 같은 표로 계산해 한 응답에 담고, 저장하지 않는다.
  */
 @Service
 public class Chapter2PracticeService {
@@ -57,10 +58,10 @@ public class Chapter2PracticeService {
         Chapter2Allocation mine = request.allocation();
         mine.requireTotal();
 
-        List<Plan> plans = new ArrayList<>(1 + Chapter2Plans.COMPARISONS.size());
-        plans.add(toPlan(Chapter2Plans.MINE, mine, situation));
-        for (Chapter2Plans.FixedPlan fixed : Chapter2Plans.COMPARISONS) {
-            plans.add(toPlan(fixed.key(), fixed.allocation(), situation));
+        List<Plan> plans = new ArrayList<>(1 + Chapter2ComparisonType.comparisons().size());
+        plans.add(toPlan(Chapter2ComparisonType.MINE, mine, situation));
+        for (Chapter2ComparisonType type : Chapter2ComparisonType.comparisons()) {
+            plans.add(toPlan(type, type.allocation(), situation));
         }
         return new Chapter2PracticeResponse(
                 new Situation(model.stageOf(situation), situation.code(), situation.title(), situation.conditions(), influencePaths(situation)),
@@ -76,7 +77,8 @@ public class Chapter2PracticeService {
     }
 
     /** 배분 결과 = Σ(비중 × 자산군 개념 수익률), 낙폭 = Σ(비중 × 자산군 개념 낙폭). 단순 가중이며 교육용이다. */
-    Plan toPlan(String key, Chapter2Allocation allocation, Chapter2ConceptModel.Situation situation) {
+    Plan toPlan(Chapter2ComparisonType comparisonType, Chapter2Allocation allocation,
+                Chapter2ConceptModel.Situation situation) {
         List<AssetPerformance> assets = new ArrayList<>(ASSET_ORDER.size());
         BigDecimal returnRate = BigDecimal.ZERO;
         BigDecimal maxDrawdown = BigDecimal.ZERO;
@@ -98,7 +100,8 @@ public class Chapter2PracticeService {
                     reaction.chain()));
         }
         return new Plan(
-                key,
+                comparisonType,
+                comparisonType.label(),
                 allocation,
                 endValue(returnRate),
                 scale(returnRate),

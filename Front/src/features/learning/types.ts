@@ -1,3 +1,5 @@
+import type { Chapter2Allocation } from './chapter2Draft';
+
 export interface LearningOption {
   optionId: string;
   text: string;
@@ -78,4 +80,78 @@ export type LearningResponseResult = LearningResponseRequest & {
 export interface ChapterCompletion {
   chapterId: number;
   completed: boolean;
+}
+
+/**
+ * Chapter 2 실습 — 상황 프리셋과 개념 반응표. 실제 시장 데이터가 아니라 상황에서
+ * 일반적으로 기대되는 방향을 교육용 숫자로 옮긴 값이다. 서버는 계산만 하고 저장하지 않는다.
+ */
+export type Chapter2AssetType = 'STOCK' | 'BOND' | 'GOLD' | 'CASH';
+
+/** "조건 → 가능한 영향 경로" 표의 한 행. */
+export interface Chapter2InfluencePath {
+  condition: string;
+  path: string;
+}
+
+/** GET /api/learning/chapters/2/situations 의 한 항목. stage 순서대로 하나씩 클리어한다. */
+export interface Chapter2Situation {
+  stage: number;
+  code: string;
+  title: string;
+  conditions: string[];
+  influencePaths: Chapter2InfluencePath[];
+}
+
+export interface Chapter2AllocationRequest {
+  situation: string;
+  allocation: Chapter2Allocation;
+}
+
+export interface Chapter2AssetPerformance {
+  type: Chapter2AssetType;
+  /** 시작 비중(소수). 비중 0이어도 응답에 들어오며 returnRate는 해설용으로 채워진다. */
+  ratio: number;
+  returnRate: number;
+  contribution: number;
+  maxDrawdown: number;
+  drawdownContribution: number;
+  chainId: number;
+  chain: string;
+}
+
+export interface Chapter2Contribution {
+  type: Chapter2AssetType;
+  contribution: number;
+  chainId: number;
+}
+
+/**
+ * 배분 실습의 비교 유형. 코드와 이름은 명세 5.6 Chapter 3 백테스트의 고정 비교 전략과 같다.
+ * MINE 만 사용자가 정한 비중이고 나머지 넷은 서버 고정값이다.
+ */
+export type Chapter2ComparisonType =
+  'MINE' | 'CONSERVATIVE' | 'MODERATE' | 'GROWTH' | 'AGGRESSIVE';
+
+/** 서버가 MINE → CONSERVATIVE → MODERATE → GROWTH → AGGRESSIVE 순서로 채운다. */
+export interface Chapter2Plan {
+  comparisonType: Chapter2ComparisonType;
+  /** 유형 이름. 내 배분 · 안정추구형 · 위험중립형 · 적극투자형 · 공격투자형 */
+  name: string;
+  allocation: Chapter2Allocation;
+  endValue: number;
+  returnRate: number;
+  maxDrawdown: number;
+  assets: Chapter2AssetPerformance[];
+  /** 양(+)의 기여가 없으면 null이다. */
+  topContribution: Chapter2Contribution | null;
+  worstContribution: Chapter2Contribution | null;
+}
+
+export interface Chapter2PracticeResult {
+  situation: Chapter2Situation;
+  modelVersion: string;
+  /** 정규화 기준 금액. 항상 100(원)이다. */
+  baseValue: number;
+  plans: Chapter2Plan[];
 }

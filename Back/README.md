@@ -79,7 +79,7 @@ com.classet
 │  ├─ common                    최동욱: 학습 위치·진도·수료
 │  ├─ chapter1                  최동욱: 콘텐츠·응답
 │  ├─ chapter2                  박윤진: 실습 계산(개념형). GET /situations 상황 목록(조건 카드·영향 경로), POST /allocation —
-│  │                            상황별 개념 반응표(data/learning/chapter2-concept.json)로 내 배분과 비교 A·B 계산, 저장 없음.
+│  │                            상황별 개념 반응표(data/learning/chapter2-concept.json)로 내 배분과 비교 유형 넷 계산, 저장 없음.
 │  │                            실데이터·엔진 사용 안 함. 계약은 docs/api-contract-chapter2.md
 │  └─ chapter3                  유선경: 실행 연결
 ├─ rehearsal                    유선경: 실행·Portfolio, 박윤진: 종목 조회(6.1 RehearsalController·AssetQueryService 구현됨)

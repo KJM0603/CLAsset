@@ -50,7 +50,7 @@ public class Chapter2PracticeController {
 
     @Operation(
             summary = "자산 배분 실습 계산",
-            description = "상황 코드와 네 자산군 비중(합 100)을 받아, 상황의 개념 반응표로 내 배분과 비교 A·B 의 결과를 같은 규칙으로 계산한다. 교육용 값이며 저장하지 않는다.")
+            description = "상황 코드와 네 자산군 비중(합 100)을 받아, 상황의 개념 반응표로 내 배분과 고정 비교 유형 넷(안정추구형·위험중립형·적극투자형·공격투자형)을 같은 규칙으로 계산한다. 교육용 값이며 저장하지 않는다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "계산 성공",
                     content = @Content(schema = @Schema(implementation = Chapter2PracticeResponse.class))),

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.classet.engine.api.AssetClass;
 import com.classet.global.exception.BusinessException;
 import com.classet.learning.chapter2.dto.Chapter2Allocation;
+import com.classet.learning.chapter2.dto.Chapter2ComparisonType;
 import com.classet.learning.chapter2.dto.Chapter2PracticeRequest;
 import com.classet.learning.chapter2.dto.Chapter2PracticeResponse;
 import com.classet.learning.chapter2.dto.Chapter2PracticeResponse.Plan;
@@ -64,7 +65,7 @@ class Chapter2PracticeServiceTest {
     }
 
     @Test
-    void 내_배분과_비교_A_B를_같은_반응표로_계산해_순서대로_돌려준다() {
+    void 내_배분과_비교_유형_넷을_같은_반응표로_계산해_순서대로_돌려준다() {
         Chapter2PracticeResponse response = service.calculate(request(40, 30, 10, 20));
 
         assertThat(response.situation().stage()).isEqualTo(1);
@@ -75,9 +76,19 @@ class Chapter2PracticeServiceTest {
         assertThat(response.situation().influencePaths().get(0).path()).isEqualTo("예적금 및 채권 수요 자금 증가");
         assertThat(response.modelVersion()).isEqualTo("test.v1");
         assertThat(response.baseValue()).isEqualTo(100);
-        assertThat(response.plans()).extracting(Plan::key).containsExactly("mine", "a", "b");
-        assertThat(response.plans().get(1).allocation()).isEqualTo(Chapter2Allocation.of(70, 15, 5, 10));
-        assertThat(response.plans().get(2).allocation()).isEqualTo(Chapter2Allocation.of(25, 45, 10, 20));
+        assertThat(response.plans()).extracting(Plan::comparisonType).containsExactly(
+                Chapter2ComparisonType.MINE,
+                Chapter2ComparisonType.CONSERVATIVE,
+                Chapter2ComparisonType.MODERATE,
+                Chapter2ComparisonType.GROWTH,
+                Chapter2ComparisonType.AGGRESSIVE);
+        assertThat(response.plans()).extracting(Plan::name).containsExactly(
+                "내 배분", "안정추구형", "위험중립형", "적극투자형", "공격투자형");
+        // 비교 비중은 명세 5.6 Chapter 3 고정 비교 전략과 같은 값이다.
+        assertThat(response.plans().get(1).allocation()).isEqualTo(Chapter2Allocation.of(10, 50, 10, 30));
+        assertThat(response.plans().get(2).allocation()).isEqualTo(Chapter2Allocation.of(30, 40, 10, 20));
+        assertThat(response.plans().get(3).allocation()).isEqualTo(Chapter2Allocation.of(50, 30, 10, 10));
+        assertThat(response.plans().get(4).allocation()).isEqualTo(Chapter2Allocation.of(70, 20, 5, 5));
     }
 
     @Test
@@ -99,13 +110,19 @@ class Chapter2PracticeServiceTest {
     }
 
     @Test
-    void 비교안_A_B의_결과도_같은_표로_나온다() {
+    void 비교_유형_넷의_결과도_같은_표로_나온다() {
         List<Plan> plans = service.calculate(request(40, 30, 10, 20)).plans();
 
-        assertThat(plans.get(1).returnRate()).isEqualByComparingTo("-0.0565");
-        assertThat(plans.get(1).maxDrawdown()).isEqualByComparingTo("-0.114");
-        assertThat(plans.get(2).returnRate()).isEqualByComparingTo("-0.024");
-        assertThat(plans.get(2).maxDrawdown()).isEqualByComparingTo("-0.0615");
+        // 안정추구형 10/50/10/30 → 10×(−8%) + 50×(−2%) + 10×(−1%) + 30×(+3%) = −1.0%
+        assertThat(plans.get(1).returnRate()).isEqualByComparingTo("-0.01");
+        assertThat(plans.get(1).maxDrawdown()).isEqualByComparingTo("-0.041");
+        assertThat(plans.get(2).returnRate()).isEqualByComparingTo("-0.027");
+        assertThat(plans.get(2).maxDrawdown()).isEqualByComparingTo("-0.067");
+        assertThat(plans.get(3).returnRate()).isEqualByComparingTo("-0.044");
+        assertThat(plans.get(3).maxDrawdown()).isEqualByComparingTo("-0.093");
+        // 공격투자형 70/20/5/5 → 주식 비중이 가장 커 넷 중 가장 많이 내려간다
+        assertThat(plans.get(4).returnRate()).isEqualByComparingTo("-0.059");
+        assertThat(plans.get(4).maxDrawdown()).isEqualByComparingTo("-0.116");
     }
 
     @Test
