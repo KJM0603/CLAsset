@@ -40,6 +40,15 @@ class Chapter3ScenarioStoreTest {
         assertThat(scenario.allocationRules().duplicateCodeAllowed()).isFalse();
         assertThat(scenario.allocationRules().zeroAmountSecurityIncluded()).isFalse();
         assertThat(scenario.allocationRules().requiredTotalAmount()).isEqualTo(10_000_000L);
+        assertThat(scenario.defaultComparisonStockCodes())
+                .containsExactly("005930", "207940", "055550", "035720", "051910");
+        assertThat(scenario.comparisonStrategies())
+                .extracting("comparisonType", "name", "stockPercent", "bondPercent", "goldPercent", "cashPercent")
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("CONSERVATIVE", "안정추구형", 10, 50, 10, 30),
+                        org.assertj.core.groups.Tuple.tuple("MODERATE", "위험중립형", 30, 40, 10, 20),
+                        org.assertj.core.groups.Tuple.tuple("GROWTH", "적극투자형", 50, 30, 10, 10),
+                        org.assertj.core.groups.Tuple.tuple("AGGRESSIVE", "공격투자형", 70, 20, 5, 5));
     }
 
     @Test
@@ -85,6 +94,49 @@ class Chapter3ScenarioStoreTest {
                 .hasMessageContaining("투자 기간이 올바르지 않습니다");
     }
 
+    @Test
+    void rejectsZeroLengthInvestmentPeriod() {
+        String invalidPeriod = validScenario()
+                .replace("\"endDate\":\"2020-03-23\"", "\"endDate\":\"2020-02-19\"");
+
+        assertThatThrownBy(() -> store(catalog(invalidPeriod)))
+                .isInstanceOf(LearningContentDataException.class)
+                .hasMessageContaining("투자 기간이 올바르지 않습니다");
+    }
+
+    @Test
+    void rejectsDuplicateDefaultComparisonStockCode() {
+        String duplicateStock = validScenario().replace(
+                "\"005930\",\"207940\",\"055550\",\"035720\",\"051910\"",
+                "\"005930\",\"207940\",\"055550\",\"035720\",\"005930\"");
+
+        assertThatThrownBy(() -> store(catalog(duplicateStock)))
+                .isInstanceOf(LearningContentDataException.class)
+                .hasMessageContaining("기본 비교 종목");
+    }
+
+    @Test
+    void rejectsComparisonStrategyWithInvalidTotal() {
+        String invalidStrategy = validScenario()
+                .replace("\"stockPercent\":10,\"bondPercent\":50", "\"stockPercent\":11,\"bondPercent\":50");
+
+        assertThatThrownBy(() -> store(catalog(invalidStrategy)))
+                .isInstanceOf(LearningContentDataException.class)
+                .hasMessageContaining("비교 전략 설정이 올바르지 않습니다");
+    }
+
+    @Test
+    void rejectsOutOfOrderComparisonTypes() {
+        String outOfOrder = validScenario()
+                .replace("\"comparisonType\":\"CONSERVATIVE\"", "\"comparisonType\":\"TEMP\"")
+                .replace("\"comparisonType\":\"MODERATE\"", "\"comparisonType\":\"CONSERVATIVE\"")
+                .replace("\"comparisonType\":\"TEMP\"", "\"comparisonType\":\"MODERATE\"");
+
+        assertThatThrownBy(() -> store(catalog(outOfOrder)))
+                .isInstanceOf(LearningContentDataException.class)
+                .hasMessageContaining("비교 전략 설정이 올바르지 않습니다");
+    }
+
     private Chapter3ScenarioStore store(String json) {
         return new Chapter3ScenarioStore(objectMapper, resource(json));
     }
@@ -127,7 +179,14 @@ class Chapter3ScenarioStoreTest {
                     "duplicateCodeAllowed":false,
                     "zeroAmountSecurityIncluded":false,
                     "requiredTotalAmount":10000000
-                  }
+                  },
+                  "defaultComparisonStockCodes":["005930","207940","055550","035720","051910"],
+                  "comparisonStrategies":[
+                    {"comparisonType":"CONSERVATIVE","name":"안정추구형","stockPercent":10,"bondPercent":50,"goldPercent":10,"cashPercent":30},
+                    {"comparisonType":"MODERATE","name":"위험중립형","stockPercent":30,"bondPercent":40,"goldPercent":10,"cashPercent":20},
+                    {"comparisonType":"GROWTH","name":"적극투자형","stockPercent":50,"bondPercent":30,"goldPercent":10,"cashPercent":10},
+                    {"comparisonType":"AGGRESSIVE","name":"공격투자형","stockPercent":70,"bondPercent":20,"goldPercent":5,"cashPercent":5}
+                  ]
                 }
                 """;
     }

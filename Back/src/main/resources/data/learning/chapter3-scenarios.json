@@ -60,7 +60,48 @@
         "duplicateCodeAllowed": false,
         "zeroAmountSecurityIncluded": false,
         "requiredTotalAmount": 10000000
-      }
+      },
+      "defaultComparisonStockCodes": [
+        "005930",
+        "207940",
+        "055550",
+        "035720",
+        "051910"
+      ],
+      "comparisonStrategies": [
+        {
+          "comparisonType": "CONSERVATIVE",
+          "name": "안정추구형",
+          "stockPercent": 10,
+          "bondPercent": 50,
+          "goldPercent": 10,
+          "cashPercent": 30
+        },
+        {
+          "comparisonType": "MODERATE",
+          "name": "위험중립형",
+          "stockPercent": 30,
+          "bondPercent": 40,
+          "goldPercent": 10,
+          "cashPercent": 20
+        },
+        {
+          "comparisonType": "GROWTH",
+          "name": "적극투자형",
+          "stockPercent": 50,
+          "bondPercent": 30,
+          "goldPercent": 10,
+          "cashPercent": 10
+        },
+        {
+          "comparisonType": "AGGRESSIVE",
+          "name": "공격투자형",
+          "stockPercent": 70,
+          "bondPercent": 20,
+          "goldPercent": 5,
+          "cashPercent": 5
+        }
+      ]
     }
   ]
 }

@@ -20,6 +20,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -134,6 +135,22 @@ class MarketDataSpiTest {
         assertThat(series.get(LocalDate.of(2020, 3, 2))).isLessThan(series.get(LocalDate.of(2020, 2, 28)));
 
         assertThat(prices.series("000000")).isEmpty();
+    }
+
+    @Test
+    void 여러_가격_시계열은_한번에_시작일_직전값과_분석기간만_읽는다() {
+        LocalDate start = LocalDate.of(2020, 3, 2);
+        LocalDate end = LocalDate.of(2020, 3, 6);
+
+        Map<String, NavigableMap<LocalDate, Double>> bounded = prices.series(
+                List.of("069500", "BOND_REP", "000000"), start, end);
+
+        assertThat(bounded).containsOnlyKeys("069500", "BOND_REP", "000000");
+        assertThat(bounded.get("069500").firstKey()).isEqualTo(LocalDate.of(2020, 2, 28));
+        assertThat(bounded.get("069500").lastKey()).isEqualTo(end);
+        assertThat(bounded.get("069500")).hasSize(6);
+        assertThat(bounded.get("BOND_REP")).hasSize(6);
+        assertThat(bounded.get("000000")).isEmpty();
     }
 
     @Test
