@@ -69,13 +69,13 @@
 
 P0-1~3이 없으면 1년 전체를 처리해도 지배구조 같은 사건이 앞단에서 누락됐는지 알 수 없다. tuning 100%는 성공 증거가 아니며, holdout 실패 후 같은 사례에 맞춰 어휘를 추가하지 않는다. P0-4가 없으면 월별 수동 쿼리·다운로드 과정에서 재현성과 과금 기록을 잃는다. P0-5가 없으면 결과를 본 뒤 유리한 후보를 고르는 선택 편향이 생긴다.
 
-### 4.1 2026-09-16 구현 상태
+### 4.1 2026-09-17 구현 상태
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |
 | P0-1 | **초안 구현** | 10개 category와 지배구조 어휘를 포함한 DRAFT JSON, registry 검증·digest 코드. 운영 필터에는 미연결 |
 | P0-2 | **도구 구현, 자료 미작성** | private JSONL의 시점·근거 검증, SHA-256 commitment 생성·재검증. 실제 holdout은 별도 검토자가 작성해야 함 |
-| P0-3 | **일부 구현** | 결합 비용/recall gate와 단위 테스트 구현. 실제 SQL·Spark 공통 registry 생성과 하루 전량 diff는 미완료 |
+| P0-3 | **부분 검증 진행** | Python 참조 matcher, registry 기반 BigQuery SQL 생성기, Unicode·한글 경계·HTML·URL 반례 테스트를 구현했다. BigQuery 0B RE2 smoke는 diff 0이고 기존 하루 상세 export 측정도 완료했다. 다만 봉인 holdout, 실제 하루 전체 모집단의 `SparkPass \ BigQueryPass=0`, 서버 Spark 실행은 미완료이므로 통과 선언은 금지한다. 상세 근거는 `POLICY_REGISTRY_P0_3_VALIDATION_2026-09-17.md`에 있다. |
 | P0-4~6 | **미구현** | Phase 0 자료와 baseline 동결 후 진행 |
 
 봉인 운영 절차는 `AI/docs/POLICY_HOLDOUT_PROTOCOL_2026-09-16.md`를 따른다. DRAFT registry를 운영 경로에 연결하거나 GMS를 호출하는 것은 이 상태표의 완료를 의미하지 않는다.

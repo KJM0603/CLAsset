@@ -19,7 +19,7 @@
       "id": "rates-en-policy-rate",
       "term": "policy rate",
       "category": "RATES_LIQUIDITY",
-      "aliases": ["rate hike", "rate cut", "liquidity injection"],
+      "aliases": ["interest rate", "rate hike", "rate cut", "liquidity injection"],
       "validFrom": null,
       "validTo": null,
       "language": "en",
