@@ -45,7 +45,7 @@ describe('LandingV2Page', () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain('id="features"');
     expect(html).toContain('id="lab"');
-    expect(html).toContain('id="growth"');
+    expect(html).toContain('id="learning"');
   });
 
   it('모든 이미지에 대체 텍스트 속성을 제공한다', () => {

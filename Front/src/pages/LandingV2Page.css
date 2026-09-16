@@ -590,69 +590,135 @@
   background: var(--color-card);
 }
 
-.lv2-steps {
-  display: flex;
+/* 챕터와 단계를 한 줄에 묶은 세로 타임라인. 왼쪽 레일이 전체를 꿰뚫는다. */
+.lv2-journey {
+  position: relative;
+}
+
+.lv2-journey::before {
+  position: absolute;
+  top: 2.5rem;
+  bottom: 4rem;
+  left: 1.3125rem;
+  width: 2px;
+  background: linear-gradient(var(--color-border-strong), var(--color-primary));
+  content: '';
+}
+
+.lv2-journey__steps {
   margin: 0;
-  flex-direction: column;
   padding: 0;
-  gap: 1.25rem;
   list-style: none;
 }
 
-.lv2-steps li {
-  display: flex;
-  max-width: 46rem;
-  align-items: flex-start;
-  padding: 1.75rem;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-1);
-  gap: 1.25rem;
+.lv2-journey__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 11rem;
+  align-items: center;
+  gap: 1.5rem;
+  padding-block: 1rem;
 }
 
-/* 지그재그. 카드가 한 줄씩 어긋나게 놓여 균등 그리드 느낌을 깬다. */
-.lv2-steps li:nth-child(2) {
-  margin-left: auto;
-  background: var(--color-tint-weak);
+.lv2-journey__row--start .lv2-journey__copy {
+  background: transparent;
+  color: var(--color-text-3);
 }
 
-.lv2-steps li:nth-child(3) {
-  margin-left: 12%;
-}
-
-.lv2-steps__number {
+/* 번호와 점은 레일 위에 올라타므로 배경색 링으로 선을 끊어 준다. */
+.lv2-journey__number {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   width: 2.75rem;
   height: 2.75rem;
-  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
   background: var(--color-primary);
+  box-shadow: 0 0 0 0.375rem var(--color-card);
   color: #fff;
   font-size: 1.125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-steps__chapter {
+.lv2-journey__dot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 2.75rem;
+  justify-content: center;
+}
+
+.lv2-journey__dot::before {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+  box-shadow: 0 0 0 0.375rem var(--color-card);
+  content: '';
+}
+
+.lv2-journey__copy {
+  padding: 1.5rem;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-1);
+}
+
+.lv2-journey__chapter {
   color: var(--color-text-4);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
 }
 
-.lv2-steps h3 {
+.lv2-journey__copy h3 {
   margin-top: 0.375rem;
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-.lv2-steps p {
+.lv2-journey__copy p {
   margin: 0.625rem 0 0;
   color: var(--color-text-3);
   font-size: 0.9375rem;
   line-height: 1.7;
+}
+
+.lv2-journey__row--start .lv2-journey__copy p {
+  margin-top: 0.25rem;
+}
+
+.lv2-journey__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+/* 단계가 오를수록 캐릭터가 커진다. 크기 자체가 진행도를 말해 준다. */
+.lv2-journey__art {
+  display: flex;
+  height: var(--art);
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.lv2-journey__art img {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.lv2-journey__stage > span {
+  color: var(--color-text-4);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 /* --------------------------------------------------------------------- lab */
@@ -905,75 +971,6 @@
   font-size: 0.75rem;
 }
 
-/* ------------------------------------------------------------------ growth */
-
-.lv2-growth {
-  padding-block: 6rem;
-  background: var(--color-surface-1);
-}
-
-.lv2-growth__rail {
-  display: grid;
-  margin: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: end;
-  padding: 0;
-  gap: 1.5rem;
-  list-style: none;
-}
-
-/* 균등 카드 대신 단계마다 크기와 높이를 다르게 둬서 자라는 흐름을 만든다. */
-.lv2-growth__rail li {
-  position: relative;
-  padding: 1.5rem 1.25rem;
-  border-radius: var(--radius-card);
-  background: var(--color-card);
-  box-shadow: var(--lv2-shadow-sm);
-  text-align: center;
-  transform: translateY(calc(var(--index) * -0.75rem));
-}
-
-.lv2-page[data-animate='true']
-  .lv2-growth__rail
-  li[data-reveal][data-revealed='true'] {
-  transform: translateY(calc(var(--index) * -0.75rem));
-}
-
-.lv2-growth__art {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.lv2-growth__art img {
-  width: auto;
-  max-width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.lv2-growth__stage {
-  display: block;
-  margin-top: 1rem;
-  color: var(--color-text-4);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
-.lv2-growth__rail strong {
-  display: block;
-  margin-top: 0.375rem;
-  font-size: 1.0625rem;
-}
-
-.lv2-growth__rail p {
-  margin: 0.375rem 0 0;
-  color: var(--color-text-3);
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-
 /* ------------------------------------------------------------------- facts */
 
 .lv2-facts {
@@ -1131,18 +1128,9 @@
     position: static;
   }
 
-  .lv2-growth__rail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .lv2-growth__rail li {
-    transform: none;
-  }
-
-  .lv2-page[data-animate='true']
-    .lv2-growth__rail
-    li[data-reveal][data-revealed='true'] {
-    transform: none;
+  .lv2-journey__row {
+    grid-template-columns: 2.75rem minmax(0, 1fr) 8rem;
+    gap: 1rem;
   }
 }
 
@@ -1164,13 +1152,6 @@
   .lv2-hero__stage {
     height: 14rem;
   }
-
-  .lv2-steps li,
-  .lv2-steps li:nth-child(2),
-  .lv2-steps li:nth-child(3) {
-    max-width: none;
-    margin-left: 0;
-  }
 }
 
 @media (max-width: 48rem) {
@@ -1181,7 +1162,6 @@
   .lv2-statement,
   .lv2-features,
   .lv2-learning,
-  .lv2-growth,
   .lv2-final {
     padding-block: 4rem;
   }
@@ -1238,8 +1218,42 @@
     align-items: flex-start;
   }
 
-  .lv2-growth__rail {
-    gap: 1rem;
+  /* 좁은 폭에서는 캐릭터를 챕터 설명 아래로 내리고 크기도 줄인다. */
+  .lv2-journey__row {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.875rem;
+  }
+
+  .lv2-journey::before {
+    left: 1.0625rem;
+  }
+
+  .lv2-journey__number,
+  .lv2-journey__dot {
+    width: 2.25rem;
+  }
+
+  .lv2-journey__number {
+    height: 2.25rem;
+    font-size: 1rem;
+  }
+
+  .lv2-journey__copy {
+    padding: 1.25rem;
+  }
+
+  .lv2-journey__stage {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    grid-column: 2;
+    gap: 0.75rem;
+    padding-left: 0.25rem;
+  }
+
+  .lv2-journey__art {
+    height: calc(var(--art) * 0.68);
   }
 
   .lv2-facts__grid {

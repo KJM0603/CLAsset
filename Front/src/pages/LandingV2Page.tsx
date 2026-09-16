@@ -127,55 +127,46 @@ const DEMO_ISSUE = {
   uncertainty: '봉쇄 조치의 범위와 기간은 확정되지 않았다.',
 } as const;
 
+/** 학습을 시작하기 전의 단계. 챕터에 속하지 않아 여정의 출발점으로만 놓는다. */
+const START_STAGE = {
+  stage: 'STAGE 1',
+  name: '알',
+  description: '아직 아무것도 배우지 않은 상태예요.',
+  image: eggImage,
+  size: 4.5,
+} as const;
+
+/** 챕터 하나를 마칠 때마다 단계가 하나 오른다. 챕터 3개와 단계 4개가 이렇게 맞물린다. */
 const LEARNING_STEPS = [
   {
     chapter: 'CHAPTER 1',
     title: '투자 기초 개념',
     description:
       'ETF와 자산군, 분산, 최대 낙폭처럼 결과를 읽는 데 꼭 필요한 말부터 익혀요.',
+    stage: 'STAGE 2',
+    stageName: '작은 개미',
+    image: littleAntImage,
+    size: 6.5,
   },
   {
     chapter: 'CHAPTER 2',
     title: '단순화된 시장에서 자산 배분',
     description:
       '변수를 줄인 시장에서 비중을 바꿔 보며 배분이 결과를 어떻게 바꾸는지 확인해요.',
+    stage: 'STAGE 3',
+    stageName: '일개미',
+    image: workerAntImage,
+    size: 8.5,
   },
   {
     chapter: 'CHAPTER 3',
     title: '실제 과거 상황에서 전략 확정',
     description:
       '진짜 있었던 기간을 골라 전략을 확정하고, 결과와 그 이유를 함께 해석해요.',
-  },
-] as const;
-
-const GROWTH_STAGES = [
-  {
-    stage: 'STAGE 1',
-    name: '알',
-    description: '학습을 시작하기 전',
-    image: eggImage,
-    size: 5.5,
-  },
-  {
-    stage: 'STAGE 2',
-    name: '작은 개미',
-    description: '기초 개념을 익히는 중',
-    image: littleAntImage,
-    size: 7.5,
-  },
-  {
-    stage: 'STAGE 3',
-    name: '일개미',
-    description: '직접 전략을 구성하는 중',
-    image: workerAntImage,
-    size: 9.5,
-  },
-  {
     stage: 'STAGE 4',
-    name: '여왕개미',
-    description: '학습 과정을 모두 마친 상태',
+    stageName: '여왕개미',
     image: queenAntImage,
-    size: 11.5,
+    size: 10.5,
   },
 ] as const;
 
@@ -276,7 +267,7 @@ function LandingHeader() {
         <nav aria-label="랜딩 페이지 주요 메뉴" className="lv2-header__nav">
           <a href="#features">클라셋의 특징</a>
           <a href="#lab">전략 실험실</a>
-          <a href="#growth">학습 단계</a>
+          <a href="#learning">학습 과정</a>
         </nav>
 
         <div className="lv2-header__actions">
@@ -537,25 +528,64 @@ function LearningSection() {
       <div className="lv2-container">
         <div className="lv2-section-heading" data-reveal>
           <span className="lv2-eyebrow">학습 과정</span>
-          <h2 id="lv2-learning-title">개념에서 실제 과거 상황까지</h2>
+          <h2 id="lv2-learning-title">
+            챕터를 하나 마칠 때마다 개미가 한 단계 자라요
+          </h2>
+          <p>
+            단계는 학습이 어디까지 왔는지 보여 주는 표시예요. 투자 실력이나
+            수익을 뜻하지 않아요.
+          </p>
         </div>
 
-        <ol className="lv2-steps">
-          {LEARNING_STEPS.map((step, index) => (
-            <li
-              key={step.chapter}
-              data-reveal
-              style={{ '--index': index } as CSSProperties}
-            >
-              <span className="lv2-steps__number">{index + 1}</span>
-              <div>
-                <span className="lv2-steps__chapter">{step.chapter}</span>
-                <h3>{step.title}</h3>
-                <p>{step.description}</p>
+        <div className="lv2-journey">
+          <div className="lv2-journey__row lv2-journey__row--start" data-reveal>
+            <span className="lv2-journey__dot" aria-hidden="true" />
+            <div className="lv2-journey__copy">
+              <span className="lv2-journey__chapter">시작</span>
+              <p>{START_STAGE.description}</p>
+            </div>
+            <div className="lv2-journey__stage">
+              <div
+                className="lv2-journey__art"
+                style={{ ['--art' as string]: `${START_STAGE.size}rem` }}
+              >
+                <img src={START_STAGE.image} alt="" onError={hideBrokenImage} />
               </div>
-            </li>
-          ))}
-        </ol>
+              <span>
+                {START_STAGE.stage} · {START_STAGE.name}
+              </span>
+            </div>
+          </div>
+
+          <ol className="lv2-journey__steps">
+            {LEARNING_STEPS.map((step, index) => (
+              <li
+                key={step.chapter}
+                className="lv2-journey__row"
+                data-reveal
+                style={{ '--index': index } as CSSProperties}
+              >
+                <span className="lv2-journey__number">{index + 1}</span>
+                <div className="lv2-journey__copy">
+                  <span className="lv2-journey__chapter">{step.chapter}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.description}</p>
+                </div>
+                <div className="lv2-journey__stage">
+                  <div
+                    className="lv2-journey__art"
+                    style={{ ['--art' as string]: `${step.size}rem` }}
+                  >
+                    <img src={step.image} alt="" onError={hideBrokenImage} />
+                  </div>
+                  <span>
+                    {step.stage} · {step.stageName}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );
@@ -699,47 +729,6 @@ function LabSection() {
   );
 }
 
-function GrowthSection() {
-  return (
-    <section
-      id="growth"
-      className="lv2-growth"
-      aria-labelledby="lv2-growth-title"
-    >
-      <div className="lv2-container">
-        <div className="lv2-section-heading" data-reveal>
-          <span className="lv2-eyebrow">학습 단계</span>
-          <h2 id="lv2-growth-title">배운 만큼 개미가 자라요</h2>
-          <p>
-            단계는 학습이 어디까지 왔는지 보여 주는 표시예요. 투자 실력이나
-            수익을 뜻하지 않아요.
-          </p>
-        </div>
-
-        <ol className="lv2-growth__rail">
-          {GROWTH_STAGES.map((item, index) => (
-            <li
-              key={item.stage}
-              data-reveal
-              style={{ '--index': index } as CSSProperties}
-            >
-              <div
-                className="lv2-growth__art"
-                style={{ height: `${item.size}rem` }}
-              >
-                <img src={item.image} alt="" onError={hideBrokenImage} />
-              </div>
-              <span className="lv2-growth__stage">{item.stage}</span>
-              <strong>{item.name}</strong>
-              <p>{item.description}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
 function FactSection() {
   return (
     <section className="lv2-facts" aria-label="클라셋 구성 요약">
@@ -826,7 +815,6 @@ export default function LandingV2Page() {
         <FeatureSection />
         <LearningSection />
         <LabSection />
-        <GrowthSection />
         <FactSection />
         <FinalCtaSection />
       </main>
