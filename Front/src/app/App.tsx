@@ -7,6 +7,7 @@ import LearningPage from '@/pages/LearningPage';
 import LearningOverviewPage from '@/pages/LearningOverviewPage';
 import Chapter2AllocationPage from '@/pages/Chapter2AllocationPage';
 import Chapter2ComparePage from '@/pages/Chapter2ComparePage';
+import Chapter3ResultPage from '@/pages/Chapter3ResultPage';
 import Chapter3StrategyPage from '@/pages/Chapter3StrategyPage';
 import RehearsalPage from '@/pages/RehearsalPage';
 import RehearsalResultPage from '@/pages/RehearsalResultPage';
@@ -45,8 +46,8 @@ export default function App() {
             element={<Chapter3StrategyPage />}
           />
           <Route
-            path="learning/chapters/3/result/:portfolioId"
-            element={<RehearsalResultPage mode="learning" />}
+            path="learning/chapter3/:scenarioId/result"
+            element={<Chapter3ResultPage />}
           />
           <Route path="rehearsal" element={<RehearsalPage />} />
           <Route

@@ -6,9 +6,11 @@ import {
   resetMockLearningStatus,
 } from '@/mocks/handlers/learning';
 import type {
+  Chapter3ScenarioResponse,
   ChapterContentResponse,
   LearningStatus,
 } from '@/features/learning/types';
+import type { AssetResponse } from '@/features/rehearsal/types';
 
 const request = () => new Request('http://localhost/api/learning/chapters/1');
 describe('Chapter 1 콘텐츠 계약', () => {
@@ -253,5 +255,52 @@ describe('Chapter 수료 저장', () => {
         '',
       ),
     ).toBeNull();
+  });
+});
+
+describe('Chapter 3 시나리오·종목 계약', () => {
+  const get = (path: string, pageSearch = '') =>
+    handleMockRequest(new Request(`http://localhost${path}`), pageSearch);
+  const base = '/api/learning/chapters/3/scenarios';
+
+  it('시나리오는 고정 기간·투자금과 배분 규칙을 함께 준다', async () => {
+    const response = await get(`${base}/SCENARIO_01`);
+    const body = (await response?.json()) as Chapter3ScenarioResponse;
+
+    expect(response?.status).toBe(200);
+    expect(body.investmentPeriod).toEqual({
+      startDate: '2020-02-19',
+      endDate: '2020-03-23',
+    });
+    expect(body.totalAmount).toBe(body.allocationRules.requiredTotalAmount);
+    expect(body.totalAmount % body.allocationRules.amountUnit).toBe(0);
+    expect(body.allocationRules.zeroAmountSecurityIncluded).toBe(false);
+  });
+
+  it('등록되지 않은 시나리오는 404다', async () => {
+    const response = await get(`${base}/SCENARIO_99`);
+    expect(response?.status).toBe(404);
+    expect(((await response?.json()) as { code: string }).code).toBe(
+      'LEARNING_SCENARIO_NOT_FOUND',
+    );
+  });
+
+  it('종목은 type으로만 조회하고 잘못된 type은 400이다', async () => {
+    const etf = await get(`${base}/SCENARIO_01/assets?type=ETF`);
+    expect(((await etf?.json()) as AssetResponse[]).length).toBeGreaterThan(0);
+
+    const invalid = await get(`${base}/SCENARIO_01/assets?type=BOND`);
+    expect(invalid?.status).toBe(400);
+    expect(((await invalid?.json()) as { code: string }).code).toBe(
+      'INVALID_REQUEST',
+    );
+  });
+
+  it('조건에 맞는 종목이 없으면 빈 배열을 준다', async () => {
+    const response = await get(
+      `${base}/SCENARIO_01/assets?type=ETF`,
+      '?mockScenario=chapter3-asset-empty',
+    );
+    expect(await response?.json()).toEqual([]);
   });
 });

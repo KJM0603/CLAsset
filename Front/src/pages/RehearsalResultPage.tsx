@@ -8,12 +8,6 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
-import { useChapterGate } from '@/features/learning/chapterGate';
-import { isChapterCompleted } from '@/features/learning/learningStatus';
-import { SCENARIO } from '@/pages/Chapter3StrategyPage';
-import queenAnt from '@/assets/landing/char-queen-v4.png';
-import queenAntPop from '@/assets/learning/char-queen-pop.png';
 import AllocationList from '@/features/rehearsal/AllocationList';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
@@ -379,25 +373,15 @@ function IntervalSection({
   );
 }
 
-/** Chapter 3는 리허설 결과 화면을 학습 모드로 재사용한다. 문구와 이동 경로만 다르고 API는 같다. */
-export default function RehearsalResultPage({ mode }: { mode?: 'learning' }) {
+export default function RehearsalResultPage() {
   const { portfolioId: rawPortfolioId } = useParams();
   const portfolioId = Number(rawPortfolioId);
-  const validPortfolioId = Number.isSafeInteger(portfolioId) && portfolioId > 0;
-
-  // 학습 결과는 전략을 확정해 실행한 뒤에만 열린다. 서버에 Chapter 3 수료가 없으면 결과를 조회하지 않고 홈으로 되돌린다.
-  const gate = useChapterGate(
-    (status) => isChapterCompleted(status, 3),
-    mode === 'learning',
-  );
-  if (gate) return gate;
 
   return (
     <RehearsalResultPageContent
       key={rawPortfolioId}
       portfolioId={portfolioId}
-      validPortfolioId={validPortfolioId}
-      learning={mode === 'learning'}
+      validPortfolioId={Number.isSafeInteger(portfolioId) && portfolioId > 0}
     />
   );
 }
@@ -405,11 +389,9 @@ export default function RehearsalResultPage({ mode }: { mode?: 'learning' }) {
 function RehearsalResultPageContent({
   portfolioId,
   validPortfolioId,
-  learning,
 }: {
   portfolioId: number;
   validPortfolioId: boolean;
-  learning: boolean;
 }) {
   const [execution, setExecution] = useState<ExecutionResultResponse | null>(
     null,
@@ -439,8 +421,6 @@ function RehearsalResultPageContent({
   // portfolioId를 함께 들고 있어야 다른 결과로 이동했을 때 이전 안내가 남지 않는다.
   const [saveState, setSaveState] = useState<SaveState | null>(null);
   const save = saveState?.portfolioId === portfolioId ? saveState : null;
-  // 수료 기록은 전략을 실행한 시점에 이미 남았다. 이 팝업은 축하와 다음 단계 안내만 맡는다.
-  const [completionOpen, setCompletionOpen] = useState(false);
   const patchSave = useCallback(
     (patch: Partial<Omit<SaveState, 'portfolioId'>>) => {
       setSaveState((current) => ({
@@ -582,13 +562,10 @@ function RehearsalResultPageContent({
     return () => controller.abort();
   }, [execution, issuesRetry, portfolioId]);
 
-  const resultName = learning ? '학습 결과' : '리허설 결과';
+  const resultName = '리허설 결과';
   const setupLink = (
-    <Link
-      to={learning ? '/learning/chapters/3' : '/rehearsal'}
-      className={buttonClassName()}
-    >
-      {learning ? '전략 확정 화면으로' : '리허설 설정으로'}
+    <Link to="/rehearsal" className={buttonClassName()}>
+      리허설 설정으로
     </Link>
   );
 
@@ -597,11 +574,7 @@ function RehearsalResultPageContent({
       <EmptyState
         headingLevel={1}
         title={`확인할 ${resultName}가 없어요`}
-        description={
-          learning
-            ? '올바른 결과 주소인지 확인하거나 전략을 다시 확정해 주세요.'
-            : '올바른 결과 주소인지 확인하거나 리허설을 다시 설정해 주세요.'
-        }
+        description="올바른 결과 주소인지 확인하거나 리허설을 다시 설정해 주세요."
         action={setupLink}
       />
     );
@@ -653,10 +626,10 @@ function RehearsalResultPageContent({
               <Button onClick={reloadResult}>결과 다시 불러오기</Button>
             )}
             <Link
-              to={learning ? '/learning/chapters/3' : '/rehearsal'}
+              to="/rehearsal"
               className={buttonClassName({ variant: 'secondary' })}
             >
-              {learning ? '전략 확정 화면으로' : '설정으로'}
+              설정으로
             </Link>
           </div>
         }
@@ -756,68 +729,35 @@ function RehearsalResultPageContent({
   }
 
   return (
-    <section className={learning ? 'pb-28 lg:pb-0' : undefined}>
+    <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          {learning ? (
-            <>
-              <Badge>Chapter 3 · 학습 결과</Badge>
-              <h1 className="mt-3 text-display text-text-1">
-                당시 정보만 보고 정한 전략은 이렇게 움직였어요
-              </h1>
-              <p className="mt-2 text-caption text-text-3">
-                결정 기준 시각 {SCENARIO.decisionTime} · 학습용 평가 기간{' '}
-                {dottedDate(execution.result.actualStartDate)} –{' '}
-                {dottedDate(execution.result.actualEndDate)} (고정)
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-caption font-semibold text-primary">
-                리허설 결과
-              </p>
-              <h1 className="mt-1 text-display text-text-1">
-                과거 시장에서의 전략 결과예요.
-              </h1>
-              <p className="mt-2 text-body text-text-3">
-                {dottedDate(execution.result.actualStartDate)} ~{' '}
-                {dottedDate(execution.result.actualEndDate)}
-              </p>
-            </>
-          )}
+          <p className="text-caption font-semibold text-primary">리허설 결과</p>
+          <h1 className="mt-1 text-display text-text-1">
+            과거 시장에서의 전략 결과예요.
+          </h1>
+          <p className="mt-2 text-body text-text-3">
+            {dottedDate(execution.result.actualStartDate)} ~{' '}
+            {dottedDate(execution.result.actualEndDate)}
+          </p>
         </div>
-        {learning ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={() => setCompletionOpen(true)}>학습 완료</Button>
-            {/* 모바일은 하단 고정 바에 같은 링크가 있어 헤더에서는 감춘다. */}
-            <div className="hidden md:block">
-              <Link
-                to="/home"
-                className={buttonClassName({ variant: 'secondary' })}
-              >
-                홈으로 이동
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            {save?.notice ? (
-              <p role="status" className="text-caption text-text-3">
-                {save.notice}
-              </p>
-            ) : (
-              <Button onClick={() => patchSave({ open: true, error: null })}>
-                이 전략 저장하기
-              </Button>
-            )}
-            <Link
-              to="/rehearsal"
-              className={buttonClassName({ variant: 'secondary' })}
-            >
-              다시 설정하기
-            </Link>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {save?.notice ? (
+            <p role="status" className="text-caption text-text-3">
+              {save.notice}
+            </p>
+          ) : (
+            <Button onClick={() => patchSave({ open: true, error: null })}>
+              이 전략 저장하기
+            </Button>
+          )}
+          <Link
+            to="/rehearsal"
+            className={buttonClassName({ variant: 'secondary' })}
+          >
+            다시 설정하기
+          </Link>
+        </div>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -885,12 +825,6 @@ function RehearsalResultPageContent({
           <Card>
             <h2 className="text-subtitle text-text-1">전략 요약</h2>
             <dl className="mt-4 space-y-3 text-body">
-              {learning && (
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-text-3">출처</dt>
-                  <dd className="font-semibold text-text-1">Chapter 3</dd>
-                </div>
-              )}
               <div>
                 <dt className="text-caption text-text-3">요청 기간</dt>
                 <dd className="mt-0.5 text-text-1">
@@ -1004,93 +938,12 @@ function RehearsalResultPageContent({
           response={issues}
           detailState={{
             execution,
-            backTo: learning
-              ? `/learning/chapters/3/result/${portfolioId}`
-              : `/rehearsal/result/${portfolioId}`,
+            backTo: `/rehearsal/result/${portfolioId}`,
           }}
         />
       )}
 
-      {learning && (
-        <>
-          <Card className="mt-6 flex items-center gap-4">
-            <img
-              src={queenAnt}
-              alt="여왕개미 캐릭터"
-              className="h-14 w-auto shrink-0 md:hidden"
-            />
-            <div>
-              <h2 className="hidden text-subtitle text-text-1 md:block">
-                학습 완료
-              </h2>
-              <p className="text-body text-text-2 md:mt-2">
-                이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 리허설에서
-                기간과 투자금을 직접 정해 같은 방식으로 해 볼 수 있어요.
-              </p>
-            </div>
-          </Card>
-          <nav
-            aria-label="Chapter 3 학습 결과 이동"
-            className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:mt-6 lg:rounded-card lg:border"
-          >
-            <div className="mx-auto flex max-w-[75rem] gap-3 lg:justify-end">
-              <Link
-                to="/home"
-                className={buttonClassName({
-                  variant: 'secondary',
-                  className: 'px-4',
-                })}
-              >
-                홈으로 이동
-              </Link>
-              <Link
-                to="/rehearsal"
-                className={buttonClassName({
-                  className: 'min-w-0 flex-1 lg:flex-none',
-                })}
-              >
-                리허설로 이어가기
-              </Link>
-            </div>
-          </nav>
-        </>
-      )}
-
-      {learning && completionOpen && (
-        <ChapterCompletionDialog
-          badge="학습 전 과정 수료"
-          image={queenAntPop}
-          imageAlt="여왕개미 캐릭터"
-          title={
-            <>
-              Chapter 3까지 다 수료해서
-              {'\n'}여왕개미가 되었습니다!
-            </>
-          }
-          description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 리허설에서 기간과 투자금을 직접 정해 볼 수 있어요."
-          rows={[
-            { label: '마친 학습 화면', value: '11 / 11 화면' },
-            {
-              label: '확정한 전략',
-              value: startRatios
-                .map(
-                  ({ type, ratio }) =>
-                    `${assetGroupNames[type]} ${Math.round(ratio * 100)}`,
-                )
-                .join(' · '),
-            },
-            {
-              label: '다음 단계',
-              value: '리허설 · 기간과 투자금을 직접 정해요',
-            },
-          ]}
-          primary={{ label: '리허설로 넘어가기', to: '/rehearsal' }}
-          secondary={{ label: '홈으로 이동', to: '/home' }}
-          onClose={() => setCompletionOpen(false)}
-        />
-      )}
-
-      {!learning && save?.open && (
+      {save?.open && (
         <SaveStrategyDialog
           period={`${dottedDate(execution.portfolio.startDate)} – ${dottedDate(
             execution.portfolio.endDate,
