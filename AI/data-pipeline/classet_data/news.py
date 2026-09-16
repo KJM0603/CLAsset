@@ -240,7 +240,8 @@ def _gms_call(
     completion_cap: int | None, ledger: list, source_id: str | None = None,
 ) -> dict:
     """One measured GMS call: reserve worst case, call, settle to reported usage, append to ``ledger``."""
-    entry = {"purpose": purpose, **({"sourceId": source_id} if source_id else {}), "cacheHit": False}
+    entry = {"purpose": purpose, **({"sourceId": source_id} if source_id else {}), "cacheHit": False,
+             "reasoningEffort": getattr(client, "reasoning_effort", None)}
     if budget is None:
         result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
                                                         output_schema=output_schema, max_completion_tokens=completion_cap)
@@ -261,27 +262,67 @@ def _gms_call(
     return result
 
 
-RETRYABLE_PROVIDER_CODES = {"GMS_OUTPUT_TRUNCATED", "GMS_INVALID_JSON"}
+def is_empty_length_response(exc: BaseException) -> bool:
+    """The one provider failure that is retried automatically.
+
+    Retry policy (explicit on purpose):
+
+    * ``finish_reason=length`` with an **empty** body is retried once. Observed on
+      gpt-5-nano at ``reasoning_effort=minimal``: a few hundred completion tokens,
+      far below the requested cap, no content, and the same request succeeds on
+      repeat. The provider has told us the reply is unusable, so paying again is
+      the only way to get one.
+    * Everything else is **not** retried here: a truncated body with content is a
+      real cap problem, a refusal/content filter repeats deterministically, an HTTP
+      error is the provider's answer, and a transport error (timeout, connection
+      drop) means the first request may already have been processed and billed
+      with unknown usage. Those candidates fail with their bounded code and are
+      picked up by a later rerun, which misses the cache only for them.
+    """
+    return (isinstance(exc, GMSResponseError) and exc.transport_error is None
+            and exc.code == "GMS_OUTPUT_TRUNCATED" and not exc.content_preview)
 
 
 def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, schema, completion_cap, ledger, source_id, output):
-    """One extraction plus at most one retry when the provider returned an empty/truncated body.
+    """One extraction plus at most one retry (see :func:`is_empty_length_response`).
 
-    Observed on gpt-5-nano with ``reasoning_effort=minimal``: a small share of
-    calls end with ``finish_reason=length`` and empty content at a few hundred
-    completion tokens, far below the requested cap, and succeed when repeated.
-    The retry uses ``retry_client`` (normally reasoning ``low``) and is recorded
-    as its own ledger purpose so the cost stays visible.
+    Returns ``(prediction, reasoning_effort_used, retried)`` so the caller can
+    cache the result under the setting that actually produced it.
     """
     try:
-        return _gms_call(client, budget, purpose="EXTRACT", developer_prompt=prompt, user_payload=model_payload, output_schema=schema,
-                         completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+        prediction = _gms_call(client, budget, purpose="EXTRACT", developer_prompt=prompt, user_payload=model_payload, output_schema=schema,
+                               completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+        return prediction, getattr(client, "reasoning_effort", None), False
     except GMSResponseError as exc:
         _record_provider_failure(output, source_id, "EXTRACT", exc)
-        if exc.code not in RETRYABLE_PROVIDER_CODES or exc.content_preview:
+        if not is_empty_length_response(exc):
             raise
-        return _gms_call(retry_client or client, budget, purpose="EXTRACT_RETRY", developer_prompt=prompt, user_payload=model_payload,
-                         output_schema=schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+        retry_client = retry_client or client
+        prediction = _gms_call(retry_client, budget, purpose="EXTRACT_RETRY", developer_prompt=prompt, user_payload=model_payload,
+                               output_schema=schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+        return prediction, getattr(retry_client, "reasoning_effort", None), True
+
+
+def _load_cached_prediction(cache: Path, key: str) -> tuple[dict, dict] | None:
+    """Return ``(rawOutput, cache_meta)`` for ``key``, following a fallback marker to the real record.
+
+    A marker is written under the *requested* effort's key when the extraction only
+    succeeded on the ``low`` retry; the prediction itself lives under the key of the
+    effort that produced it, so a later ``low`` run reuses it as a genuine ``low``
+    result while a ``minimal`` run sees it labelled as a fallback.
+    """
+    path = cache / "predictions" / (key + ".json")
+    if not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))
+    meta = {"reasoningEffort": record.get("reasoningEffort")}
+    if "fallbackTo" in record:
+        target = cache / "predictions" / (record["fallbackTo"] + ".json")
+        if not target.exists():
+            return None
+        meta["fallbackFrom"] = record.get("requestedReasoningEffort")
+        record = json.loads(target.read_text(encoding="utf-8"))
+    return record["rawOutput"], meta
 
 
 def collect(
@@ -325,6 +366,7 @@ def collect(
     # Empty "length" responses at minimal effort are retried once with a slightly higher effort.
     retry_client = GMSClient(settings, reasoning_effort="low") if reasoning_effort == "minimal" else client
     result["gmsReasoningEffort"] = reasoning_effort
+    result["gmsRetryReasoningEffort"] = getattr(retry_client, "reasoning_effort", None) if retry_client is not client else None
     prompt, schema = contract()
     result['extractorVersion'] = VERSION
     result['semanticReview'] = 'REQUIRED_MODEL_REVIEW_NOT_ACCURACY_GUARANTEE'
@@ -352,17 +394,28 @@ def collect(
             model_payload = prepare_model_payload(payload)
             input_schema = json.loads(news_resource('schemas', 'relevance-input-v2.8.schema.json').read_text(encoding='utf-8'))
             final_schema = json.loads(news_resource('schemas', 'relevance-output-v2.8.schema.json').read_text(encoding='utf-8'))
-            cache_key = digest(json.dumps(cache_with_reasoning({"input": model_payload, "prompt": prompt, "inputSchema": input_schema, "outputSchema": schema,
-                                          "finalSchema": final_schema, "model": settings.model, "extractorVersion": VERSION}, reasoning_effort), ensure_ascii=False, sort_keys=True).encode())
-            prediction_path = cache / "predictions" / (cache_key + ".json")
-            if prediction_path.exists():
-                prediction = json.loads(prediction_path.read_text(encoding="utf-8"))["rawOutput"]
-                ledger.append(_cache_hit_entry("EXTRACT", source_id))
+            def prediction_key(effort):
+                return digest(json.dumps(cache_with_reasoning({"input": model_payload, "prompt": prompt, "inputSchema": input_schema, "outputSchema": schema,
+                                          "finalSchema": final_schema, "model": settings.model, "extractorVersion": VERSION}, effort), ensure_ascii=False, sort_keys=True).encode())
+            cache_key = prediction_key(reasoning_effort)
+            cached = _load_cached_prediction(cache, cache_key)
+            if cached is not None:
+                prediction, cache_meta = cached
+                ledger.append({**_cache_hit_entry("EXTRACT", source_id), **cache_meta})
             else:
-                prediction = _extract_with_retry(client, retry_client, budget, prompt=prompt, model_payload=model_payload, schema=schema,
-                                                 completion_cap=completion_cap, ledger=ledger, source_id=source_id, output=output)
-                write_json(prediction_path, {"input": payload, "modelInput": model_payload, "rawOutput": prediction, "model": settings.model,
-                                            "promptSha256": digest(prompt.encode()), "schemaSha256": digest(json.dumps(schema, sort_keys=True).encode())})
+                prediction, effort_used, retried = _extract_with_retry(client, retry_client, budget, prompt=prompt, model_payload=model_payload, schema=schema,
+                                                                       completion_cap=completion_cap, ledger=ledger, source_id=source_id, output=output)
+                record = {"input": payload, "modelInput": model_payload, "rawOutput": prediction, "model": settings.model,
+                          "reasoningEffort": effort_used, "requestedReasoningEffort": reasoning_effort, "retried": retried,
+                          "promptSha256": digest(prompt.encode()), "schemaSha256": digest(json.dumps(schema, sort_keys=True).encode())}
+                if effort_used == reasoning_effort:
+                    write_json(cache / "predictions" / (cache_key + ".json"), record)
+                else:
+                    # Store under the effort that produced it; leave a labelled marker under the requested key.
+                    actual_key = prediction_key(effort_used)
+                    write_json(cache / "predictions" / (actual_key + ".json"), record)
+                    write_json(cache / "predictions" / (cache_key + ".json"), {
+                        "fallbackTo": actual_key, "requestedReasoningEffort": reasoning_effort, "reasoningEffort": effort_used, "sourceId": source_id})
             finalized, errors = finalize_and_validate(payload, prediction)
             if errors:
                 repair_prompt = prompt + REPAIR_INSTRUCTION

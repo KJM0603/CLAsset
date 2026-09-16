@@ -124,6 +124,17 @@ class GMSResponseErrorDiagnosticsTests(unittest.TestCase):
         self.assertEqual("GMS_OUTPUT_TRUNCATED", caught.exception.code)
         self.assertEqual('{"partial": tru', caught.exception.content_preview)
 
+    def test_transport_errors_are_not_classified_as_invalid_json(self):
+        import httpx
+        for exc, code in ((httpx.ReadTimeout("slow"), "GMS_TRANSPORT_TIMEOUT"), (httpx.ConnectError("refused"), "GMS_TRANSPORT_ERROR")):
+            with patch("classet_news.gms_client.httpx.post", side_effect=exc):
+                with self.assertRaises(GMSResponseError) as caught:
+                    GMSClient(FakeSettings()).complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+            self.assertEqual(code, caught.exception.code)
+            self.assertIsNone(caught.exception.finish_reason)
+            self.assertIsNone(caught.exception.content_preview)
+            self.assertNotIn("test-key", str(caught.exception))
+
 
 def response_with_raw(payload):
     class Response:

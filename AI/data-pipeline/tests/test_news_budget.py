@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from classet_data.gms_budget import GmsBudget
-from classet_data.news import GMSModelMismatch, PUBLISHABLE_EVENT_SCOPES, collect, collect_historical, main, require_gms_model, cache_with_reasoning
+from classet_data.news import GMSModelMismatch, PUBLISHABLE_EVENT_SCOPES, collect, collect_historical, main, require_gms_model, cache_with_reasoning, is_empty_length_response
+from classet_news.gms_client import GMSResponseError
 from classet_news.settings import DEFAULT_GMS_MODEL
 from classet_data.storage import digest
 
@@ -314,6 +315,114 @@ class NewsBudgetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EffortClient(FakeClient):
+    """FakeClient that knows its reasoning effort and can fail its first N extraction calls."""
+
+    def __init__(self, reasoning_effort, first_errors=(), usage=USAGE):
+        super().__init__(usage)
+        self.reasoning_effort = reasoning_effort
+        self.first_errors = list(first_errors)
+        self.last_usage = None
+
+    def complete_json_with_usage(self, **kwargs):
+        if self.first_errors:
+            self.calls.append({"schema": kwargs["output_schema"], "cap": kwargs.get("max_completion_tokens"), "failed": True})
+            raise self.first_errors.pop(0)
+        return super().complete_json_with_usage(**kwargs)
+
+
+def run_collect_with_clients(clients, directory, sources, **kwargs):
+    """Like run_collect, but GMSClient(...) returns the given clients in construction order."""
+    patches = patched_collect(clients[0])
+    patches[1] = patch("classet_data.news.GMSClient", side_effect=list(clients))
+    for item in patches:
+        item.start()
+    try:
+        return collect(Path(directory), "v1", limit=5, candidates=[candidate(s) for s in sources],
+                       prepared_sources={s["url"]: s for s in sources}, **kwargs)
+    finally:
+        for item in patches:
+            item.stop()
+
+
+def empty_length_error():
+    return GMSResponseError("GMS response does not contain a valid JSON message", finish_reason="length", content_preview="")
+
+
+class ExtractionRetryPolicyTests(unittest.TestCase):
+    def test_only_an_empty_length_response_is_retryable(self):
+        self.assertTrue(is_empty_length_response(empty_length_error()))
+        self.assertFalse(is_empty_length_response(GMSResponseError("x", finish_reason="length", content_preview='{"partial": tru')))
+        self.assertFalse(is_empty_length_response(GMSResponseError("x", finish_reason="stop", content_preview="")))  # GMS_INVALID_JSON
+        self.assertFalse(is_empty_length_response(GMSResponseError("x", transport_error="TIMEOUT")))
+        self.assertFalse(is_empty_length_response(GMSResponseError("x", http_status=502)))
+        self.assertFalse(is_empty_length_response(RuntimeError("length")))
+
+    def test_timeout_is_recorded_once_with_its_own_code_and_never_auto_retried(self):
+        # Review P2: a ReadTimeout used to be classified GMS_INVALID_JSON and re-sent, billing twice with unknown usage.
+        client = EffortClient("minimal", [GMSResponseError("GMS request timed out: ReadTimeout", transport_error="TIMEOUT")])
+        retry = EffortClient("low")
+        budget = GmsBudget(max_calls=10)
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_collect_with_clients([client, retry], directory, [SOURCE_A], budget=budget, reasoning_effort="minimal")
+            self.assertFalse((Path(directory) / "predictions").exists())
+        self.assertEqual(retry.calls, [])
+        self.assertEqual([c["purpose"] for c in result["gmsCalls"]], ["EXTRACT"])
+        self.assertEqual(result["gmsCalls"][0]["code"], "GMS_TRANSPORT_TIMEOUT")
+        self.assertTrue(result["gmsCalls"][0]["usageUnknown"])
+        self.assertEqual(result["gmsCalls"][0]["reasoningEffort"], "minimal")
+        self.assertEqual(result["failures"][0]["code"], "GMS_TRANSPORT_TIMEOUT")
+        self.assertEqual(budget.snapshot()["calls"], 1)
+
+    def test_invalid_json_with_content_is_not_retried(self):
+        client = EffortClient("minimal", [GMSResponseError("bad", finish_reason="stop", content_preview="not json")])
+        retry = EffortClient("low")
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_collect_with_clients([client, retry], directory, [SOURCE_A], budget=GmsBudget(max_calls=10), reasoning_effort="minimal")
+        self.assertEqual(retry.calls, [])
+        self.assertEqual(result["failures"][0]["code"], "GMS_INVALID_JSON")
+
+    def test_low_fallback_is_cached_under_low_and_labelled_for_minimal(self):
+        # Review P3: the low retry result used to be written under the minimal cache key.
+        client = EffortClient("minimal", [empty_length_error()])
+        retry = EffortClient("low")
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as cache:
+            result = run_collect_with_clients([client, retry], directory, [SOURCE_A], budget=GmsBudget(max_calls=10),
+                                              reasoning_effort="minimal", cache_root=Path(cache))
+            self.assertEqual(result["gmsReasoningEffort"], "minimal")
+            self.assertEqual(result["gmsRetryReasoningEffort"], "low")
+            purposes = [(c["purpose"], c.get("reasoningEffort"), c.get("code")) for c in result["gmsCalls"][:2]]
+            self.assertEqual(purposes, [("EXTRACT", "minimal", "GMS_OUTPUT_TRUNCATED"), ("EXTRACT_RETRY", "low", None)])
+            self.assertEqual(len(retry.calls), 1)
+            records = {p.name: json.loads(p.read_text(encoding="utf-8")) for p in (Path(cache) / "predictions").glob("*.json")}
+            self.assertEqual(len(records), 2)
+            marker = next(r for r in records.values() if "fallbackTo" in r)
+            prediction = records[marker["fallbackTo"] + ".json"]
+            self.assertEqual((marker["requestedReasoningEffort"], marker["reasoningEffort"]), ("minimal", "low"))
+            self.assertEqual((prediction["requestedReasoningEffort"], prediction["reasoningEffort"], prediction["retried"]), ("minimal", "low", True))
+            self.assertNotIn("rawOutput", marker)
+            # A later minimal run reuses it, but the ledger says it is a low result reached through fallback.
+            again = run_collect_with_clients([EffortClient("minimal"), EffortClient("low")], directory, [SOURCE_A],
+                                             budget=GmsBudget(max_calls=0), reasoning_effort="minimal", cache_root=Path(cache))
+            hit = again["gmsCalls"][0]
+            self.assertEqual((hit["purpose"], hit["cacheHit"], hit["reasoningEffort"], hit["fallbackFrom"]), ("EXTRACT", True, "low", "minimal"))
+            # A low run reuses the same prediction as a genuine low result.
+            low_client = EffortClient("low")
+            low = run_collect_with_clients([low_client], directory, [SOURCE_A], budget=GmsBudget(max_calls=0),
+                                           reasoning_effort="low", cache_root=Path(cache))
+            self.assertEqual(low_client.calls, [])
+            self.assertEqual(low["gmsCalls"][0]["reasoningEffort"], "low")
+            self.assertNotIn("fallbackFrom", low["gmsCalls"][0])
+
+    def test_first_attempt_success_is_cached_under_the_requested_effort(self):
+        client = EffortClient("minimal")
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as cache:
+            run_collect_with_clients([client, EffortClient("low")], directory, [SOURCE_A], reasoning_effort="minimal", cache_root=Path(cache))
+            records = [json.loads(p.read_text(encoding="utf-8")) for p in (Path(cache) / "predictions").glob("*.json")]
+        self.assertEqual(len(records), 1)
+        self.assertEqual((records[0]["reasoningEffort"], records[0]["requestedReasoningEffort"], records[0]["retried"]), ("minimal", "minimal", False))
 
 
 class EventScopeGateTests(unittest.TestCase):

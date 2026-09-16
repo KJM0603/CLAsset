@@ -51,3 +51,17 @@ python -m classet_data.news collect --candidates <candidates.json> --analysis-mo
 ```
 
 로컬 결과와 캐시는 버전 관리 밖 `AI/output/v29-check-20260916/`에 있다(`collect-stdout*.json`, `run*/stories/*/provider-failures/`, `decision-analysis.md`).
+
+## 5. 코드 리뷰 반영 (2026-09-16, `7c78923`·`cc165e0` 리뷰)
+
+리뷰 3건을 코드로 대조한 결과 모두 실제 결함이었다. 서버 적용 전에 아래처럼 고쳤고, 각 항목에 회귀 테스트를 붙였다(data-pipeline 150→158, news-pipeline 65→66 통과). GMS 호출은 하지 않았다.
+
+| 리뷰 | 확인된 사실 | 수정 | 테스트 |
+| --- | --- | --- | --- |
+| P1 명시 사건 날짜를 발행일로 덮어씀 | 캐시된 v2.9 예측 38건 중 15건이 `eventStartDate=null`이었고, 그중 10건은 원문에 날짜가 있었다. 이전 코드는 이 10건 전부에 발행일을 넣고 오류 없이 통과시켰다 | 발행일 대체는 **원문에 날짜 표현이 전혀 없을 때만** 적용하고 `uncertainties`에 대체 사실을 남긴다. 원문에 날짜(ISO, 영문 월·일, 요일, `9월 25일`, `26일(현지시간)`, 어제/전날 등)가 있는데 모델이 날짜를 비우면 `EVENT_DATE_MISSING` 계약 오류로 수선 호출을 보낸다. `dateBasis`가 원문 날짜를 주장하면서 날짜가 비어 있는 것도 같은 오류 | `test_news_contract.py` 4건 |
+| P2 타임아웃이 `GMS_INVALID_JSON`으로 분류돼 자동 재호출 | `httpx.ReadTimeout`이 속성 없는 `GMSResponseError`가 되어 재시도 조건을 통과했고, 두 호출 모두 사용량 미확인이었다 | 클라이언트가 전송 오류를 `GMS_TRANSPORT_TIMEOUT`/`GMS_TRANSPORT_ERROR`로 분리한다. 재시도 정책을 `is_empty_length_response` 하나로 명시: **본문이 빈 `finish_reason=length`만** 1회 재시도하고, 전송 오류·HTTP 오류·거부·내용 있는 잘림·잘못된 JSON은 재시도하지 않는다(첫 요청이 청구됐을 수 있고 사용량을 알 수 없으므로). 실패 후보는 코드만 남기고 다음 실행에서 캐시 미스로 다시 처리된다 | `test_gms_client_usage.py` 1건, `test_news_budget.py` 3건 |
+| P3 `low` 재시도 결과가 `minimal` 캐시에 저장 | 캐시 키는 요청 설정으로 계산되고 결과는 재시도 클라이언트 것이었다 | 예측은 **실제로 생성한 설정의 키**에 저장하고, 요청 설정의 키에는 `fallbackTo`·`requestedReasoningEffort`·`reasoningEffort`만 담은 표지 파일을 둔다. 예측 파일과 원장 항목 모두 `reasoningEffort`(실제)·`requestedReasoningEffort`·`retried`를 기록하고, 캐시 적중 항목은 `fallbackFrom`을 표시한다. 이후 `low` 실행은 같은 예측을 정상 `low` 결과로 재사용하고, `minimal` 실행은 fallback으로 표시된 채 재사용한다 | `test_news_budget.py` 2건 |
+
+비용 영향: P1로 인해 날짜가 비어 온 후보 중 원문에 날짜가 있는 경우(이 표본에서 후보의 약 26%)는 수선 호출 1회(약 8크레딧)가 추가된다. 잘못된 날짜로 게시하는 것보다 싸다고 판단했지만, 근본 원인은 모델이 §4 날짜 규칙을 지키지 않는 것이므로 골드셋 평가에서 날짜 누락률을 따로 잰다.
+
+리뷰어의 마지막 지적대로 "인용문이 원문에 있다"와 "설명이 정확하다"는 별개이며, 게시 전 의미 검수(`semanticReview`)와 사람 검토는 그대로 필요하다.

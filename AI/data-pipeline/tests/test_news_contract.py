@@ -98,13 +98,42 @@ class NewsContractV29Tests(unittest.TestCase):
         _, errors = finalize_and_validate(self.payload, raw)
         self.assertTrue(any('MODEL_SCHEMA' in e for e in errors))
 
-    def test_missing_event_date_falls_back_to_kst_publication_date(self):
+    def test_missing_event_date_is_a_repairable_error_when_the_text_names_a_date(self):
+        # Review P1: the article says "September 25"; the publication timestamp (09-26 KST) must not replace it.
         raw = event_v29([1]); raw['eventStartDate'] = None; raw['dateBasis'] = 'UNKNOWN'; raw['eventStatus'] = 'REALIZED'
         out, errors = finalize_and_validate(self.payload, raw)
+        self.assertIsNone(out)
+        self.assertEqual(1, len(errors))
+        self.assertTrue(errors[0].startswith('EVENT_DATE_MISSING'))
+        self.assertIn('sources: s', errors[0])
+        self.assertIsNone(raw['eventStartDate'])  # raw untouched
+
+    def test_missing_event_date_with_korean_day_mention_is_not_replaced(self):
+        payload = copy.deepcopy(self.payload)
+        payload['sources'][0]['content'] = '美 상무부는 26일(현지시간) 인텔 보조금을 확정했다. 시장은 이를 예상했다.'
+        raw = event_v29([1]); raw['eventStartDate'] = None; raw['dateBasis'] = 'UNKNOWN'; raw['eventStatus'] = 'REALIZED'
+        raw['reportedFactDrafts'][0]['text'] = '보조금을 확정했다.'
+        out, errors = finalize_and_validate(payload, raw)
+        self.assertIsNone(out)
+        self.assertTrue(errors[0].startswith('EVENT_DATE_MISSING'))
+
+    def test_claimed_source_date_with_null_date_is_an_error(self):
+        raw = event_v29([1]); raw['eventStartDate'] = None; raw['dateBasis'] = 'EXPLICIT_SOURCE_DATE'
+        out, errors = finalize_and_validate(self.payload, raw)
+        self.assertIsNone(out)
+        self.assertIn('EVENT_DATE_MISSING: dateBasis claims a source date but eventStartDate is null', errors)
+
+    def test_publication_date_stands_in_only_for_a_dateless_article_and_is_flagged(self):
+        payload = copy.deepcopy(self.payload)
+        payload['sources'][0]['content'] = 'The central bank held rates and said exporters were notified. Markets fell 1.2 percent after the news.'
+        raw = event_v29([1]); raw['eventStartDate'] = None; raw['dateBasis'] = 'UNKNOWN'; raw['eventStatus'] = 'REALIZED'
+        raw['reportedFactDrafts'][0]['text'] = '금리를 동결했다.'
+        out, errors = finalize_and_validate(payload, raw)
         self.assertEqual([], errors)
         self.assertEqual('2025-09-26', out['eventStartDate'])  # 2025-09-25T23:28Z is 09-26 in Seoul
         self.assertEqual('2025-09-26', out['eventEndDate'])
         self.assertEqual('PUBLISHED_AT_KST_FALLBACK', out['dateBasis'])
+        self.assertIn('사건 날짜가 원문에 없어 가장 이른 발행일(KST)로 대체했습니다.', out['uncertainties'])
         self.assertNotEqual('REJECT', out['decision'])
         self.assertIsNone(raw['eventStartDate'])  # raw untouched
 

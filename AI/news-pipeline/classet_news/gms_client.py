@@ -19,15 +19,21 @@ class GMSResponseError(RuntimeError):
     """
 
     def __init__(self, message: str, *, finish_reason: str | None = None, refusal: str | None = None,
-                 content_preview: str | None = None, http_status: int | None = None) -> None:
+                 content_preview: str | None = None, http_status: int | None = None,
+                 transport_error: str | None = None) -> None:
         super().__init__(message)
         self.finish_reason = finish_reason
         self.refusal = refusal
         self.content_preview = content_preview
         self.http_status = http_status
+        # "TIMEOUT" / "ERROR": no HTTP response was read, so the request may or may not have been
+        # processed (and billed) by the provider. Callers must not treat this like an empty model reply.
+        self.transport_error = transport_error
 
     @property
     def code(self) -> str:
+        if self.transport_error is not None:
+            return f"GMS_TRANSPORT_{self.transport_error}"
         if self.http_status is not None:
             return f"GMS_HTTP_{self.http_status}"
         if self.refusal:
@@ -103,8 +109,10 @@ class GMSClient:
         except httpx.HTTPStatusError as exc:
             body = exc.response.text[:1000]
             raise GMSResponseError(f"GMS HTTP {exc.response.status_code}: {body}", http_status=exc.response.status_code) from exc
+        except httpx.TimeoutException as exc:
+            raise GMSResponseError(f"GMS request timed out: {type(exc).__name__}", transport_error="TIMEOUT") from exc
         except httpx.HTTPError as exc:
-            raise GMSResponseError(f"GMS request failed: {exc}") from exc
+            raise GMSResponseError(f"GMS request failed: {type(exc).__name__}", transport_error="ERROR") from exc
 
         finish_reason = refusal = content = None
         try:

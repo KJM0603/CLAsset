@@ -116,6 +116,57 @@ def validate_relevance_input(payload):
     return errors
 
 
+# Absolute or resolvable date mentions. If the article contains one and the model still left the event
+# date empty, the date must come from the text (repair), never from the publication timestamp.
+_MONTHS = r'(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+_WEEKDAYS = r'(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)'
+_EXPLICIT_DATE_PATTERNS = [
+    re.compile(r'\b\d{4}[-./]\d{1,2}[-./]\d{1,2}\b'),                                    # 2025-09-25, 2025.9.25
+    re.compile(r'\b\d{1,2}/\d{1,2}/\d{2,4}\b'),                                          # 9/25/2025
+    re.compile(r'\b' + _MONTHS + r'\.?\s+\d{1,2}(?:st|nd|rd|th)?\b', re.I),               # September 25, Sept. 25
+    re.compile(r'\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?' + _MONTHS + r'\b', re.I),        # 25 September, 25th of Sept
+    re.compile(r'\b(?:on|last|this|next)\s+' + _WEEKDAYS + r'\b', re.I),                  # on Tuesday
+    re.compile(r'\byesterday\b', re.I),
+    re.compile(r'\d{1,2}\s*월\s*\d{1,2}\s*일'),                                            # 9월 25일
+    re.compile(r'(?<![\d.])\d{1,2}일(?=\s*(?:\(|,|에|부터|까지|부로|자|밤|새벽|오전|오후|아침|저녁|낮|\s|$))(?!\s*(?:간|째|만에|동안|연속))'),  # 26일(현지시간)
+    re.compile(r'어제|전날|그제|지난\s*\d{1,2}일'),
+]
+
+
+def mentions_explicit_date(text):
+    text = text or ''
+    return any(pattern.search(text) for pattern in _EXPLICIT_DATE_PATTERNS)
+
+
+def _apply_publication_date_fallback(payload, raw):
+    """§4 of the prompt in code: only when the text truly has no date does the KST publication date stand in.
+
+    The model sometimes returns ``eventStartDate=null`` even though the article
+    names a date. Filling the publication date there would silently move the
+    event (a 25 Sept announcement published at 23:28 UTC becomes a 26 Sept
+    event) and publish it without any error, so that case is a contract error
+    which triggers a repair call instead. Returns a list of errors (empty when
+    the fallback was applied).
+    """
+    if raw.get('dateBasis') in {'EXPLICIT_SOURCE_DATE', 'EXACT_TIME_CONVERTED_TO_KST'}:
+        return ['EVENT_DATE_MISSING: dateBasis claims a source date but eventStartDate is null']
+    dated_sources = [s['sourceId'] for s in payload['sources'] if mentions_explicit_date(s.get('content')) or mentions_explicit_date(s.get('title'))]
+    if dated_sources:
+        return ['EVENT_DATE_MISSING: source mentions a date; set eventStartDate and dateBasis from the text, not from the publication time '
+                f'(sources: {", ".join(dated_sources)})']
+    published = [s.get('publishedAt') for s in payload['sources'] if s.get('publishedAt')]
+    if not published:
+        return []
+    raw['eventStartDate'] = min(
+        datetime.fromisoformat(p.replace('Z', '+00:00')).astimezone(ZoneInfo('Asia/Seoul')).date().isoformat() for p in published)
+    raw['eventEndDate'] = raw.get('eventEndDate') or None
+    raw['dateBasis'] = 'PUBLISHED_AT_KST_FALLBACK'
+    note = '사건 날짜가 원문에 없어 가장 이른 발행일(KST)로 대체했습니다.'
+    if note not in raw.get('uncertainties', []):
+        raw['uncertainties'] = [*raw.get('uncertainties', []), note]
+    return []
+
+
 def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
     family = _family(family)
     _, model_schema = contract(family)
@@ -133,16 +184,10 @@ def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
             mode == 'RETROSPECTIVE_BACKTEST' and context.get('eventDayRank') in {'NON_TRADING_DAY', 'OUTSIDE_INTERVAL'})
         if no_period:
             raw['periodImportance'] = 'UNKNOWN'
-        # §4 of the prompt: with no explicit date the earliest publication date (KST) stands in.
-        # The model sometimes leaves the date null instead; applying the same rule in code is
-        # deterministic and keeps an otherwise valid event from failing has_core.
         if not raw.get('eventStartDate') and payload.get('sources'):
-            published = [s.get('publishedAt') for s in payload['sources'] if s.get('publishedAt')]
-            if published:
-                raw['eventStartDate'] = min(
-                    datetime.fromisoformat(p.replace('Z', '+00:00')).astimezone(ZoneInfo('Asia/Seoul')).date().isoformat() for p in published)
-                raw['eventEndDate'] = raw.get('eventEndDate') or None
-                raw['dateBasis'] = 'PUBLISHED_AT_KST_FALLBACK'
+            date_errors = _apply_publication_date_fallback(payload, raw)
+            if date_errors:
+                return None, date_errors
     output = finalize_relevance_output(raw, period_context=context, analysis_mode=mode)
     # Do not let a different date mentioned in another fact silently replace the event date.
     if output['decision'] != 'REJECT':
