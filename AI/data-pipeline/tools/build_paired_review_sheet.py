@@ -86,8 +86,10 @@ def select_scope(manifest: dict, old_by_key: dict, new_by_key: dict, *, seed: st
     return list(scope.values())
 
 
-def build_rows(scope: list[dict], old_by_key: dict, new_by_key: dict, *, seed: str, contents_dir: Path, server_root: Path | None, old_only: bool) -> tuple[list[dict], dict]:
+def build_rows(scope: list[dict], old_by_key: dict, new_by_key: dict, *, seed: str, contents_dir: Path, server_root: Path | None, old_only: bool,
+               title_translations: dict | None = None) -> tuple[list[dict], dict]:
     rows, key = [], {}
+    title_translations = title_translations or {}
     rng = random.Random(f"{seed}|blind")
     for index, story in enumerate(sorted(scope, key=lambda s: s["storyKey"]), start=1):
         pair_id = f"P{index:03d}"
@@ -100,10 +102,15 @@ def build_rows(scope: list[dict], old_by_key: dict, new_by_key: dict, *, seed: s
             source = _load(server_root / story["predictionPath"])["input"]["sources"][0]
             contents_dir.mkdir(parents=True, exist_ok=True)
             content_path = contents_dir / f"{pair_id}.txt"
-            content_path.write_text(f"{source.get('title')}\n{source.get('url')}\n{source.get('publishedAt')}\n\n{source.get('content', '')}", encoding="utf-8")
+            title_ko = title_translations.get(story["storyKey"], "")
+            header = f"{title_ko}\n" if title_ko else ""
+            content_path.write_text(f"{header}{source.get('title')}\n{source.get('url')}\n{source.get('publishedAt')}\n\n{source.get('content', '')}", encoding="utf-8")
             content_file = str(content_path)
-        row = {"pairId": pair_id, "scopeReason": story["scopeReason"], "title": story.get("title"), "url": story.get("url"),
-               "eventDate": story.get("eventDate"), "language": story.get("language"), "contentFile": content_file}
+        row = {"pairId": pair_id, "scopeReason": story["scopeReason"], "title": story.get("title"),
+               "title_ko": title_translations.get(story["storyKey"], ""), "url": story.get("url"),
+               "eventDate": story.get("eventDate"), "language": story.get("language"), "contentFile": content_file,
+               # First-pass human ground truth on the article itself: should this be a catalog issue at all?
+               "articleFit": "", "fitNote": ""}
         for label, view in (("A", _system_view(a)), ("B", _system_view(b))):
             row.update({f"{label}_{column}": view[column] for column in SYSTEM_COLUMNS})
         for label in ("A", "B"):
@@ -138,6 +145,7 @@ def write_sheets(rows: list[dict], key: dict, output: Path) -> None:
     lines = ["# 짝비교 눈가림 검토 안내", "",
              "- A/B 중 어느 쪽이 구·신 시스템인지는 `private/blind-key.json`에만 있다. 검토 중에는 열지 않는다.",
              "- 각 쌍의 원문은 `contents/<pairId>.txt`. 판정은 원문만 근거로 한다.",
+             "- 먼저 `articleFit`에 기사 자체가 카탈로그에 게시할 만한 경제 사건인지 적합/부적합/모름을 적는다(최종 결과물 기준). 이 칸은 A/B와 무관한 정답이다.",
              "- 채점: A_factError, A_dateError, A_typeError, A_relevanceError, A_severe (각 Y/N). B도 같다. 판정이 CONTRACT_INVALID/REJECT/PENDING인 쪽은 '관련 있는 기사를 버렸는가'를 relevanceError로 적는다.",
              "- 검토자 2인이 r1/r2를 독립으로 채운다. 불일치 항목은 adjudication.csv에서 합의하고, 합의 실패는 제3자가 adjudicator에 이름을 적고 판정한다. adjudicated=Y는 원래 불일치했던 쌍.",
              "- final_* 열이 report 도구의 입력이다.", "", f"쌍 수: {len(rows)}"]
@@ -161,7 +169,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", required=True)
     parser.add_argument("--old-only", action="store_true", help="New system not run yet; B shows PENDING")
+    parser.add_argument("--title-translations", type=Path, help="JSON {storyKey: Korean title} shown as title_ko for reviewers")
     args = parser.parse_args(argv)
+    title_translations = _load(args.title_translations) if args.title_translations else None
     manifest = _load(args.manifest or (args.run_dir / "sample-manifest.json"))
     old_by_key = {r["storyKey"]: r for r in _load(args.run_dir / "old-system.json")["records"]}
     run_path = args.run_dir / "paired-run-result.json"
@@ -180,7 +190,12 @@ def main(argv: list[str] | None = None) -> int:
     for story in scope:
         story.setdefault("predictionPath", population.get(story["storyKey"], {}).get("predictionPath"))
     rows, key = build_rows(scope, old_by_key, new_by_key, seed=args.seed, contents_dir=args.output / "contents",
-                           server_root=args.server_root, old_only=args.old_only)
+                           server_root=args.server_root, old_only=args.old_only, title_translations=title_translations)
+    with (args.output / "titles-ko.md").open("w", encoding="utf-8") as handle:
+        handle.write("| 쌍 | 제목(한국어) | 원제 | 범위 | 적합 |\n| --- | --- | --- | --- | --- |\n")
+        for row in rows:
+            original = row["title"] if row["title_ko"] and row["title_ko"] != row["title"] else ""
+            handle.write(f"| {row['pairId']} | {row['title_ko'] or row['title']} | {original} | {row['scopeReason']} |  |\n")
     write_sheets(rows, key, args.output)
     print(json.dumps({"pairs": len(rows), "byScope": pv._count(scope, "scopeReason"), "output": str(args.output)}, ensure_ascii=False, indent=2))
     return 0
