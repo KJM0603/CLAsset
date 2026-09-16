@@ -161,8 +161,8 @@ Result는 계산에 사용한 데이터·정책 버전을 보존한다. 같은 �
 | --- | --- | --- | --- | --- |
 | Auth | `POST` | `/api/auth/login` | X | 로그인 |
 | Auth | `POST` | `/api/auth/signup` | X | 회원가입 |
-| Test | `GET` | `/api/test/content` | X | 성향/지식 테스트 문항 |
-| Test | `POST` | `/api/test/result` | X | 성향/지식 테스트 결과 |
+| Test | `GET` | `/api/test/content` | X | 성향/지식 테스트 v4 문항 및 계약 버전 조회 |
+| Test | `POST` | `/api/test/result` | X | 성향/지식 테스트 v4 결과 판별 |
 | Learning | `GET` | `/api/learning/chapters/{chapterId}` | O | 요청한 Chapter의 전체 학습 콘텐츠 및 저장 답안 조회 |
 | Learning | `GET` | `/api/learning/progress` | O | 마지막 학습 위치 조회 |
 | Learning | `PUT` | `/api/learning/progress` | O | 마지막 학습 위치 저장 |
