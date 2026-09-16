@@ -45,7 +45,17 @@ AI/.venv/Scripts/python.exe -m classet_data --output AI/output/preview run --sta
 AI/.venv/Scripts/python.exe -m classet_data --output AI/output/preview serve --port 8091
 ```
 
-`--collect-only`를 제거하면 GMS 호출과 비용이 발생합니다. 한 번의 뉴스 timestamp는 15분 아카이브 하나이며 한 달 전체 수집이 아닙니다. 과거 검증에서는 timestamp를 명시하세요. 날짜 전체를 재개하며 수집하는 방법과 호출 한도는 [반복 수집 실행기](data-pipeline/INCREMENTAL_COLLECTION.md)를 따릅니다. 스케줄러는 별도로 연결해야 하며 예약만으로 인증·네트워크 오류가 해결되지 않습니다. 기존 임시 폴더에서 예약한 수집 작업은 이 저장소로 자동 이전되지 않습니다.
+`--collect-only`를 제거하면 GMS 호출과 비용이 발생하며, 통합 CLI에도 `--gms-campaign-dir`이 필요합니다. 예시의 수집 전용 명령은 이 옵션 없이 실행할 수 있습니다. 모델 호출 명령의 구조는 아래와 같습니다.
+
+```powershell
+AI/.venv/Scripts/python.exe -m classet_data --output AI/output/preview run --start-date 2025-09-25 --end-date 2025-09-26 --news-timestamp 20250925000000 --article-limit 2 --gms-campaign-dir AI/output/gms-campaign --gms-campaign-max-credits 200 --max-gms-calls 8 --max-credits 200 --completion-cap 1500 --expected-gms-model gpt-5-nano --gms-cache-dir AI/output/gms-model-cache
+```
+
+**지금 이 예시로 장기 실행하지 마세요.** 인자 구성을 보여주는 예시이며, [새 모델 실전 검증](docs/GMS_NANO_SMALL_RUN_VERIFICATION_2026-09-16.md)에서 1500 cap은 추론만으로 소진되어 0/3건 생성됐습니다. 새 모델 출력 설정 검증이 먼저입니다. 기본 8회·추정 200크레딧은 소규모 실험용이고 실제 청구 보증이 아닙니다. GMS_MODEL 환경 설정과 expected model이 다르면 원문/금융 수집 전에 중단합니다.
+
+> 수정 이유: campaign이 필수인 현재 CLI에서 이전 설명대로 collect-only만 제거하면 첫 실행부터 실패합니다. 수집 전용과 유료 호출 예시를 구분하고 미검증 cap의 실험 실패도 함께 표시했습니다.
+
+한 번의 뉴스 timestamp는 15분 아카이브 하나이며 한 달 전체 수집이 아닙니다. 과거 검증에서는 timestamp를 명시하세요. 날짜 전체를 재개하며 수집하는 방법과 호출 한도는 [반복 수집 실행기](data-pipeline/INCREMENTAL_COLLECTION.md)를 따릅니다. 스케줄러는 별도로 연결해야 하며 예약만으로 인증·네트워크 오류가 해결되지 않습니다. 기존 임시 폴더에서 예약한 수집 작업은 이 저장소로 자동 이전되지 않습니다.
 
 8091 화면과 SQLite는 개발 검증용입니다. Front에서 이 서버를 호출하도록 연결하지 않습니다. 실제 서비스 API 구현은 Back에서 진행합니다.
 

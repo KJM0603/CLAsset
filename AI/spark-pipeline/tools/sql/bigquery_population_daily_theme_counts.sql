@@ -1,4 +1,8 @@
--- NOT EXECUTED; dry-run first; scans the full population columns for the day.
+-- EXPERIMENTAL; dry-run first; scans full population columns for the day.
+-- Literal-bound variation executed for KST 2024-12-03 on 2026-09-16.
+-- One 15-minute ZIP/SQL sample matched key/count/quantized-tone fingerprints.
+-- Full-day Spark equality and duplicate representative equivalence remain open;
+-- do NOT feed this experimental output to the production baseline yet.
 --
 -- Population daily_theme_counts for ONE KST day, reproduced in BigQuery SQL from
 -- classet_spark.jobs.parse_filter: normalize_gkg -> deduplicate_articles ->
@@ -63,8 +67,9 @@ raw AS (
     DATE,
     COALESCE(SourceCommonName, '') AS SourceCommonName,
     COALESCE(DocumentIdentifier, '') AS DocumentIdentifier,
-    COALESCE(Themes, '') AS Themes,
-    COALESCE(V2Themes, '') AS V2Themes,
+    -- Avoid a case-insensitive name collision with parsed ARRAY themes below.
+    COALESCE(Themes, '') AS original_themes,
+    COALESCE(V2Themes, '') AS original_v2_themes,
     COALESCE(V2Locations, '') AS V2Locations,
     COALESCE(V2Tone, '') AS V2Tone,
     COALESCE(TranslationInfo, '') AS TranslationInfo
@@ -151,7 +156,7 @@ scoped AS (
     -- ';', keep the text before ',', trim spaces, drop empties, distinct.
     ARRAY(
       SELECT DISTINCT TRIM(SPLIT(item, ',')[OFFSET(0)], ' ')
-      FROM UNNEST(SPLIT(IF(LENGTH(V2Themes) > 0, V2Themes, Themes), ';')) AS item
+      FROM UNNEST(SPLIT(IF(LENGTH(original_v2_themes) > 0, original_v2_themes, original_themes), ';')) AS item
       WHERE LENGTH(TRIM(SPLIT(item, ',')[OFFSET(0)], ' ')) > 0
     ) AS themes,
     -- tone: first V2Tone value; unparsable -> NULL like Spark's non-ANSI cast.

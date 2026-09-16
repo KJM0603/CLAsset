@@ -49,10 +49,25 @@ incremental.lock이 있으면 두 번째 작업은 실행하지 않습니다. �
 
 ## GMS 비용 한도와 캐시 공유 (`classet_data.news collect`)
 
-`python -m classet_data.news collect --candidates ... --analysis-mode CATALOG --output ... --version ...`에 다음 옵션을 붙일 수 있습니다.
+`classet_data.news collect`는 `--gms-campaign-dir`이 필수이며 기본부터 가드가 동작합니다. 다음은 명령 구조 예시입니다. 경로는 실제 검증 후보 artifact로 지정합니다.
 
-- `--max-gms-calls N`, `--max-prompt-tokens N`, `--max-completion-tokens N`, `--max-credits X`: 하나라도 주면 호출 전 `GmsBudget` 가드가 동작합니다. GMS API는 청구 크레딧을 돌려주지 않으므로 크레딧은 토큰 추정치(prompt 0.004, completion 0.01875 크레딧/토큰, 캐시된 prompt도 정가)입니다.
-- 가드는 매 호출 직전에 최악값(prompt 문자수/2 토큰 + `--completion-cap` 토큰, 기본 1500)을 예약하고 한도를 넘으면 요청 없이 `GMS_BUDGET_EXCEEDED`로 그 후보에서 멈춥니다. 응답 후 실제 `usage`로 정산하며, 예외·타임아웃은 청구될 수 있으므로 최악값을 그대로 지출로 남깁니다. 남은 스토리는 원문을 받지 않고 같은 코드로 기록하고 상태는 `BUDGET_STOPPED`, 이미 완료된 초안은 그대로 마무리합니다.
-- `--completion-cap N`: 요청당 `max_completion_tokens`. 한도(`--max-*`)를 주면 기본 1500이 예약·요청에 쓰이고, 한도도 이 값도 주지 않으면 요청에 상한을 넣지 않아 기존 동작과 같습니다.
+```powershell
+AI/.venv/Scripts/python.exe -m classet_data.news collect --candidates AI/output/verify-bq-day-20260916/candidates-ranked-cap/candidates.json --analysis-mode CATALOG --output AI/output/news-new-run --version news-new-run --gms-campaign-dir AI/output/gms-campaign --gms-campaign-max-credits 200 --max-gms-calls 8 --max-credits 200 --completion-cap 1500 --gms-per-day-cap 2 --gms-story-cap 20 --expected-gms-model gpt-5-nano --gms-cache-dir AI/output/gms-model-cache
+```
+
+위 예시의 cap 1500은 새 모델 검증에서 실패한 값입니다. 명령 구조 참고용이며 대량 실행 승인이 아닙니다.
+
+- `--gms-campaign-dir DIR`, `--gms-campaign-max-credits X` (기본 200): 모든 참여 백필 작업이 공유할 누적 원장과 잠금. 실행을 다시 시작하거나 version을 바꿔도 누적 소비를 차감합니다. 원장을 바꾸거나 cap을 높여 한도 중단을 우회하지 않습니다.
+
+- `--max-gms-calls N` (기본 8), `--max-credits X` (기본 200), `--max-prompt-tokens N`, `--max-completion-tokens N`: 실행별 한도이며 campaign의 남은 한도보다 많이 허용하지 않습니다. 가드는 선택 사항이 아닙니다. GMS API는 청구 크레딧을 돌려주지 않습니다. `--prompt-credit-per-token`, `--completion-credit-per-token`으로 환산율을 설정하며 기본 0.004/0.01875는 구모델 실측값입니다. 새 모델 단가·캐시 할인은 대시보드 대조 전 확정하지 않습니다.
+- 가드는 매 호출 직전에 prompt 문자수/2의 **추정 예약량**과 completion cap(기본 1500)을 예약합니다. 문자 기반 예약은 실제 토큰 상한 보증이 아닙니다. 한도 초과 시 요청 없이 `GMS_BUDGET_EXCEEDED`, 상태 `BUDGET_STOPPED`로 중단합니다. 실패 응답에도 usage가 있으면 이를 기록하고, 없을 때만 예약량을 청구 가능 소비로 남깁니다. 이미 완료된 초안은 보존합니다.
+- `--completion-cap N`: 요청당 `max_completion_tokens`. 기본 1500이 항상 예약·요청에 쓰입니다. 추론 토큰까지 포함되어 [새 모델 3건 실험](../docs/GMS_NANO_SMALL_RUN_VERIFICATION_2026-09-16.md)은 모두 length로 끝났습니다. 이 기본값을 품질 검증 완료로 간주하지 않고, 대량 실행 전 설정 실험을 먼저 합니다.
+- `--gms-reasoning-effort minimal|low|medium|high`: 명시한 경우에만 요청에 전달하고 모든 모델 단계의 캐시 키에도 포함합니다. 생략 시 요청과 캐시 키를 기존과 동일하게 유지합니다. 수정 이유: 추론이 출력 한도를 모두 쓰는 실패를 제어하되, 옵션 추가만으로 기존 캐시 전체를 무효화하지 않기 위해서입니다. minimal·cap 4000 소수 호출은 유효 JSON을 생성했지만 인용 검증 통과나 대량 실행 품질을 보장하지 않습니다.
+- `--expected-gms-model`: 공유 기본 모델 상수를 따릅니다. historical/integrated 추출은 시작 전에 실제 환경 모델과 비교합니다. 불일치는 일반 뉴스 실패로 삼키지 않고 중단합니다. collect-only에는 모델 인증을 요구하지 않습니다.
+- `--gms-per-day-cap` (기본 2), `--gms-story-cap` (기본 20): collector 처리 후보 상한. intake의 `--per-day-cap`은 선별 수 상한으로 다른 의미입니다. 기존 collector 플래그는 호환 별칭이지만 운영 명령에는 gms 접두사를 사용합니다.
 - `--gms-cache-dir DIR`: predictions/repairs/reviews/translations/title-reviews 캐시를 출력 디렉터리 대신 DIR에 두어 다른 `--version`/출력에서도 성공한 호출을 재사용합니다. diagnostics는 출력 디렉터리에 남습니다.
 - 매 실행은 `output/gms-usage-ledger.json`(한도 스냅숏 + 호출별 prompt/completion/cached 토큰·추정 크레딧·cacheHit)을 기록하며, 결과 JSON의 `gmsCalls`/`gmsBudget`에도 같은 내용이 있습니다. 한도는 실제 청구 보증이 아니라 상한 추정입니다.
+
+`classet_data run` CLI도 실제 추출에는 같은 campaign 인자가 필요합니다. Python `pipeline.run`은 직접 호출자가 budget을 주지 않으면 `root/gms-campaign`을 사용하고 실행 8회·200 및 campaign 200을 적용합니다. `incremental` CLI는 위 GMS 옵션을 직접 제공하지 않으며 내부 pipeline.run의 이 기본값을 사용합니다. 14일 유료 재실행에는 incremental CLI가 아니라 명시 한도를 가진 검증 collector 명령/래퍼를 사용합니다. 수집 전용·dry-run에는 GMS 호출이 없습니다.
+
+> 수정 이유: 기존 문서의 “하나라도 주면 가드”와 “옵션이 없으면 출력 무제한”은 현재 CLI와 다릅니다. 반복 작업의 누적 cap과 실행 cap, 실패 응답 사용량 정산, 모델 guard를 구분하고 기본값으로 14일 재실행을 끝낼 수 있다고 오해하지 않도록 바꿨습니다.

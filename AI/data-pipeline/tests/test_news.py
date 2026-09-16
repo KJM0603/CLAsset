@@ -69,7 +69,8 @@ class NewsTests(unittest.TestCase):
             "analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"},
             "intakeManifestSha256": "a" * 64,
             "candidates": [{
-                "storyKey": "story-1", "selection": {"rank": 1},
+                "storyKey": "story-1", "eventDate": "2024-12-03",
+                "selection": {"rank": 1, "features": {"publisherCount": 3, "articleCount": 5}},
                 "sourceOptions": [
                     {"url": "https://blocked.example/article", "domain": "blocked.example", "title": "Blocked"},
                     {"url": "https://fallback.example/article", "domain": "fallback.example", "title": "Fallback"},
