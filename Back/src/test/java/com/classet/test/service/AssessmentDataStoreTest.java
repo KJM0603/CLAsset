@@ -8,6 +8,7 @@ import com.classet.test.asset.QuestionType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
@@ -40,6 +41,31 @@ class AssessmentDataStoreTest {
                 .extracting("id")
                 .containsExactly("KQ-01-R01", "KQ-01-R02", "KQ-01-R03", "KQ-01-R04");
         assertThat(store.questionMap().get("KQ-01").responses().getLast().pinnedLast()).isTrue();
+    }
+
+    @Test
+    void keepsV4ScoringAndKnowledgeAnswerContract() {
+        AssessmentDataStore store = actualStore();
+        Map<String, Map<String, Integer>> expectedTendencyScores = Map.of(
+                "TQ-01", Map.of("TQ-01-R01", 0, "TQ-01-R02", 1),
+                "TQ-02", Map.of("TQ-02-R01", 0, "TQ-02-R02", 1),
+                "TQ-03", Map.of("TQ-03-R01", 1, "TQ-03-R02", 0),
+                "TQ-04", Map.of("TQ-04-R01", 0, "TQ-04-R02", 1),
+                "TQ-05", Map.of("TQ-05-R01", 0, "TQ-05-R02", 1),
+                "TQ-06", Map.of("TQ-06-R01", 0, "TQ-06-R02", 1),
+                "TQ-07", Map.of("TQ-07-R01", 1, "TQ-07-R02", 0),
+                "TQ-08", Map.of("TQ-08-R01", 0, "TQ-08-R02", 1));
+
+        assertThat(store.tendencyRuleMap()).allSatisfy((questionId, rule) ->
+                assertThat(rule.scores()).isEqualTo(expectedTendencyScores.get(questionId)));
+        assertThat(store.knowledgeRuleMap().get("KQ-01").correctResponseId())
+                .isEqualTo("KQ-01-R02");
+        assertThat(store.knowledgeRuleMap().get("KQ-02").correctResponseId())
+                .isEqualTo("KQ-02-R02");
+        assertThat(store.knowledgeRuleMap().get("KQ-03").correctResponseId())
+                .isEqualTo("KQ-03-R02");
+        assertThat(store.knowledgeRuleMap().get("KQ-04").correctResponseId())
+                .isEqualTo("KQ-04-R02");
     }
 
     @Test
