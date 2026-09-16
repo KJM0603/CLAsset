@@ -15,6 +15,7 @@ import {
   runChapter3Backtest,
 } from '@/features/learning/api';
 import {
+  capAmountInput,
   toChapter3Request,
   validateChapter3Allocation,
   type FixedAmounts,
@@ -30,6 +31,10 @@ import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type { Chapter3ScenarioResponse } from '@/features/learning/types';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
 import { dottedDate } from '@/features/rehearsal/format';
+import { assetGroupName } from '@/features/rehearsal/issueLabels';
+import domesticCasesImage from '@/assets/learning/chapter3/domestic-cases.png';
+import pandemicDeclarationImage from '@/assets/learning/chapter3/pandemic-declaration.png';
+import supplyChainImage from '@/assets/learning/chapter3/supply-chain.png';
 import {
   REHEARSAL_POLICY,
   normalizeAmountInput,
@@ -42,33 +47,29 @@ import type { AssetType } from '@/features/rehearsal/types';
 /** MVP의 Chapter 3 시나리오는 하나뿐이라 화면이 식별자를 소유한다. */
 const SCENARIO_ID = 'SCENARIO_01';
 
-// ponytail: 5.4가 기관·문서명·발행 시각을 반환하지 않아 아래 출처 카드는 화면이 들고 있다.
-const FACTS = [
-  {
-    text: '한국은행 금융통화위원회는 2020년 1월 17일 기준금리를 1.25%로 유지하기로 결정했다.',
-    org: '한국은행',
-    document: '통화정책방향',
-    publishedAt: '2020-01-17 · 원문에 분 단위 시각이 없어 날짜만 표시',
-  },
-  {
-    text: 'WHO는 2020년 1월 30일 신종 코로나바이러스 발생을 국제적 공중보건 비상사태로 선언했다.',
-    org: '세계보건기구(WHO)',
-    document: 'IHR (2005) Emergency Committee statement',
-    publishedAt: '2020-01-30',
-  },
-  {
-    text: '통계청은 2020년 2월 4일 1월 소비자물가지수가 전년동월대비 1.5% 상승했다고 발표했다.',
-    org: '통계청',
-    document: '2020년 1월 소비자물가동향',
-    publishedAt: '2020-02-04',
-  },
-] as const;
-
 const CHECKS = [
-  '결정 기준 시각과 당시 확인한 공식 자료를 확인했어요',
+  '결정 기준 시각과 당시 사회·경제 상황을 확인했어요',
   '고정 조건(투자금·학습용 평가 기간·매수 후 보유)을 확인했어요',
   '주식 몫의 ETF·단일종목 금액과 종목을 확인했어요',
 ] as const;
+
+/**
+ * 5.4가 이슈별 이미지를 주지 않아 화면이 제목으로 짝지어 들고 있다.
+ * 짝이 없으면 이미지 없이 제목과 설명만 그린다.
+ */
+const issueImages: Record<string, string> = {
+  '국제적 감염병 비상사태 선언': pandemicDeclarationImage,
+  '생산과 물류 차질': supplyChainImage,
+  '국내 감염 사례 증가': domesticCasesImage,
+};
+
+/** ETF와 단일종목은 화면에서 모두 주식 몫으로 읽으므로 하나로 합쳐 보여 준다. */
+function allowedAssetLabels(types: string[]) {
+  const names = types.map((type) =>
+    type === 'ETF' || type === 'STOCK' ? '주식' : assetGroupName(type),
+  );
+  return [...new Set(names)].join('·');
+}
 
 const money = new Intl.NumberFormat('ko-KR');
 const manwon = (value: number) => `${money.format(value)}만원`;
@@ -148,6 +149,8 @@ function Chapter3Strategy({
   });
   const [checked, setChecked] = useState([false, false, false]);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
+  // 카드를 한 장씩 보여 주고 마지막에서 처음으로 돌아온다.
+  const [issueIndex, setIssueIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const assets = useAssetQueries(SCENARIO_ID, (type, signal) =>
@@ -160,6 +163,12 @@ function Chapter3Strategy({
   const percent = (value: number) =>
     `${((value / totalManwon) * 100).toFixed(1)}%`;
   const { investmentPolicy } = scenario;
+  const issueCount = scenario.economicIssues.length;
+  // 서버가 빈 배열을 주면 캐러셀 자체를 그리지 않는다.
+  const issue =
+    issueCount > 0
+      ? scenario.economicIssues[issueIndex % issueCount]
+      : undefined;
   const fixedConditions = [
     { label: '기준 투자금', value: manwon(totalManwon) },
     { label: '학습용 평가 기간', value: period },
@@ -169,7 +178,10 @@ function Chapter3Strategy({
       label: '리밸런싱',
       value: investmentPolicy.rebalancing ? '있음' : '없음',
     },
-    { label: '자산군', value: '주식·채권·금·현금' },
+    {
+      label: '자산군',
+      value: allowedAssetLabels(investmentPolicy.allowedAssetTypes),
+    },
   ];
 
   useEffect(() => {
@@ -219,6 +231,12 @@ function Chapter3Strategy({
   );
   const canRun =
     validation.valid && pickOk && assets.ready && !unavailable && !submitting;
+  // 이 칸이 가질 수 있는 최대. 나머지 자산이 이미 쓴 몫을 뺀 값이다.
+  const budgetFor = (previous: string) =>
+    totalManwon - (allocated - amountOf(previous));
+  const takeAmount = (next: string, previous: string) =>
+    capAmountInput(normalizeAmountInput(next, previous), budgetFor(previous));
+
   const updateRow = (id: string, amountInput: string) =>
     setRows((previous) =>
       previous.map((row) => (row.id === id ? { ...row, amountInput } : row)),
@@ -372,7 +390,7 @@ function Chapter3Strategy({
                 onChange={(event) =>
                   updateRow(
                     row.id,
-                    normalizeAmountInput(event.target.value, row.amountInput),
+                    takeAmount(event.target.value, row.amountInput),
                   )
                 }
                 errorMessage={validation.errors[`${row.id}-amount`]}
@@ -479,53 +497,102 @@ function Chapter3Strategy({
             </div>
           </dl>
         </div>
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
-              당시 확인된 사실
-            </span>
-          </div>
-          <p className="text-caption text-text-3">
-            기준 시각 이전에 공개된 공식 자료만 담고 있어요. 기관·문서명·발행
-            시각을 함께 확인하세요.
-          </p>
+        <div className="space-y-3">
+          <p className="text-body text-text-2">{scenario.introduction}</p>
+          <ul className="flex flex-wrap gap-2">
+            {scenario.concepts.map((concept) => (
+              <li
+                key={concept}
+                className="rounded-md bg-tint px-2 py-1 text-caption font-semibold text-primary-hover"
+              >
+                {concept}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="grid gap-4 md:grid-cols-3">
-          {FACTS.map((fact) => (
-            <li
-              key={fact.document}
-              className="rounded-control border border-tint-border bg-tint-weak p-4"
+        {issue && (
+          <div
+            aria-roledescription="carousel"
+            aria-label="당시 사회·경제 상황"
+            className="flex flex-wrap items-center justify-center gap-2 sm:gap-3"
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="이전 상황 보기"
+              className="order-2 size-11 rounded-full px-0 text-body sm:order-1"
+              onClick={() =>
+                setIssueIndex(
+                  (current) => (current - 1 + issueCount) % issueCount,
+                )
+              }
             >
-              <p className="font-semibold text-text-1">{fact.text}</p>
-              <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption">
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">기관</dt>
-                  <dd className="text-right font-semibold text-text-2">
-                    {fact.org}
-                  </dd>
+              <span aria-hidden="true">‹</span>
+            </Button>
+            <article
+              aria-label={`${issueCount}개 중 ${issueIndex + 1}번째`}
+              className="order-1 w-full min-w-0 rounded-control border border-tint-border bg-tint-weak p-4 sm:order-2 sm:w-auto sm:flex-1 sm:p-5"
+            >
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] sm:items-start sm:gap-6">
+                {issueImages[issue.title] && (
+                  <img
+                    // 제목과 설명이 같은 내용을 전하므로 삽화는 장식으로 둔다.
+                    alt=""
+                    src={issueImages[issue.title]}
+                    className="aspect-square w-full rounded-control object-cover"
+                  />
+                )}
+                <div className="min-w-0">
+                  <h3 className="text-subtitle text-text-1">{issue.title}</h3>
+                  <p className="mt-2 text-body text-text-2">
+                    {issue.description}
+                  </p>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">문서명</dt>
-                  <dd className="text-right font-semibold text-text-2">
-                    {fact.document}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">발행 시각</dt>
-                  <dd className="text-right font-semibold text-text-2">
-                    {fact.publishedAt}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-text-4">기준 시각과 관계</dt>
-                  <dd className="text-right font-semibold text-success-text">
-                    이전 공개 · 사용 가능
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
+              </div>
+            </article>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="다음 상황 보기"
+              className="order-4 size-11 rounded-full px-0 text-body sm:order-3"
+              onClick={() =>
+                setIssueIndex((current) => (current + 1) % issueCount)
+              }
+            >
+              <span aria-hidden="true">›</span>
+            </Button>
+            {/* 위치는 카드의 "n개 중 m번째"가 읽어 주므로 점은 장식으로 둔다. */}
+            <ol
+              aria-hidden="true"
+              className="order-3 flex justify-center gap-2 sm:order-4 sm:w-full"
+            >
+              {scenario.economicIssues.map((item, index) => (
+                <li
+                  key={item.title}
+                  className={`size-2 rounded-full ${index === issueIndex ? 'bg-primary' : 'bg-border-strong'}`}
+                />
+              ))}
+            </ol>
+          </div>
+        )}
+        <section
+          aria-labelledby="market-conditions"
+          className="rounded-control border border-border p-4"
+        >
+          <h3 id="market-conditions" className="font-bold text-text-1">
+            당시 확인된 시장 조건
+          </h3>
+          <ul className="mt-3 grid gap-2 text-caption text-text-2 sm:grid-cols-2">
+            {scenario.marketConditions.map((condition) => (
+              <li key={condition} className="flex gap-2">
+                <span aria-hidden="true" className="text-text-4">
+                  ·
+                </span>
+                {condition}
+              </li>
+            ))}
+          </ul>
+        </section>
         <div className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4">
           <p className="font-bold text-text-1">사용할 수 없는 자료</p>
           <p className="mt-1 text-caption text-text-3">
@@ -620,7 +687,7 @@ function Chapter3Strategy({
                     onChange={(event) =>
                       setAmounts((previous) => ({
                         ...previous,
-                        [asset.key]: normalizeAmountInput(
+                        [asset.key]: takeAmount(
                           event.target.value,
                           previous[asset.key],
                         ),
@@ -807,12 +874,6 @@ function Chapter3Strategy({
                     </div>
                   ))}
                 </dl>
-                <p className="text-caption text-text-3">
-                  초기 투자금 {manwon(totalManwon)}과 학습용 평가 기간은 이
-                  학습에서 고정이며 변경할 수 없어요. 리허설에서는 직접 정할 수
-                  있어요. 리밸런싱하지 않으므로 자산가격이 서로 다르게 움직이면
-                  처음 정한 비중과 평가 시점의 비중은 달라질 수 있어요.
-                </p>
               </section>
             </div>
           </Card>

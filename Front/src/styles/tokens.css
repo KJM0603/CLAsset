@@ -40,19 +40,19 @@
   --font-sans:
     'Pretendard Variable', Pretendard, system-ui, -apple-system,
     'Malgun Gothic', sans-serif;
-  --text-display: 1.75rem;
+  --text-display: 30px;
   --text-display--line-height: 1.3;
   --text-display--font-weight: 800;
   --text-display--letter-spacing: -0.03125rem;
-  --text-title: 1.375rem;
+  --text-title: 26px;
   --text-title--line-height: 1.4;
   --text-title--font-weight: 700;
-  --text-subtitle: 1.0625rem;
+  --text-subtitle: 22px;
   --text-subtitle--line-height: 1.5;
   --text-subtitle--font-weight: 700;
-  --text-body: 0.9375rem;
+  --text-body: 16px;
   --text-body--line-height: 1.6;
-  --text-caption: 0.8125rem;
+  --text-caption: 15px;
   --text-caption--line-height: 1.5;
   --radius-control: 0.75rem;
   --radius-panel: 0.875rem;

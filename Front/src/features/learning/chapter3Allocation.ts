@@ -85,3 +85,12 @@ export function toChapter3Request(
     cashAmount: fixed('cash'),
   };
 }
+
+/**
+ * 남은 예산을 넘는 입력은 넣을 수 있는 최대값으로 바꾼다.
+ * 한도는 초기 투자금에서 다른 자산이 이미 쓴 몫을 뺀 값이다.
+ */
+export function capAmountInput(next: string, maxManwon: number) {
+  const value = parseAmount(next);
+  return value !== null && value > maxManwon ? String(maxManwon) : next;
+}
