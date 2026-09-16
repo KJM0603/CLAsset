@@ -12,6 +12,8 @@
 // 운영 변경 전(prev)·후(result) 를 순서대로 적는다. 수동 롤백은 마지막 성공 기록(latest.json)의 backend.tag·frontend.dir 을 쓴다 (05 §14).
 //
 // 4 테스트와 6 이미지 스캔은 경고 모드다 (깨져도 배포를 막지 않고 UNSTABLE 로 알린다). 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
+// 결과는 배포한 커밋에 GitLab 커밋 상태 deploy 로 남긴다. SUCCESS 만 success 이고 UNSTABLE·FAILURE·ABORTED 는 failed 다.
+// 배포는 막지 않지만 릴리스 MR(dev → master)은 이 상태가 success 인 커밋만 병합할 수 있다 (05 §14.4·§19.4).
 // jenkins 자기 자신은 이 파이프라인이 갱신하지 않는다. 이미지·casc.yaml·compose 의 jenkins/nginx 정의가 바뀌면 사람이 05 §13.3 을 다시 한다.
 
 // 배포 기록. 2단계에서 prev 를 채워 먼저 저장하고, 10단계·post 에서 결과를 덧붙인다
@@ -51,6 +53,34 @@ def notify(String level) {
   }
 }
 
+// GitLab 커밋 상태 deploy. 릴리스 MR(dev → master)의 병합 조건이다 (05 §14.4). 1단계에서 실제로 동기화한 커밋(SHA_FULL)에 붙인다 —
+// 푸시가 겹쳐 대기 빌드가 하나로 합쳐지거나 Build Now 로 다시 돌려도, 트리거한 커밋이 아니라 배포한 커밋에 남아야 하기 때문이다.
+// updateGitlabCommitStatus 는 커밋을 지정할 수 없어서 builds 로 커밋을 받는 gitlabCommitStatus 블록을 쓴다. 이 블록은 본문이 끝나면
+// success, 예외로 끝나면 failed 를 게시하므로 failed 는 본문에서 error 를 던져 만들고 바로 잡는다. 게시 실패는 배포 결과를 바꾸지 않는다
+def deployStatus(String result) {
+  if (!env.SHA_FULL) {
+    echo "1단계 전에 끝나 커밋 상태를 게시하지 않는다 (결과: ${result})"
+    return
+  }
+  def ok = (result == 'SUCCESS')
+  try {
+    gitlabCommitStatus(name: 'deploy', builds: [[projectId: env.GITLAB_PROJECT, revisionHash: env.SHA_FULL]]) {
+      if (!ok) {
+        error("배포 결과 ${result} → 커밋 상태 failed")
+      }
+    }
+  } catch (Throwable e) {
+    // !ok 이면 위 error 가 온다 (블록이 failed 를 게시한 뒤 다시 던진다). ok 인데 오면 게시 단계 자체가 실패한 것이다.
+    // Exception 이 아니라 Throwable 을 잡는다 — cleanup 밖으로 새면 배포 결과가 FAILURE 로 바뀐다
+    if (ok) {
+      echo "커밋 상태 게시 실패 (무시): ${e}"
+      return
+    }
+  }
+  // 플러그인은 GitLab 오류를 예외로 던지지 않고 'Failed to update Gitlab commit status' 줄만 남긴다. 그 줄이 없으면 게시된 것이다
+  echo "커밋 상태 deploy=${ok ? 'success' : 'failed'} 게시 요청 (${env.SHA}, 결과 ${result})"
+}
+
 pipeline {
   agent any
 
@@ -59,9 +89,13 @@ pipeline {
     disableConcurrentBuilds()
     timestamps()
     timeout(time: 30, unit: 'MINUTES')
+    // 커밋 상태 게시에 쓰는 GitLab 연결 (casc.yaml gitLabConnectionConfig). deployStatus 참고
+    gitLabConnection('classet-gitlab')
   }
 
   environment {
+    // 커밋 상태를 게시할 GitLab 프로젝트 (그룹/이름 경로)
+    GITLAB_PROJECT = 's15-bigdata-dist-sub1/S15P21A607'
     REPO = '/home/ubuntu/S15P21A607'
     INFRA = '/home/ubuntu/S15P21A607/Infra'
     COMPOSE = 'docker compose -f docker-compose.yml -f docker-compose.prod.yml'
@@ -509,5 +543,7 @@ pipeline {
     unstable { script { notify('UNSTABLE') } }
     failure  { script { notify('FAILURE') } }
     aborted  { script { notify('ABORTED') } }
+    // 다른 post 조건이 전부 끝난 뒤라 결과가 확정돼 있다. always 가 실패해 FAILURE 가 되면 그것도 failed 로 게시된다
+    cleanup  { script { deployStatus(currentBuild.currentResult) } }
   }
 }
