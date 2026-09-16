@@ -416,6 +416,23 @@ class ExtractionRetryPolicyTests(unittest.TestCase):
             self.assertEqual(low["gmsCalls"][0]["reasoningEffort"], "low")
             self.assertNotIn("fallbackFrom", low["gmsCalls"][0])
 
+    def test_unlabelled_legacy_cache_record_is_a_miss(self):
+        # Review follow-up: a .1 record has no reasoningEffort label and may be a low fallback under a minimal key.
+        client = EffortClient("minimal")
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as cache:
+            run_collect_with_clients([client, EffortClient("low")], directory, [SOURCE_A], reasoning_effort="minimal", cache_root=Path(cache))
+            path = next((Path(cache) / "predictions").glob("*.json"))
+            record = json.loads(path.read_text(encoding="utf-8"))
+            for key in ("reasoningEffort", "requestedReasoningEffort", "retried"):
+                record.pop(key)
+            path.write_text(json.dumps(record), encoding="utf-8")
+            second = EffortClient("minimal")
+            result = run_collect_with_clients([second, EffortClient("low")], directory, [SOURCE_A], reasoning_effort="minimal", cache_root=Path(cache))
+            self.assertEqual(len(second.calls), 1)  # extraction re-called (review/translation caches are unaffected)
+            self.assertEqual(result["gmsCalls"][0]["purpose"], "EXTRACT")
+            self.assertFalse(result["gmsCalls"][0]["cacheHit"])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["reasoningEffort"], "minimal")  # rewritten with labels
+
     def test_first_attempt_success_is_cached_under_the_requested_effort(self):
         client = EffortClient("minimal")
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as cache:

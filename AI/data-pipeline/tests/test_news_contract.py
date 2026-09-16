@@ -36,7 +36,7 @@ class NewsContractV29Tests(unittest.TestCase):
 
     def test_default_family_is_v29_and_version_bumped(self):
         self.assertEqual('v2.9', CONTRACT_FAMILY)
-        self.assertTrue(VERSION.startswith('v2.9'))
+        self.assertEqual('v2.9-pipeline.2', VERSION)  # .2 retires .1 caches that lack reasoningEffort labels
         prompt, schema = contract()
         self.assertIn('문장 번호', prompt)
         self.assertEqual(['sourceId', 'sentenceIds'], schema['$defs']['evidenceStatements']['items']['properties']['evidence']['items']['required'])

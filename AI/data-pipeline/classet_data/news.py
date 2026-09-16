@@ -315,6 +315,10 @@ def _load_cached_prediction(cache: Path, key: str) -> tuple[dict, dict] | None:
     if not path.exists():
         return None
     record = json.loads(path.read_text(encoding="utf-8"))
+    if "reasoningEffort" not in record:
+        # Pre-.2 record (no effort label): it may be an unlabelled low fallback stored under a
+        # minimal key, so it cannot be trusted for setting comparisons. Treat as a miss.
+        return None
     meta = {"reasoningEffort": record.get("reasoningEffort")}
     if "fallbackTo" in record:
         target = cache / "predictions" / (record["fallbackTo"] + ".json")

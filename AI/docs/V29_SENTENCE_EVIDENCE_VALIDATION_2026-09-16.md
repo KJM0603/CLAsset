@@ -15,7 +15,7 @@
 | 빈 본문으로 `length` 종료된 추출은 `low`로 1회 재시도 | 아래 §2의 불안정 현상 | `news._extract_with_retry` |
 | 원장에 `reasoningTokens` 기록 | 추론 토큰이 비용의 절반을 차지할 수 있음 | `gms_budget.py`, `news.py` |
 
-v2.8 계약은 `family='v2.8'`로 남겨 저장된 v2.8 응답을 다시 평가할 수 있다. `extractorVersion`은 `v2.9-pipeline.1`이라 v2.8 캐시와 섞이지 않는다.
+v2.8 계약은 `family='v2.8'`로 남겨 저장된 v2.8 응답을 다시 평가할 수 있다. `extractorVersion`은 `v2.9-pipeline.2`라 v2.8 캐시와 섞이지 않는다(.1은 §5의 캐시 표기 도입으로 폐기).
 
 ## 2. 실행 결과 (18후보, 원문 확보 13)
 
@@ -63,5 +63,7 @@ python -m classet_data.news collect --candidates <candidates.json> --analysis-mo
 | P3 `low` 재시도 결과가 `minimal` 캐시에 저장 | 캐시 키는 요청 설정으로 계산되고 결과는 재시도 클라이언트 것이었다 | 예측은 **실제로 생성한 설정의 키**에 저장하고, 요청 설정의 키에는 `fallbackTo`·`requestedReasoningEffort`·`reasoningEffort`만 담은 표지 파일을 둔다. 예측 파일과 원장 항목 모두 `reasoningEffort`(실제)·`requestedReasoningEffort`·`retried`를 기록하고, 캐시 적중 항목은 `fallbackFrom`을 표시한다. 이후 `low` 실행은 같은 예측을 정상 `low` 결과로 재사용하고, `minimal` 실행은 fallback으로 표시된 채 재사용한다 | `test_news_budget.py` 2건 |
 
 비용 영향: P1로 인해 날짜가 비어 온 후보 중 원문에 날짜가 있는 경우(이 표본에서 후보의 약 26%)는 수선 호출 1회(약 8크레딧)가 추가된다. 잘못된 날짜로 게시하는 것보다 싸다고 판단했지만, 근본 원인은 모델이 §4 날짜 규칙을 지키지 않는 것이므로 골드셋 평가에서 날짜 누락률을 따로 잰다.
+
+재리뷰 후속 1건: `.1` 캐시 레코드에는 `reasoningEffort` 표기가 없어 과거 `minimal` 요청의 `low` fallback 결과가 minimal 키에 그대로 들어 있을 수 있었다. `extractorVersion`을 `v2.9-pipeline.2`로 올려 `.1` 키를 전부 폐기하고, 표기가 없는 레코드는 키가 같아도 캐시 미스로 처리한다(`test_unlabelled_legacy_cache_record_is_a_miss`). 로컬 v2.9 캐시 38건은 이 실험 전용이라 폐기해도 서버 자료 손실은 없다.
 
 리뷰어의 마지막 지적대로 "인용문이 원문에 있다"와 "설명이 정확하다"는 별개이며, 게시 전 의미 검수(`semanticReview`)와 사람 검토는 그대로 필요하다.

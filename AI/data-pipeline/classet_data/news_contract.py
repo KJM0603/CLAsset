@@ -21,7 +21,10 @@ from classet_news.sentences import SENTENCE_NUMBERING_VERSION, materialize_quote
 from .resources import news_resource
 
 CONTRACT_FAMILY = 'v2.9'
-VERSION = 'v2.9-pipeline.1'
+# .2: prediction cache records carry reasoningEffort/requestedReasoningEffort/retried and low-fallback
+#     results live under their own key. Bumping the version retires .1 records, which could hold an
+#     unlabelled low fallback under a minimal key.
+VERSION = 'v2.9-pipeline.2'
 PROMPT_FILES = {'v2.8': 'relevance-v2.8.md', 'v2.9': 'relevance-v2.9.md'}
 MODEL_SCHEMA_FILES = {'v2.8': 'relevance-model-output-v2.8.schema.json', 'v2.9': 'relevance-model-output-v2.9.schema.json'}
 REPAIR_INSTRUCTIONS = {
