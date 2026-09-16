@@ -466,6 +466,44 @@ print_versions() {
   echo "=============================="
 }
 
+# 재부팅 후 Hadoop 데몬을 hadoop-ctl.sh 로 자동 기동하는 systemd 유닛.
+# 유닛은 스크립트를 부르기만 한다. 기동 순서·대기·실패 판정은 hadoop-ctl.sh 가 그대로 담당한다.
+install_hadoop_service() {
+  local ctl=/home/ubuntu/hadoop-ctl.sh want
+  [ -x "$ctl" ] || log "hadoop.service: 주의 — $ctl 없음/실행 권한 없음. 유닛은 설치하되 기동은 실패한다 (05 §8)"
+  want=$(mktemp)
+  cat > "$want" <<EOF
+[Unit]
+Description=Hadoop single-node daemons (HDFS + YARN) via hadoop-ctl.sh
+Documentation=https://lab.ssafy.com/s15-bigdata-dist-sub1/S15P21A607
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=ubuntu
+Group=ubuntu
+# hadoop-ctl.sh 는 pid 파일 이름에 \$USER 를 쓴다. systemd 환경에서 비어 있으면
+# pid 파일을 못 찾아 정지 실패·중복 기동이 되므로 명시한다
+Environment=USER=ubuntu HOME=/home/ubuntu
+ExecStart=$ctl start
+ExecStop=$ctl stop
+TimeoutStartSec=300
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  install_if_differs "$want" /etc/systemd/system/hadoop.service 644 root "hadoop.service"
+  sudo systemctl daemon-reload
+  if [ "$(systemctl is-enabled hadoop.service 2>/dev/null || true)" != enabled ]; then
+    sudo systemctl enable hadoop.service >/dev/null 2>&1; log "hadoop.service boot enable: changed"
+  else
+    log "hadoop.service boot enable: unchanged"
+  fi
+}
+
 main() {
   validate_role
   ensure_base_packages
@@ -485,6 +523,7 @@ main() {
     format_namenode_if_fresh
     setup_python_venv
     setup_swap
+    install_hadoop_service
   else
     setup_service_dirs
   fi
