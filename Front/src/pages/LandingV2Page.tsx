@@ -16,6 +16,7 @@ import logoImage from '@/assets/landing/logo-classet.png';
 import LogoMorph from '@/components/landing/LogoMorph';
 import {
   C_CENTER_RATIO,
+  LOGO_RATIO,
   clamp,
   easeInOut,
   lerp,
@@ -171,12 +172,14 @@ const formatShortDate = (date: string) => date.slice(0, 7).replace('-', '.');
 const withDots = (date: string) => date.replaceAll('-', '.');
 
 interface MorphGeometry {
-  /** 히어로 안 출발 지점(도넛 중심)과 헤더 로고의 C 중심. 뷰포트 좌표. */
+  /** 히어로 안 출발 지점, 로고를 완성해 보여 주는 지점, 헤더 로고 자리. 모두 C 중심의 뷰포트 좌표. */
   from: { x: number; y: number };
+  display: { x: number; y: number };
   to: { x: number; y: number };
-  /** 처음 크기, 확대했을 때 크기, 헤더에 앉았을 때 크기 */
+  /** 처음 · 확대했을 때 · 로고를 다 갖췄을 때 · 헤더에 앉았을 때의 C 지름 */
   baseD: number;
   peakD: number;
+  displayD: number;
   logoD: number;
 }
 
@@ -217,10 +220,31 @@ function useHeroMorph(
         400,
       );
 
+      /*
+       * 글자까지 붙은 로고는 C 지름의 4.09배로 넓어진다. 확대한 크기 그대로 글자를 붙이면
+       * 화면 밖으로 나가므로, 로고를 보여 주는 구간에서는 전체 폭 기준으로 크기를 다시 잡고
+       * 상자 가운데가 화면 안에 들어오도록 중심을 민다.
+       */
+      const displayW = Math.min(
+        anchorRect.width * 1.35,
+        window.innerWidth * 0.78,
+        560,
+      );
+      const displayD = displayW / LOGO_RATIO;
+      const anchorCenterX = anchorRect.left + anchorRect.width / 2;
+      const displayBoxCenterX = Math.min(
+        Math.max(anchorCenterX, displayW / 2 + 24),
+        window.innerWidth - displayW / 2 - 24,
+      );
+
       setState({
         t: scrollable > 0 ? clamp(-heroRect.top / scrollable) : 0,
         geom: {
-          from: { x: anchorRect.left + anchorRect.width / 2, y: centerY },
+          from: { x: anchorCenterX, y: centerY },
+          display: {
+            x: displayBoxCenterX - displayW / 2 + displayD * C_CENTER_RATIO,
+            y: centerY,
+          },
           to: {
             x: slotRect.left + logoD * C_CENTER_RATIO,
             y: slotRect.top + logoD / 2,
@@ -228,6 +252,7 @@ function useHeroMorph(
           // 확대 배율을 화면 크기와 무관하게 유지한다.
           baseD: peakD * 0.42,
           peakD,
+          displayD,
           logoD,
         },
       });
@@ -296,17 +321,11 @@ function BrandLogo() {
 
 interface LandingHeaderProps {
   slotRef: RefObject<HTMLSpanElement | null>;
-  /** 모핑이 도착하기 전까지 자리를 지키는 작은 도넛 */
-  iconOpacity: number;
-  /** 모핑이 앉은 뒤 넘겨받는 진짜 로고 */
+  /** 모핑이 헤더에 앉은 뒤 넘겨받는 진짜 로고 */
   logoOpacity: number;
 }
 
-function LandingHeader({
-  slotRef,
-  iconOpacity,
-  logoOpacity,
-}: LandingHeaderProps) {
+function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
   const { session, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
 
@@ -320,7 +339,10 @@ function LandingHeader({
   return (
     <header className="lv2-header" data-scrolled={scrolled}>
       <div className="lv2-container lv2-header__inner">
-        {/* 자리는 늘 로고 전체 크기로 잡아 둬서 로고가 나타나도 레이아웃이 안 흔들린다. */}
+        {/*
+          자리는 늘 로고 전체 크기로 잡아 두되 처음에는 비워 둔다. 모핑이 헤더에 앉으면서
+          로고가 채워지므로, 자리를 미리 잡아 둬야 그때 레이아웃이 흔들리지 않는다.
+        */}
         <Link to="/" aria-label="CLAsset 홈" className="lv2-header__brand">
           <span className="lv2-header__slot" ref={slotRef}>
             <img
@@ -329,14 +351,6 @@ function LandingHeader({
               alt=""
               style={{ opacity: logoOpacity }}
               onError={hideBrokenImage}
-            />
-            <LogoMorph
-              shape={0}
-              letters={0}
-              swap={0}
-              size="1.75rem"
-              className="lv2-header__icon"
-              style={{ opacity: iconOpacity }}
             />
           </span>
         </Link>
@@ -904,28 +918,32 @@ export default function LandingV2Page() {
   const { t, geom, reduced } = useHeroMorph(heroRef, anchorRef, slotRef);
 
   /*
-   * 단계는 조금씩 겹친다. 확대가 끝나고 모양이 시작되는 식으로 딱 끊으면 동작이 토막나 보인다.
-   * 확대 → C로 접힘 → 헤더로 날아가며 축소 → 글자와 원본 이미지 → 진짜 로고에 인계.
+   * 확대 → C로 접힘 → 로고 완성(제자리) → 0.76~0.86 사이는 그대로 멈춰 로고를 보여 준다
+   * → 헤더로 날아가며 축소 → 진짜 로고에 인계.
+   * 단계끼리 조금씩 겹쳐 둔다. 딱 끊어 이어 붙이면 동작이 토막나 보인다.
    */
-  const zoom = easeInOut(phase(t, 0.02, 0.3));
-  const shape = easeInOut(phase(t, 0.28, 0.62));
-  const fly = easeInOut(phase(t, 0.58, 0.94));
-  const reveal = phase(t, 0.7, 0.94);
-  const handoff = phase(t, 0.92, 1);
+  const zoom = easeInOut(phase(t, 0.02, 0.26));
+  const shape = easeInOut(phase(t, 0.24, 0.5));
+  const gather = easeInOut(phase(t, 0.5, 0.7));
+  const letters = phase(t, 0.52, 0.72);
+  const swap = phase(t, 0.58, 0.78);
+  const fly = easeInOut(phase(t, 0.86, 0.97));
+  const handoff = phase(t, 0.95, 1);
 
-  const diameter = geom
-    ? lerp(lerp(geom.baseD, geom.peakD, zoom), geom.logoD, fly)
+  // 출발 자리 → 로고를 보여 주는 자리 → 헤더 순으로 두 번 보간한다.
+  const zoomed = geom ? lerp(geom.baseD, geom.peakD, zoom) : 0;
+  const gathered = geom ? lerp(zoomed, geom.displayD, gather) : 0;
+  const diameter = geom ? lerp(gathered, geom.logoD, fly) : 0;
+  const centerX = geom
+    ? lerp(lerp(geom.from.x, geom.display.x, gather), geom.to.x, fly)
     : 0;
-  const centerX = geom ? lerp(geom.from.x, geom.to.x, fly) : 0;
-  const centerY = geom ? lerp(geom.from.y, geom.to.y, fly) : 0;
+  const centerY = geom
+    ? lerp(lerp(geom.from.y, geom.display.y, gather), geom.to.y, fly)
+    : 0;
 
   return (
     <div className="lv2-page" ref={rootRef}>
-      <LandingHeader
-        slotRef={slotRef}
-        iconOpacity={reduced ? 0 : 1 - phase(t, 0.58, 0.78)}
-        logoOpacity={reduced ? 1 : handoff}
-      />
+      <LandingHeader slotRef={slotRef} logoOpacity={reduced ? 1 : handoff} />
       <main>
         <HeroSection
           heroRef={heroRef}
@@ -946,8 +964,8 @@ export default function LandingV2Page() {
       {geom && !reduced && (
         <LogoMorph
           shape={shape}
-          letters={reveal}
-          swap={reveal}
+          letters={letters}
+          swap={swap}
           size={`${diameter}px`}
           className="lv2-flying-mark"
           style={{

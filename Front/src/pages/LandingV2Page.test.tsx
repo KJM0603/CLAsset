@@ -53,9 +53,9 @@ describe('LandingV2Page', () => {
 
     expect(html).toContain('data-scrub="true"');
     expect(html).toContain('lv2-hero__anchor');
-    // 헤더는 로고가 도착하기 전까지 도넛 아이콘으로 자리를 지킨다.
+    // 헤더는 로고 자리를 잡아만 두고, 모핑이 앉기 전까지 투명하게 비워 둔다.
     expect(html).toContain('lv2-header__slot');
-    expect(html).toContain('lv2-header__icon');
+    expect(html).toContain('opacity:0');
   });
 
   it('모든 이미지에 대체 텍스트 속성을 제공한다', () => {

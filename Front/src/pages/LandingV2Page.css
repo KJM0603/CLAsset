@@ -174,12 +174,6 @@
   object-fit: contain;
 }
 
-.lv2-header__icon {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
 .lv2-logo {
   display: inline-flex;
   height: 1.75rem;
@@ -224,7 +218,7 @@
 
 /* 스크럽 구간. 모핑이 끝날 때까지 히어로가 화면에 고정된다. */
 .lv2-hero {
-  height: 190svh;
+  height: 220svh;
   margin-top: -4rem;
 }
 
@@ -1161,7 +1155,7 @@
 
   /* 한 줄로 접히면 스크럽 구간도 짧게 잡아야 손가락이 덜 힘들다. */
   .lv2-hero {
-    height: 160svh;
+    height: 190svh;
   }
 
   .lv2-hero__anchor {
