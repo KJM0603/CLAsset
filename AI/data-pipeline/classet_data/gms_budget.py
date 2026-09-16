@@ -152,19 +152,22 @@ class GmsBudget:
         details = usage.get("prompt_tokens_details") if isinstance(usage, dict) else None
         cached = details.get("cached_tokens") if isinstance(details, dict) else 0
         cached = cached if isinstance(cached, int) and not isinstance(cached, bool) else 0
+        completion_details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
+        reasoning = completion_details.get("reasoning_tokens") if isinstance(completion_details, dict) else 0
+        reasoning = reasoning if isinstance(reasoning, int) and not isinstance(reasoning, bool) else 0
         if not known:
             prompt, completion = reservation.prompt_tokens, reservation.completion_tokens
         entry = {"purpose": reservation.purpose, "startedAt": reservation.started_at, "promptTokens": prompt,
-                 "completionTokens": completion, "cachedTokens": cached, "estimatedCredits": self._credits_for(prompt, completion),
-                 "usageUnknown": not known, "code": code}
+                 "completionTokens": completion, "cachedTokens": cached, "reasoningTokens": reasoning,
+                 "estimatedCredits": self._credits_for(prompt, completion), "usageUnknown": not known, "code": code}
         return self._finish(reservation, entry)
 
     def settle_failed(self, reservation: Reservation, code: str, usage: dict | None = None) -> dict:
         if usage is not None:
             return self.settle(reservation, usage, code=code)
         entry = {"purpose": reservation.purpose, "startedAt": reservation.started_at, "promptTokens": reservation.prompt_tokens,
-                 "completionTokens": reservation.completion_tokens, "cachedTokens": 0, "estimatedCredits": reservation.credits,
-                 "usageUnknown": True, "code": code}
+                 "completionTokens": reservation.completion_tokens, "cachedTokens": 0, "reasoningTokens": 0,
+                 "estimatedCredits": reservation.credits, "usageUnknown": True, "code": code}
         return self._finish(reservation, entry)
 
     def _snapshot_locked(self) -> dict:

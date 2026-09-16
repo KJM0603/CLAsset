@@ -1,13 +1,68 @@
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from classet_data.pipeline import run
 from classet_data.storage import Store, write_json
+from classet_data.news import GMSModelMismatch
+from classet_news.settings import DEFAULT_GMS_MODEL
+from classet_data.__main__ import main as integrated_main
 
 
 class PipelineRunTests(unittest.TestCase):
+    def setUp(self):
+        settings = patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model=DEFAULT_GMS_MODEL))
+        settings.start()
+        self.addCleanup(settings.stop)
+
+    def test_model_mismatch_stops_before_finance_intake_and_news(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model="wrong-model")), \
+             patch("classet_data.pipeline.finance.collect") as financial, \
+             patch("classet_data.pipeline.create_candidates") as intake, \
+             patch("classet_data.pipeline.news.collect") as direct, \
+             patch("classet_data.pipeline.news.collect_historical") as historical:
+            for export in (None, Path(temp) / "spark-export"):
+                with self.subTest(export=export), self.assertRaises(GMSModelMismatch):
+                    run(Path(temp), "2026-07-30", "2026-07-31", spark_intake_export=export)
+            financial.assert_not_called()
+            intake.assert_not_called()
+            direct.assert_not_called()
+            historical.assert_not_called()
+
+    def test_late_model_mismatch_is_recorded_and_reraised(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("classet_data.pipeline.finance.collect", return_value={"records": [], "productionReady": False}), \
+             patch("classet_data.pipeline.news.collect", side_effect=GMSModelMismatch("GMS_MODEL_MISMATCH")):
+            root = Path(temp)
+            with self.assertRaises(GMSModelMismatch):
+                run(root, "2026-07-30", "2026-07-31")
+            result = Store(root).latest()
+            self.assertEqual("FAILED", result["status"])
+            self.assertEqual("GMS_MODEL_MISMATCH", result["errors"][-1]["code"])
+
+    def test_collect_only_does_not_require_gms_settings(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("classet_data.news.GMSSettings", side_effect=AssertionError("must not load")), \
+             patch("classet_data.pipeline.finance.collect", return_value={"records": [], "productionReady": False}), \
+             patch("classet_data.pipeline.news.collect", side_effect=self.news_result):
+            run(Path(temp), "2026-07-30", "2026-07-31", extract=False)
+
+    def test_integrated_cli_model_mismatch_returns_nonzero_before_collection(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model="wrong-model")), \
+             patch("classet_data.pipeline.finance.collect") as financial, \
+             patch("classet_data.pipeline.news.collect") as direct, \
+             patch("sys.argv", ["classet_data", "--output", temp, "run", "--start-date", "2026-07-30", "--end-date", "2026-07-31", "--gms-campaign-dir", str(Path(temp) / "campaign")]), \
+             patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as caught:
+                integrated_main()
+            self.assertEqual(2, caught.exception.code)
+            financial.assert_not_called()
+            direct.assert_not_called()
+
     def news_result(self, output, version, **kwargs):
         return {"status": "PROCESSED", "candidateCount": 0, "publishedCount": 0, "issues": [],
                 "snapshot": {"issueDataVersion": version, "generatedAt": "2026-07-31T00:00:00Z", "issues": []}}

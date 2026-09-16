@@ -1,6 +1,7 @@
 """Shared CLI budget options for historical and integrated collection."""
 from contextlib import contextmanager
 from pathlib import Path
+from classet_news.settings import DEFAULT_GMS_MODEL
 
 from .gms_budget import PROMPT_CREDIT_PER_TOKEN, COMPLETION_CREDIT_PER_TOKEN
 from .gms_campaign import campaign_budget
@@ -12,11 +13,12 @@ def add_gms_options(parser, *, require_campaign=True):
     parser.add_argument("--max-completion-tokens", type=int)
     parser.add_argument("--max-credits", type=float, default=200, help="실행별 추정 한도; GMS 실청구액 아님")
     parser.add_argument("--completion-cap", type=int, default=1500)
+    parser.add_argument("--gms-reasoning-effort", choices=["minimal", "low", "medium", "high"])
     parser.add_argument("--prompt-credit-per-token", type=float, default=PROMPT_CREDIT_PER_TOKEN)
     parser.add_argument("--completion-credit-per-token", type=float, default=COMPLETION_CREDIT_PER_TOKEN)
     parser.add_argument("--gms-campaign-dir", type=Path, required=require_campaign, help="모든 백필 실행이 공유할 누적 원장")
     parser.add_argument("--gms-campaign-max-credits", type=float, default=200)
-    parser.add_argument("--expected-gms-model", default="gpt-5-nano")
+    parser.add_argument("--expected-gms-model", default=DEFAULT_GMS_MODEL)
     parser.add_argument("--gms-per-day-cap", "--per-day-cap", dest="gms_per_day_cap", type=int, default=2,
                         help="GMS 처리 후보의 일별 상한; --per-day-cap은 기존 명령 호환 별칭")
     parser.add_argument("--gms-story-cap", "--story-cap", dest="gms_story_cap", type=int, default=20,

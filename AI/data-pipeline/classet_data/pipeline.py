@@ -8,6 +8,7 @@ import os
 import uuid
 
 from dotenv import dotenv_values
+from classet_news.settings import DEFAULT_GMS_MODEL
 
 from . import finance, news
 from .candidate_intake import create_candidates
@@ -23,11 +24,14 @@ def _run(
     finance_manifest: Path | None = None, spark_intake_export: Path | None = None, spark_per_day_cap: int | None = None,
     gms_budget: GmsBudget | None = None, gms_completion_cap: int = 1500, gms_per_day_cap: int = 2,
     gms_story_cap: int = 20, gms_min_publishers: int = 1, gms_min_articles: int = 1,
-    expected_gms_model: str = "gpt-5-nano", gms_cache_dir: Path | None = None,
+    expected_gms_model: str = DEFAULT_GMS_MODEL, gms_cache_dir: Path | None = None,
+    gms_reasoning_effort: str | None = None,
 ) -> dict:
     start_day, end_day = date.fromisoformat(start), date.fromisoformat(end)
     if end_day < start_day or (end_day - start_day).days > 30:
         raise ValueError("금융 수집 기간은 시작일 이상, 최대 31일이어야 합니다.")
+    if extract:
+        news.require_gms_model(expected_gms_model)
     store = Store(root)
     run_id = news.utc_now().replace(":", "").replace("-", "") + "-" + uuid.uuid4().hex[:8]
     directory = root / "runs" / run_id
@@ -62,7 +66,7 @@ def _run(
             collected = news.collect(root / "cache" / "news" / (timestamp or "latest"), "gdelt-preview-" + run_id,
                                      timestamp=timestamp, limit=min(article_limit, gms_story_cap), extract=extract,
                                      budget=gms_budget, completion_cap=gms_completion_cap, expected_model=expected_gms_model,
-                                     cache_root=gms_cache_dir)
+                                     cache_root=gms_cache_dir, reasoning_effort=gms_reasoning_effort)
         else:
             if timestamp is not None:
                 raise ValueError("SPARK_INTAKE_AND_GDELT_TIMESTAMP_CONFLICT")
@@ -82,7 +86,7 @@ def _run(
                     candidates_path=candidate_directory / "candidates.json", analysis_mode="CATALOG",
                     budget=gms_budget, completion_cap=gms_completion_cap, per_day_cap=gms_per_day_cap,
                     story_cap=gms_story_cap, min_publishers=gms_min_publishers, min_articles=gms_min_articles,
-                    expected_model=expected_gms_model, cache_root=gms_cache_dir,
+                    expected_model=expected_gms_model, cache_root=gms_cache_dir, reasoning_effort=gms_reasoning_effort,
                 )
             else:
                 collected = {
@@ -96,6 +100,15 @@ def _run(
             write_json(directory / "issue-snapshot.json", snapshot)
         result["news"] = collected
         write_json(directory / "news.json", collected)
+    except news.GMSModelMismatch:
+        # A later guard is still fatal if settings change after preflight.
+        result["news"] = {"status": "FAILED", "candidateCount": 0, "publishedCount": 0}
+        result["errors"].append({"stage": "news", "code": "GMS_MODEL_MISMATCH"})
+        result["status"] = "FAILED"
+        result["finishedAt"] = news.utc_now()
+        write_json(directory / "manifest.json", result)
+        store.save_run(result)
+        raise
     except Exception as exc:
         result["news"] = {"status": "FAILED", "candidateCount": 0, "publishedCount": 0, "issues": [], "candidates": []}
         result["errors"].append({"stage": "news", "code": type(exc).__name__})

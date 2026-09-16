@@ -11,12 +11,40 @@ from .settings import GMSSettings
 
 
 class GMSResponseError(RuntimeError):
-    """Raised when GMS returns a response that cannot satisfy the contract."""
+    """Raised when GMS returns a response that cannot satisfy the contract.
+
+    ``finish_reason``, ``refusal`` and ``content_preview`` (first 300 chars of
+    the generated text, never headers or keys) let callers record *why* a
+    successful HTTP response was unusable instead of a bare class name.
+    """
+
+    def __init__(self, message: str, *, finish_reason: str | None = None, refusal: str | None = None,
+                 content_preview: str | None = None, http_status: int | None = None) -> None:
+        super().__init__(message)
+        self.finish_reason = finish_reason
+        self.refusal = refusal
+        self.content_preview = content_preview
+        self.http_status = http_status
+
+    @property
+    def code(self) -> str:
+        if self.http_status is not None:
+            return f"GMS_HTTP_{self.http_status}"
+        if self.refusal:
+            return "GMS_REFUSAL"
+        if self.finish_reason == "length":
+            return "GMS_OUTPUT_TRUNCATED"
+        if self.finish_reason == "content_filter":
+            return "GMS_CONTENT_FILTER"
+        return "GMS_INVALID_JSON"
 
 
 class GMSClient:
-    def __init__(self, settings: GMSSettings, *, timeout_seconds: float = 90.0) -> None:
+    def __init__(self, settings: GMSSettings, *, timeout_seconds: float = 90.0, reasoning_effort: str | None = None) -> None:
+        if reasoning_effort is not None and reasoning_effort not in {"minimal", "low", "medium", "high"}:
+            raise ValueError("GMS_REASONING_EFFORT_INVALID")
         self.settings = settings
+        self.reasoning_effort = reasoning_effort
         self.timeout_seconds = timeout_seconds
         self.last_usage: dict[str, Any] | None = None
 
@@ -58,6 +86,8 @@ class GMSClient:
         }
         if max_completion_tokens is not None:
             request_body["max_completion_tokens"] = int(max_completion_tokens)
+        if self.reasoning_effort is not None:
+            request_body["reasoning_effort"] = self.reasoning_effort
         self.last_usage = None
         try:
             response = httpx.post(
@@ -72,20 +102,30 @@ class GMSClient:
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             body = exc.response.text[:1000]
-            raise GMSResponseError(f"GMS HTTP {exc.response.status_code}: {body}") from exc
+            raise GMSResponseError(f"GMS HTTP {exc.response.status_code}: {body}", http_status=exc.response.status_code) from exc
         except httpx.HTTPError as exc:
             raise GMSResponseError(f"GMS request failed: {exc}") from exc
 
+        finish_reason = refusal = content = None
         try:
             payload = response.json()
             # A length-limited or invalid JSON completion can still be billed.
             # Preserve provider usage before parsing the generated content.
             usage = payload.get("usage") if isinstance(payload, dict) else None
             self.last_usage = usage if isinstance(usage, dict) else None
-            content = payload["choices"][0]["message"]["content"]
+            choice = payload["choices"][0]
+            finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+            message = choice["message"]
+            refusal = message.get("refusal") if isinstance(message, dict) else None
+            content = message["content"]
             result = json.loads(content)
         except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise GMSResponseError("GMS response does not contain a valid JSON message") from exc
+            raise GMSResponseError(
+                "GMS response does not contain a valid JSON message", finish_reason=finish_reason,
+                refusal=refusal if isinstance(refusal, str) else None,
+                content_preview=content[:300] if isinstance(content, str) else None,
+            ) from exc
         if not isinstance(result, dict):
-            raise GMSResponseError("GMS message content must be a JSON object")
+            raise GMSResponseError("GMS message content must be a JSON object", finish_reason=finish_reason,
+                                   content_preview=content[:300] if isinstance(content, str) else None)
         return result, self.last_usage

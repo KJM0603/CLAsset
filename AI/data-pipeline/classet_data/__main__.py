@@ -34,7 +34,8 @@ def main():
                    spark_per_day_cap=args.spark_per_day_cap, gms_completion_cap=args.completion_cap,
                    gms_per_day_cap=args.gms_per_day_cap, gms_story_cap=args.gms_story_cap,
                    gms_min_publishers=args.min_publishers, gms_min_articles=args.min_articles,
-                   expected_gms_model=args.expected_gms_model, gms_cache_dir=args.gms_cache_dir)
+                   expected_gms_model=args.expected_gms_model, gms_cache_dir=args.gms_cache_dir,
+                   gms_reasoning_effort=args.gms_reasoning_effort)
     try:
         if args.collect_only:
             result = run(args.output, args.start_date, args.end_date, **options)

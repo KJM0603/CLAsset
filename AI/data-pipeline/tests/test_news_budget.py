@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from classet_data.gms_budget import GmsBudget
-from classet_data.news import PUBLISHABLE_EVENT_SCOPES, collect, collect_historical, main
+from classet_data.news import GMSModelMismatch, PUBLISHABLE_EVENT_SCOPES, collect, collect_historical, main, require_gms_model, cache_with_reasoning
+from classet_news.settings import DEFAULT_GMS_MODEL
 from classet_data.storage import digest
 
 USAGE = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120, "prompt_tokens_details": {"cached_tokens": 30}}
@@ -62,6 +63,53 @@ def run_collect(client, directory, sources, **kwargs):
 
 
 class NewsBudgetTests(unittest.TestCase):
+    def test_reasoning_none_preserves_cache_preimage_and_explicit_effort_changes_it(self):
+        value = {"model": "legacy-model", "input": {"content": "text"}}
+        serialized = json.dumps(value, sort_keys=True)
+        self.assertEqual(serialized, json.dumps(cache_with_reasoning(value, None), sort_keys=True))
+        self.assertNotEqual(serialized, json.dumps(cache_with_reasoning(value, "minimal"), sort_keys=True))
+        self.assertNotIn("reasoningEffort", value)
+
+    def setUp(self):
+        settings = patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model=DEFAULT_GMS_MODEL))
+        settings.start()
+        self.addCleanup(settings.stop)
+
+    def test_historical_model_mismatch_stops_before_bundle_and_source_reads(self):
+        with patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model="wrong-model")), \
+             patch("classet_data.candidate_intake.load_candidate_bundle") as bundle, \
+             patch("classet_data.news.source_from_candidate") as source, \
+             patch("classet_data.news.GMSClient") as client:
+            with self.assertRaises(GMSModelMismatch):
+                collect_historical(Path("not-created"), "v1", candidates_path=Path("not-read.json"), analysis_mode="CATALOG")
+            bundle.assert_not_called()
+            source.assert_not_called()
+            client.assert_not_called()
+
+    def test_direct_model_mismatch_stops_before_archive_fetch(self):
+        with patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model="wrong-model")), \
+             patch("classet_data.news.collect_candidates") as candidates:
+            with self.assertRaises(GMSModelMismatch):
+                collect(Path("not-created"), "v1", expected_model=DEFAULT_GMS_MODEL)
+            candidates.assert_not_called()
+
+    def test_preflight_settings_errors_do_not_expose_environment_values(self):
+        with patch("classet_data.news.GMSSettings", side_effect=ValueError("private-environment-value")):
+            with self.assertRaises(ValueError) as caught:
+                require_gms_model(DEFAULT_GMS_MODEL)
+        self.assertEqual("GMS_SETTINGS_UNAVAILABLE", str(caught.exception))
+
+    def test_historical_cli_model_mismatch_returns_nonzero_before_source_reads(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("classet_data.news.GMSSettings", return_value=SimpleNamespace(model="wrong-model")), \
+             patch("classet_data.candidate_intake.load_candidate_bundle") as bundle, \
+             patch("classet_data.news.source_from_candidate") as source, patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as caught:
+                main(["collect", "--candidates", "not-read.json", "--analysis-mode", "CATALOG", "--output", "not-created", "--version", "v1", "--gms-campaign-dir", directory])
+            self.assertEqual(2, caught.exception.code)
+            bundle.assert_not_called()
+            source.assert_not_called()
+
     def test_failed_json_call_settles_to_provider_usage(self):
         class FailedClient:
             last_usage = USAGE

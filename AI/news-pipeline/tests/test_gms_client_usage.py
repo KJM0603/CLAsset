@@ -72,6 +72,13 @@ class GMSClientUsageTests(unittest.TestCase):
             GMSClient(FakeSettings()).complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"}, max_completion_tokens=1500)
         self.assertEqual(post.call_args.kwargs["json"]["max_completion_tokens"], 1500)
 
+    def test_reasoning_effort_is_explicit_and_omitted_when_none(self):
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True})) as post:
+            GMSClient(FakeSettings(), reasoning_effort="minimal").complete_json(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+            self.assertEqual("minimal", post.call_args.kwargs["json"]["reasoning_effort"])
+            GMSClient(FakeSettings()).complete_json(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+            self.assertNotIn("reasoning_effort", post.call_args.kwargs["json"])
+
     def test_complete_json_stays_backward_compatible(self):
         usage = {"prompt_tokens": 5, "completion_tokens": 2}
         with patch("classet_news.gms_client.httpx.post", return_value=response_with({"ok": True}, usage)):
@@ -99,3 +106,32 @@ class GMSClientUsageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GMSResponseErrorDiagnosticsTests(unittest.TestCase):
+    def test_refusal_and_truncation_are_classified_without_leaking_headers(self):
+        from classet_news.gms_client import GMSResponseError
+        refusal_payload = {"choices": [{"finish_reason": "stop", "message": {"content": None, "refusal": "I cannot help."}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with_raw(refusal_payload)):
+            with self.assertRaises(GMSResponseError) as caught:
+                GMSClient(FakeSettings()).complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertEqual("GMS_REFUSAL", caught.exception.code)
+        self.assertEqual("I cannot help.", caught.exception.refusal)
+        truncated = {"choices": [{"finish_reason": "length", "message": {"content": '{"partial": tru'}}], "usage": {"prompt_tokens": 1, "completion_tokens": 9}}
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with_raw(truncated)):
+            with self.assertRaises(GMSResponseError) as caught:
+                GMSClient(FakeSettings()).complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertEqual("GMS_OUTPUT_TRUNCATED", caught.exception.code)
+        self.assertEqual('{"partial": tru', caught.exception.content_preview)
+
+
+def response_with_raw(payload):
+    class Response:
+        text = json.dumps(payload)
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return payload
+    return Response()
