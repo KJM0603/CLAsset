@@ -86,6 +86,23 @@
 | 1-5 | 원장 계측 (코드) | `gms_client`가 응답을 받은 즉시 `id`를 보존(`last_response_id`, usage와 같은 시점)하고, `_gms_call`이 성공·실패 원장 항목 모두에 호출 시각(UTC)·응답 `id`를 기록. purpose별 합계를 결과 JSON에 추가 | JSON 파싱 실패 응답에서도 `id`가 원장에 남는 테스트 |
 | 1-6 | 서버 인수인계 | [서버 담당자 전달문](SERVER_REQUEST_S15P21A607-167_2026-09-16.md) | 자료 요청 발송 |
 
+## 3.1 1단계 결과 (2026-09-16, 서버 자료 도착 후 실행, GMS 호출 0)
+
+서버 아카이브(`S15P21A607-167-issues-2024.12.08-1-20260916.tar.gz`, sha256 `88824366…8eafc3`, 47.5MB)를 `AI/output/server-14day-20260916/`에 풀어 확인했다. README의 수치(후보 700, 원문 524, 게시 31 + prepatch 1, predictions 524, repairs 91, reviews 38, translations 32, title-reviews 32, diagnostics 59, 원문 HTML 769)와 파일 수가 모두 일치한다. 저장된 v2.8 출력 525건을 현행 v2.8 검증기로 다시 채점하면 1차 통과 기준 REJECT 346·PUBLISH_CANDIDATE 32·NEEDS_REVIEW 56·계약 실패 91이고, 수선 결과까지 반영하면 서버가 기록한 최종 결과와 표본 89건에서 불일치 0건이다.
+
+| 도구 | 실행 결과 |
+| --- | --- |
+| `select_paired_samples.py` (seed `S15P21A607-167-2026-09-16`) | 모집단 524. 무작위 40(예비 41~120 고정), 층화 게시 32 + 정책 탈락 10 + 실패 10. 겹침 3, 서로 다른 후보 **89**. 무작위 40의 언어 eng 35·kor 4·deu 1, 구 시스템 결과 REJECT 24·NEEDS_REVIEW 8·계약 실패 6·게시 1·검수 실패 1. manifest sha256 `58071ea123f28b1342508bdbce4ea249121392b84990b8796a9547d7c29b66ab` |
+| `run_paired_extraction.py --dry-run` | 코드 기본값으로는 거부(effort·cap·단가·상한 6건 위반). 필수 설정으로는 통과: 예상 최대 호출 **298**, 추정 **952크레딧**(가설 단가), 호출당 최대 예약 23.15. `old-system.json`(89건 재채점) 생성, 모델 호출 0 |
+| `build_paired_review_sheet.py --old-only` | 89쌍(무작위 40, 게시층 31, 정책 10, 실패 8; 겹침은 무작위로 계상). 신 시스템 열은 PENDING. 원문 89개를 `contents/`에 저장, 정답 열쇠는 `private/` |
+| `report_paired_run.py` | 신 시스템 실행 전 보고서 생성(분모 524/700, 구 시스템 재채점 분포). 게시 0건 규칙은 단위 테스트로 고정 |
+
+실행 명령(서버에서 그대로 사용, 캠페인 디렉터리만 지정):
+
+```bash
+python data-pipeline/tools/run_paired_extraction.py --server-root <아카이브 루트> --manifest <sample-manifest.json> --manifest-sha256 58071ea123f28b1342508bdbce4ea249121392b84990b8796a9547d7c29b66ab --sample all --output <run-dir> --version paired-167-run1 --gms-campaign-dir <campaign-dir> --expected-gms-model gpt-5-nano --gms-reasoning-effort low --completion-cap 4000 --prompt-credit-per-token 0.0005 --completion-credit-per-token 0.004 --gms-campaign-max-credits 2000 --max-credits 2000 --max-gms-calls 600 --gms-cache-dir <cache-dir>
+```
+
 ## 4. 2단계 — 서버 자료 도착 후 (campaign 상한 2,000크레딧)
 
 시작 조건은 서버 14일 자료(원문·구 시스템 predictions 캐시·후보·게시 목록)의 도착이다. 대시보드 접근은 시작 조건이 아니라 해석 조건이다.
@@ -94,11 +111,11 @@
 
 | 항목 | 호출 | 추정(가설) | 예약 기준(최대) |
 | --- | --- | ---: | --- |
-| 추출: 무작위 40 + 층화 52(겹침 제외) | ≤92 | 92 × 8.4 ≈ 773 | 호출당 prompt/2 + 4000 토큰 |
+| 추출: 무작위 40 + 층화 52(겹침 3 제외 → 89) | ≤89 | 89 × 8.4 ≈ 748 | 호출당 prompt/2 + 4000 토큰 (실측 최대 23.15) |
 | 날짜 수선(`EVENT_DATE_MISSING`) | 추출의 ≤ 약 26% | ≈ 201 | 같음 |
 | 완성 경로: 무작위 표본 PUBLISH_CANDIDATE 전부 × 3호출 | 미지 (p₁ 6%면 약 2~3건) | 후보당 1.7은 **가설** | 호출당 cap 기준 최대 |
 | 예비: 전송 오류 재실행 | | | |
-| **1차 합계** | | 추정 약 1,000~1,100 | **상한 2,000에서 정지** |
+| **1차 합계** | ≤298 | 추정 약 950~1,100 (도구 산출 952) | **상한 2,000에서 정지** |
 | 확장 1회(+40, §4.5) | ≤40 + 수선 | 약 420 + 완성 경로 | 남은 한도 안에서만 |
 
 추출 8.4크레딧(`low`)만 로컬 실측이다. 나머지는 실행 후 purpose별 실측으로 교체하고, 실청구는 대시보드로 대조하기 전까지 "추정"으로 표기한다.
