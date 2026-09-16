@@ -1,25 +1,34 @@
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router';
 import AppLayout from '@/components/layout/AppLayout';
 import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
 import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
-import LearningPage from '@/pages/LearningPage';
-import LearningOverviewPage from '@/pages/LearningOverviewPage';
-import Chapter2AllocationPage from '@/pages/Chapter2AllocationPage';
-import Chapter2ComparePage from '@/pages/Chapter2ComparePage';
-import Chapter3ResultPage from '@/pages/Chapter3ResultPage';
-import Chapter3StrategyPage from '@/pages/Chapter3StrategyPage';
-import RehearsalPage from '@/pages/RehearsalPage';
-import RehearsalResultPage from '@/pages/RehearsalResultPage';
-import IssueDetailPage from '@/pages/IssueDetailPage';
-import DiagnosisPage from '@/pages/DiagnosisPage';
-import DiagnosisResultPage from '@/pages/DiagnosisResultPage';
 import LandingPage from '@/pages/LandingPage';
-import LoginPage from '@/pages/LoginPage';
-import MyPage from '@/pages/MyPage';
-import NotFoundPage from '@/pages/NotFoundPage';
-import SignupPage from '@/pages/SignupPage';
 import UiDemoPage from '@/pages/UiDemoPage';
+
+/**
+ * 진입 화면(랜딩·홈)만 초기 번들에 두고 나머지는 라우트에 들어갈 때 받아온다.
+ * 차트를 쓰는 화면이 일곱 곳이라 하나라도 정적으로 남기면 Recharts가 초기 번들에 딸려온다.
+ * UiDemoPage는 정적 import라야 import.meta.env.DEV 가드로 프로덕션 빌드에서 통째로 빠진다.
+ */
+const LoginPage = lazy(() => import('@/pages/LoginPage'));
+const SignupPage = lazy(() => import('@/pages/SignupPage'));
+const LearningOverviewPage = lazy(() => import('@/pages/LearningOverviewPage'));
+const LearningPage = lazy(() => import('@/pages/LearningPage'));
+const Chapter2AllocationPage = lazy(
+  () => import('@/pages/Chapter2AllocationPage'),
+);
+const Chapter2ComparePage = lazy(() => import('@/pages/Chapter2ComparePage'));
+const Chapter3StrategyPage = lazy(() => import('@/pages/Chapter3StrategyPage'));
+const Chapter3ResultPage = lazy(() => import('@/pages/Chapter3ResultPage'));
+const RehearsalPage = lazy(() => import('@/pages/RehearsalPage'));
+const RehearsalResultPage = lazy(() => import('@/pages/RehearsalResultPage'));
+const IssueDetailPage = lazy(() => import('@/pages/IssueDetailPage'));
+const MyPage = lazy(() => import('@/pages/MyPage'));
+const DiagnosisPage = lazy(() => import('@/pages/DiagnosisPage'));
+const DiagnosisResultPage = lazy(() => import('@/pages/DiagnosisResultPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 export default function App() {
   return (
