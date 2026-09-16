@@ -16,7 +16,8 @@ public record EngineConfig(
         int ffillLimitDays,      // 직전값 채움 허용 연속 거래일 수 (초과 시 INCOMPLETE_DATA)
         int gridStepPct,         // 같은 조건 비교 격자 단위 (%p)
         String bondRepAssetId,   // 채권 대표 시계열 식별자
-        String goldRepAssetId    // 금 대표 시계열 식별자
+        String goldRepAssetId,   // 금 대표 시계열 식별자
+        String calculationPolicyVersion
 ) {
 
     /**
@@ -27,11 +28,7 @@ public record EngineConfig(
      * 현재 v1.1 = 지원 시작일 2015-03-01, ffill 5거래일, 격자 5%p, 콜금리 act/365.
      */
     public static final String CALCULATION_POLICY_VERSION = "calc-policy-v1.1";
-
-    /** @return {@link #CALCULATION_POLICY_VERSION}. 호스트는 엔진에서 이 값을 읽고 문자열을 따로 적지 않는다 */
-    public String calculationPolicyVersion() {
-        return CALCULATION_POLICY_VERSION;
-    }
+    public static final String CHAPTER3_CALCULATION_POLICY_VERSION = "calc-policy-v1.1-chapter3-short-period";
 
     /**
      * 계산 정책 v1 기본값.
@@ -50,32 +47,38 @@ public record EngineConfig(
                 5,
                 5,
                 "BOND_REP",
-                "GOLD_REP"
+                "GOLD_REP",
+                CALCULATION_POLICY_VERSION
         );
     }
 
     public EngineConfig withMinSpanYears(int years) {
         return new EngineConfig(supportStart, supportEnd, years, minAmount, maxAmount, amountUnit,
-                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId);
+                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId, calculationPolicyVersion);
+    }
+
+    public EngineConfig withMinSpanYears(int years, String policyVersion) {
+        return new EngineConfig(supportStart, supportEnd, years, minAmount, maxAmount, amountUnit,
+                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId, policyVersion);
     }
 
     public EngineConfig withFfillLimitDays(int days) {
         return new EngineConfig(supportStart, supportEnd, minSpanYears, minAmount, maxAmount, amountUnit,
-                days, gridStepPct, bondRepAssetId, goldRepAssetId);
+                days, gridStepPct, bondRepAssetId, goldRepAssetId, calculationPolicyVersion);
     }
 
     public EngineConfig withGridStepPct(int step) {
         return new EngineConfig(supportStart, supportEnd, minSpanYears, minAmount, maxAmount, amountUnit,
-                ffillLimitDays, step, bondRepAssetId, goldRepAssetId);
+                ffillLimitDays, step, bondRepAssetId, goldRepAssetId, calculationPolicyVersion);
     }
 
     public EngineConfig withSupport(LocalDate start, LocalDate end) {
         return new EngineConfig(start, end, minSpanYears, minAmount, maxAmount, amountUnit,
-                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId);
+                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId, calculationPolicyVersion);
     }
 
     public EngineConfig withAmountRule(long min, long max, long unit) {
         return new EngineConfig(supportStart, supportEnd, minSpanYears, min, max, unit,
-                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId);
+                ffillLimitDays, gridStepPct, bondRepAssetId, goldRepAssetId, calculationPolicyVersion);
     }
 }

@@ -88,6 +88,10 @@ class Chapter3BacktestRequestValidatorTest {
 
     @Test
     void zeroBelowMinimumAndNonUnitSecurityAmountsAreRejected() {
+        assertError(request(List.of(asset("069500", -5_000L)), List.of(), 10_005_000L, 0L, 0L),
+                Chapter3BacktestErrorCode.AMOUNT_UNIT_VIOLATION);
+        assertError(request(List.of(asset("069500", -10_000L)), List.of(), 10_010_000L, 0L, 0L),
+                Chapter3BacktestErrorCode.AMOUNT_UNIT_VIOLATION);
         assertError(request(List.of(asset("069500", 0L)), List.of(), 10_000_000L, 0L, 0L),
                 Chapter3BacktestErrorCode.AMOUNT_UNIT_VIOLATION);
         assertError(request(List.of(asset("069500", 9_999L)), List.of(), 9_990_001L, 0L, 0L),
@@ -98,6 +102,8 @@ class Chapter3BacktestRequestValidatorTest {
 
     @Test
     void fixedAssetAmountsMustUseUnitButMayBeZero() {
+        assertError(request(List.of(), List.of(), -10_000L, 0L, 10_010_000L),
+                Chapter3BacktestErrorCode.INVALID_REQUEST);
         assertError(request(List.of(), List.of(), 1L, 0L, 9_999_999L),
                 Chapter3BacktestErrorCode.AMOUNT_UNIT_VIOLATION);
         assertError(request(List.of(), List.of(), 0L, 1L, 9_999_999L),
@@ -134,6 +140,36 @@ class Chapter3BacktestRequestValidatorTest {
                 .toList();
 
         assertThatCode(() -> validate(request(manyAssets, List.of(), 0L, 0L, 0L)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void configuredMaximumSecurityCountIsEnforced() {
+        AllocationRules limitedRules =
+                new AllocationRules(10_000L, 10_000L, 2, false, false, 10_000_000L);
+        Chapter3BacktestRequest request = request(
+                List.of(asset("069500", 10_000L), asset("102110", 10_000L)),
+                List.of(asset("005930", 10_000L)),
+                0L, 0L, 9_970_000L);
+
+        validator.validateStructure(request);
+        assertThatThrownBy(() -> validator.validateAllocation(request, limitedRules))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        error -> assertThat(error.getErrorCode())
+                                .isEqualTo(Chapter3BacktestErrorCode.INVALID_REQUEST));
+    }
+
+    @Test
+    void configuredMaximumSecurityCountAllowsBoundary() {
+        AllocationRules limitedRules =
+                new AllocationRules(10_000L, 10_000L, 2, false, false, 10_000_000L);
+        Chapter3BacktestRequest request = request(
+                List.of(asset("069500", 10_000L)),
+                List.of(asset("005930", 10_000L)),
+                0L, 0L, 9_980_000L);
+
+        validator.validateStructure(request);
+        assertThatCode(() -> validator.validateAllocation(request, limitedRules))
                 .doesNotThrowAnyException();
     }
 

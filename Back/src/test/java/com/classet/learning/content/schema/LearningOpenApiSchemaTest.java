@@ -13,6 +13,12 @@ import com.classet.learning.content.model.element.QuizElement;
 import com.classet.learning.content.model.element.TableElement;
 import com.classet.learning.content.model.element.TextElement;
 import com.classet.learning.dto.LearningChapterResponse;
+import com.classet.learning.dto.Chapter3BacktestRequest;
+import com.classet.learning.dto.Chapter3BacktestResponse;
+import com.classet.learning.dto.Chapter3InvestedAssetRequest;
+import io.swagger.v3.core.converter.AnnotatedType;
+import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.core.converter.ResolvedSchema;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Field;
@@ -50,5 +56,39 @@ class LearningOpenApiSchemaTest {
         assertThat(List.of(LearningChapterResponse.class.getDeclaredFields()))
                 .extracting(Field::getName)
                 .doesNotContain("locations");
+    }
+
+    @Test
+    void declaresChapter3AmountMinimumAndUnit() throws NoSuchMethodException {
+        Schema securityAmount = Chapter3InvestedAssetRequest.class
+                .getMethod("amount")
+                .getAnnotation(Schema.class);
+        assertThat(securityAmount.minimum()).isEqualTo("10000");
+        assertThat(securityAmount.multipleOf()).isEqualTo(10_000);
+
+        for (String field : List.of("bondAmount", "goldAmount", "cashAmount")) {
+            Schema classAmount = Chapter3BacktestRequest.class
+                    .getMethod(field)
+                    .getAnnotation(Schema.class);
+            assertThat(classAmount.minimum()).isEqualTo("0");
+            assertThat(classAmount.multipleOf()).isEqualTo(10_000);
+        }
+    }
+
+    @Test
+    void chapter3AndRehearsalAssetSchemasHaveDistinctNames() {
+        ModelConverters converters = ModelConverters.getInstance();
+        ResolvedSchema chapter3 = converters.resolveAsResolvedSchema(
+                new AnnotatedType(Chapter3BacktestResponse.class));
+        ResolvedSchema rehearsal = converters.resolveAsResolvedSchema(
+                new AnnotatedType(com.classet.rehearsal.dto.AssetResponse.class));
+
+        assertThat(chapter3.referencedSchemas).containsKey("Chapter3BacktestAssetResponse");
+        assertThat(chapter3.referencedSchemas).doesNotContainKey("AssetResponse");
+        assertThat(rehearsal.referencedSchemas).containsKey("AssetResponse");
+        assertThat(chapter3.referencedSchemas.get("Chapter3BacktestAssetResponse").getProperties())
+                .containsKeys("type", "code", "name", "amount");
+        assertThat(rehearsal.referencedSchemas.get("AssetResponse").getProperties())
+                .containsOnlyKeys("code", "name");
     }
 }

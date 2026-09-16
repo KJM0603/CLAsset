@@ -17,7 +17,9 @@ public record Chapter3Scenario(
         List<EconomicIssue> economicIssues,
         List<String> marketConditions,
         InvestmentPolicy investmentPolicy,
-        AllocationRules allocationRules
+        AllocationRules allocationRules,
+        List<String> defaultComparisonStockCodes,
+        List<ComparisonStrategy> comparisonStrategies
 ) {
 
     public record InvestmentPeriod(
@@ -50,5 +52,19 @@ public record Chapter3Scenario(
             boolean zeroAmountSecurityIncluded,
             long requiredTotalAmount
     ) {
+    }
+
+    /** Chapter 3 결과 화면에 고정 노출하는 비교 전략 설정. */
+    public record ComparisonStrategy(
+            String comparisonType,
+            String name,
+            int stockPercent,
+            int bondPercent,
+            int goldPercent,
+            int cashPercent
+    ) {
+        public long totalPercent() {
+            return (long) stockPercent + bondPercent + goldPercent + cashPercent;
+        }
     }
 }

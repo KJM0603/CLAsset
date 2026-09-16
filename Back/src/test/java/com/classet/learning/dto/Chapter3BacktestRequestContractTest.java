@@ -67,7 +67,7 @@ class Chapter3BacktestRequestContractTest {
 
     @ParameterizedTest
     @MethodSource("invalidStructures")
-    void rejectsMissingNullBlankOrNegativeStructures(String json) throws Exception {
+    void rejectsMissingNullOrBlankStructures(String json) throws Exception {
         Chapter3BacktestRequest request = read(json);
 
         assertThatThrownBy(() -> validator.validateStructure(request))
@@ -109,18 +109,21 @@ class Chapter3BacktestRequestContractTest {
                          "bondAmount":0,"goldAmount":0,"cashAmount":0}
                         """),
                 Arguments.of("""
-                        {"etf":[{"code":"069500","amount":-10000}],"stocks":[],
-                         "bondAmount":0,"goldAmount":0,"cashAmount":0}
-                        """),
-                Arguments.of("""
                         {"etf":[],"stocks":[],"goldAmount":0,"cashAmount":0}
                         """),
                 Arguments.of("""
                         {"etf":[],"stocks":[],"bondAmount":0,"goldAmount":null,"cashAmount":0}
-                        """),
-                Arguments.of("""
-                        {"etf":[],"stocks":[],"bondAmount":0,"goldAmount":0,"cashAmount":-1}
                         """));
+    }
+
+    @Test
+    void negativeAmountsPassStructureValidationForBusinessErrorClassification() throws Exception {
+        Chapter3BacktestRequest request = read("""
+                {"etf":[{"code":"069500","amount":-5000}],"stocks":[],
+                 "bondAmount":0,"goldAmount":0,"cashAmount":10005000}
+                """);
+
+        assertThatCode(() -> validator.validateStructure(request)).doesNotThrowAnyException();
     }
 
     @ParameterizedTest

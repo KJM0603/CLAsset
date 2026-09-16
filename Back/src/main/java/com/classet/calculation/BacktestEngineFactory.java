@@ -34,4 +34,13 @@ public class BacktestEngineFactory {
     public BacktestEngine create() {
         return new BacktestEngine(prices, calendar, cashRates.load(), config);
     }
+
+    /** Chapter 3의 서버 고정 단기 시나리오를 같은 계산 정책으로 실행한다. */
+    public BacktestEngine createForChapter3() {
+        return new BacktestEngine(
+                prices,
+                calendar,
+                cashRates.load(),
+                config.withMinSpanYears(0, EngineConfig.CHAPTER3_CALCULATION_POLICY_VERSION));
+    }
 }

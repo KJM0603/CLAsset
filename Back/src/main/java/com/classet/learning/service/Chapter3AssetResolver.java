@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Chapter 3 요청을 검증하고 외부 종목 코드를 엔진 입력용 assetId로 해석한다. */
 @Component
@@ -55,7 +54,6 @@ public class Chapter3AssetResolver {
         this.engineConfig = engineConfig;
     }
 
-    @Transactional(readOnly = true)
     public ResolvedChapter3Backtest resolve(String scenarioId, Chapter3BacktestRequest request) {
         requestValidator.validateStructure(request);
 

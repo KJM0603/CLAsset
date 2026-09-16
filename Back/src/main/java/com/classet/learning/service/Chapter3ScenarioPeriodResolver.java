@@ -32,7 +32,7 @@ public class Chapter3ScenarioPeriodResolver {
 
         LocalDate actualStart = tradingCalendar.nextTradingDayOnOrAfter(requestedStart);
         LocalDate actualEnd = tradingCalendar.prevTradingDayOnOrBefore(requestedEnd);
-        if (actualStart == null || actualEnd == null || actualStart.isAfter(actualEnd)) {
+        if (actualStart == null || actualEnd == null || !actualStart.isBefore(actualEnd)) {
             throw new MarketDataUnavailableException(
                     "Chapter 3 시나리오 기간의 거래일 데이터가 없습니다: " + scenario.scenarioId());
         }
