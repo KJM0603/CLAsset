@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from hashlib import md5
 from html.parser import HTMLParser
+from importlib.resources import files
 from io import BytesIO
 import json
 from pathlib import Path
@@ -27,6 +28,7 @@ from .source_classification import classify_source_type
 from .storage import digest, write_json
 
 NEWS_ROOT = Path(__file__).resolve().parents[2] / "news-pipeline"
+PAYLOAD_EVENT_SCOPES = frozenset(json.loads(files("classet_data").joinpath("issue-payload-schema-v2.json").read_text(encoding="utf-8"))["$defs"]["issue"]["properties"]["eventScope"]["enum"])
 
 
 def utc_now():
@@ -305,6 +307,9 @@ def collect(
             completed += 1
             if finalized["decision"] != "PUBLISH_CANDIDATE":
                 result["failures"].append({"sourceId": source_id, "code": finalized["decision"]})
+                continue
+            if finalized.get("eventScope") not in PAYLOAD_EVENT_SCOPES:
+                result["failures"].append({"sourceId": source_id, "code": "EVENT_SCOPE_UNKNOWN"})
                 continue
             if requested_range and not (
                 requested_range["start"] <= finalized["eventStartDate"] <= finalized["eventEndDate"] <= requested_range["end"]
