@@ -24,7 +24,7 @@ export function isChapterUnlocked(status: LearningStatus, chapterId: number) {
   );
 }
 
-/** 수료한 Chapter 수. 홈 지도와 리허설 캐릭터의 성장 단계가 이 값이다. */
+/** 수료한 Chapter 수. 홈 지도와 전략 실험실 캐릭터의 성장 단계가 이 값이다. */
 export function completedChapterCount(status: LearningStatus) {
   return status.chapters.filter((chapter) => chapter.completed).length;
 }

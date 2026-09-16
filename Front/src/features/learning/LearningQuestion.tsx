@@ -56,7 +56,7 @@ export default function LearningQuestion({
           )}
         </div>
         <p className="text-caption text-text-3">
-          정답 여부와 관계없이 다음 페이지로 이동할 수 있어요.
+          정답을 선택하면 다음 페이지로 이동할 수 있어요.
         </p>
       </fieldset>
     );
@@ -112,7 +112,7 @@ export default function LearningQuestion({
         )}
       </div>
       <p className="text-caption text-text-3">
-        응답과 정답 여부는 페이지 이동을 막지 않아요.
+        모든 항목을 바르게 연결하면 다음 페이지로 이동할 수 있어요.
       </p>
     </section>
   );

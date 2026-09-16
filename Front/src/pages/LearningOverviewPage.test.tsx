@@ -131,7 +131,7 @@ describe('LearningOverviewPage', () => {
     }
   });
 
-  it('Chapter 1 응답 묶음 수를 표시한다', async () => {
+  it('Chapter 1 응답한 확인 문제 수를 표시한다', async () => {
     const content: typeof mockLearningContent = JSON.parse(
       JSON.stringify(mockLearningContent),
     );
@@ -142,7 +142,7 @@ describe('LearningOverviewPage', () => {
     vi.mocked(getChapter1Content).mockResolvedValue(content);
     setup();
 
-    expect(await screen.findByText('1 / 7 묶음')).toBeTruthy();
+    expect(await screen.findByText('1 / 7 문제')).toBeTruthy();
     expect(screen.getByText('1. 돈의 가치·물가·금리')).toBeTruthy();
   });
 

@@ -10,6 +10,7 @@ import {
   answersFromContent,
   emptyChapter1Answers,
   getChapter1AnswerProgress,
+  isQuestionPageCorrect,
 } from '@/features/learning/chapter1Answers';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
@@ -223,6 +224,11 @@ export default function LearningPage() {
       />
     );
   const current = pages[complete ? pages.length - 1 : index];
+  // 확인 문제가 있는 페이지는 정답을 맞혀야 다음으로 넘어간다. 마지막 페이지의 버튼은
+  // 다음 이동이 아니라 수료나 미응답 페이지로의 복귀라서 막지 않는다.
+  const blockedByQuestion =
+    index !== pages.length - 1 &&
+    isQuestionPageCorrect(current.page, answers) === false;
   const moveNext = async () => {
     if (index < pages.length - 1) {
       void navigate(target(pages[index + 1].page.pageId));
@@ -353,7 +359,14 @@ export default function LearningPage() {
             >
               이전
             </Button>
-            <Button onClick={() => void moveNext()} loading={completing}>
+            <Button
+              onClick={() => void moveNext()}
+              loading={completing}
+              disabled={blockedByQuestion}
+              aria-describedby={
+                blockedByQuestion ? 'learning-next-hint' : undefined
+              }
+            >
               {index !== pages.length - 1
                 ? '다음'
                 : answered.complete
@@ -361,6 +374,14 @@ export default function LearningPage() {
                   : '미응답 확인 문제 보기'}
             </Button>
           </div>
+          {blockedByQuestion && (
+            <p
+              id="learning-next-hint"
+              className="mx-auto mt-2 max-w-4xl text-right text-caption text-text-3"
+            >
+              확인 문제를 맞히면 다음으로 넘어가요. 다시 선택할 수 있어요.
+            </p>
+          )}
           {completeError && (
             <p
               role="alert"

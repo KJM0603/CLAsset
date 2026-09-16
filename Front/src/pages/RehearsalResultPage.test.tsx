@@ -153,7 +153,7 @@ it('결과 조회 실패 시 재시도하고 복원한다', async () => {
   renderPage();
 
   expect(
-    await screen.findByText('리허설 결과를 불러오지 못했어요'),
+    await screen.findByText('전략 실험실 결과를 불러오지 못했어요'),
   ).toBeTruthy();
   await userEvent.click(
     screen.getByRole('button', { name: '결과 다시 불러오기' }),
@@ -172,13 +172,13 @@ it('없는 결과와 잘못된 URL은 설정 화면으로 안내한다', async (
   );
   renderPage();
   expect(
-    await screen.findByText('저장된 리허설 결과를 찾지 못했어요'),
+    await screen.findByText('저장된 전략 실험실 결과를 찾지 못했어요'),
   ).toBeTruthy();
   cleanup();
   vi.clearAllMocks();
 
   renderPage('/rehearsal/result/not-a-number');
-  expect(screen.getByText('확인할 리허설 결과가 없어요')).toBeTruthy();
+  expect(screen.getByText('확인할 전략 실험실 결과가 없어요')).toBeTruthy();
   await waitFor(() => expect(loadRehearsalResult).not.toHaveBeenCalled());
 });
 
@@ -254,13 +254,15 @@ it('이전 URL의 조회 오류를 정상 portfolioId로 가져가지 않는다'
   );
   renderPage('/rehearsal/result/2');
   expect(
-    await screen.findByText('저장된 리허설 결과를 찾지 못했어요'),
+    await screen.findByText('저장된 전략 실험실 결과를 찾지 못했어요'),
   ).toBeTruthy();
 
   await userEvent.click(screen.getByRole('button', { name: 'ID 1' }));
 
   expect((await screen.findAllByText('1,100만원')).length).toBeGreaterThan(0);
-  expect(screen.queryByText('저장된 리허설 결과를 찾지 못했어요')).toBeNull();
+  expect(
+    screen.queryByText('저장된 전략 실험실 결과를 찾지 못했어요'),
+  ).toBeNull();
 });
 
 async function openSaveDialog() {

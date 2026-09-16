@@ -105,13 +105,13 @@ async function fill() {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false),
   );
 }
-describe('리허설 실행 화면', () => {
+describe('전략 실험실 실행 화면', () => {
   it('학습 단계에 맞는 보관함·직접 입력 캐릭터를 표시한다', async () => {
     setup([], stock, [1, 2, 3]);
     expect(
@@ -133,7 +133,7 @@ describe('리허설 실행 화면', () => {
         }),
     );
     await fill();
-    const button = screen.getByRole('button', { name: '리허설 실행하기' });
+    const button = screen.getByRole('button', { name: '전략 실험실 실행하기' });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(runBacktest).toHaveBeenCalledTimes(1);
@@ -143,7 +143,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen
-          .getByText('리허설 입력')
+          .getByText('전략 실험실 입력')
           .closest('fieldset') as HTMLFieldSetElement
       ).disabled,
     ).toBe(true);
@@ -160,7 +160,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -170,7 +170,7 @@ describe('리허설 실행 화면', () => {
     setup();
     await fill();
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
     expect(runBacktest).toHaveBeenCalledWith(
@@ -190,7 +190,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -205,7 +205,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -256,10 +256,10 @@ describe('리허설 실행 화면', () => {
     vi.mocked(runBacktest).mockRejectedValueOnce(new Error('일시 오류'));
     await fill();
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(
-      await screen.findByText('리허설 결과를 계산하지 못했어요'),
+      await screen.findByText('전략 실험실 결과를 계산하지 못했어요'),
     ).toBeTruthy();
     expect(
       (
@@ -269,7 +269,7 @@ describe('리허설 실행 화면', () => {
       ).value,
     ).toBe('10');
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
   });
@@ -315,7 +315,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -325,7 +325,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
@@ -406,7 +406,7 @@ describe('리허설 실행 화면', () => {
     );
     await fill();
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(
       await screen.findByText(/자동으로 다시 실행하지 않습니다/),
@@ -420,7 +420,7 @@ describe('리허설 실행 화면', () => {
   it('모바일 하단 실행 버튼과 전체 화면 종목 선택기를 제공한다', async () => {
     setup();
     expect(
-      screen.getByRole('button', { name: '모바일 리허설 실행하기' }),
+      screen.getByRole('button', { name: '모바일 전략 실험실 실행하기' }),
     ).toBeTruthy();
     selectDate('시작일', '2020-01-01');
     await userEvent.click(

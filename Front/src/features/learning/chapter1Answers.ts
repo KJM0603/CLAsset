@@ -21,7 +21,11 @@ export function answersFromContent(
   return answers;
 }
 
-function isQuestionPageAnswered(
+/**
+ * 확인 문제가 없는 페이지는 null이다. 정답 여부는 보지 않고 응답 여부만 본다.
+ * 수료 조건은 여전히 이쪽이다. 페이지 이동 조건은 [isQuestionPageCorrect]가 본다.
+ */
+export function isQuestionPageAnswered(
   page: ReturnType<typeof flattenPages>[number]['page'],
   answers: LearningAnswers,
 ) {
@@ -34,6 +38,26 @@ function isQuestionPageAnswered(
       ? Boolean(answers.choices[element.questionId])
       : element.items.every((item) =>
           Boolean(answers.matching[element.matchingId]?.[item.itemId]),
+        ),
+  );
+}
+
+/** 확인 문제가 없는 페이지는 null이다. 미응답과 오답을 구분하지 않고 정답만 통과로 본다. */
+export function isQuestionPageCorrect(
+  page: ReturnType<typeof flattenPages>[number]['page'],
+  answers: LearningAnswers,
+) {
+  const questions = page.elements.filter(
+    (element) => element.type === 'QUIZ' || element.type === 'MATCHING',
+  );
+  if (questions.length === 0) return null;
+  return questions.every((element) =>
+    element.type === 'QUIZ'
+      ? answers.choices[element.questionId] === element.correctOptionId
+      : element.answers.every(
+          (answer) =>
+            answers.matching[element.matchingId]?.[answer.itemId] ===
+            answer.optionId,
         ),
   );
 }

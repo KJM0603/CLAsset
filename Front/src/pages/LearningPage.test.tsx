@@ -93,18 +93,24 @@ function setup(url = '/learning') {
 }
 const pages = mockLearningContent.bundles.flatMap((b) => b.pages);
 
+/** 정답을 맞혀야 다음 페이지로 넘어가므로 항상 정답을 고른다. */
 function answerQuestionsOn(page: (typeof pages)[number]) {
   for (const element of page.elements) {
     if (element.type === 'QUIZ') {
       document
-        .querySelector<HTMLInputElement>(`input[name="${element.questionId}"]`)
+        .querySelector<HTMLInputElement>(
+          `input[name="${element.questionId}"][value="${element.correctOptionId}"]`,
+        )
         ?.click();
     }
     if (element.type === 'MATCHING') {
-      for (const item of element.items)
-        fireEvent.change(screen.getByLabelText(item.text), {
-          target: { value: element.options[0].optionId },
-        });
+      for (const answer of element.answers)
+        fireEvent.change(
+          screen.getByLabelText(
+            element.items.find((item) => item.itemId === answer.itemId)!.text,
+          ),
+          { target: { value: answer.optionId } },
+        );
     }
   }
 }
@@ -126,6 +132,41 @@ describe('확인 문제', () => {
       (screen.getByRole('radio', { name: correct.text }) as HTMLInputElement)
         .checked,
     ).toBe(true);
+  });
+  it('오답으로는 다음을 막고 정답을 고르면 푼다', async () => {
+    setup('/learning/chapters/1/C1-04');
+    const quiz = pages[3].elements.find((e) => e.type === 'QUIZ')!;
+    await screen.findByRole('heading', { name: pages[3].title });
+    const next = screen.getByRole('button', { name: '다음' });
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/확인 문제를 맞히면/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: quiz.options[0].text }));
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    const correct = quiz.options.find(
+      (o) => o.optionId === quiz.correctOptionId,
+    )!;
+    fireEvent.click(screen.getByRole('radio', { name: correct.text }));
+    expect((next as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText(/확인 문제를 맞히면/)).toBeNull();
+  });
+  it('연결형은 모든 항목을 바르게 연결해야 다음이 풀린다', async () => {
+    setup('/learning/chapters/1/C1-14');
+    const matching = pages[13].elements.find((e) => e.type === 'MATCHING')!;
+    await screen.findByRole('heading', { name: pages[13].title });
+    const next = screen.getByRole('button', { name: '다음' });
+    for (const item of matching.items)
+      fireEvent.change(screen.getByLabelText(item.text), {
+        target: { value: matching.options[0].optionId },
+      });
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    for (const answer of matching.answers)
+      fireEvent.change(
+        screen.getByLabelText(
+          matching.items.find((i) => i.itemId === answer.itemId)!.text,
+        ),
+        { target: { value: answer.optionId } },
+      );
+    expect((next as HTMLButtonElement).disabled).toBe(false);
   });
   it('C1-23의 두 문항은 서로 독립적으로 선택한다', async () => {
     setup('/learning/chapters/1/C1-23');

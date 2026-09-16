@@ -66,7 +66,7 @@ npm --prefix Front run dev:mock
 - `GET /api/learning/status`: Chapter별 수료·해금 상태 조회. 수료는 개발 서버 메모리에만 남는다
 - `POST /api/learning/chapters/{id}/complete`: 수료 저장. 직전 Chapter 미수료면 `409 PREVIOUS_CHAPTER_NOT_COMPLETED`
 
-리허설 목 API는 아래의 별도 시연 절에서 설명합니다.
+전략 실험실 목 API는 아래의 별도 시연 절에서 설명합니다.
 
 인증 화면의 클라이언트 검증을 통과한 값은 목 모드에서 성공하며, 실제 계정이나 비밀번호를 저장하지 않습니다.
 
@@ -107,11 +107,11 @@ await fetch('/api/test/result', {
 
 `npm run dev`에서는 목 미들웨어를 사용하지 않으며 같은 `/api/...` 요청을 `http://localhost:8080`으로 프록시합니다. 목은 개발 서버의 `mock` 모드에서만 동작하고 프로덕션 빌드에는 포함되지 않습니다. 과거 MSW worker가 등록된 브라우저는 개발자 도구에서 기존 worker를 해제합니다.
 
-### 리허설 목 시연
+### 전략 실험실 목 시연
 
-`npm run dev:mock` 실행 후 목 로그인 → 홈 → 리허설로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 화면의 일별 평가금액 그래프는 `components/ui/chart`의 `ValueLineChart`로 그립니다.
+`npm run dev:mock` 실행 후 목 로그인 → 홈 → 전략 실험실로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 화면의 일별 평가금액 그래프는 `components/ui/chart`의 `ValueLineChart`로 그립니다.
 
-리허설 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
+전략 실험실 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
 
 | `/rehearsal?mockScenario=` 값 | 재현 상태               |
 | ----------------------------- | ----------------------- |

@@ -221,7 +221,7 @@ export default function Chapter3ResultPage() {
             학습 완료
           </h2>
           <p className="text-body text-text-2 md:mt-2">
-            이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 리허설에서
+            이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 전략 실험실에서
             기간과 투자금을 직접 정해 같은 방식으로 해 볼 수 있어요.
           </p>
         </div>
@@ -247,7 +247,7 @@ export default function Chapter3ResultPage() {
               className: 'min-w-0 flex-1 lg:flex-none',
             })}
           >
-            리허설로 이어가기
+            전략 실험실로 이어가기
           </Link>
         </div>
       </nav>
@@ -277,7 +277,7 @@ function CompletionDialog({
           {'\n'}여왕개미가 되었습니다!
         </>
       }
-      description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 리허설에서 기간과 투자금을 직접 정해 볼 수 있어요."
+      description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 전략 실험실에서 기간과 투자금을 직접 정해 볼 수 있어요."
       rows={[
         { label: '마친 학습 화면', value: '11 / 11 화면' },
         {
@@ -289,9 +289,12 @@ function CompletionDialog({
             )
             .join(' · '),
         },
-        { label: '다음 단계', value: '리허설 · 기간과 투자금을 직접 정해요' },
+        {
+          label: '다음 단계',
+          value: '전략 실험실 · 기간과 투자금을 직접 정해요',
+        },
       ]}
-      primary={{ label: '리허설로 넘어가기', to: '/rehearsal' }}
+      primary={{ label: '전략 실험실로 넘어가기', to: '/rehearsal' }}
       secondary={{ label: '홈으로 이동', to: '/home' }}
       onClose={() => setOpen(false)}
     />
