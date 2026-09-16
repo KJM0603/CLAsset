@@ -48,6 +48,16 @@ describe('LandingV2Page', () => {
     expect(html).toContain('id="learning"');
   });
 
+  it('히어로가 로고 모핑 스크럽 구간과 출발 자리를 갖춘다', () => {
+    const html = markup();
+
+    expect(html).toContain('data-scrub="true"');
+    expect(html).toContain('lv2-hero__anchor');
+    // 헤더는 로고가 도착하기 전까지 도넛 아이콘으로 자리를 지킨다.
+    expect(html).toContain('lv2-header__slot');
+    expect(html).toContain('lv2-header__icon');
+  });
+
   it('모든 이미지에 대체 텍스트 속성을 제공한다', () => {
     const imageTags = markup().match(/<img\b[^>]*>/g) ?? [];
 

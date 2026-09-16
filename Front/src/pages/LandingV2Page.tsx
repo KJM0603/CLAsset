@@ -13,6 +13,15 @@ import littleAntImage from '@/assets/landing/char-little-v3.png';
 import queenAntImage from '@/assets/landing/char-queen-v4.png';
 import workerAntImage from '@/assets/landing/char-worker-v3.png';
 import logoImage from '@/assets/landing/logo-classet.png';
+import LogoMorph from '@/components/landing/LogoMorph';
+import {
+  C_CENTER_RATIO,
+  clamp,
+  easeInOut,
+  lerp,
+  phase,
+  prefersReducedMotion,
+} from '@/components/landing/morphGeometry';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import ValueLineChart from '@/components/ui/chart/ValueLineChart';
@@ -25,33 +34,6 @@ const ASSET_LABELS = [
   { key: 'bond', name: '채권', color: assetChartColors.BOND },
   { key: 'gold', name: '금', color: assetChartColors.GOLD },
   { key: 'cash', name: '현금', color: assetChartColors.CASH },
-] as const;
-
-const HERO_STAGES = [
-  {
-    image: eggImage,
-    alt: '알 캐릭터',
-    height: 355,
-    label: '투자를 처음 보는 단계',
-  },
-  {
-    image: littleAntImage,
-    alt: '작은 개미 캐릭터',
-    height: 756,
-    label: '개념을 익히는 단계',
-  },
-  {
-    image: workerAntImage,
-    alt: '일개미 캐릭터',
-    height: 465,
-    label: '전략을 구성하는 단계',
-  },
-  {
-    image: queenAntImage,
-    alt: '여왕개미 캐릭터',
-    height: 562,
-    label: '과거 시장에서 검증하는 단계',
-  },
 ] as const;
 
 /**
@@ -188,13 +170,79 @@ const formatShortDate = (date: string) => date.slice(0, 7).replace('-', '.');
 
 const withDots = (date: string) => date.replaceAll('-', '.');
 
-/** 서버 렌더와 jsdom에는 matchMedia가 없다. 없으면 연출을 켜지 않는 쪽으로 둔다. */
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+interface MorphGeometry {
+  /** 히어로 안 출발 지점(도넛 중심)과 헤더 로고의 C 중심. 뷰포트 좌표. */
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  /** 처음 크기, 확대했을 때 크기, 헤더에 앉았을 때 크기 */
+  baseD: number;
+  peakD: number;
+  logoD: number;
+}
+
+/**
+ * 히어로 스크럽 진행도와 모핑에 필요한 좌표를 한 번에 잰다.
+ * 히어로가 sticky로 고정돼 있어 출발·도착 지점은 스크럽 중에 움직이지 않는다.
+ */
+function useHeroMorph(
+  heroRef: RefObject<HTMLElement | null>,
+  anchorRef: RefObject<HTMLDivElement | null>,
+  slotRef: RefObject<HTMLElement | null>,
+) {
+  const [reduced] = useState(prefersReducedMotion);
+  const [state, setState] = useState<{ t: number; geom: MorphGeometry | null }>(
+    { t: 0, geom: null },
   );
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    const anchor = anchorRef.current;
+    const slot = slotRef.current;
+    if (reduced || !hero || !anchor || !slot) return undefined;
+
+    const update = () => {
+      const heroRect = hero.getBoundingClientRect();
+      const scrollable = heroRect.height - window.innerHeight;
+      const anchorRect = anchor.getBoundingClientRect();
+      const slotRect = slot.getBoundingClientRect();
+      const logoD = slotRect.height;
+      const centerY = anchorRect.top + anchorRect.height / 2;
+      // 확대해도 위아래로 잘리지 않도록 중심에서 화면 끝까지의 여유로 한 번 더 조인다.
+      const verticalRoom =
+        2 * Math.min(centerY, window.innerHeight - centerY) * 0.92;
+      const peakD = Math.min(
+        anchorRect.width * 1.05,
+        window.innerHeight * 0.5,
+        verticalRoom,
+        400,
+      );
+
+      setState({
+        t: scrollable > 0 ? clamp(-heroRect.top / scrollable) : 0,
+        geom: {
+          from: { x: anchorRect.left + anchorRect.width / 2, y: centerY },
+          to: {
+            x: slotRect.left + logoD * C_CENTER_RATIO,
+            y: slotRect.top + logoD / 2,
+          },
+          // 확대 배율을 화면 크기와 무관하게 유지한다.
+          baseD: peakD * 0.42,
+          peakD,
+          logoD,
+        },
+      });
+    };
+
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [anchorRef, heroRef, reduced, slotRef]);
+
+  return { ...state, reduced };
 }
 
 /**
@@ -246,7 +294,19 @@ function BrandLogo() {
   );
 }
 
-function LandingHeader() {
+interface LandingHeaderProps {
+  slotRef: RefObject<HTMLSpanElement | null>;
+  /** 모핑이 도착하기 전까지 자리를 지키는 작은 도넛 */
+  iconOpacity: number;
+  /** 모핑이 앉은 뒤 넘겨받는 진짜 로고 */
+  logoOpacity: number;
+}
+
+function LandingHeader({
+  slotRef,
+  iconOpacity,
+  logoOpacity,
+}: LandingHeaderProps) {
   const { session, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
 
@@ -260,8 +320,25 @@ function LandingHeader() {
   return (
     <header className="lv2-header" data-scrolled={scrolled}>
       <div className="lv2-container lv2-header__inner">
+        {/* 자리는 늘 로고 전체 크기로 잡아 둬서 로고가 나타나도 레이아웃이 안 흔들린다. */}
         <Link to="/" aria-label="CLAsset 홈" className="lv2-header__brand">
-          <BrandLogo />
+          <span className="lv2-header__slot" ref={slotRef}>
+            <img
+              className="lv2-header__logo"
+              src={logoImage}
+              alt=""
+              style={{ opacity: logoOpacity }}
+              onError={hideBrokenImage}
+            />
+            <LogoMorph
+              shape={0}
+              letters={0}
+              swap={0}
+              size="1.75rem"
+              className="lv2-header__icon"
+              style={{ opacity: iconOpacity }}
+            />
+          </span>
         </Link>
 
         <nav aria-label="랜딩 페이지 주요 메뉴" className="lv2-header__nav">
@@ -309,91 +386,107 @@ function LandingHeader() {
   );
 }
 
-function HeroCharacter() {
-  const [activeStage, setActiveStage] = useState(() =>
-    prefersReducedMotion() ? HERO_STAGES.length - 1 : 0,
-  );
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return undefined;
-    const timers = [1, 2, 3].map((stage, index) =>
-      window.setTimeout(() => setActiveStage(stage), 1400 + index * 1100),
-    );
-    return () => timers.forEach(window.clearTimeout);
-  }, []);
-
-  return (
-    <div className="lv2-hero__visual">
-      <span className="lv2-hero__glow" aria-hidden="true" />
-      <div className="lv2-hero__stage">
-        <span className="lv2-hero__shadow" aria-hidden="true" />
-        {HERO_STAGES.map((stage, index) => (
-          <img
-            key={stage.label}
-            className="lv2-hero__character"
-            data-stage={index}
-            data-active={index === activeStage}
-            src={stage.image}
-            alt={stage.alt}
-            height={stage.height}
-            aria-hidden={index !== activeStage}
-            onError={hideBrokenImage}
-          />
-        ))}
-      </div>
-      <div className="lv2-hero__meter">
-        <div className="lv2-hero__segments" aria-hidden="true">
-          {HERO_STAGES.map((stage, index) => (
-            <span key={stage.label} data-complete={index <= activeStage} />
-          ))}
-        </div>
-        <p aria-live="polite">{HERO_STAGES[activeStage].label}</p>
-      </div>
-    </div>
-  );
+interface HeroSectionProps {
+  heroRef: RefObject<HTMLElement | null>;
+  anchorRef: RefObject<HTMLDivElement | null>;
+  /** 도넛 설명이 사라지는 정도. 모양이 C로 접히기 시작하면 필요 없어진다. */
+  legendOpacity: number;
+  /** 연출을 끄고 정지 화면으로 보여 주는 경우 */
+  reduced: boolean;
 }
 
-function HeroSection() {
+function HeroSection({
+  heroRef,
+  anchorRef,
+  legendOpacity,
+  reduced,
+}: HeroSectionProps) {
   return (
-    <section className="lv2-hero" aria-labelledby="lv2-title">
-      <div className="lv2-container lv2-hero__inner">
-        <div className="lv2-hero__copy">
-          <span className="lv2-eyebrow">투자 학습 서비스</span>
-          <h1 id="lv2-title">
-            수익률만 보면
-            <br />
-            절반만 본 거예요.
-          </h1>
-          <p className="lv2-hero__lead">
-            클라셋은 과거 시장에 내 자산 배분을 직접 올려 보고, 크게 떨어진
-            구간에 무슨 일이 있었는지까지 같이 읽는 투자 학습 서비스예요.
-          </p>
-          <div className="lv2-hero__actions">
-            <Link
-              to="/diagnosis"
-              className={buttonClassName({
-                variant: 'primary',
-                size: 'lg',
-                className: 'lv2-cta',
-              })}
-            >
-              내 투자 성향 알아보기
-            </Link>
-            <a
-              href="#lab"
-              className={buttonClassName({
-                variant: 'secondary',
-                size: 'lg',
-                className: 'lv2-cta',
-              })}
-            >
-              전략 실험실 먼저 보기
-            </a>
+    <section
+      ref={heroRef}
+      className="lv2-hero"
+      data-scrub={!reduced}
+      aria-labelledby="lv2-title"
+    >
+      <div className="lv2-hero__sticky">
+        <div className="lv2-container lv2-hero__inner">
+          <div className="lv2-hero__copy">
+            <span className="lv2-eyebrow">투자 학습 서비스</span>
+            <h1 id="lv2-title">
+              수익률만 보면
+              <br />
+              절반만 본 거예요.
+            </h1>
+            <p className="lv2-hero__lead">
+              클라셋은 과거 시장에 내 자산 배분을 직접 올려 보고, 크게 떨어진
+              구간에 무슨 일이 있었는지까지 같이 읽는 투자 학습 서비스예요.
+            </p>
+            <div className="lv2-hero__actions">
+              <Link
+                to="/diagnosis"
+                className={buttonClassName({
+                  variant: 'primary',
+                  size: 'lg',
+                  className: 'lv2-cta',
+                })}
+              >
+                내 투자 성향 알아보기
+              </Link>
+              <a
+                href="#lab"
+                className={buttonClassName({
+                  variant: 'secondary',
+                  size: 'lg',
+                  className: 'lv2-cta',
+                })}
+              >
+                전략 실험실 먼저 보기
+              </a>
+            </div>
+            <p className="lv2-hero__note">
+              회원가입 없이 바로 시작할 수 있어요.
+            </p>
           </div>
-          <p className="lv2-hero__note">회원가입 없이 바로 시작할 수 있어요.</p>
-        </div>
 
-        <HeroCharacter />
+          <div className="lv2-hero__visual">
+            <span className="lv2-hero__glow" aria-hidden="true" />
+            {/*
+             * 날아다니는 마크는 position: fixed라 이 자리는 비워 둔다.
+             * 여기의 크기와 중심이 모핑의 출발점이 된다.
+             */}
+            <div className="lv2-hero__anchor" ref={anchorRef}>
+              {reduced && (
+                <LogoMorph
+                  shape={0}
+                  letters={0}
+                  swap={0}
+                  size="10rem"
+                  className="lv2-hero__static-mark"
+                />
+              )}
+            </div>
+
+            <div
+              className="lv2-hero__legend"
+              style={{ opacity: legendOpacity }}
+            >
+              <strong>내 자산 배분</strong>
+              <ul>
+                {ASSET_LABELS.map((asset, index) => (
+                  <li key={asset.key}>
+                    <span
+                      style={{ background: asset.color }}
+                      aria-hidden="true"
+                    />
+                    {asset.name}
+                    <b>{DEMO_STRATEGIES[1].weights[index]}%</b>
+                  </li>
+                ))}
+              </ul>
+              {!reduced && <em>스크롤하면 배분이 로고가 돼요</em>}
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -804,13 +897,42 @@ function LandingFooter() {
 
 export default function LandingV2Page() {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+  const slotRef = useRef<HTMLSpanElement | null>(null);
   useRevealOnScroll(rootRef);
+  const { t, geom, reduced } = useHeroMorph(heroRef, anchorRef, slotRef);
+
+  /*
+   * 단계는 조금씩 겹친다. 확대가 끝나고 모양이 시작되는 식으로 딱 끊으면 동작이 토막나 보인다.
+   * 확대 → C로 접힘 → 헤더로 날아가며 축소 → 글자와 원본 이미지 → 진짜 로고에 인계.
+   */
+  const zoom = easeInOut(phase(t, 0.02, 0.3));
+  const shape = easeInOut(phase(t, 0.28, 0.62));
+  const fly = easeInOut(phase(t, 0.58, 0.94));
+  const reveal = phase(t, 0.7, 0.94);
+  const handoff = phase(t, 0.92, 1);
+
+  const diameter = geom
+    ? lerp(lerp(geom.baseD, geom.peakD, zoom), geom.logoD, fly)
+    : 0;
+  const centerX = geom ? lerp(geom.from.x, geom.to.x, fly) : 0;
+  const centerY = geom ? lerp(geom.from.y, geom.to.y, fly) : 0;
 
   return (
     <div className="lv2-page" ref={rootRef}>
-      <LandingHeader />
+      <LandingHeader
+        slotRef={slotRef}
+        iconOpacity={reduced ? 0 : 1 - phase(t, 0.58, 0.78)}
+        logoOpacity={reduced ? 1 : handoff}
+      />
       <main>
-        <HeroSection />
+        <HeroSection
+          heroRef={heroRef}
+          anchorRef={anchorRef}
+          legendOpacity={reduced ? 1 : 1 - phase(t, 0.12, 0.3)}
+          reduced={reduced}
+        />
         <StatementSection />
         <FeatureSection />
         <LearningSection />
@@ -819,6 +941,21 @@ export default function LandingV2Page() {
         <FinalCtaSection />
       </main>
       <LandingFooter />
+
+      {/* 히어로에서 출발해 헤더 로고 자리에 앉는 마크. 레이아웃에 영향을 주지 않도록 fixed. */}
+      {geom && !reduced && (
+        <LogoMorph
+          shape={shape}
+          letters={reveal}
+          swap={reveal}
+          size={`${diameter}px`}
+          className="lv2-flying-mark"
+          style={{
+            transform: `translate(${centerX - diameter * C_CENTER_RATIO}px, ${centerY - diameter / 2}px)`,
+            opacity: 1 - handoff,
+          }}
+        />
+      )}
     </div>
   );
 }

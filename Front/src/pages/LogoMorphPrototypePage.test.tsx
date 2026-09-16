@@ -16,7 +16,7 @@ function renderPage() {
   return {
     wedges: () =>
       Array.from(
-        document.querySelectorAll<SVGPathElement>('.morph-mark__svg path'),
+        document.querySelectorAll<SVGPathElement>('.logo-morph__svg path'),
       ),
     scrubTo: (value: number) =>
       fireEvent.change(screen.getByRole('slider'), {
@@ -58,10 +58,8 @@ describe('LogoMorphPrototypePage', () => {
 
   it('끝에서는 직접 그린 C가 원본 로고 이미지로 교체된다', () => {
     const { scrubTo } = renderPage();
-    const svg = document.querySelector<SVGSVGElement>('.morph-mark__svg')!;
-    const logoC = document.querySelector<HTMLImageElement>(
-      '.morph-mark__logo-c',
-    )!;
+    const svg = document.querySelector<SVGSVGElement>('.logo-morph__svg')!;
+    const logoC = document.querySelector<HTMLImageElement>('.logo-morph__cap')!;
 
     scrubTo(0.5);
     expect(svg.style.opacity).toBe('1');
@@ -75,7 +73,7 @@ describe('LogoMorphPrototypePage', () => {
   it('로고 글자는 모핑이 끝날 무렵에만 나타난다', () => {
     const { scrubTo } = renderPage();
     const letters = document.querySelector<HTMLImageElement>(
-      '.morph-mark__letters',
+      '.logo-morph__letters',
     )!;
 
     scrubTo(0);
