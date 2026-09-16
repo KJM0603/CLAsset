@@ -176,6 +176,42 @@ describe('Chapter 3 전략 확정', () => {
     ).toBe(false);
   });
 
+  it('경제 이슈를 한 장씩 보여 주고 양쪽 끝에서 순환한다', async () => {
+    const user = userEvent.setup();
+    setup();
+
+    const titles = mockChapter3Scenario.economicIssues.map(
+      (issue) => issue.title,
+    );
+    const shown = () =>
+      screen.getByRole('heading', {
+        level: 3,
+        name: new RegExp(titles.join('|')),
+      }).textContent;
+    const next = () =>
+      user.click(screen.getByRole('button', { name: '다음 상황 보기' }));
+    const previous = () =>
+      user.click(screen.getByRole('button', { name: '이전 상황 보기' }));
+
+    await screen.findByText('2020년 2월 18일 장 마감');
+    // 한 번에 한 장만 보인다.
+    expect(screen.queryByText(titles[1]!)).toBeNull();
+    expect(shown()).toBe(titles[0]);
+
+    await next();
+    expect(shown()).toBe(titles[1]);
+    await next();
+    expect(shown()).toBe(titles[2]);
+    await next();
+    expect(shown()).toBe(titles[0]);
+
+    // 첫 장에서 이전을 누르면 마지막으로 돌아간다.
+    await previous();
+    expect(shown()).toBe(titles[2]);
+    await previous();
+    expect(shown()).toBe(titles[1]);
+  });
+
   it('합계가 맞아도 금액이 0인 종목이 있으면 확정을 막는다', async () => {
     const user = userEvent.setup();
     setup();
