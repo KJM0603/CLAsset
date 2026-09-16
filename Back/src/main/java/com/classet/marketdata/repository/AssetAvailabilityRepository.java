@@ -1,7 +1,7 @@
-package com.classet.learning.scenario.repository;
+package com.classet.marketdata.repository;
 
-import com.classet.learning.scenario.model.Chapter3AvailableAsset;
 import com.classet.marketdata.entity.AssetMasterType;
+import com.classet.marketdata.model.AvailableAsset;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -10,9 +10,9 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Chapter 3 시나리오의 전체 계산 기간에 사용 가능한 종목을 한 번의 기간 한정 SQL로 조회한다. */
+/** 요청한 전체 계산 기간에 사용 가능한 종목을 기간 한정 SQL로 조회한다. */
 @Repository
-public class Chapter3AssetAvailabilityRepository {
+public class AssetAvailabilityRepository {
 
     private static final String AVAILABLE_ASSETS_SQL = """
             WITH candidates AS (
@@ -63,7 +63,7 @@ public class Chapter3AssetAvailabilityRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    public Chapter3AssetAvailabilityRepository(JdbcTemplate jdbc) {
+    public AssetAvailabilityRepository(JdbcTemplate jdbc) {
         this.jdbc = new NamedParameterJdbcTemplate(jdbc);
     }
 
@@ -75,7 +75,7 @@ public class Chapter3AssetAvailabilityRepository {
      * @param actualEnd 이전 마지막 거래일로 보정된 계산 종료일
      * @param ffillLimitDays 엔진이 허용하는 연속 결측 거래일 수
      */
-    public List<Chapter3AvailableAsset> findAvailableAcrossPeriod(
+    public List<AvailableAsset> findAvailableAcrossPeriod(
             AssetMasterType type,
             LocalDate actualStart,
             LocalDate actualEnd,
@@ -90,8 +90,8 @@ public class Chapter3AssetAvailabilityRepository {
                 ffillLimitDays);
     }
 
-    /** 요청된 코드만 132 목록 조회와 동일한 전체 기간 기준으로 일괄 검사한다. */
-    public List<Chapter3AvailableAsset> findAvailableAcrossPeriod(
+    /** 요청된 코드만 목록 조회와 동일한 전체 기간 기준으로 일괄 검사한다. */
+    public List<AvailableAsset> findAvailableAcrossPeriod(
             AssetMasterType type,
             Collection<String> codes,
             LocalDate actualStart,
@@ -110,7 +110,7 @@ public class Chapter3AssetAvailabilityRepository {
                 ffillLimitDays);
     }
 
-    private List<Chapter3AvailableAsset> queryAvailable(
+    private List<AvailableAsset> queryAvailable(
             String sql,
             AssetMasterType type,
             Collection<String> codes,
@@ -127,7 +127,7 @@ public class Chapter3AssetAvailabilityRepository {
         return jdbc.query(
                 sql,
                 parameters,
-                (resultSet, rowNumber) -> new Chapter3AvailableAsset(
+                (resultSet, rowNumber) -> new AvailableAsset(
                         resultSet.getString("code"), resultSet.getString("name")));
     }
 }

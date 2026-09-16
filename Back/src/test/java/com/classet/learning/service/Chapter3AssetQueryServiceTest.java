@@ -16,10 +16,10 @@ import com.classet.global.exception.BusinessException;
 import com.classet.learning.dto.Chapter3AssetQuery;
 import com.classet.learning.dto.Chapter3AssetResponse;
 import com.classet.learning.exception.LearningErrorCode;
-import com.classet.learning.scenario.model.Chapter3AvailableAsset;
-import com.classet.learning.scenario.repository.Chapter3AssetAvailabilityRepository;
 import com.classet.learning.scenario.store.Chapter3ScenarioStore;
 import com.classet.marketdata.entity.AssetMasterType;
+import com.classet.marketdata.model.AvailableAsset;
+import com.classet.marketdata.repository.AssetAvailabilityRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.List;
@@ -38,7 +38,7 @@ class Chapter3AssetQueryServiceTest {
     private static final LocalDate ACTUAL_END = LocalDate.of(2020, 3, 20);
     private static final EngineConfig CONFIG = EngineConfig.defaults();
 
-    private Chapter3AssetAvailabilityRepository repository;
+    private AssetAvailabilityRepository repository;
     private TradingCalendar calendar;
     private Chapter3AssetQueryService service;
 
@@ -47,7 +47,7 @@ class Chapter3AssetQueryServiceTest {
         Chapter3ScenarioStore scenarioStore = new Chapter3ScenarioStore(
                 new ObjectMapper().findAndRegisterModules(),
                 new ClassPathResource("data/learning/chapter3-scenarios.json"));
-        repository = mock(Chapter3AssetAvailabilityRepository.class);
+        repository = mock(AssetAvailabilityRepository.class);
         calendar = mock(TradingCalendar.class);
         Chapter3ScenarioPeriodResolver periodResolver =
                 new Chapter3ScenarioPeriodResolver(calendar, CONFIG);
@@ -61,8 +61,8 @@ class Chapter3AssetQueryServiceTest {
         when(repository.findAvailableAcrossPeriod(
                 AssetMasterType.ETF, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
                 .thenReturn(List.of(
-                        new Chapter3AvailableAsset("069500", "KODEX 200"),
-                        new Chapter3AvailableAsset("102110", "TIGER 200")));
+                        new AvailableAsset("069500", "KODEX 200"),
+                        new AvailableAsset("102110", "TIGER 200")));
 
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
                 .containsExactly(
@@ -80,7 +80,7 @@ class Chapter3AssetQueryServiceTest {
         givenTradingPeriod();
         when(repository.findAvailableAcrossPeriod(
                 AssetMasterType.STOCK, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
-                .thenReturn(List.of(new Chapter3AvailableAsset("005930", "삼성전자")));
+                .thenReturn(List.of(new AvailableAsset("005930", "삼성전자")));
 
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK")))
                 .containsExactly(new Chapter3AssetResponse("005930", "삼성전자"));

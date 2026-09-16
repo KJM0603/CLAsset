@@ -8,15 +8,15 @@ import com.classet.learning.dto.Chapter3BacktestRequest;
 import com.classet.learning.dto.Chapter3InvestedAssetRequest;
 import com.classet.learning.exception.Chapter3BacktestErrorCode;
 import com.classet.learning.exception.LearningErrorCode;
-import com.classet.learning.scenario.model.Chapter3AvailableAsset;
 import com.classet.learning.scenario.model.Chapter3Scenario;
 import com.classet.learning.scenario.model.Chapter3TradingPeriod;
 import com.classet.learning.scenario.model.ResolvedChapter3Backtest;
 import com.classet.learning.scenario.model.ResolvedSecurity;
-import com.classet.learning.scenario.repository.Chapter3AssetAvailabilityRepository;
 import com.classet.learning.scenario.store.Chapter3ScenarioStore;
 import com.classet.marketdata.entity.AssetMaster;
 import com.classet.marketdata.entity.AssetMasterType;
+import com.classet.marketdata.model.AvailableAsset;
+import com.classet.marketdata.repository.AssetAvailabilityRepository;
 import com.classet.marketdata.repository.AssetMasterRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,7 +36,7 @@ public class Chapter3AssetResolver {
     private final Chapter3ScenarioStore scenarioStore;
     private final Chapter3ScenarioPeriodResolver periodResolver;
     private final AssetMasterRepository assetMasterRepository;
-    private final Chapter3AssetAvailabilityRepository availabilityRepository;
+    private final AssetAvailabilityRepository availabilityRepository;
     private final EngineConfig engineConfig;
 
     public Chapter3AssetResolver(
@@ -44,7 +44,7 @@ public class Chapter3AssetResolver {
             Chapter3ScenarioStore scenarioStore,
             Chapter3ScenarioPeriodResolver periodResolver,
             AssetMasterRepository assetMasterRepository,
-            Chapter3AssetAvailabilityRepository availabilityRepository,
+            AssetAvailabilityRepository availabilityRepository,
             EngineConfig engineConfig
     ) {
         this.requestValidator = requestValidator;
@@ -166,7 +166,7 @@ public class Chapter3AssetResolver {
                         period.actualStart(),
                         period.actualEnd(),
                         engineConfig.ffillLimitDays()).stream()
-                .map(Chapter3AvailableAsset::code)
+                .map(AvailableAsset::code)
                 .collect(Collectors.toUnmodifiableSet());
     }
 

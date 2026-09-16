@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.classet.learning.dto.Chapter3AssetQuery;
 import com.classet.learning.dto.Chapter3AssetResponse;
-import com.classet.learning.scenario.repository.Chapter3AssetAvailabilityRepository;
 import com.classet.learning.service.Chapter3AssetQueryService;
 import com.classet.marketdata.entity.AssetMasterType;
+import com.classet.marketdata.repository.AssetAvailabilityRepository;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -74,7 +74,7 @@ class Chapter3AssetQueryIntegrationTest {
     private Chapter3AssetQueryService service;
 
     @Autowired
-    private Chapter3AssetAvailabilityRepository availabilityRepository;
+    private AssetAvailabilityRepository availabilityRepository;
 
     @BeforeEach
     void seedMarketData() {

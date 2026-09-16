@@ -20,12 +20,12 @@ import com.classet.learning.dto.Chapter3BacktestRequest;
 import com.classet.learning.dto.Chapter3InvestedAssetRequest;
 import com.classet.learning.exception.Chapter3BacktestErrorCode;
 import com.classet.learning.exception.LearningErrorCode;
-import com.classet.learning.scenario.model.Chapter3AvailableAsset;
 import com.classet.learning.scenario.model.ResolvedChapter3Backtest;
-import com.classet.learning.scenario.repository.Chapter3AssetAvailabilityRepository;
 import com.classet.learning.scenario.store.Chapter3ScenarioStore;
 import com.classet.marketdata.entity.AssetMaster;
 import com.classet.marketdata.entity.AssetMasterType;
+import com.classet.marketdata.model.AvailableAsset;
+import com.classet.marketdata.repository.AssetAvailabilityRepository;
 import com.classet.marketdata.repository.AssetMasterRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Validation;
@@ -53,7 +53,7 @@ class Chapter3AssetResolverTest {
     @Mock
     private AssetMasterRepository assetMasterRepository;
     @Mock
-    private Chapter3AssetAvailabilityRepository availabilityRepository;
+    private AssetAvailabilityRepository availabilityRepository;
     @Mock
     private TradingCalendar tradingCalendar;
 
@@ -104,12 +104,12 @@ class Chapter3AssetResolverTest {
                 eq(AssetMasterType.ETF), eq(List.of("069500", "102110")),
                 eq(START), eq(END), eq(CONFIG.ffillLimitDays())))
                 .thenReturn(List.of(
-                        new Chapter3AvailableAsset("069500", "KODEX 200"),
-                        new Chapter3AvailableAsset("102110", "TIGER 200")));
+                        new AvailableAsset("069500", "KODEX 200"),
+                        new AvailableAsset("102110", "TIGER 200")));
         when(availabilityRepository.findAvailableAcrossPeriod(
                 eq(AssetMasterType.STOCK), eq(List.of("005930")),
                 eq(START), eq(END), eq(CONFIG.ffillLimitDays())))
-                .thenReturn(List.of(new Chapter3AvailableAsset("005930", "삼성전자")));
+                .thenReturn(List.of(new AvailableAsset("005930", "삼성전자")));
 
         ResolvedChapter3Backtest resolved = resolver.resolve("SCENARIO_01", request);
 
@@ -160,7 +160,7 @@ class Chapter3AssetResolverTest {
                 actualStart,
                 actualEnd,
                 CONFIG.ffillLimitDays()))
-                .thenReturn(List.of(new Chapter3AvailableAsset("069500", "KODEX 200")));
+                .thenReturn(List.of(new AvailableAsset("069500", "KODEX 200")));
 
         ResolvedChapter3Backtest resolved = resolver.resolve("SCENARIO_01", request);
 

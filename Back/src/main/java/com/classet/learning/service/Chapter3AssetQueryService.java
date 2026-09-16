@@ -7,9 +7,9 @@ import com.classet.learning.dto.Chapter3AssetResponse;
 import com.classet.learning.exception.LearningErrorCode;
 import com.classet.learning.scenario.model.Chapter3Scenario;
 import com.classet.learning.scenario.model.Chapter3TradingPeriod;
-import com.classet.learning.scenario.repository.Chapter3AssetAvailabilityRepository;
 import com.classet.learning.scenario.store.Chapter3ScenarioStore;
 import com.classet.marketdata.entity.AssetMasterType;
+import com.classet.marketdata.repository.AssetAvailabilityRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,13 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class Chapter3AssetQueryService {
 
     private final Chapter3ScenarioStore scenarioStore;
-    private final Chapter3AssetAvailabilityRepository assetRepository;
+    private final AssetAvailabilityRepository assetRepository;
     private final Chapter3ScenarioPeriodResolver periodResolver;
     private final EngineConfig engineConfig;
 
     public Chapter3AssetQueryService(
             Chapter3ScenarioStore scenarioStore,
-            Chapter3AssetAvailabilityRepository assetRepository,
+            AssetAvailabilityRepository assetRepository,
             Chapter3ScenarioPeriodResolver periodResolver,
             EngineConfig engineConfig
     ) {
