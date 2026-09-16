@@ -13,6 +13,7 @@ import com.classet.test.dto.TestContentResponse;
 import com.classet.test.dto.TestResultRequest;
 import com.classet.test.dto.TestResultRequest.Answer;
 import com.classet.test.dto.TestResultResponse;
+import com.classet.test.exception.TestErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,118 +41,158 @@ class TestServiceTest {
     }
 
     @Test
-    void returnsContentInJsonOrderWithoutInternalRules() {
+    void returnsV4ContentInFixedOrderWithoutInternalRules() {
         TestContentResponse response = service.getContent();
 
+        assertThat(response.getContentVersion()).isEqualTo("v4");
         assertThat(response.getQuestions())
                 .extracting("id")
-                .containsExactlyElementsOf(store.questions().stream().map(Question::id).toList());
-        assertThat(response.getQuestions().get(0).getResponses())
+                .containsExactly(
+                        "TQ-01", "TQ-02", "KQ-01", "TQ-03", "KQ-02", "TQ-04",
+                        "TQ-05", "KQ-03", "TQ-06", "TQ-07", "KQ-04", "TQ-08");
+        assertThat(response.getQuestions().getFirst().getScene())
+                .isEqualTo("100만 원의 두 가지 미래");
+        assertThat(response.getQuestions().getFirst().getResponses())
+                .allSatisfy(choice -> assertThat(choice.isPinnedLast()).isFalse());
+        assertThat(response.getQuestions().get(2).getResponses())
+                .filteredOn(TestContentResponse.Choice::isPinnedLast)
                 .extracting("id")
-                .containsExactlyElementsOf(store.questions().get(0).responses().stream()
-                        .map(choice -> choice.id()).toList());
+                .containsExactly("KQ-01-R04");
     }
 
     @ParameterizedTest
     @CsvSource({
-            "4, 거북이", "6, 거북이",
-            "7, 햄스터", "9, 햄스터",
-            "10, 유인원", "12, 유인원",
-            "13, 황소", "16, 황소"
+            "0, CONSERVATIVE, 안정추구형 거북이", "2, CONSERVATIVE, 안정추구형 거북이",
+            "3, MODERATE, 위험중립형 햄스터", "4, MODERATE, 위험중립형 햄스터",
+            "5, GROWTH, 적극투자형 유인원", "6, GROWTH, 적극투자형 유인원",
+            "7, AGGRESSIVE, 공격투자형 황소", "8, AGGRESSIVE, 공격투자형 황소"
     })
-    void selectsTendencyResultAtEveryRangeBoundary(int score, String expectedName) {
+    void selectsTendencyResultAtEveryRangeBoundary(
+            int score,
+            String expectedType,
+            String expectedName
+    ) {
         TestResultResponse response = service.calculateResult(requestFor(score, 4));
 
+        assertThat(response.getTendency().getType()).isEqualTo(expectedType);
         assertThat(response.getTendency().getName()).isEqualTo(expectedName);
     }
 
     @ParameterizedTest
-    @CsvSource({"0, LOW", "1, LOW", "2, MIDDLE", "3, HIGH", "4, HIGH"})
-    void selectsKnowledgeResultForEveryCorrectCount(int correctCount, String expectedLevel) {
-        TestResultResponse response = service.calculateResult(requestFor(4, correctCount));
+    @CsvSource({"0", "1", "2", "3", "4"})
+    void returnsKnowledgeCorrectCountWithoutCreatingALevel(int correctCount) {
+        TestResultResponse response = service.calculateResult(requestFor(0, correctCount));
 
-        assertThat(response.getKnowledge().getLevel()).isEqualTo(expectedLevel);
         assertThat(response.getKnowledge().getCorrectCount()).isEqualTo(correctCount);
-        assertThat(response.getKnowledge().getTotalCount()).isEqualTo(store.knowledgeQuestionCount());
+        assertThat(response.getKnowledge().getTotalCount()).isEqualTo(4);
+    }
+
+    @Test
+    void returnsFourJourneySummariesInContractOrder() {
+        TestResultResponse response = service.calculateResult(requestFor(8, 4));
+
+        assertThat(response.getJourneySummaries())
+                .extracting(TestResultResponse.JourneySummary::getQuestionId)
+                .containsExactly("TQ-01", "TQ-04", "TQ-06", "TQ-08");
+        assertThat(response.getJourneySummaries())
+                .extracting(TestResultResponse.JourneySummary::getText)
+                .containsExactly(
+                        "첫 선택에서는 손실 가능성과 더 큰 성장을 함께 받아들였고",
+                        "15% 하락에서는 추가 하락과 회복 가능성을 함께 받아들였고",
+                        "회복 가능성을 보고 나눠서 더 넣었고",
+                        "마지막에는 불확실해도 새로운 기회를 찾는 길을 골랐어요");
     }
 
     @Test
     void allCorrectProducesNoUnfamiliarConcepts() {
-        TestResultResponse response = service.calculateResult(
-                requestFor(4, store.knowledgeQuestionCount()));
+        TestResultResponse response = service.calculateResult(requestFor(0, 4));
 
         assertThat(response.getUnfamiliarConcepts()).isEmpty();
     }
 
     @Test
-    void allWrongProducesEveryUnfamiliarConcept() {
-        TestResultResponse response = service.calculateResult(requestFor(4, 0));
+    void allWrongProducesEveryUnfamiliarConceptInQuestionOrder() {
+        TestResultResponse response = service.calculateResult(requestFor(0, 0));
 
         assertThat(response.getUnfamiliarConcepts())
-                .hasSize(store.knowledgeQuestionCount())
-                .allSatisfy(concept -> {
-                    assertThat(concept.getConceptTag()).isNotBlank();
-                    assertThat(concept.getChapter()).isPositive();
-                    assertThat(concept.getBundle()).isPositive();
-                    assertThat(concept.getPageId()).isNotBlank();
-                });
+                .extracting(TestResultResponse.UnfamiliarConcept::getPageId)
+                .containsExactly("C1-07", "C1-02", "C1-25", "C1-15");
     }
 
     @Test
     void requestOrderDoesNotChangeAnyResultField() {
-        TestResultRequest original = requestFor(9, 2);
+        TestResultRequest original = requestFor(4, 2);
         List<Answer> reversedAnswers = new ArrayList<>(original.getAnswers());
         Collections.reverse(reversedAnswers);
 
         TestResultResponse originalResult = service.calculateResult(original);
-        TestResultResponse reversedResult = service.calculateResult(new TestResultRequest(reversedAnswers));
+        TestResultResponse reversedResult = service.calculateResult(
+                new TestResultRequest("v4", reversedAnswers));
 
         assertThat(reversedResult).usingRecursiveComparison().isEqualTo(originalResult);
     }
 
     @Test
+    void rejectsDifferentContentVersionAsConflict() {
+        TestResultRequest request = requestFor(0, 4);
+
+        assertThatThrownBy(() -> service.calculateResult(
+                new TestResultRequest("v3", request.getAnswers())))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(exception -> assertThat(((BusinessException) exception).getErrorCode())
+                        .isEqualTo(TestErrorCode.CONTENT_VERSION_MISMATCH));
+    }
+
+    @Test
+    void rejectsBlankContentVersionAsInvalidRequest() {
+        TestResultRequest request = requestFor(0, 4);
+
+        assertInvalid(new TestResultRequest(" ", request.getAnswers()));
+    }
+
+    @Test
     void validatesAnswerCountFromCurrentJson() {
-        TestResultRequest valid = requestFor(4, 4);
-        assertThat(valid.getAnswers()).hasSize(store.questionMap().size());
+        TestResultRequest valid = requestFor(0, 4);
+        assertThat(valid.getAnswers()).hasSize(12);
 
         List<Answer> missing = new ArrayList<>(valid.getAnswers());
-        missing.remove(missing.size() - 1);
-        assertInvalid(new TestResultRequest(missing));
+        missing.removeLast();
+        assertInvalid(new TestResultRequest("v4", missing));
     }
 
     @Test
     void rejectsDuplicateQuestionId() {
-        List<Answer> answers = new ArrayList<>(requestFor(4, 4).getAnswers());
-        Answer first = answers.get(0);
+        List<Answer> answers = new ArrayList<>(requestFor(0, 4).getAnswers());
+        Answer first = answers.getFirst();
         answers.set(answers.size() - 1,
                 new Answer(first.getQuestionId(), first.getResponseId()));
 
-        assertInvalid(new TestResultRequest(answers));
+        assertInvalid(new TestResultRequest("v4", answers));
     }
 
     @Test
     void rejectsUnknownQuestionId() {
-        List<Answer> answers = new ArrayList<>(requestFor(4, 4).getAnswers());
+        List<Answer> answers = new ArrayList<>(requestFor(0, 4).getAnswers());
         answers.set(0, new Answer("UNKNOWN", "UNKNOWN-R01"));
 
-        assertInvalid(new TestResultRequest(answers));
+        assertInvalid(new TestResultRequest("v4", answers));
     }
 
     @Test
     void rejectsResponseBelongingToAnotherQuestion() {
-        List<Answer> answers = new ArrayList<>(requestFor(4, 4).getAnswers());
+        List<Answer> answers = new ArrayList<>(requestFor(0, 4).getAnswers());
         answers.set(0, new Answer(
                 answers.get(0).getQuestionId(), answers.get(1).getResponseId()));
 
-        assertInvalid(new TestResultRequest(answers));
+        assertInvalid(new TestResultRequest("v4", answers));
     }
 
     @Test
     void rejectsUnknownResponseId() {
-        List<Answer> answers = new ArrayList<>(requestFor(4, 4).getAnswers());
+        List<Answer> answers = new ArrayList<>(requestFor(0, 4).getAnswers());
         answers.set(0, new Answer(answers.get(0).getQuestionId(), "UNKNOWN"));
 
-        assertInvalid(new TestResultRequest(answers));
+        assertInvalid(new TestResultRequest("v4", answers));
     }
 
     private TestResultRequest requestFor(int tendencyScore, int correctKnowledgeCount) {
@@ -179,7 +220,7 @@ class TestServiceTest {
             }
             answers.add(new Answer(question.id(), responseId));
         }
-        return new TestResultRequest(answers);
+        return new TestResultRequest("v4", answers);
     }
 
     private Map<String, String> tendencyResponsesForScore(int targetScore) {

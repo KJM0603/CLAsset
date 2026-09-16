@@ -5,7 +5,6 @@ public record TendencyResult(
         int maxScore,
         String type,
         String name,
-        String subtitle,
         String description
 ) {
 }
