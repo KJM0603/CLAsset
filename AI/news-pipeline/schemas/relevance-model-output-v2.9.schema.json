@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://classet.local/schemas/relevance-model-output-v2.9.schema.json",
+  "title": "Classet relevance v2.8 raw model output v2.9 (evidence by sentence id)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "clusterIntegrity",
+    "eventType",
+    "eventStatus",
+    "confidence",
+    "eventStartDate",
+    "eventEndDate",
+    "dateBasis",
+    "eventScope",
+    "sourceTiming",
+    "primaryChannel",
+    "economicChannels",
+    "economicRelevance",
+    "marketScope",
+    "causalEvidence",
+    "periodImportance",
+    "marketStressEvidence",
+    "reportedFactDrafts",
+    "reportedMarketReactions",
+    "uncertainties",
+    "extractionReasons"
+  ],
+  "properties": {
+    "clusterIntegrity": {
+      "enum": [
+        "SINGLE_EVENT",
+        "MIXED_EVENTS",
+        "CONFLICTING_SOURCES"
+      ]
+    },
+    "eventType": {
+      "enum": [
+        "MONETARY_POLICY",
+        "FINANCIAL_MARKET_ACTION",
+        "MARKET_REGULATION",
+        "FISCAL_POLICY",
+        "TRADE_POLICY",
+        "CORPORATE_GOVERNANCE",
+        "MACRO_RELEASE",
+        "MARKET_STRESS",
+        "MARKET_CATALYST",
+        "ECONOMIC_EPISODE",
+        "NONE"
+      ]
+    },
+    "eventStatus": {
+      "enum": [
+        "REALIZED",
+        "OFFICIALLY_ANNOUNCED",
+        "EXPECTED",
+        "UNKNOWN"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "eventStartDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "eventEndDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "dateBasis": {
+      "enum": [
+        "EXPLICIT_SOURCE_DATE",
+        "EXACT_TIME_CONVERTED_TO_KST",
+        "PUBLISHED_AT_KST_FALLBACK",
+        "UNKNOWN"
+      ]
+    },
+    "eventScope": {
+      "enum": [
+        "DAILY",
+        "MULTI_DAY",
+        "STRUCTURAL",
+        "UNKNOWN"
+      ]
+    },
+    "sourceTiming": {
+      "enum": [
+        "BEFORE_EVENT",
+        "DURING_EVENT",
+        "AFTER_EVENT",
+        "MIXED",
+        "UNKNOWN"
+      ]
+    },
+    "primaryChannel": {
+      "enum": [
+        "INTEREST_RATE",
+        "INFLATION",
+        "FX",
+        "TRADE",
+        "SUPPLY_CHAIN",
+        "ENERGY",
+        "EMPLOYMENT",
+        "FINANCIAL_STABILITY",
+        "INDUSTRIAL_PRODUCTION",
+        "RISK_APPETITE",
+        "FISCAL_POLICY",
+        "CORPORATE_GOVERNANCE",
+        "NONE"
+      ]
+    },
+    "economicChannels": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "INTEREST_RATE",
+          "INFLATION",
+          "FX",
+          "TRADE",
+          "SUPPLY_CHAIN",
+          "ENERGY",
+          "EMPLOYMENT",
+          "FINANCIAL_STABILITY",
+          "INDUSTRIAL_PRODUCTION",
+          "RISK_APPETITE",
+          "FISCAL_POLICY",
+          "CORPORATE_GOVERNANCE"
+        ]
+      }
+    },
+    "economicRelevance": {
+      "enum": [
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "NONE"
+      ]
+    },
+    "marketScope": {
+      "enum": [
+        "BROAD_MARKET",
+        "SECTOR",
+        "SINGLE_COMPANY",
+        "MACRO_ONLY",
+        "NONE"
+      ]
+    },
+    "causalEvidence": {
+      "enum": [
+        "STRONG",
+        "MODERATE",
+        "WEAK",
+        "NONE"
+      ]
+    },
+    "periodImportance": {
+      "enum": [
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "UNKNOWN"
+      ]
+    },
+    "marketStressEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "indexMovePct",
+        "stabilizerTriggered",
+        "crossMarketStress",
+        "crisisLanguage"
+      ],
+      "properties": {
+        "indexMovePct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stabilizerTriggered": {
+          "type": "boolean"
+        },
+        "crossMarketStress": {
+          "type": "boolean"
+        },
+        "crisisLanguage": {
+          "type": "boolean"
+        }
+      }
+    },
+    "reportedFactDrafts": {
+      "$ref": "#/$defs/evidenceStatements"
+    },
+    "reportedMarketReactions": {
+      "$ref": "#/$defs/evidenceStatements"
+    },
+    "uncertainties": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "extractionReasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "evidenceStatements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "evidence"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "sentenceIds"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sentenceIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
