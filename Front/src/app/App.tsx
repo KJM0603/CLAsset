@@ -14,6 +14,10 @@ import UiDemoPage from '@/pages/UiDemoPage';
  */
 /** 개편 중인 새 랜딩. 기존 `/`는 그대로 두고 비교용으로만 띄운다. 확정되면 `/`로 옮기고 이 라우트를 지운다. */
 const LandingV2Page = lazy(() => import('@/pages/LandingV2Page'));
+/** 로고 모핑 연출 프로토타입. 배치가 정해지면 지운다. */
+const LogoMorphPrototypePage = lazy(
+  () => import('@/pages/LogoMorphPrototypePage'),
+);
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const SignupPage = lazy(() => import('@/pages/SignupPage'));
 const LearningOverviewPage = lazy(() => import('@/pages/LearningOverviewPage'));
@@ -41,6 +45,14 @@ export default function App() {
         element={
           <Suspense fallback={null}>
             <LandingV2Page />
+          </Suspense>
+        }
+      />
+      <Route
+        path="landing-morph"
+        element={
+          <Suspense fallback={null}>
+            <LogoMorphPrototypePage />
           </Suspense>
         }
       />
