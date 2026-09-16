@@ -13,7 +13,7 @@ USAGE = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120, "pr
 SOURCE_A = {"sourceId": "SRC-a", "sourceType": "PRESS", "publisher": "a.example", "title": "Rates held", "url": "https://a.example/1",
             "publishedAt": "2024-12-03T00:00:00Z", "language": "en", "contentStatus": "AVAILABLE", "content": "The bank held rates. " * 20}
 SOURCE_B = {**SOURCE_A, "sourceId": "SRC-b", "publisher": "b.example", "title": "Rates cut", "url": "https://b.example/2"}
-FINALIZED = {"decision": "PUBLISH_CANDIDATE", "eventStartDate": "2024-12-03", "eventEndDate": "2024-12-03",
+FINALIZED = {"decision": "PUBLISH_CANDIDATE", "eventScope": "DAILY", "eventStartDate": "2024-12-03", "eventEndDate": "2024-12-03",
              "reportedFactDrafts": [{"text": "금리를 동결했습니다.", "evidence": [{"sourceId": "SRC-a", "quote": "The bank held rates."}]}]}
 REPORT = {"semanticDeduplication": {}, "rejectedCount": 0, "rejected": []}
 
