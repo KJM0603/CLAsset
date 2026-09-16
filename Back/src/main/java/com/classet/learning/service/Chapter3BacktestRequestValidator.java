@@ -21,7 +21,7 @@ public class Chapter3BacktestRequestValidator {
         this.validator = validator;
     }
 
-    /** 시나리오 조회보다 먼저 요청의 필수값, 중첩 구조와 금액 부호를 검증한다. */
+    /** 시나리오 조회보다 먼저 요청의 필수값과 중첩 구조를 검증한다. */
     public void validateStructure(Chapter3BacktestRequest request) {
         if (request == null || !validator.validate(request).isEmpty()) {
             throw error(Chapter3BacktestErrorCode.INVALID_REQUEST);
@@ -31,6 +31,7 @@ public class Chapter3BacktestRequestValidator {
     /** 금액 규칙, 전체 코드 중복, 합계를 고정된 순서로 검증한다. */
     public void validateAllocation(Chapter3BacktestRequest request, AllocationRules rules) {
         validateAmountRules(request, rules);
+        validateSecurityCount(request, rules.maximumSecurityCount());
         validateDuplicateCodes(request, rules);
         validateTotal(request, rules.requiredTotalAmount());
     }
@@ -56,8 +57,18 @@ public class Chapter3BacktestRequestValidator {
     }
 
     private void validateUnit(long amount, long amountUnit) {
+        if (amount < 0) {
+            throw error(Chapter3BacktestErrorCode.INVALID_REQUEST);
+        }
         if (amount % amountUnit != 0) {
             throw error(Chapter3BacktestErrorCode.AMOUNT_UNIT_VIOLATION);
+        }
+    }
+
+    private void validateSecurityCount(Chapter3BacktestRequest request, Integer maximumSecurityCount) {
+        if (maximumSecurityCount != null
+                && (long) request.etf().size() + request.stocks().size() > maximumSecurityCount) {
+            throw error(Chapter3BacktestErrorCode.INVALID_REQUEST);
         }
     }
 

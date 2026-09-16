@@ -76,7 +76,8 @@ com.classet.engine
 | §6 | 격자 5%p(1,771조합), 승자 3종, 동률 = L1 최소→사전순 | `core.GridComparator` | T8 |
 | §6 | **주식 0원이면 격자도 주식 0% 고정(231조합)** — 같은 주식 구성 부재 | `core.GridComparator` | T8 |
 | §6 | 비교 입력 복원: `ComparisonResult.spec`(자산군 합=총액, 종목은 사용자 비율대로 원 단위 배분) · `holdingAmounts()` | 파사드 `comparisonSpec` | T13 |
-| §11 | 계산 정책 버전 `EngineConfig.CALCULATION_POLICY_VERSION` → `BacktestRun.calculationPolicyVersion()` (API v6 1.7) | `api.EngineConfig` | T13 |
+| Chapter 3 | 같은 종목 구성·기간에서 고정 자산군 배분 여러 개를 한 번의 데이터 조회로 계산. 종목 내부 상대 비율을 자산군 금액에 직접 적용하며 중간 종목 금액을 먼저 원 단위로 반올림하지 않음 | 파사드 `runFixedAllocations` | T14 |
+| §11 | 계산 정책 버전은 실행 설정에 포함. 기본 `calc-policy-v1.1`, Chapter 3 단기 기간 `calc-policy-v1.1-chapter3-short-period` | `api.EngineConfig` | T13, T14 |
 | — | 성능: 2,900거래일 + 격자 + 비교 3종 < 1초 (실측 ~25ms) | 전체 | PerfSmoke |
 
 미결 파라미터는 `EngineConfig.defaults()`에 기본값으로 들어 있다:
@@ -96,6 +97,10 @@ DB에 들어가는 값의 반올림은 `core.Rounding` 한 곳에서만 한다. 
 
 미투자 자산군의 수익률(`AssetOutcome.returnRate`, `AssetContribution.intervalReturn`)은 `Double`이고 **null**이다.
 0%가 아니라 정의 불가라는 뜻이며, 계산 실패나 가격 결측을 숨기는 데 쓰지 않는다(결측 초과는 실행 자체가 차단된다).
+
+`runFixedAllocations`는 종목별 상대 비율을 유지한 채 각 실행의 자산군 금액에 직접 곱한다.
+따라서 종목별 비교 금액을 먼저 원 단위로 반올림했던 경로와는 최종 평가금이 소수 원 수준에서 달라질 수 있지만,
+중간 반올림을 없앤 현재 값이 계산 정본이다. 자산군 합계와 일별 곡선의 양 끝단은 위 반올림 규칙을 그대로 만족한다.
 
 ## 엔진이 하지 않는 것
 
@@ -121,7 +126,7 @@ DB에 들어가는 값의 반올림은 `core.Rounding` 한 곳에서만 한다. 
    Docker 이미지 빌드는 앱 루트 래퍼(8.14.4)가 맡으므로 이 디렉터리의 래퍼는 단독 실행용이다.
    앱 쪽 연결점은 `com.classet.calculation.config.EngineConfiguration`(`EngineConfig` 빈)이다.
 2. ✅ DB 기반 SPI 3종을 `com.classet.calculation.spi`에 구현했다 (S15P21A607-85, JdbcTemplate).
-   `JdbcPriceProvider`(daily_price 시계열 전체)·`JdbcTradingCalendar`(trading_calendar 3쿼리)·
+   `JdbcPriceProvider`(daily_price 기간 한정 일괄 조회)·`JdbcTradingCalendar`(trading_calendar 3쿼리)·
    `JdbcCashRateSnapshotLoader` → `CashRateSnapshot`(cash_rate 전체를 실행마다 한 번 읽어 직전 고시금리 조회,
    31일 넘는 결측은 `INCOMPLETE_DATA`). `BacktestEngineFactory.create()`가 이 셋을 물린 엔진을 요청마다 만든다.
 3. `POST /api/rehearsal/backtest` 요청 → `BacktestSpec` 매핑 → `engineFactory.create().runWithComparisons()` → 응답·영속화 — 후속(리허설 실행 서비스)

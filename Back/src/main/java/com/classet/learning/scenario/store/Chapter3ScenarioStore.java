@@ -3,6 +3,7 @@ package com.classet.learning.scenario.store;
 import com.classet.learning.exception.LearningContentDataException;
 import com.classet.learning.scenario.model.Chapter3Scenario;
 import com.classet.learning.scenario.model.Chapter3Scenario.AllocationRules;
+import com.classet.learning.scenario.model.Chapter3Scenario.ComparisonStrategy;
 import com.classet.learning.scenario.model.Chapter3Scenario.EconomicIssue;
 import com.classet.learning.scenario.model.Chapter3Scenario.InvestmentPeriod;
 import com.classet.learning.scenario.model.Chapter3Scenario.InvestmentPolicy;
@@ -23,6 +24,9 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class Chapter3ScenarioStore {
+
+    private static final List<String> COMPARISON_ORDER = List.of(
+            "CONSERVATIVE", "MODERATE", "GROWTH", "AGGRESSIVE");
 
     private final Map<String, Chapter3Scenario> scenarios;
 
@@ -83,7 +87,9 @@ public class Chapter3ScenarioStore {
                 || scenario.economicIssues().isEmpty()
                 || invalidStrings(scenario.marketConditions())
                 || scenario.investmentPolicy() == null
-                || scenario.allocationRules() == null) {
+                || scenario.allocationRules() == null
+                || scenario.defaultComparisonStockCodes() == null
+                || scenario.comparisonStrategies() == null) {
             throw new LearningContentDataException(
                     "Chapter 3 시나리오의 필수 데이터가 누락되었거나 올바르지 않습니다.");
         }
@@ -92,14 +98,25 @@ public class Chapter3ScenarioStore {
         validateEconomicIssues(scenario.economicIssues());
         validateInvestmentPolicy(scenario.investmentPolicy());
         validateAllocationRules(scenario.totalAmount(), scenario.allocationRules());
+        validateDefaultComparisonStocks(scenario.defaultComparisonStockCodes());
+        validateComparisonStrategies(scenario.comparisonStrategies());
     }
 
     private void validatePeriod(LocalDate decisionDate, InvestmentPeriod period) {
         if (period.startDate() == null
                 || period.endDate() == null
                 || !decisionDate.isBefore(period.startDate())
-                || period.startDate().isAfter(period.endDate())) {
+                || !period.startDate().isBefore(period.endDate())) {
             throw new LearningContentDataException("Chapter 3 시나리오의 투자 기간이 올바르지 않습니다.");
+        }
+    }
+
+    private void validateDefaultComparisonStocks(List<String> codes) {
+        if (codes.size() != 5
+                || codes.stream().anyMatch(this::isBlank)
+                || Set.copyOf(codes).size() != codes.size()) {
+            throw new LearningContentDataException(
+                    "Chapter 3 기본 비교 종목은 중복되지 않은 코드 5개여야 합니다.");
         }
     }
 
@@ -130,6 +147,26 @@ public class Chapter3ScenarioStore {
                 || rules.requiredTotalAmount() != totalAmount
                 || rules.requiredTotalAmount() % rules.amountUnit() != 0) {
             throw new LearningContentDataException("Chapter 3 시나리오의 자산 배분 규칙이 올바르지 않습니다.");
+        }
+    }
+
+    private void validateComparisonStrategies(List<ComparisonStrategy> strategies) {
+        if (strategies.size() != COMPARISON_ORDER.size()) {
+            throw new LearningContentDataException("Chapter 3 비교 전략은 정확히 4개여야 합니다.");
+        }
+        for (int index = 0; index < strategies.size(); index++) {
+            ComparisonStrategy strategy = strategies.get(index);
+            if (strategy == null
+                    || isBlank(strategy.comparisonType())
+                    || isBlank(strategy.name())
+                    || !COMPARISON_ORDER.get(index).equals(strategy.comparisonType())
+                    || strategy.stockPercent() < 0
+                    || strategy.bondPercent() < 0
+                    || strategy.goldPercent() < 0
+                    || strategy.cashPercent() < 0
+                    || strategy.totalPercent() != 100) {
+                throw new LearningContentDataException("Chapter 3 비교 전략 설정이 올바르지 않습니다.");
+            }
         }
     }
 

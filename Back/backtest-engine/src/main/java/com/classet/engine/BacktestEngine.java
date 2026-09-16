@@ -1,6 +1,7 @@
 package com.classet.engine;
 
 import com.classet.engine.api.AssetClass;
+import com.classet.engine.api.AssetClassAmounts;
 import com.classet.engine.api.AssetOutcome;
 import com.classet.engine.api.BacktestResult;
 import com.classet.engine.api.BacktestRun;
@@ -62,6 +63,32 @@ public final class BacktestEngine {
     public BacktestResult run(BacktestSpec spec) {
         Prepared p = prepare(spec);
         return buildResult(p.axis, p.classValues);
+    }
+
+    /**
+     * 같은 주식 종목 구성으로 자산군 금액만 다른 여러 결과를 계산한다.
+     * 가격·거래일·금리 데이터와 정규화 경로는 {@code compositionSpec}으로 한 번만 준비한다.
+     */
+    public List<BacktestResult> runFixedAllocations(
+            BacktestSpec compositionSpec,
+            List<AssetClassAmounts> allocations
+    ) {
+        if (allocations == null || allocations.isEmpty()) {
+            throw new EngineException(ErrorCode.AMOUNT_MISMATCH, "계산할 자산군 배분이 없습니다.");
+        }
+        Prepared prepared = prepare(compositionSpec);
+        List<BacktestResult> results = new ArrayList<>(allocations.size());
+        for (AssetClassAmounts allocation : allocations) {
+            validateAllocation(compositionSpec, allocation, prepared.unitPaths);
+            Map<AssetClass, double[]> classValues = PortfolioSimulator.classValues(
+                    prepared.unitPaths,
+                    allocation.stockAmount(),
+                    allocation.bondAmount(),
+                    allocation.goldAmount(),
+                    allocation.cashAmount());
+            results.add(buildResult(prepared.axis, classValues));
+        }
+        return List.copyOf(results);
     }
 
     /** 사용자 배분 백테스트 + 같은 조건 비교(시스템 계산 3종) */
@@ -143,6 +170,29 @@ public final class BacktestEngine {
         Map<AssetClass, double[]> cv = PortfolioSimulator.classValues(
                 up, spec.stockTotal(), spec.bondAmount(), spec.goldAmount(), spec.cashAmount());
         return new Prepared(axis, up, cv);
+    }
+
+    private void validateAllocation(
+            BacktestSpec compositionSpec,
+            AssetClassAmounts allocation,
+            UnitPaths unitPaths
+    ) {
+        if (allocation == null
+                || allocation.stockAmount() < 0
+                || allocation.bondAmount() < 0
+                || allocation.goldAmount() < 0
+                || allocation.cashAmount() < 0) {
+            throw new EngineException(ErrorCode.AMOUNT_NEGATIVE, "자산군 배분금액은 0원 이상이어야 합니다.");
+        }
+        if (allocation.totalAmount() != compositionSpec.totalAmount()) {
+            throw new EngineException(ErrorCode.AMOUNT_MISMATCH,
+                    "자산군 배분금액 합계가 초기 투자금과 다릅니다: "
+                            + allocation.totalAmount() + " != " + compositionSpec.totalAmount());
+        }
+        if (allocation.stockAmount() > 0 && unitPaths.stock() == null) {
+            throw new EngineException(ErrorCode.ASSET_DATA_MISSING,
+                    "주식 배분을 계산할 종목 구성이 없습니다.");
+        }
     }
 
     private BacktestResult buildResult(List<LocalDate> axis, Map<AssetClass, double[]> classValues) {

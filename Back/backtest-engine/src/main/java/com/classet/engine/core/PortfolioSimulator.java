@@ -10,9 +10,13 @@ import com.classet.engine.spi.CashRateProvider;
 import com.classet.engine.spi.PriceProvider;
 
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Set;
 
 /**
  * 매수 후 보유 시뮬레이션 (계산 정책 §4).
@@ -36,24 +40,42 @@ public final class PortfolioSimulator {
                                       List<LocalDate> axis, int ffillLimit) {
         int n = axis.size();
         long stockTotal = spec.stockTotal();
+        Set<String> assetIds = new LinkedHashSet<>();
+        if (stockTotal > 0) {
+            addInvestedAssetIds(assetIds, spec.etfHoldings());
+            addInvestedAssetIds(assetIds, spec.stockHoldings());
+        }
+        assetIds.add(cfg.bondRepAssetId());
+        assetIds.add(cfg.goldRepAssetId());
+        Map<String, NavigableMap<LocalDate, Double>> priceSeries = prices.series(
+                assetIds, axis.getFirst(), axis.getLast());
 
         double[] stockUnit = null;
         if (stockTotal > 0) {
             stockUnit = new double[n];
-            addWeightedHoldings(stockUnit, spec.etfHoldings(), stockTotal, prices, axis, ffillLimit);
-            addWeightedHoldings(stockUnit, spec.stockHoldings(), stockTotal, prices, axis, ffillLimit);
+            addWeightedHoldings(stockUnit, spec.etfHoldings(), stockTotal, priceSeries, axis, ffillLimit);
+            addWeightedHoldings(stockUnit, spec.stockHoldings(), stockTotal, priceSeries, axis, ffillLimit);
         }
-        double[] bondUnit = normalizedSeries(cfg.bondRepAssetId(), prices, axis, ffillLimit);
-        double[] goldUnit = normalizedSeries(cfg.goldRepAssetId(), prices, axis, ffillLimit);
+        double[] bondUnit = normalizedSeries(cfg.bondRepAssetId(), priceSeries, axis, ffillLimit);
+        double[] goldUnit = normalizedSeries(cfg.goldRepAssetId(), priceSeries, axis, ffillLimit);
         double[] cashUnit = CashSeries.unitPath(axis, rates);
         return new UnitPaths(stockUnit, bondUnit, goldUnit, cashUnit);
     }
 
+    private static void addInvestedAssetIds(Set<String> assetIds, List<Holding> holdings) {
+        holdings.stream()
+                .filter(holding -> holding.amount() != 0)
+                .map(Holding::assetId)
+                .forEach(assetIds::add);
+    }
+
     private static void addWeightedHoldings(double[] acc, List<Holding> holdings, long stockTotal,
-                                            PriceProvider prices, List<LocalDate> axis, int ffillLimit) {
+                                            Map<String, NavigableMap<LocalDate, Double>> priceSeries,
+                                            List<LocalDate> axis, int ffillLimit) {
         for (Holding h : holdings) {
             if (h.amount() == 0) continue;
-            double[] p = SeriesAligner.align(h.assetId(), prices.series(h.assetId()), axis, ffillLimit);
+            double[] p = SeriesAligner.align(
+                    h.assetId(), seriesFor(priceSeries, h.assetId()), axis, ffillLimit);
             requirePositiveStart(h.assetId(), p);
             double w = (double) h.amount() / stockTotal;
             for (int t = 0; t < acc.length; t++) {
@@ -62,15 +84,23 @@ public final class PortfolioSimulator {
         }
     }
 
-    private static double[] normalizedSeries(String assetId, PriceProvider prices,
+    private static double[] normalizedSeries(String assetId,
+                                             Map<String, NavigableMap<LocalDate, Double>> priceSeries,
                                              List<LocalDate> axis, int ffillLimit) {
-        double[] p = SeriesAligner.align(assetId, prices.series(assetId), axis, ffillLimit);
+        double[] p = SeriesAligner.align(assetId, seriesFor(priceSeries, assetId), axis, ffillLimit);
         requirePositiveStart(assetId, p);
         double[] out = new double[p.length];
         for (int t = 0; t < p.length; t++) {
             out[t] = p[t] / p[0];
         }
         return out;
+    }
+
+    private static NavigableMap<LocalDate, Double> seriesFor(
+            Map<String, NavigableMap<LocalDate, Double>> priceSeries,
+            String assetId
+    ) {
+        return priceSeries.getOrDefault(assetId, Collections.emptyNavigableMap());
     }
 
     private static void requirePositiveStart(String assetId, double[] p) {

@@ -63,6 +63,18 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void unacceptableResponseTypeStillReturnsJsonErrorEnvelope() throws Exception {
+        mvc.perform(get("/api/probe")
+                        .param("amount", "10000")
+                        .accept(MediaType.TEXT_HTML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                        {"status":406,"code":"NOT_ACCEPTABLE","message":"지원하지 않는 응답 형식입니다."}
+                        """));
+    }
+
+    @Test
     void missingAndMalformedQueryReturn400() throws Exception {
         mvc.perform(get("/api/probe"))
                 .andExpect(status().isBadRequest())
