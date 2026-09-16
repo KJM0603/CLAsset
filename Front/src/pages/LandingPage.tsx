@@ -37,7 +37,7 @@ const HERO_STAGES = [
     alt: '여왕개미 캐릭터',
     width: 383,
     height: 562,
-    label: 'STAGE 4 · 과거 시장에서 리허설하는 단계',
+    label: 'STAGE 4 · 과거 시장에서 전략을 실험하는 단계',
   },
 ] as const;
 
@@ -51,7 +51,7 @@ const LEARNING_STEPS = [
     description: '주식, 채권, 금, 현금의 비중을 직접 구성해요.',
   },
   {
-    title: '리허설하기',
+    title: '실험하기',
     description: '내 전략을 과거 시장에 적용하고 수익과 위험을 함께 확인해요.',
   },
 ] as const;
@@ -164,7 +164,7 @@ function LandingHeader() {
 
         <nav aria-label="랜딩 페이지 주요 메뉴" className="landing-header__nav">
           <a href="#value">서비스 소개</a>
-          <a href="#rehearsal">리허설</a>
+          <a href="#rehearsal">전략 실험실</a>
           <a href="#growth">학습 과정</a>
         </nav>
 
@@ -458,7 +458,7 @@ function MiniResultPreview() {
   return (
     <div className="learning-preview__panel learning-result">
       <div className="learning-preview__heading learning-result__heading">
-        <strong>리허설 결과</strong>
+        <strong>전략 실험실 결과</strong>
         <span>2015 · 01 — 2024 · 12</span>
       </div>
       <svg viewBox="0 0 560 200" width="100%" aria-hidden="true">
@@ -558,7 +558,7 @@ function RehearsalSection() {
     >
       <div className="landing-container landing-rehearsal__inner">
         <div className="landing-rehearsal__copy">
-          <span className="landing-eyebrow">리허설 미리 체험</span>
+          <span className="landing-eyebrow">전략 실험실 미리 체험</span>
           <h2 id="rehearsal-title">
             수익률만 보지 않고,
             <br />

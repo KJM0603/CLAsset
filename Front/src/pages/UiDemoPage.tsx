@@ -171,7 +171,7 @@ export default function UiDemoPage() {
           />
           <EmptyState
             title="아직 저장한 결과가 없어요."
-            description="테스트나 리허설을 완료하면 결과를 확인할 수 있어요."
+            description="테스트나 전략 실험실을 완료하면 결과를 확인할 수 있어요."
             action={<Button variant="secondary">테스트 시작</Button>}
           />
         </div>

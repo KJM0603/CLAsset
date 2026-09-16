@@ -79,7 +79,7 @@ export function useAssetQueries(identity: string | null, fetch: AssetFetch) {
   };
 }
 
-/** 리허설은 사용자가 고른 시작일을 기준으로 조회한다. */
+/** 전략 실험실은 사용자가 고른 시작일을 기준으로 조회한다. */
 export function useRehearsalAssets(startDate: string) {
   return useAssetQueries(
     isValidDate(startDate) ? startDate : null,

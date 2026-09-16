@@ -518,7 +518,7 @@ export const mockLearningContent: ChapterContentResponse = {
             {
               type: 'NOTICE',
               title: '서비스 범위 안내',
-              text: '이 커리큘럼에서 현금은 포트폴리오 안의 현금성 몫을 뜻합니다. 리허설에서 현금 이자를 어떻게 계산할지는 별도 계산 정책으로 확정해야 합니다.',
+              text: '이 커리큘럼에서 현금은 포트폴리오 안의 현금성 몫을 뜻합니다. 전략 실험실에서 현금 이자를 어떻게 계산할지는 별도 계산 정책으로 확정해야 합니다.',
             },
             {
               type: 'NOTICE',
@@ -952,7 +952,7 @@ export const mockLearningContent: ChapterContentResponse = {
             {
               type: 'NOTICE',
               title: '서비스 안내',
-              text: 'Chapter 3와 리허설에서는 주식 몫을 ETF와 단일종목으로 나누어 종목을 직접 고릅니다. 목록은 고를 수 있는 선택지일 뿐이며 클라셋이 특정 종목을 추천하지 않습니다.',
+              text: 'Chapter 3와 전략 실험실에서는 주식 몫을 ETF와 단일종목으로 나누어 종목을 직접 고릅니다. 목록은 고를 수 있는 선택지일 뿐이며 클라셋이 특정 종목을 추천하지 않습니다.',
             },
             {
               type: 'KEY_MESSAGE',
@@ -1250,7 +1250,7 @@ export const mockLearningContent: ChapterContentResponse = {
             },
             {
               type: 'NOTICE',
-              text: '실제 총수익률은 가격 변화와 배당·이자를 함께 보고, 비용·세금·환율의 포함 여부에 따라 달라질 수 있습니다. 리허설은 무엇을 포함했는지 확정된 계산 정책과 함께 표시해야 합니다.',
+              text: '실제 총수익률은 가격 변화와 배당·이자를 함께 보고, 비용·세금·환율의 포함 여부에 따라 달라질 수 있습니다. 전략 실험실은 무엇을 포함했는지 확정된 계산 정책과 함께 표시해야 합니다.',
             },
             {
               type: 'KEY_MESSAGE',

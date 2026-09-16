@@ -253,7 +253,7 @@ export default function MyPage() {
       <div>
         <h1 className="text-display text-text-1">마이 포트폴리오 보관함</h1>
         <p className="mt-2 text-body text-text-3">
-          리허설 결과에서 이름을 붙여 저장한 전략을 확인할 수 있어요.
+          전략 실험실 결과에서 이름을 붙여 저장한 전략을 확인할 수 있어요.
         </p>
       </div>
       {status === 'loading' ? (
@@ -285,7 +285,7 @@ export default function MyPage() {
             </span>
           }
           title="저장한 전략이 아직 없어요"
-          description="리허설을 실행한 뒤 결과 화면에서 이 전략 저장을 누르면 설정과 결과, 같은 조건 비교가 한 세트로 이곳에 들어와요."
+          description="전략 실험실을 실행한 뒤 결과 화면에서 이 전략 저장을 누르면 설정과 결과, 같은 조건 비교가 한 세트로 이곳에 들어와요."
           action={
             <Link to="/rehearsal" className={buttonClassName()}>
               전략 설정하러 가기

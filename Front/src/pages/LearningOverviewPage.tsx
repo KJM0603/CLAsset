@@ -295,7 +295,7 @@ export default function LearningOverviewPage() {
         <ol>
           <ChapterCard
             number={1}
-            title="투자 판단에 필요한 기초 언어"
+            title={content.title}
             description="돈의 가치에서 시작해 금리·채권, 네 자산, 투자 전 질문, ETF, 분산, 최대 낙폭까지 일곱 묶음으로 이어져요."
             status={
               chapter1Completed
@@ -312,10 +312,10 @@ export default function LearningOverviewPage() {
                   value={answerProgress.completed}
                   max={answerProgress.total}
                   label="확인 문제 응답"
-                  aria-valuetext={`${answerProgress.total}개 묶음 중 ${answerProgress.completed}개 응답`}
+                  aria-valuetext={`${answerProgress.total}개 확인 문제 중 ${answerProgress.completed}개 응답`}
                 />
                 <p className="text-caption text-text-3">
-                  {answerProgress.completed} / {answerProgress.total} 묶음
+                  {answerProgress.completed} / {answerProgress.total} 문제
                 </p>
                 <Link
                   to={chapter1Path}
@@ -397,8 +397,8 @@ export default function LearningOverviewPage() {
           >
             {!chapter1Completed && (
               <p className="rounded-control bg-surface-1 p-3 text-caption text-text-2">
-                Chapter 1의 일곱 확인 문제에 각각 한 번 이상 응답하면 열려요.
-                정답 여부는 조건이 아니에요.
+                Chapter 1의 일곱 확인 문제를 모두 맞히고 수료하면 열려요. 틀려도
+                다시 선택할 수 있어요.
               </p>
             )}
           </ChapterCard>

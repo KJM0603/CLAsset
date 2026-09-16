@@ -81,7 +81,7 @@ export default function AppHeader() {
                 학습
               </NavLink>
               <NavLink to="/rehearsal" className={serviceNavLinkClassName}>
-                리허설
+                전략 실험실
               </NavLink>
               <NavLink to="/mypage" className={serviceNavLinkClassName}>
                 마이페이지

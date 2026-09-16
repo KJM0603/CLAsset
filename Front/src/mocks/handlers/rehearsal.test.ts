@@ -4,7 +4,7 @@ const query = (date = '2020-01-01') =>
   new Request(
     `http://localhost/api/rehearsal/asset?type=STOCK&startDate=${date}`,
   );
-describe('리허설 목 API', () => {
+describe('전략 실험실 목 API', () => {
   it('시작일에 따라 종목이 달라진다', async () => {
     expect(
       await (await handleRehearsalRequest(query(), null))!.json(),

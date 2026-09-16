@@ -156,12 +156,16 @@ export default function RehearsalPage() {
       color: assetChartColors.CASH,
     },
   ];
-  const unavailable = form.rows.some(
-    (row) =>
-      !(row.type === 'ETF' ? assets.etf : assets.stocks).items.some(
-        (asset) => asset.code === row.code,
-      ),
-  );
+  // 목록 조회 전에는 판정하지 않는다. 빈 배열을 "없는 종목"으로 읽으면 보관함에서
+  // 막 불러온 전략이 시작일 재조회 동안 잠깐 오류로 보인다.
+  const unavailable =
+    assets.ready &&
+    form.rows.some(
+      (row) =>
+        !(row.type === 'ETF' ? assets.etf : assets.stocks).items.some(
+          (asset) => asset.code === row.code,
+        ),
+    );
   const issueMessages = Array.from(
     new Set([
       ...Object.values(validation.errors),
@@ -424,7 +428,7 @@ export default function RehearsalPage() {
     >
       <div className="space-y-2">
         <h1 id="rehearsal-title" className="text-display text-text-1">
-          과거 시장에서 내 전략을 리허설해보세요.
+          과거 시장에서 내 전략을 실험해보세요.
         </h1>
         <p className="text-text-3">
           기간과 자산 구성을 설정하면 수익률, 최대 낙폭, 주요 변동 구간을 확인할
@@ -435,7 +439,7 @@ export default function RehearsalPage() {
         {submitError && (
           <div className="mb-6">
             <ErrorState
-              title="리허설 결과를 계산하지 못했어요"
+              title="전략 실험실 결과를 계산하지 못했어요"
               description={`${submitError} 현재 입력한 설정은 그대로 유지되어 있어요.`}
               action={<Button type="submit">다시 실행하기</Button>}
             />
@@ -464,27 +468,29 @@ export default function RehearsalPage() {
               disabled={
                 archiveStatus !== 'success' || archiveItems.length === 0
               }
-              className={`flex min-h-52 flex-col items-center justify-center rounded-control border p-4 text-center disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-72 sm:p-5 ${source === 'archive' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
+              className={`flex min-h-32 items-center gap-4 rounded-control border p-4 text-left disabled:cursor-not-allowed disabled:opacity-60 sm:gap-5 sm:p-5 ${source === 'archive' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
               onClick={() => setArchiveOpen(true)}
             >
               <img
                 src={stageCharacter.vault}
                 alt={`${stageCharacter.name} 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림`}
-                className="mb-3 h-24 w-auto object-contain sm:mb-4 sm:h-32"
+                className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
-              <strong className="block text-subtitle">보관함 전략</strong>
-              <span className="mt-2 block text-caption text-text-3">
-                {archiveStatus === 'loading'
-                  ? '저장한 전략을 확인하는 중이에요.'
-                  : archiveItems.length > 0
-                    ? `저장한 전략 ${archiveItems.length}개`
-                    : '저장한 전략이 없어요.'}
+              <span className="min-w-0 break-keep">
+                <strong className="block text-subtitle">보관함 전략</strong>
+                <span className="mt-1 block text-caption text-text-3">
+                  {archiveStatus === 'loading'
+                    ? '저장한 전략을 확인하는 중이에요.'
+                    : archiveItems.length > 0
+                      ? `저장한 전략 ${archiveItems.length}개`
+                      : '저장한 전략이 없어요.'}
+                </span>
               </span>
             </button>
             <button
               type="button"
               aria-pressed={source === 'manual'}
-              className={`flex min-h-52 flex-col items-center justify-center rounded-control border p-4 text-center sm:min-h-72 sm:p-5 ${source === 'manual' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
+              className={`flex min-h-32 items-center gap-4 rounded-control border p-4 text-left sm:gap-5 sm:p-5 ${source === 'manual' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
               onClick={() => {
                 setSource('manual');
                 setForm(initialForm);
@@ -495,11 +501,13 @@ export default function RehearsalPage() {
               <img
                 src={stageCharacter.manual}
                 alt={`${stageCharacter.name} 캐릭터가 비중을 직접 나누는 그림`}
-                className="mb-3 h-24 w-auto object-contain sm:mb-4 sm:h-32"
+                className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
-              <strong className="block text-subtitle">직접 입력하기</strong>
-              <span className="mt-2 block text-caption text-text-3">
-                처음부터 직접 입력해요. 학습 이력이 없어도 괜찮아요.
+              <span className="min-w-0 break-keep">
+                <strong className="block text-subtitle">직접 입력하기</strong>
+                <span className="mt-1 block text-caption text-text-3">
+                  처음부터 직접 입력해요. 학습 이력이 없어도 괜찮아요.
+                </span>
               </span>
             </button>
           </div>
@@ -527,7 +535,7 @@ export default function RehearsalPage() {
           disabled={submitting}
           className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]"
         >
-          <legend className="sr-only">리허설 입력</legend>
+          <legend className="sr-only">전략 실험실 입력</legend>
           <div className="min-w-0 space-y-6">
             <Card className="space-y-4 p-5 sm:p-6">
               <StepTitle number={1}>분석 기간</StepTitle>
@@ -738,7 +746,7 @@ export default function RehearsalPage() {
                 loading={submitting}
                 loadingLabel="백테스트 실행 중"
               >
-                리허설 실행하기
+                전략 실험실 실행하기
               </Button>
               <Button
                 type="button"
@@ -780,12 +788,12 @@ export default function RehearsalPage() {
             <Button
               type="submit"
               className="w-full"
-              aria-label="모바일 리허설 실행하기"
+              aria-label="모바일 전략 실험실 실행하기"
               disabled={!canSubmit}
               loading={submitting}
               loadingLabel="백테스트 실행 중"
             >
-              리허설 실행하기
+              전략 실험실 실행하기
             </Button>
           </div>
         </div>
@@ -819,41 +827,53 @@ export default function RehearsalPage() {
                   key={item.portfolioId}
                   type="button"
                   disabled={archiveLoadingId !== null}
-                  className="w-full rounded-control border border-border p-4 text-left hover:border-primary disabled:opacity-60"
+                  className="flex w-full items-center gap-4 rounded-control border border-border p-4 text-left hover:border-primary disabled:opacity-60"
                   onClick={() => void applyArchive(item.portfolioId)}
                 >
-                  <strong>{item.title}</strong>
-                  <span className="mt-1 block text-caption text-text-3">
-                    {item.startDate} – {item.endDate} ·{' '}
-                    {money.format(item.totalAmount)}원
-                  </span>
-                  <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
-                    <span className="text-text-3">
-                      누적 수익률{' '}
-                      <strong className="text-error-text">
-                        {percent(item.returnRate)}
-                      </strong>
+                  {/* 옆의 비중 문구가 같은 정보를 읽어 주므로 도넛은 장식이다. */}
+                  <DonutChart
+                    segments={item.assetRatios.map((ratio) => ({
+                      label: assetGroupNames[ratio.type],
+                      value: ratio.ratio * 100,
+                      color: assetChartColors[ratio.type],
+                    }))}
+                    size={72}
+                    thickness={14}
+                  />
+                  <span className="min-w-0 flex-1 break-keep">
+                    <strong>{item.title}</strong>
+                    <span className="mt-1 block text-caption text-text-3">
+                      {item.startDate} – {item.endDate} ·{' '}
+                      {money.format(item.totalAmount)}원
                     </span>
-                    <span className="text-text-3">
-                      최대 낙폭{' '}
-                      <strong className="text-primary-hover">
-                        {percent(item.maxDrawdown)}
-                      </strong>
+                    <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
+                      <span className="text-text-3">
+                        누적 수익률{' '}
+                        <strong className="text-error-text">
+                          {percent(item.returnRate)}
+                        </strong>
+                      </span>
+                      <span className="text-text-3">
+                        최대 낙폭{' '}
+                        <strong className="text-primary-hover">
+                          {percent(item.maxDrawdown)}
+                        </strong>
+                      </span>
                     </span>
-                  </span>
-                  <span className="mt-2 block text-caption text-text-3">
-                    {item.assetRatios
-                      .map(
-                        (ratio) =>
-                          `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
-                      )
-                      .join(' · ')}
-                  </span>
-                  {archiveLoadingId === item.portfolioId && (
-                    <span className="mt-2 block text-caption text-primary">
-                      전략을 불러오는 중이에요.
+                    <span className="mt-2 block text-caption text-text-3">
+                      {item.assetRatios
+                        .map(
+                          (ratio) =>
+                            `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
+                        )
+                        .join(' · ')}
                     </span>
-                  )}
+                    {archiveLoadingId === item.portfolioId && (
+                      <span className="mt-2 block text-caption text-primary">
+                        전략을 불러오는 중이에요.
+                      </span>
+                    )}
+                  </span>
                 </button>
               ))}
             </div>

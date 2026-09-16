@@ -62,7 +62,7 @@ describe('서비스 내비게이션', () => {
     );
 
     expect(primaryNav).toContain('>학습<');
-    expect(primaryNav).toContain('>리허설<');
+    expect(primaryNav).toContain('>전략 실험실<');
     expect(primaryNav).toContain('>마이페이지<');
     expect(primaryNav).not.toContain('>홈<');
   });

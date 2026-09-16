@@ -562,10 +562,10 @@ function RehearsalResultPageContent({
     return () => controller.abort();
   }, [execution, issuesRetry, portfolioId]);
 
-  const resultName = '리허설 결과';
+  const resultName = '전략 실험실 결과';
   const setupLink = (
     <Link to="/rehearsal" className={buttonClassName()}>
-      리허설 설정으로
+      전략 실험실 설정으로
     </Link>
   );
 
@@ -574,7 +574,7 @@ function RehearsalResultPageContent({
       <EmptyState
         headingLevel={1}
         title={`확인할 ${resultName}가 없어요`}
-        description="올바른 결과 주소인지 확인하거나 리허설을 다시 설정해 주세요."
+        description="올바른 결과 주소인지 확인하거나 전략 실험실을 다시 설정해 주세요."
         action={setupLink}
       />
     );
@@ -732,7 +732,9 @@ function RehearsalResultPageContent({
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-caption font-semibold text-primary">리허설 결과</p>
+          <p className="text-caption font-semibold text-primary">
+            전략 실험실 결과
+          </p>
           <h1 className="mt-1 text-display text-text-1">
             과거 시장에서의 전략 결과예요.
           </h1>

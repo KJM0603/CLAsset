@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addCalendarYears } from './rehearsalDate';
 
-describe('리허설 빠른 분석 기간', () => {
+describe('전략 실험실 빠른 분석 기간', () => {
   it('같은 월일을 유지해 연도를 더한다', () => {
     expect(addCalendarYears('2020-01-02', 5)).toBe('2025-01-02');
   });

@@ -16,7 +16,7 @@ const form = {
   endDate: '2025-01-01',
   cashAmount: '10',
 };
-describe('리허설 입력 계약', () => {
+describe('전략 실험실 입력 계약', () => {
   it('금액 입력은 숫자만 허용하고 구분 문자는 정리한다', () => {
     expect(normalizeAmountInput('', '10')).toBe('');
     expect(normalizeAmountInput('123', '')).toBe('123');
