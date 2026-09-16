@@ -221,7 +221,7 @@ def write_sheets(rows: list[dict], key: dict, output: Path, *, translation_meta:
     lines = ["# 짝비교 눈가림 검토 안내", "",
              "- A/B 중 어느 쪽이 구·신 시스템인지는 `private/blind-key.json`에만 있다. 검토 중에는 열지 않는다.",
              "- 각 쌍의 원문은 `contents/<pairId>.txt`. 판정은 원문만 근거로 한다.",
-             "- 먼저 `articleFit`에 기사 자체가 카탈로그에 게시할 만한 경제 사건인지 적합/부적합/모름을 적는다(최종 결과물 기준: 그 기간에 한국 시장 전체를 실제로 움직였거나 그 파장의 원인인가). 이 칸은 A/B와 무관한 정답이며 `fitNote`에 이유를 적는다.",
+             "- 먼저 `articleFit`에 적합/부적합/모름을 적는다. 기준은 제품 정의 그대로다: 백테스트 엔진이 만드는 주요 변동 구간(최대 낙폭 MDD, 20거래일 최대 하락 DOWN20, 20거래일 최대 상승 UP20)에서 KODEX 200 중심 포트폴리오의 움직임을 설명할 가능성이 높은 경제 사건인가. 사건일부터 이후 파장(구간 시작 전 3거래일~구간 종료일 창)까지 본다. 정치 후속 보도·전망·의견은 부적합. 이 칸은 A/B와 무관한 정답이며 `fitNote`에 이유를 적는다.",
              "- 채점: A_factError, A_dateError, A_typeError, A_relevanceError, A_severe (각 Y/N). B도 같다. 판정이 CONTRACT_INVALID/REJECT/PENDING인 쪽은 '관련 있는 기사를 버렸는가'를 relevanceError로 적는다.",
              "- 검토자 2인이 r1/r2를 독립으로 채운다. 불일치 항목은 adjudication.csv에서 합의하고, 합의 실패는 제3자가 adjudicator에 이름을 적고 판정한다. adjudicated=Y는 원래 불일치했던 쌍.",
              "- adjudication.csv의 `final_articleFit`·`final_fitNote`·`final_*` 열이 report 도구의 입력이다. 검토표를 다시 만들어도 이미 적은 값은 pairId·제목이 같으면 보존된다.",
