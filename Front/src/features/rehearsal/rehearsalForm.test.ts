@@ -9,11 +9,11 @@ import {
   toBacktestRequest,
   validateForm,
 } from './rehearsalForm';
+/** 현금 10만원짜리 최소 구성. 자산 금액의 합계가 곧 초기 투자금이다. */
 const form = {
   ...initialForm,
   startDate: '2020-01-01',
   endDate: '2025-01-01',
-  totalAmount: '10',
   cashAmount: '10',
 };
 describe('리허설 입력 계약', () => {
@@ -41,19 +41,32 @@ describe('리허설 입력 계약', () => {
       cashAmount: 100000,
     });
   });
-  it('합계, 최소 기간, 지원 기간과 투자금 범위를 검증한다', () => {
-    expect(validateForm({ ...form, cashAmount: '1' }).errors.sum).toBeTruthy();
+  it('최소 기간, 지원 기간과 투자금 범위를 검증한다', () => {
     expect(
       validateForm({ ...form, endDate: '2020-12-30' }).errors.endDate,
     ).toBeTruthy();
     expect(
-      validateForm({ ...form, startDate: '1995-01-01' }).errors.startDate,
+      validateForm({ ...form, startDate: '2015-02-28' }).errors.startDate,
     ).toBeTruthy();
     expect(
-      validateForm({ ...form, endDate: '2026-01-01' }).errors.endDate,
+      validateForm({ ...form, endDate: '2026-08-01' }).errors.endDate,
     ).toBeTruthy();
-    expect(validateForm({ ...form, totalAmount: '9' }).valid).toBe(false);
-    expect(validateForm({ ...form, totalAmount: '100001' }).valid).toBe(false);
+    // 총액은 자산 금액의 합계다. 범위를 벗어나면 실행할 수 없다.
+    expect(
+      validateForm({ ...form, cashAmount: '9' }).errors.total,
+    ).toBeTruthy();
+    expect(
+      validateForm({ ...form, cashAmount: '100001' }).errors.total,
+    ).toBeTruthy();
+    expect(validateForm({ ...form, cashAmount: '100000' }).valid).toBe(true);
+  });
+
+  it('고정 투자금을 받으면 합계가 그 값과 같아야 한다', () => {
+    // Chapter 3처럼 시나리오가 투자금을 정한 화면의 규칙이다.
+    const fixed = { ...form, fixedTotal: 1000 };
+    expect(validateForm(fixed).errors.sum).toBeTruthy();
+    expect(validateForm(fixed).total).toBe(1000);
+    expect(validateForm({ ...fixed, cashAmount: '1000' }).valid).toBe(true);
   });
   it('양끝 포함 1년과 윤년의 최소 기간을 허용한다', () => {
     expect(
@@ -70,7 +83,10 @@ describe('리허설 입력 계약', () => {
         endDate: '2021-02-28',
       }).errors.endDate,
     ).toBeUndefined();
-    expect(REHEARSAL_POLICY.supportEnd).toBe('2025-12-31');
+    expect(REHEARSAL_POLICY).toMatchObject({
+      supportStart: '2015-03-01',
+      supportEnd: '2026-07-31',
+    });
   });
   it('종목 코드와 금액을 보존하고 중복을 거절한다', () => {
     const row = {
@@ -110,9 +126,25 @@ describe('리허설 입력 계약', () => {
         ],
       }),
     ).toMatchObject({
-      totalAmount: '1000',
       cashAmount: '600',
       rows: [{ code: '069500', amountInput: '400' }],
     });
+  });
+
+  it('보관함을 불러오면 자산 합계가 그대로 초기 투자금이 된다', () => {
+    const loaded = formFromArchive({
+      portfolioId: 1,
+      title: '보관 전략',
+      totalAmount: 10_000_000,
+      startDate: '2020-01-01',
+      endDate: '2025-01-01',
+      assets: [
+        { type: 'ETF', code: '069500', name: 'KODEX 200', amount: 4_000_000 },
+        { type: 'CASH', amount: 6_000_000 },
+      ],
+    });
+    expect(loaded.fixedTotal).toBeUndefined();
+    expect(validateForm(loaded).total).toBe(1000);
+    expect(toBacktestRequest(loaded).totalAmount).toBe(10_000_000);
   });
 });

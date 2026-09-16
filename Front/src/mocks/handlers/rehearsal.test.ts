@@ -53,13 +53,112 @@ describe('리허설 목 API', () => {
         method: 'POST',
         body: JSON.stringify(value),
       });
-    expect(
-      await (await handleRehearsalRequest(post(body), null))!.json(),
-    ).toMatchObject({ portfolioId: 1, portfolio: { totalAmount: 100000 } });
+    const execution = await (await handleRehearsalRequest(
+      post(body),
+      null,
+    ))!.json();
+    expect(execution).toMatchObject({
+      portfolioId: expect.any(Number),
+      portfolio: { totalAmount: 100000 },
+    });
+    const result = await handleRehearsalRequest(
+      new Request(
+        `http://localhost/api/result/load?portfolioId=${execution.portfolioId}`,
+      ),
+      null,
+    );
+    const graph = await handleRehearsalRequest(
+      new Request(
+        `http://localhost/api/result/graph?portfolioId=${execution.portfolioId}`,
+      ),
+      null,
+    );
+    expect(await result!.json()).toEqual(execution);
+    expect(await graph!.json()).toMatchObject({
+      portfolioId: execution.portfolioId,
+      resultId: execution.resultId,
+      actualStartDate: body.startDate,
+      actualEndDate: body.endDate,
+      points: [
+        { date: body.startDate, value: body.totalAmount },
+        { date: body.endDate, value: body.totalAmount },
+      ],
+    });
     expect(
       (await handleRehearsalRequest(post({ ...body, cashAmount: 1 }), null))!
         .status,
     ).toBe(400);
+  });
+  it('결과와 그래프를 URL의 포트폴리오 ID로 복원한다', async () => {
+    const result = await handleRehearsalRequest(
+      new Request('http://localhost/api/result/load?portfolioId=1'),
+      null,
+    );
+    const graph = await handleRehearsalRequest(
+      new Request('http://localhost/api/result/graph?portfolioId=1'),
+      null,
+    );
+    expect(await result!.json()).toMatchObject({
+      portfolioId: 1,
+      result: { finalValue: 11_000_000 },
+    });
+    expect(await graph!.json()).toMatchObject({
+      portfolioId: 1,
+      currency: 'KRW',
+      points: expect.arrayContaining([
+        { date: '2020-12-30', value: 11_000_000 },
+      ]),
+    });
+  });
+  it('결과 조회 오류와 그래프 조회 오류를 독립적으로 재현한다', async () => {
+    expect(
+      (await handleRehearsalRequest(
+        new Request('http://localhost/api/result/load?portfolioId=1'),
+        'result-load-error',
+      ))!.status,
+    ).toBe(500);
+    expect(
+      (await handleRehearsalRequest(
+        new Request('http://localhost/api/result/graph?portfolioId=1'),
+        'result-graph-error',
+      ))!.status,
+    ).toBe(500);
+    expect(
+      (await handleRehearsalRequest(
+        new Request('http://localhost/api/result/load?portfolioId=404'),
+        null,
+      ))!.status,
+    ).toBe(404);
+  });
+  it('목 실행 결과에 개별 종목의 원 단위 금액을 유지한다', async () => {
+    const response = await handleRehearsalRequest(
+      new Request('http://localhost/api/rehearsal/backtest', {
+        method: 'POST',
+        body: JSON.stringify({
+          totalAmount: 100_000,
+          startDate: '2020-01-01',
+          endDate: '2025-01-01',
+          etf: [],
+          stocks: [{ code: '005930', amount: 50_000 }],
+          bondAmount: 0,
+          goldAmount: 0,
+          cashAmount: 50_000,
+        }),
+      }),
+      null,
+    );
+    const result = (await response!.json()) as {
+      portfolio: { assets: unknown[] };
+    };
+    expect(result.portfolio.assets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'STOCK',
+          code: '005930',
+          amount: 50_000,
+        }),
+      ]),
+    );
   });
   it('보관함 목록과 설정을 API 명세 구조로 반환한다', async () => {
     const list = await handleRehearsalRequest(
@@ -67,7 +166,10 @@ describe('리허설 목 API', () => {
       null,
     );
     expect(await list!.json()).toMatchObject({
-      portfolios: [{ portfolioId: 11, title: '안정형 전략' }],
+      portfolios: [
+        { portfolioId: 11, title: '안정형 전략' },
+        { portfolioId: 12, title: '금 늘린 방어형' },
+      ],
     });
     const load = await handleRehearsalRequest(
       new Request('http://localhost/api/archive/load?portfolioId=11'),
@@ -128,4 +230,65 @@ describe('리허설 목 API', () => {
       expect(response!.status).toBe(status);
     },
   );
+});
+
+describe('전략 저장 목 API', () => {
+  const save = (body: unknown) =>
+    handleRehearsalRequest(
+      new Request('http://localhost/api/result/save', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+      null,
+    );
+
+  it('저장에 성공하고 같은 Portfolio의 재저장은 409로 막는다', async () => {
+    const first = (await save({ portfolioId: 1, title: '안정형 전략' }))!;
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({
+      portfolioId: 1,
+      title: '안정형 전략',
+      isSaved: true,
+    });
+    expect((await save({ portfolioId: 1, title: '안정형 전략' }))!.status).toBe(
+      409,
+    );
+  });
+
+  it('전략명이 비면 400, 없는 Portfolio는 404다', async () => {
+    expect((await save({ portfolioId: 999, title: '   ' }))!.status).toBe(400);
+    expect((await save({ portfolioId: 999, title: '전략' }))!.status).toBe(404);
+    expect((await save({ portfolioId: 403, title: '전략' }))!.status).toBe(403);
+  });
+});
+
+describe('보관함 삭제 목 API', () => {
+  const remove = (portfolioId: number) =>
+    handleRehearsalRequest(
+      new Request(
+        `http://localhost/api/archive/delete?portfolioId=${portfolioId}`,
+        { method: 'PUT' },
+      ),
+      null,
+    );
+
+  it('삭제하면 목록에서 빠지고 재삭제는 409다', async () => {
+    const first = (await remove(12))!;
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ portfolioId: 12, isSaved: false });
+    const list = await handleRehearsalRequest(
+      new Request('http://localhost/api/archive/list'),
+      null,
+    );
+    expect(await list!.json()).toEqual({
+      portfolios: [expect.objectContaining({ portfolioId: 11 })],
+    });
+    expect((await remove(12))!.status).toBe(409);
+  });
+
+  it('없는 Portfolio는 404, 남의 Portfolio는 403, 잘못된 ID는 400이다', async () => {
+    expect((await remove(999))!.status).toBe(404);
+    expect((await remove(403))!.status).toBe(403);
+    expect((await remove(Number.NaN))!.status).toBe(400);
+  });
 });

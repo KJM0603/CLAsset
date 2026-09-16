@@ -1,0 +1,107 @@
+{
+  "scenarios": [
+    {
+      "scenarioId": "SCENARIO_01",
+      "title": "코로나 시대, 네 번의 선택",
+      "decisionDate": "2020-02-18",
+      "decisionPoint": "MARKET_CLOSE",
+      "decisionPointLabel": "2020년 2월 18일 장 마감",
+      "investmentPeriod": {
+        "startDate": "2020-02-19",
+        "endDate": "2020-03-23"
+      },
+      "totalAmount": 10000000,
+      "currency": "KRW",
+      "concepts": [
+        "주식 변동성",
+        "ETF와 단일종목",
+        "분산",
+        "최대 낙폭"
+      ],
+      "introduction": "중국에서 시작된 감염병이 여러 나라로 퍼지고 있습니다. 일부 공장의 생산이 중단되고 여행과 물류에도 차질이 생기기 시작했습니다. 기업의 생산과 판매가 영향을 받을 수 있다는 우려가 커지면서 주식시장의 가격 변동도 확대되고 있습니다.",
+      "economicIssues": [
+        {
+          "title": "국제적 감염병 비상사태 선언",
+          "description": "WHO는 2020년 1월 30일 신종 코로나바이러스 확산을 국제적 공중보건 비상사태로 선언했습니다. 중국 밖에서도 감염 사례가 확인되고 각국이 방역 대응을 강화하기 시작했습니다."
+        },
+        {
+          "title": "생산과 물류 차질",
+          "description": "중국 내 생산시설의 가동 중단과 이동 제한이 이어지면서 부품 조달, 상품 생산, 국제 물류에 대한 우려가 커졌습니다."
+        },
+        {
+          "title": "국내 감염 사례 증가",
+          "description": "국내에서도 감염 사례가 확인되고 방역 대응이 강화됐습니다. 소비와 대면 활동에 영향을 줄 수 있다는 우려가 시장에 나타나기 시작했습니다."
+        }
+      ],
+      "marketConditions": [
+        "중국의 생산·물류 차질 확대",
+        "기업실적과 수출에 대한 우려 증가",
+        "국내외 감염 사례 증가",
+        "주식시장 가격 변동 확대"
+      ],
+      "investmentPolicy": {
+        "investmentMethod": "LUMP_SUM",
+        "investmentMethodLabel": "시작일 일시 투자",
+        "holdingMethod": "BUY_AND_HOLD",
+        "holdingMethodLabel": "매수 후 보유",
+        "rebalancing": false,
+        "allowedAssetTypes": [
+          "ETF",
+          "STOCK",
+          "BOND",
+          "GOLD",
+          "CASH"
+        ]
+      },
+      "allocationRules": {
+        "amountUnit": 10000,
+        "minimumSecurityAmount": 10000,
+        "maximumSecurityCount": null,
+        "duplicateCodeAllowed": false,
+        "zeroAmountSecurityIncluded": false,
+        "requiredTotalAmount": 10000000
+      },
+      "defaultComparisonStockCodes": [
+        "005930",
+        "207940",
+        "055550",
+        "035720",
+        "051910"
+      ],
+      "comparisonStrategies": [
+        {
+          "comparisonType": "CONSERVATIVE",
+          "name": "안정추구형",
+          "stockPercent": 10,
+          "bondPercent": 50,
+          "goldPercent": 10,
+          "cashPercent": 30
+        },
+        {
+          "comparisonType": "MODERATE",
+          "name": "위험중립형",
+          "stockPercent": 30,
+          "bondPercent": 40,
+          "goldPercent": 10,
+          "cashPercent": 20
+        },
+        {
+          "comparisonType": "GROWTH",
+          "name": "적극투자형",
+          "stockPercent": 50,
+          "bondPercent": 30,
+          "goldPercent": 10,
+          "cashPercent": 10
+        },
+        {
+          "comparisonType": "AGGRESSIVE",
+          "name": "공격투자형",
+          "stockPercent": 70,
+          "bondPercent": 20,
+          "goldPercent": 5,
+          "cashPercent": 5
+        }
+      ]
+    }
+  ]
+}

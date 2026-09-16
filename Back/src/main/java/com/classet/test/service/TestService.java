@@ -169,6 +169,7 @@ public class TestService {
                                 .conceptTag(concept.rule().conceptTag())
                                 .chapter(concept.rule().chapter())
                                 .bundle(concept.rule().bundle())
+                                .pageId(concept.rule().pageId())
                                 .build())
                         .toList())
                 .build();

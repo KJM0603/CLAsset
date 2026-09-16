@@ -1,0 +1,143 @@
+# Grafana 알림 자동 등록 (01 §4, 05 §15.7, S15P21A607-150). 화면에서 고쳐도 정본은 이 파일이다.
+# 알림 채널은 Jenkins 배포 알림과 같은 Mattermost Incoming Webhook. URL 은 서버 Infra/.env 의 MATTERMOST_WEBHOOK_URL 을
+# compose 가 컨테이너 환경변수로 넘기고, Grafana 가 이 파일을 읽을 때 치환한다.
+# 주의: Grafana 는 provisioning 파일의 $ 를 환경변수로 해석한다. 알림 문구 템플릿은 $labels 대신 .Labels 를 쓴다.
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: mattermost
+    receivers:
+      - uid: classet-mattermost
+        # Mattermost Incoming Webhook 은 Slack 형식 페이로드를 받는다. Grafana 에 Mattermost 전용 유형은 없다
+        type: slack
+        settings:
+          url: $MATTERMOST_WEBHOOK_URL
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: mattermost
+    group_by: ["grafana_folder", "alertname"]
+    # 첫 알림은 30초 모아서, 같은 묶음의 추가 변화는 5분 간격, 해결 안 된 알림은 4시간마다 다시
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: classet-infra
+    folder: Classet
+    interval: 1m
+    rules:
+      # 수집 대상이 응답하지 않음 = backend 컨테이너 down, node-exporter down 등. Prometheus 자체가 죽으면 쿼리 오류(DatasourceError)로 알림이 간다
+      - uid: classet-target-down
+        title: 수집 대상 응답 없음
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, expr: up, instant: true }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        # 배포 중 backend 교체(수십 초)는 알리지 않는다
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ .Labels.job }} ({{ .Labels.instance }}) 가 2분 넘게 수집되지 않는다"
+
+      # backend 5xx. 트래픽이 적어 비율만 보면 요청 1건 실패도 100% 가 되므로 5분 동안 3건 이상일 때만 본다
+      - uid: classet-backend-5xx
+        title: backend 5xx 응답 증가
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (sum(increase(http_server_requests_seconds_count{job="backend",status=~"5.."}[5m])) >= 3)
+                and on()
+                (sum(rate(http_server_requests_seconds_count{job="backend",status=~"5.."}[5m]))
+                  / sum(rate(http_server_requests_seconds_count{job="backend"}[5m])) >= 0.05)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        for: 0s
+        # 5xx 가 없으면 결과가 비는 것이 정상이다
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "backend 5xx 가 최근 5분 동안 요청의 5% 이상이고 3건 이상이다"
+
+      # 루트 파일시스템 여유 15% 미만. 데이터 서버는 HDFS 가 같은 디스크라 Spark 실행 중 사용량이 크게 는다(04 2026-09-15, 14일 실행 +46G)
+      - uid: classet-disk-low
+        title: 디스크 여유 부족
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: node_filesystem_avail_bytes{mountpoint="/",fstype=~"ext4|xfs"} / node_filesystem_size_bytes{mountpoint="/",fstype=~"ext4|xfs"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [0.15] }
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이다"
+
+      # 사용 가능 메모리 10% 미만. 컨테이너 OOM kill 직전 신호
+      - uid: classet-memory-low
+        title: 메모리 여유 부족
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [0.10] }
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이다"

@@ -79,12 +79,12 @@ services:
       GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:?GITLAB_WEBHOOK_SECRET is required}
       # 배포 실패·경고 알림 (Jenkinsfile notify). JCasC 가 string 자격증명 mattermost-webhook 으로 등록한다. 값은 로그에 남기지 않는다
       MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?MATTERMOST_WEBHOOK_URL is required}
-      # MR 검증 잡이 GitLab 에 커밋 상태를 게시할 때 쓰는 API 토큰 (S15P21A607-89). JCasC 가 gitlab-api-token 자격증명으로 등록한다
+      # GitLab 커밋 상태 게시용 API 토큰 (MR 검증 잡 jenkins, 배포 잡 deploy. S15P21A607-89). JCasC 가 gitlab-api-token 자격증명으로 등록한다
       GITLAB_API_TOKEN: ${GITLAB_API_TOKEN:?GITLAB_API_TOKEN is required}
       TZ: Asia/Seoul
     volumes:
       - jenkins_home:/var/jenkins_home
-      # 설정 정본. 바꾸면 Manage Jenkins > Configuration as Code > Reload
+      # 설정 정본. 파일 하나를 마운트하므로 바꾸면 up -d --force-recreate jenkins 로 새 컨테이너를 만든다 (05 §19.2). restart·Reload 는 옛 파일을 본다
       - ./jenkins/casc.yaml:/var/jenkins_conf/casc.yaml:ro
       # DooD. 컨테이너 안의 docker CLI 가 호스트 데몬을 쓴다. 이미지 빌드·compose up 이 전부 호스트에서 일어난다
       - /var/run/docker.sock:/var/run/docker.sock

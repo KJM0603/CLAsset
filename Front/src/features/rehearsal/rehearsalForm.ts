@@ -10,16 +10,20 @@ export interface AllocationRow {
 export interface RehearsalForm {
   startDate: string;
   endDate: string;
-  totalAmount: string;
   bondAmount: string;
   goldAmount: string;
   cashAmount: string;
   rows: AllocationRow[];
+  /**
+   * 시나리오가 정한 고정 투자금(만원). Chapter 3처럼 총액이 미리 정해진 화면만 넘긴다.
+   * 없으면 자산별 금액의 합계가 곧 초기 투자금이다.
+   */
+  fixedTotal?: number;
 }
 
 export const REHEARSAL_POLICY = {
-  supportStart: '1995-01-02',
-  supportEnd: '2025-12-31',
+  supportStart: '2015-03-01',
+  supportEnd: '2026-07-31',
   minTotalManwon: 10,
   maxTotalManwon: 100_000,
   wonPerManwon: 10_000,
@@ -28,7 +32,6 @@ export const REHEARSAL_POLICY = {
 export const initialForm: RehearsalForm = {
   startDate: '',
   endDate: '',
-  totalAmount: '',
   bondAmount: '0',
   goldAmount: '0',
   cashAmount: '0',
@@ -44,10 +47,10 @@ export function formFromArchive(portfolio: ArchiveLoadResponse): RehearsalForm {
   };
   const fixed = (type: 'BOND' | 'GOLD' | 'CASH') =>
     portfolio.assets.find((asset) => asset.type === type)?.amount ?? 0;
+  // 총액은 따로 읽지 않는다. 불러온 자산 금액의 합계가 곧 초기 투자금이다.
   return {
     startDate: portfolio.startDate,
     endDate: portfolio.endDate,
-    totalAmount: toManwon(portfolio.totalAmount),
     bondAmount: toManwon(fixed('BOND')),
     goldAmount: toManwon(fixed('GOLD')),
     cashAmount: toManwon(fixed('CASH')),
@@ -118,14 +121,6 @@ export function validateForm(form: RehearsalForm) {
     form.endDate < minimumEndDate(form.startDate)
   )
     errors.endDate = '분석 기간은 최소 1년 이상이어야 합니다.';
-  const total = parseAmount(form.totalAmount);
-  if (
-    total === null ||
-    total < REHEARSAL_POLICY.minTotalManwon ||
-    total > REHEARSAL_POLICY.maxTotalManwon
-  )
-    errors.totalAmount =
-      '초기 투자금은 10만원부터 100,000만원까지 입력해 주세요.';
   let sum = 0;
   for (const key of ['bondAmount', 'goldAmount', 'cashAmount'] as const) {
     const amount = parseAmount(form[key]);
@@ -144,19 +139,27 @@ export function validateForm(form: RehearsalForm) {
       errors[`${row.id}-amount`] = '0 이상의 만원 단위 정수를 입력해 주세요.';
     else sum += amount;
   }
+  // 고정 투자금을 받지 않았으면 합계가 곧 초기 투자금이라 불일치가 생길 수 없다.
+  const total = form.fixedTotal ?? sum;
   if (!Number.isSafeInteger(sum))
     errors.sum = '배분 합계가 입력 가능한 범위를 초과했습니다.';
-  else if (total !== null && sum !== total)
+  else if (form.fixedTotal !== undefined && sum !== form.fixedTotal)
     errors.sum = '배분 합계가 총 투자금과 같아야 합니다.';
+  if (
+    total < REHEARSAL_POLICY.minTotalManwon ||
+    total > REHEARSAL_POLICY.maxTotalManwon
+  )
+    errors.total = '자산별 금액의 합계가 10만원부터 100,000만원 사이여야 해요.';
   return { errors, sum, total, valid: Object.keys(errors).length === 0 };
 }
 
 export function toBacktestRequest(form: RehearsalForm): BacktestRequest {
-  if (!validateForm(form).valid) throw new Error('입력값을 확인해 주세요.');
+  const { valid, total } = validateForm(form);
+  if (!valid) throw new Error('입력값을 확인해 주세요.');
   return {
     startDate: form.startDate,
     endDate: form.endDate,
-    totalAmount: Number(form.totalAmount) * REHEARSAL_POLICY.wonPerManwon,
+    totalAmount: total * REHEARSAL_POLICY.wonPerManwon,
     bondAmount: Number(form.bondAmount) * REHEARSAL_POLICY.wonPerManwon,
     goldAmount: Number(form.goldAmount) * REHEARSAL_POLICY.wonPerManwon,
     cashAmount: Number(form.cashAmount) * REHEARSAL_POLICY.wonPerManwon,

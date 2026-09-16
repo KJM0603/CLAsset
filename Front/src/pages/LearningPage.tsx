@@ -1,42 +1,148 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
-import { buttonClassName } from '@/components/ui/buttonStyles';
-import { getChapter1Content } from '@/features/learning/api';
+import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
+import {
+  answersFromContent,
+  emptyChapter1Answers,
+  getChapter1AnswerProgress,
+} from '@/features/learning/chapter1Answers';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import {
+  EMPTY_LEARNING_STATUS,
+  isChapterCompleted,
+} from '@/features/learning/learningStatus';
+import {
+  getChapter1Content,
+  getLearningProgress,
+  saveLearningProgress,
+  saveLearningResponse,
+} from '@/features/learning/api';
 import { flattenPages, learningPath } from '@/features/learning/learningFlow';
 import LearningContent from '@/features/learning/LearningContent';
-import type { ChapterContentResponse } from '@/features/learning/types';
+import type {
+  ChapterContentResponse,
+  LearningProgressRequest,
+  LearningResponseRequest,
+} from '@/features/learning/types';
 import type { LearningAnswers } from '@/features/learning/LearningQuestion';
+import littleAntPop from '@/assets/learning/char-little-pop.png';
+
+/** 진도 조회를 기다리는 한계. 넘기면 첫 페이지로 열고 기존 진도는 건드리지 않는다. */
+const PROGRESS_WAIT_MS = 5000;
 
 export default function LearningPage() {
+  const {
+    status: learningStatus,
+    loading: statusLoading,
+    complete: completeOnServer,
+  } = useLearningStatus();
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
   const { pageId } = useParams();
-  const { search } = useLocation();
+  const { search, key: entryKey, state: entryState } = useLocation();
   const navigate = useNavigate();
+  // 자동으로 교정된 화면인지. 이때는 서버의 기존 위치를 덮어쓰지 않는다.
+  const skipProgressSave =
+    (entryState as { skipProgressSave?: boolean } | null)?.skipProgressSave ===
+    true;
   const [content, setContent] = useState<ChapterContentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  // 응답은 이 화면에 머무는 동안만 보존한다. 서버 응답 이력 API는 아직 없다.
-  const [answers, setAnswers] = useState<LearningAnswers>({
-    choices: {},
-    matching: {},
-  });
+  // 서버가 콘텐츠에 합쳐 준 답안으로 시작하고, 선택할 때마다 서버에 저장한다.
+  const [answers, setAnswers] = useState<LearningAnswers>(emptyChapter1Answers);
+  // pageId 없는 진입마다 저장 위치를 다시 조회한다. key가 현재 진입과 다르면 조회 전이다.
+  const [saved, setSaved] = useState<{
+    key: string;
+    pageId: string | null;
+    unknown: boolean;
+  }>();
   const heading = useRef<HTMLHeadingElement>(null);
+  // 문제별로 요청 하나만 보내고, 기다리는 동안에는 가장 최근 답안만 남긴다.
+  const savingResponses = useRef(new Set<string>());
+  const pendingResponses = useRef(new Map<string, LearningResponseRequest>());
+  const flushResponse = (elementId: string) => {
+    const body = pendingResponses.current.get(elementId);
+    if (!body || savingResponses.current.has(elementId)) return;
+    pendingResponses.current.delete(elementId);
+    savingResponses.current.add(elementId);
+    saveLearningResponse(1, elementId, body)
+      .catch(() => {
+        // 답안 저장 실패는 학습 진행을 막지 않는다. 화면 선택은 그대로 둔다.
+      })
+      .finally(() => {
+        savingResponses.current.delete(elementId);
+        flushResponse(elementId);
+      });
+  };
+  const queueResponse = (elementId: string, body: LearningResponseRequest) => {
+    pendingResponses.current.set(elementId, body);
+    flushResponse(elementId);
+  };
+  useEffect(() => {
+    if (pageId !== undefined) return;
+    const controller = new AbortController();
+    let settled = false;
+    const land = (pageId: string | null, unknown: boolean) => {
+      if (settled || controller.signal.aborted) return;
+      settled = true;
+      setSaved({ key: entryKey, pageId, unknown });
+    };
+    // 진도는 부가 정보다. 응답이 늦어도 학습 진입을 막지 않고 첫 페이지를 연다.
+    const timer = setTimeout(() => land(null, true), PROGRESS_WAIT_MS);
+    getLearningProgress(controller.signal)
+      .then((progress) => land(progress.pageId, false))
+      .catch(() => land(null, true));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pageId, entryKey]);
+  // 요청 하나만 보내고, 기다리는 동안에는 가장 최근 위치만 남긴다.
+  const savingProgress = useRef(false);
+  const pendingProgress = useRef<LearningProgressRequest | null>(null);
+  useEffect(() => {
+    if (!content || pageId === undefined || pageId === 'complete') return;
+    if (skipProgressSave) return;
+    const bundle = content.bundles.find((b) =>
+      b.pages.some((p) => p.pageId === pageId),
+    );
+    if (!bundle) return;
+    pendingProgress.current = {
+      chapterId: 1,
+      bundleId: bundle.bundleId,
+      pageId,
+    };
+    if (savingProgress.current) return;
+    savingProgress.current = true;
+    void (async () => {
+      try {
+        while (pendingProgress.current) {
+          const next = pendingProgress.current;
+          pendingProgress.current = null;
+          try {
+            await saveLearningProgress(next);
+          } catch {
+            // 진도 저장 실패는 학습 진행을 막지 않고 다음 최신 위치를 시도한다.
+          }
+        }
+      } finally {
+        savingProgress.current = false;
+      }
+    })();
+  }, [content, pageId, skipProgressSave]);
   useEffect(() => {
     const controller = new AbortController();
     getChapter1Content(controller.signal)
       .then((data) => {
         flattenPages(data);
-        if (!controller.signal.aborted) setContent(data);
+        if (controller.signal.aborted) return;
+        setAnswers(answersFromContent(data));
+        setContent(data);
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted)
@@ -71,7 +177,8 @@ export default function LearningPage() {
         }
       />
     );
-  if (!content)
+  const resuming = pageId === undefined;
+  if (!content || (resuming && saved?.key !== entryKey))
     return (
       <div className="space-y-4 py-20 text-center">
         <Spinner label="Chapter 1 학습 내용 조회 중" className="mx-auto" />
@@ -81,9 +188,65 @@ export default function LearningPage() {
   const pages = flattenPages(content);
   const complete = pageId === 'complete';
   const index = pages.findIndex((p) => p.page.pageId === pageId);
-  if (!complete && index < 0)
-    return <Navigate to={target(pages[0].page.pageId)} replace />;
+  if (!complete && index < 0) {
+    // 잘못된 pageId로 들어온 경우는 저장 위치를 보지 않고 첫 페이지로 간다.
+    const resume =
+      (resuming && pages.find((p) => p.page.pageId === saved?.pageId)) ||
+      pages[0];
+    const skipRedirectSave =
+      !resuming || saved?.unknown === true || saved?.pageId != null;
+    return (
+      <Navigate
+        to={target(resume.page.pageId)}
+        replace
+        state={skipRedirectSave ? { skipProgressSave: true } : null}
+      />
+    );
+  }
+  const answered = getChapter1AnswerProgress(content, answers);
+  // 정리 화면은 수료 여부로 진입을 판단하므로 서버 상태가 오기 전에는 그리지 않는다.
+  if (complete && statusLoading)
+    return (
+      <div className="py-20 text-center" role="status">
+        <Spinner label="학습 상태 확인 중" className="mx-auto" />
+      </div>
+    );
+  const chapterCompleted = isChapterCompleted(
+    learningStatus ?? EMPTY_LEARNING_STATUS,
+    1,
+  );
+  if (complete && !answered.complete && !chapterCompleted)
+    return (
+      <Navigate
+        to={target(answered.firstUnanswered ?? pages[0].page.pageId)}
+        replace
+      />
+    );
   const current = pages[complete ? pages.length - 1 : index];
+  const moveNext = async () => {
+    if (index < pages.length - 1) {
+      void navigate(target(pages[index + 1].page.pageId));
+      return;
+    }
+    if (!answered.complete) {
+      void navigate(target(answered.firstUnanswered ?? pages[0].page.pageId));
+      return;
+    }
+    // 서버에 수료가 남아야 Chapter 2가 열린다. 저장이 끝난 뒤에만 정리 화면으로 간다.
+    if (completing) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      await completeOnServer(1);
+      void navigate(target('complete'));
+    } catch (error) {
+      setCompleteError(
+        error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
+      );
+    } finally {
+      setCompleting(false);
+    }
+  };
   return (
     <section
       className="mx-auto max-w-4xl space-y-5 pb-24 lg:pb-0"
@@ -138,89 +301,112 @@ export default function LearningPage() {
         </h1>
         {complete ? (
           <div className="space-y-5">
-            <p>{content.completion.message}</p>
-            <ul className="list-disc space-y-3 pl-5">
+            <p className="text-body text-text-2">
+              {content.completion.message}
+            </p>
+            <ul className="list-disc space-y-3 pl-5 text-body text-text-2">
               {content.completion.reviewItems.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to={target(pages[0].page.pageId)}
-                className={buttonClassName()}
-              >
-                처음부터 복습하기
-              </Link>
-              <Link
-                to="/home"
-                className={buttonClassName({ variant: 'secondary' })}
-              >
-                홈으로 돌아가기
-              </Link>
-              <Link
-                to="/rehearsal"
-                className={buttonClassName({ variant: 'secondary' })}
-              >
-                리허설 해보기
-              </Link>
-            </div>
           </div>
         ) : (
           <LearningContent
             page={current.page}
             answers={answers}
-            onChoice={(questionId, optionId) =>
+            onChoice={(questionId, optionId) => {
               setAnswers((previous) => ({
                 ...previous,
                 choices: { ...previous.choices, [questionId]: optionId },
-              }))
-            }
-            onMatch={(matchingId, itemId, optionId) =>
+              }));
+              queueResponse(questionId, {
+                type: 'QUIZ',
+                selectedOptionId: optionId,
+              });
+            }}
+            onMatch={(matchingId, itemId, optionId) => {
+              // 연결형은 항목 하나가 아니라 현재 선택 전체를 저장한다.
+              const selections = { ...answers.matching[matchingId] };
+              if (optionId) selections[itemId] = optionId;
+              else delete selections[itemId];
               setAnswers((previous) => ({
                 ...previous,
-                matching: {
-                  ...previous.matching,
-                  [matchingId]: {
-                    ...previous.matching[matchingId],
-                    [itemId]: optionId,
-                  },
-                },
-              }))
-            }
+                matching: { ...previous.matching, [matchingId]: selections },
+              }));
+              queueResponse(matchingId, { type: 'MATCHING', selections });
+            }}
           />
         )}
       </Card>
-      <nav
-        aria-label="학습 페이지 이동"
-        className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
-      >
-        <div className="mx-auto flex max-w-4xl justify-between gap-3">
-          <Button
-            variant="secondary"
-            disabled={!complete && index === 0}
-            onClick={() =>
-              void navigate(
-                target(
-                  pages[complete ? pages.length - 1 : index - 1].page.pageId,
-                ),
-              )
-            }
-          >
-            이전
-          </Button>
-          {!complete && (
+      {!complete && (
+        <nav
+          aria-label="학습 페이지 이동"
+          className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
+        >
+          <div className="mx-auto flex max-w-4xl justify-between gap-3">
             <Button
+              variant="secondary"
+              disabled={index === 0}
               onClick={() =>
-                void navigate(
-                  target(pages[index + 1]?.page.pageId ?? 'complete'),
-                )
+                void navigate(target(pages[index - 1].page.pageId))
               }
             >
-              {index === pages.length - 1 ? 'Chapter 1 정리 보기' : '다음'}
+              이전
             </Button>
+            <Button onClick={() => void moveNext()} loading={completing}>
+              {index !== pages.length - 1
+                ? '다음'
+                : answered.complete
+                  ? 'Chapter 1 수료하고 Chapter 2 열기'
+                  : '미응답 확인 문제 보기'}
+            </Button>
+          </div>
+          {completeError && (
+            <p
+              role="alert"
+              className="mx-auto mt-2 max-w-4xl text-right text-caption text-error-text"
+            >
+              {completeError} 다시 시도해 주세요.
+            </p>
           )}
-        </div>
-      </nav>
+        </nav>
+      )}
+      {complete && (
+        <ChapterCompletionDialog
+          badge="CHAPTER 1 수료"
+          image={littleAntPop}
+          imageAlt="작은 개미 캐릭터"
+          title={
+            <>
+              짝짝짝! 끝까지 해냈군요! 👏 👏
+              {'\n'}작은 개미로 진화했습니다!
+            </>
+          }
+          description="돈의 가치와 금리에서 시작해 채권, 네 자산, ETF와 종목, 분산, 최대 낙폭까지 일곱 묶음을 마쳤어요."
+          rows={[
+            {
+              label: '마친 학습 묶음',
+              value: `${content.bundles.length} / ${content.bundles.length} 묶음 · ${pages.length}화면`,
+            },
+            {
+              label: '응답한 확인 문제',
+              value: `${answered.total} / ${answered.total} 문제`,
+            },
+            {
+              label: '다음 학습',
+              value: 'Chapter 2 · 단순화된 시장에서 나누어 보기',
+            },
+          ]}
+          primary={{
+            label: 'Chapter 2 시작하기',
+            to: '/learning/chapters/2',
+          }}
+          secondary={{ label: '나중에 하기', to: '/home' }}
+          onClose={() =>
+            void navigate(target(pages.at(-1)!.page.pageId), { replace: true })
+          }
+        />
+      )}
     </section>
   );
 }

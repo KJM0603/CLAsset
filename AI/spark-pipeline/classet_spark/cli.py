@@ -12,14 +12,24 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark.bigquery_input import INPUT_FORMATS, read_input_lines
+from classet_spark.intake_export import export_intake
 from classet_spark.jobs.parse_filter import (
+    THEME_COUNT_POPULATION,
+    THEME_COUNT_POPULATION_DETAIL,
     build_candidates,
     build_daily_tables,
     cluster_candidates,
     deduplicate_articles,
     detect_theme_bursts,
+    detect_theme_burst_observations,
+    check_theme_count_compatibility,
+    load_theme_counts,
+    merge_theme_count_baseline,
     normalize_gkg,
-    read_archive_lines,
+    restrict_to_current_dates,
+    select_burst_current_counts,
+    summarize_theme_count_history,
 )
 from classet_spark.verify.interval_quality import build_interval_report, load_intervals, write_report
 from classet_spark.verify.policy_diff import build_policy_diff_report, write_policy_diff_report
@@ -28,6 +38,10 @@ from classet_spark.verify.policy_diff import build_policy_diff_report, write_pol
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="Parse, reduce, cluster, and validate GDELT GKG archives")
     result.add_argument("--input", nargs="+", required=True, help="Local or HDFS ZIP paths/globs")
+    result.add_argument(
+        "--input-format", choices=INPUT_FORMATS, default="gdelt-zip",
+        help="gdelt-zip reads GKG CSV ZIPs; bigquery-jsonl reads the 13-column BigQuery detail export (JSONL, optionally .gz)",
+    )
     result.add_argument("--output", required=True, help="Output base path; a run_id partition is appended")
     result.add_argument("--intervals", type=Path, help="JSON interval and expected-event specification")
     result.add_argument("--report", type=Path, help="Local path for interval quality JSON")
@@ -36,7 +50,24 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--shuffle-partitions", type=int, default=24)
     result.add_argument("--baseline-days", type=int, default=28)
     result.add_argument("--minimum-baseline-days", type=int, default=7)
+    result.add_argument(
+        "--baseline-theme-counts", nargs="+", default=None,
+        help="Parquet paths of earlier runs' daily_theme_counts; supplies burst history so a bounded run can evaluate its own dates",
+    )
+    result.add_argument(
+        "--population-theme-counts", nargs="+", default=None,
+        help="Current-day daily_theme_counts of the FULL population (Parquet or JSONL); required to evaluate bursts on a detail export input",
+    )
+    result.add_argument(
+        "--baseline-allow-unversioned", action="store_true",
+        help="Accept daily_theme_counts written before provenance columns existed; the run records UNVERSIONED_ALLOWED",
+    )
     result.add_argument("--top-per-interval", type=int, default=20)
+    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v1 artifact")
+    result.add_argument(
+        "--intake-export-writer", choices=["SPARK_DISTRIBUTED", "DRIVER_LOCAL"], default="SPARK_DISTRIBUTED",
+        help="DRIVER_LOCAL is a bounded Windows verification writer",
+    )
     result.add_argument(
         "--policy-diff-report",
         type=Path,
@@ -60,7 +91,7 @@ def main(argv: list[str] | None = None) -> None:
     spark.sparkContext.setLogLevel("WARN")
     started = datetime.now(UTC)
     try:
-        lines = read_archive_lines(spark, args.input).persist()
+        lines = read_input_lines(spark, args.input, args.input_format).persist()
         article_index, quarantine = normalize_gkg(lines)
         if args.policy_diff_report:
             write_policy_diff_report(
@@ -68,9 +99,38 @@ def main(argv: list[str] | None = None) -> None:
                 build_policy_diff_report(article_index, args.input),
             )
         article_index = deduplicate_articles(article_index).persist()
-        daily_totals, daily_themes, daily_geos = build_daily_tables(article_index)
-        bursts = detect_theme_bursts(daily_themes, args.baseline_days, args.minimum_baseline_days).persist()
-        candidates = build_candidates(article_index, bursts).persist()
+        # A detail export is not the news population: its counts are stamped so
+        # the baseline loader refuses them, and bursts need separate population counts.
+        population = THEME_COUNT_POPULATION if args.input_format == "gdelt-zip" else THEME_COUNT_POPULATION_DETAIL
+        daily_totals, daily_themes, daily_geos = build_daily_tables(article_index, population=population)
+        population_counts = load_theme_counts(spark, args.population_theme_counts) if args.population_theme_counts else None
+        current_counts, burst_mode = select_burst_current_counts(args.input_format, daily_themes, population_counts)
+        baseline_summary = None
+        if current_counts is None:
+            if args.baseline_theme_counts:
+                raise ValueError("POPULATION_THEME_COUNTS_REQUIRED_FOR_DETAIL_INPUT")
+            # Schema-only empty frame: candidates keep burstEvidence NOT_EVALUATED.
+            observations = detect_theme_burst_observations(daily_themes, args.baseline_days, args.minimum_baseline_days).filter(F.lit(False))
+        else:
+            burst_input = current_counts
+            if args.baseline_theme_counts:
+                stored = load_theme_counts(spark, args.baseline_theme_counts)
+                compatibility = check_theme_count_compatibility(stored, allow_unversioned=args.baseline_allow_unversioned)
+                burst_input = merge_theme_count_baseline(current_counts, stored, allow_unversioned=args.baseline_allow_unversioned).persist()
+                baseline_summary = {
+                    "sources": list(args.baseline_theme_counts),
+                    "compatibility": compatibility["status"],
+                    "requestedBaselineDays": args.baseline_days,
+                    "minimumBaselineDays": args.minimum_baseline_days,
+                    **summarize_theme_count_history(burst_input, current_counts),
+                }
+            observations = detect_theme_burst_observations(burst_input, args.baseline_days, args.minimum_baseline_days)
+            if args.baseline_theme_counts:
+                # History rows were evaluated too; only this run's dates are reported.
+                observations = restrict_to_current_dates(observations, current_counts)
+        observations = observations.persist()
+        bursts = observations.filter("isBurst").persist()
+        candidates = build_candidates(article_index, bursts, observations).persist()
         clusters = cluster_candidates(candidates).persist()
 
         root = args.output.rstrip("/") + f"/run_id={run_id}"
@@ -81,8 +141,20 @@ def main(argv: list[str] | None = None) -> None:
             daily_themes.write.mode("overwrite").parquet(root + "/daily_theme_counts")
             daily_geos.write.mode("overwrite").parquet(root + "/daily_geo_counts")
             bursts.write.mode("overwrite").parquet(root + "/theme_bursts")
+            observations.write.mode("overwrite").parquet(root + "/theme_burst_observations")
             candidates.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/candidates")
             clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/clusters")
+
+        intake_manifest = None
+        if args.intake_export:
+            archives = [
+                {"name": item["sourceArchive"], "checksum": item["sourceChecksum"]}
+                for item in lines.select("sourceArchive", "sourceChecksum").distinct().collect()
+            ]
+            intake_manifest = export_intake(
+                clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
+                cluster_version=CLUSTER_VERSION, writer_mode=args.intake_export_writer, archives=archives,
+            )
 
         counters = {
             "runId": run_id,
@@ -91,6 +163,10 @@ def main(argv: list[str] | None = None) -> None:
             "parserVersion": PARSER_VERSION,
             "filterRuleVersion": FILTER_RULE_VERSION,
             "clusterVersion": CLUSTER_VERSION,
+            "inputFormat": args.input_format,
+            "themeCountPopulation": population,
+            "burstEvaluation": burst_mode,
+            "populationThemeCounts": list(args.population_theme_counts or []),
             "archiveCount": lines.select("sourceArchive").distinct().count(),
             "rawRowCount": lines.filter(F.col("rowNumber") > 0).count(),
             "quarantineCount": quarantine.count(),
@@ -98,9 +174,12 @@ def main(argv: list[str] | None = None) -> None:
             "candidateCount": candidates.count(),
             "clusterCount": clusters.count(),
             "burstCount": bursts.count(),
+            "themeCountBaseline": baseline_summary,
             "output": root,
             "dataWriteSkipped": args.skip_data_write,
         }
+        if intake_manifest is not None:
+            counters["intakeExport"] = {"path": args.intake_export, "artifactHash": intake_manifest["artifactHash"], "recordCount": intake_manifest["recordCount"]}
         if args.intervals:
             report = build_interval_report(
                 article_index,

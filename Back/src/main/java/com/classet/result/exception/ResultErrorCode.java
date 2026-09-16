@@ -7,7 +7,7 @@ import org.springframework.http.HttpStatus;
  * 계산 결과 및 일별 자산곡선 조회에 사용하는 API 오류를 정의한다.
  *
  * <p>{@link com.classet.global.exception.BusinessException}에 전달하면 공통 예외 처리기가
- * 상태·외부 코드·메시지를 API v4 오류 응답으로 반환한다. 실제 판정 로직은 Service가 담당한다.
+ * 상태·외부 코드·메시지를 API v6 오류 응답으로 반환한다. 실제 판정 로직은 Service가 담당한다.
  */
 public enum ResultErrorCode implements ErrorCode {
     /** Portfolio에 연결된 계산 결과가 없는 경우. */
@@ -30,7 +30,7 @@ public enum ResultErrorCode implements ErrorCode {
     /**
      * 오류 응답에 사용할 HTTP 상태를 반환한다.
      *
-     * @return API v4에서 정한 HTTP 상태
+     * @return API v6에서 정한 HTTP 상태
      */
     @Override
     public HttpStatus status() {

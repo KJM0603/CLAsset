@@ -158,7 +158,7 @@ class ClassetApplicationTest {
 
     @Test
     void schemaContainsExactlyTheAgreedTables() {
-        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5
+        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5 + V6 경제 이슈 3
         assertThat(jdbcTemplate.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
                         + "AND tablename <> 'flyway_schema_history'", String.class))
@@ -166,7 +166,10 @@ class ClassetApplicationTest {
                         "users", "learning_progress", "portfolio", "stock_asset", "result",
                         "asset_master", "daily_price", "trading_calendar", "cash_rate", "data_version",
                         "result_interval", "result_interval_type", "result_interval_asset",
-                        "result_asset_ratio", "result_daily_value");
+                        "result_asset_ratio", "result_daily_value",
+                        "issue_dataset_version", "economic_issue", "issue_import_attempt",
+                        "learning_response", "learning_response_item",
+                        "learning_chapter_completion");
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'learning_progress'", String.class))
@@ -176,8 +179,13 @@ class ClassetApplicationTest {
                         + "WHERE table_schema = 'public' AND table_name = 'result'", String.class))
                 .contains(
                         "calculation_ms", "financial_data_version",
-                        "calculation_policy_version", "issue_data_version")
+                        "calculation_policy_version", "issue_data_version", "matching_policy_version")
                 .doesNotContain("universe_version", "calculated_at", "return_policy", "Field", "field");
+        // V7: 이슈 버전 문자열 길이를 issue_dataset_version.dataset_version(160)과 통일 (API v7.1 1.7)
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT character_maximum_length FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'result' AND column_name = 'issue_data_version'",
+                Integer.class)).isEqualTo(160);
         // V5: 현금 기준을 CD91 → 콜금리로 바꾸면서 컬럼명을 소스 중립으로 교체했다 (API v6 10.2)
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
@@ -460,11 +468,141 @@ class ClassetApplicationTest {
                 userId, 1_000_000L, 200_000L, 200_000L, 200_000L,
                 LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
                 portfolio.getId(), ComparisonType.MAX_RETURN));
-        assertThat(portfolioRepository.findByParentPortfolioId(portfolio.getId()))
+        assertThat(portfolioRepository.findByParentPortfolioIdOrderByIdAsc(portfolio.getId()))
                 .extracting(Portfolio::getId)
                 .containsExactly(comparison.getId());
         assertThatThrownBy(() -> comparison.saveToArchive("저장 불가", secondSavedAt))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @Transactional
+    void archiveConditionalUpdateOnlySucceedsOnceAndKeepsTheFirstValues() {
+        Long userId = insertUser();
+        Portfolio portfolio = portfolioRepository.saveAndFlush(new Portfolio(
+                userId, 1_000_000L, 0L, 0L, 1_000_000L,
+                LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1)));
+        Instant firstSavedAt = Instant.parse("2026-09-10T01:00:00Z");
+        Instant secondSavedAt = Instant.parse("2026-09-10T02:00:00Z");
+
+        int firstUpdate = portfolioRepository.saveToArchiveIfUnsaved(
+                portfolio.getId(), userId, "첫 제목", firstSavedAt);
+        int secondUpdate = portfolioRepository.saveToArchiveIfUnsaved(
+                portfolio.getId(), userId, "덮어쓸 제목", secondSavedAt);
+
+        assertThat(firstUpdate).isEqualTo(1);
+        assertThat(secondUpdate).isZero();
+        Portfolio saved = portfolioRepository.findById(portfolio.getId()).orElseThrow();
+        assertThat(saved.isSaved()).isTrue();
+        assertThat(saved.getTitle()).isEqualTo("첫 제목");
+        assertThat(saved.getSavedAt()).isEqualTo(firstSavedAt);
+        assertThat(saved.getUpdatedAt()).isEqualTo(firstSavedAt);
+
+        int firstRemoval = portfolioRepository.removeFromArchiveIfSaved(
+                portfolio.getId(), userId, secondSavedAt);
+        int secondRemoval = portfolioRepository.removeFromArchiveIfSaved(
+                portfolio.getId(), userId, secondSavedAt.plusSeconds(1));
+
+        assertThat(firstRemoval).isEqualTo(1);
+        assertThat(secondRemoval).isZero();
+        Portfolio removed = portfolioRepository.findById(portfolio.getId()).orElseThrow();
+        assertThat(removed.isSaved()).isFalse();
+        assertThat(removed.getTitle()).isEqualTo("첫 제목");
+        assertThat(removed.getSavedAt()).isEqualTo(firstSavedAt);
+        assertThat(removed.getUpdatedAt()).isEqualTo(secondSavedAt);
+    }
+
+    @Test
+    @Transactional
+    void bulkResultRepositoriesFetchComparisonChildrenAndDetailsInStableOrder() {
+        Long userId = insertUser();
+        Portfolio parent = portfolioRepository.saveAndFlush(new Portfolio(
+                userId, 10_000_000L, 3_000_000L, 2_000_000L, 1_000_000L,
+                LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1)));
+        Portfolio maxReturn = portfolioRepository.saveAndFlush(Portfolio.comparison(
+                userId, 10_000_000L, 2_000_000L, 1_000_000L, 1_000_000L,
+                LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
+                parent.getId(), ComparisonType.MAX_RETURN));
+        Portfolio minMdd = portfolioRepository.saveAndFlush(Portfolio.comparison(
+                userId, 10_000_000L, 4_000_000L, 2_000_000L, 2_000_000L,
+                LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
+                parent.getId(), ComparisonType.MIN_MDD));
+
+        StockAsset minMddStock = stockAssetRepository.saveAndFlush(new StockAsset(
+                minMdd.getId(), StockAssetType.STOCK, "두 번째 자식", "005930", 2_000_000L));
+        StockAsset maxReturnEtf = stockAssetRepository.saveAndFlush(new StockAsset(
+                maxReturn.getId(), StockAssetType.ETF, "첫 번째 자식", "069500", 6_000_000L));
+
+        com.classet.result.entity.Result maxReturnResult = resultRepository.saveAndFlush(
+                new com.classet.result.entity.Result(
+                        maxReturn.getId(), LocalDate.of(2020, 1, 2), LocalDate.of(2024, 12, 30),
+                        14_000_000L, new BigDecimal("0.40000000"), new BigDecimal("-0.20000000"),
+                        10, "financial-v1", "policy-v1", "issue-v1"));
+        com.classet.result.entity.Result minMddResult = resultRepository.saveAndFlush(
+                new com.classet.result.entity.Result(
+                        minMdd.getId(), LocalDate.of(2020, 1, 2), LocalDate.of(2024, 12, 30),
+                        11_000_000L, new BigDecimal("0.10000000"), new BigDecimal("-0.10000000"),
+                        20, "financial-v1", "policy-v1", "issue-v1"));
+
+        ResultInterval later = resultIntervalRepository.saveAndFlush(new ResultInterval(
+                maxReturnResult.getId(), LocalDate.of(2022, 1, 1), LocalDate.of(2022, 2, 1),
+                new BigDecimal("0.10000000")));
+        ResultInterval earlier = resultIntervalRepository.saveAndFlush(new ResultInterval(
+                maxReturnResult.getId(), LocalDate.of(2020, 2, 19), LocalDate.of(2020, 3, 23),
+                new BigDecimal("-0.20000000")));
+        ResultInterval otherResult = resultIntervalRepository.saveAndFlush(new ResultInterval(
+                minMddResult.getId(), LocalDate.of(2021, 1, 1), LocalDate.of(2021, 2, 1),
+                new BigDecimal("-0.10000000")));
+        resultIntervalTypeRepository.saveAllAndFlush(List.of(
+                new ResultIntervalType(earlier.getId(), IntervalType.UP20),
+                new ResultIntervalType(earlier.getId(), IntervalType.MDD),
+                new ResultIntervalType(later.getId(), IntervalType.DOWN20)));
+        resultIntervalAssetRepository.saveAllAndFlush(List.of(
+                new ResultIntervalAsset(earlier.getId(), AssetType.STOCK,
+                        new BigDecimal("0.40000000"), new BigDecimal("-0.40000000"),
+                        new BigDecimal("-0.16000000")),
+                new ResultIntervalAsset(earlier.getId(), AssetType.BOND,
+                        new BigDecimal("0.30000000"), new BigDecimal("-0.03000000"),
+                        new BigDecimal("-0.00900000"))));
+        resultAssetRatioRepository.saveAllAndFlush(List.of(
+                new ResultAssetRatio(maxReturnResult.getId(), AssetType.STOCK,
+                        new BigDecimal("0.60000000"), new BigDecimal("0.50000000"), 8_400_000L),
+                new ResultAssetRatio(minMddResult.getId(), AssetType.BOND,
+                        new BigDecimal("0.40000000"), new BigDecimal("0.05000000"), 4_400_000L)));
+        entityManager.clear();
+
+        List<Long> portfolioIds = List.of(maxReturn.getId(), minMdd.getId());
+        List<Long> resultIds = List.of(maxReturnResult.getId(), minMddResult.getId());
+        assertThat(portfolioRepository
+                .findByParentPortfolioIdAndUserIdAndComparisonTypeInOrderByIdAsc(
+                        parent.getId(), userId,
+                        List.of(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD,
+                                ComparisonType.MDD_DEFENSE)))
+                .extracting(Portfolio::getId)
+                .containsExactly(maxReturn.getId(), minMdd.getId());
+        assertThat(stockAssetRepository.findByPortfolioIdInOrderByPortfolioIdAscIdAsc(portfolioIds))
+                .extracting(StockAsset::getId)
+                .containsExactly(maxReturnEtf.getId(), minMddStock.getId());
+        assertThat(resultRepository.findByPortfolioIdInOrderByPortfolioIdAsc(portfolioIds))
+                .extracting(com.classet.result.entity.Result::getId)
+                .containsExactly(maxReturnResult.getId(), minMddResult.getId());
+        assertThat(resultIntervalRepository
+                .findByResultIdInOrderByResultIdAscStartDateAscIdAsc(resultIds))
+                .extracting(ResultInterval::getId)
+                .containsExactly(earlier.getId(), later.getId(), otherResult.getId());
+        assertThat(resultIntervalTypeRepository
+                .findByIdIntervalIdInOrderByIdIntervalIdAscIdTypeAsc(
+                        List.of(earlier.getId(), later.getId())))
+                .extracting(ResultIntervalType::getType)
+                .containsExactly(IntervalType.DOWN20, IntervalType.MDD, IntervalType.UP20);
+        assertThat(resultIntervalAssetRepository
+                .findByIdIntervalIdInOrderByIdIntervalIdAscIdAssetTypeAsc(List.of(earlier.getId())))
+                .extracting(ResultIntervalAsset::getAssetType)
+                .containsExactly(AssetType.BOND, AssetType.STOCK);
+        assertThat(resultAssetRatioRepository
+                .findByIdResultIdInOrderByIdResultIdAscIdAssetTypeAsc(resultIds))
+                .extracting(ResultAssetRatio::getAssetType)
+                .containsExactly(AssetType.STOCK, AssetType.BOND);
     }
 
     private Long insertResultReturningId(Long portfolioId) {

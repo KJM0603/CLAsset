@@ -18,6 +18,8 @@ import java.util.Objects;
 @Table(name = "result")
 public class Result {
 
+    public static final String DEFAULT_MATCHING_POLICY_VERSION = "DATE_OVERLAP_V1";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
@@ -57,8 +59,12 @@ public class Result {
     private String calculationPolicyVersion;
 
     /** 활성 이슈 버전이 없으면 null이며, 최초 이슈 조회 시 한 번만 고정한다. */
-    @Column(name = "issue_data_version", length = 100)
+    @Column(name = "issue_data_version", length = 160) // V7: issue_dataset_version.dataset_version(160)과 통일
     private String issueDataVersion;
+
+    /** 이 Result의 이슈 선별 규칙. 생성 후 바꾸지 않는다. */
+    @Column(name = "matching_policy_version", nullable = false, length = 100)
+    private String matchingPolicyVersion = DEFAULT_MATCHING_POLICY_VERSION;
 
     protected Result() {
     }
@@ -150,5 +156,9 @@ public class Result {
 
     public String getIssueDataVersion() {
         return issueDataVersion;
+    }
+
+    public String getMatchingPolicyVersion() {
+        return matchingPolicyVersion;
     }
 }

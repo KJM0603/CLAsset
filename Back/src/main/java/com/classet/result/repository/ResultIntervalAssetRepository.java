@@ -10,4 +10,6 @@ import java.util.List;
 public interface ResultIntervalAssetRepository extends JpaRepository<ResultIntervalAsset, ResultIntervalAssetId> {
 
     List<ResultIntervalAsset> findByIdIntervalIdIn(Collection<Long> intervalIds);
+
+    List<ResultIntervalAsset> findByIdIntervalIdInOrderByIdIntervalIdAscIdAssetTypeAsc(Collection<Long> intervalIds);
 }

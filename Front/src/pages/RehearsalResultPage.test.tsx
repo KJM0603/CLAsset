@@ -1,0 +1,504 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { ApiError } from '@/api/client';
+import RehearsalResultPage from './RehearsalResultPage';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { learningStatusOf } from '@/mocks/handlers/learning';
+import {
+  getResultComparison,
+  getResultGraph,
+  getResultIssues,
+  loadRehearsalResult,
+  saveRehearsalResult,
+} from '@/features/rehearsal/api';
+import {
+  mockExecutionResult,
+  mockResultComparison,
+  mockResultGraph,
+  mockResultIssues,
+} from '@/mocks/handlers/rehearsal';
+
+vi.mock('@/features/rehearsal/api');
+vi.mock('@/features/learning/api');
+
+beforeEach(() => {
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
+  vi.mocked(loadRehearsalResult).mockResolvedValue(mockExecutionResult);
+  vi.mocked(getResultGraph).mockResolvedValue(mockResultGraph);
+  vi.mocked(getResultIssues).mockResolvedValue(mockResultIssues);
+  vi.mocked(getResultComparison).mockResolvedValue(mockResultComparison);
+});
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  vi.resetAllMocks();
+});
+
+function ResultRoutes() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button onClick={() => void navigate('/rehearsal/result/1')}>ID 1</button>
+      <button onClick={() => void navigate('/rehearsal/result/2')}>ID 2</button>
+      <Routes>
+        <Route
+          path="/rehearsal/result/:portfolioId"
+          element={<RehearsalResultPage />}
+        />
+        <Route path="/home" element={<p>홈 화면</p>} />
+      </Routes>
+    </>
+  );
+}
+
+function renderPage(path = '/rehearsal/result/1') {
+  render(
+    <AuthProvider>
+      <LearningStatusProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <ResultRoutes />
+        </MemoryRouter>
+      </LearningStatusProvider>
+    </AuthProvider>,
+  );
+}
+
+it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복원한다', async () => {
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  // 그래프가 그려지면 요약·선택 지점·연도별 행에 같은 값이 함께 나온다.
+  expect(screen.getAllByText('+10.0%').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('−20.0%').length).toBeGreaterThan(0);
+  const chart = await screen.findByRole('figure', {
+    name: /일별 평가금액 그래프/,
+  });
+  expect(chart.classList.contains('touch-pan-y')).toBe(true);
+  expect(
+    chart.querySelector('.recharts-reference-area path')?.getAttribute('fill'),
+  ).toBe('var(--color-primary)');
+  expect(screen.getByText('시작 자산 비중')).toBeTruthy();
+  expect(screen.getByText('최종 자산 비중')).toBeTruthy();
+  expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
+  expect(await screen.findByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
+  expect(screen.getByText(/원인을 단정하지 않아요/)).toBeTruthy();
+  const source = screen.getByRole('link', { name: /공식 원문:/ });
+  expect(source.getAttribute('href')).toContain('who.int');
+  expect(source.getAttribute('rel')).toBe('noopener noreferrer');
+
+  expect(loadRehearsalResult).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+  expect(getResultGraph).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+  expect(getResultIssues).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+
+  const detail = screen.getByRole('link', {
+    name: 'WHO의 코로나19 팬데믹 선언 상세 보기',
+  });
+  expect(detail.getAttribute('href')).toBe(
+    '/rehearsal/result/1/issues/202003110001?issueDataVersion=fixture-handoff.v2',
+  );
+});
+
+it('그래프 조회만 실패하면 핵심 지표를 유지하고 그래프만 재시도한다', async () => {
+  vi.mocked(getResultGraph)
+    .mockRejectedValueOnce(new Error('그래프 연결 실패'))
+    .mockResolvedValueOnce(mockResultGraph);
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(await screen.findByText('그래프를 불러오지 못했어요')).toBeTruthy();
+  await userEvent.click(
+    screen.getByRole('button', { name: '그래프 다시 불러오기' }),
+  );
+  expect(
+    await screen.findByRole('figure', { name: /일별 평가금액 그래프/ }),
+  ).toBeTruthy();
+  expect(getResultGraph).toHaveBeenCalledTimes(2);
+  expect(loadRehearsalResult).toHaveBeenCalledTimes(1);
+});
+
+it('이슈 데이터가 없어도 핵심 결과와 그래프를 유지한다', async () => {
+  vi.mocked(getResultIssues).mockResolvedValue({
+    ...mockResultIssues,
+    issueDataVersion: null,
+    dataStatus: 'NOT_AVAILABLE',
+    coverage: {
+      startDate: null,
+      endDate: null,
+      complete: false,
+      note: '경제 이슈 데이터가 아직 준비되지 않았습니다.',
+    },
+    intervals: [],
+  });
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(
+    await screen.findByRole('figure', { name: /일별 평가금액 그래프/ }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText('경제 이슈 데이터를 준비하고 있어요.'),
+  ).toBeTruthy();
+});
+
+it('결과 조회 실패 시 재시도하고 복원한다', async () => {
+  vi.mocked(loadRehearsalResult)
+    .mockRejectedValueOnce(new Error('결과 연결 실패'))
+    .mockResolvedValueOnce(mockExecutionResult);
+  renderPage();
+
+  expect(
+    await screen.findByText('리허설 결과를 불러오지 못했어요'),
+  ).toBeTruthy();
+  await userEvent.click(
+    screen.getByRole('button', { name: '결과 다시 불러오기' }),
+  );
+  expect((await screen.findAllByText('1,100만원')).length).toBeGreaterThan(0);
+  expect(loadRehearsalResult).toHaveBeenCalledTimes(2);
+});
+
+it('없는 결과와 잘못된 URL은 설정 화면으로 안내한다', async () => {
+  vi.mocked(loadRehearsalResult).mockRejectedValue(
+    new ApiError({
+      status: 404,
+      code: 'RESULT_NOT_FOUND',
+      message: '결과를 찾을 수 없습니다.',
+    }),
+  );
+  renderPage();
+  expect(
+    await screen.findByText('저장된 리허설 결과를 찾지 못했어요'),
+  ).toBeTruthy();
+  cleanup();
+  vi.clearAllMocks();
+
+  renderPage('/rehearsal/result/not-a-number');
+  expect(screen.getByText('확인할 리허설 결과가 없어요')).toBeTruthy();
+  await waitFor(() => expect(loadRehearsalResult).not.toHaveBeenCalled());
+});
+
+it('주요 구간이 없으면 빈 상태를 표시한다', async () => {
+  vi.mocked(loadRehearsalResult).mockResolvedValue({
+    ...mockExecutionResult,
+    intervals: [],
+  });
+  renderPage();
+  expect(
+    await screen.findByText('표시할 주요 변동 구간이 없어요.'),
+  ).toBeTruthy();
+});
+
+it('portfolioId가 바뀌면 이전 결과를 지우고 새 결과만 조회한다', async () => {
+  const secondExecution = {
+    ...mockExecutionResult,
+    portfolioId: 2,
+    resultId: 2,
+    result: {
+      ...mockExecutionResult.result,
+      finalValue: 12_000_000,
+      returnRate: 0.2,
+    },
+  };
+  vi.mocked(loadRehearsalResult).mockImplementation((portfolioId) =>
+    Promise.resolve(portfolioId === 1 ? mockExecutionResult : secondExecution),
+  );
+  vi.mocked(getResultGraph).mockImplementation((portfolioId) =>
+    Promise.resolve(
+      portfolioId === 1
+        ? mockResultGraph
+        : {
+            ...mockResultGraph,
+            portfolioId: 2,
+            resultId: 2,
+            points: mockResultGraph.points.map((point, index, points) =>
+              index === points.length - 1
+                ? { ...point, value: 12_000_000 }
+                : point,
+            ),
+          },
+    ),
+  );
+  vi.mocked(getResultIssues).mockImplementation((portfolioId) =>
+    Promise.resolve({
+      ...mockResultIssues,
+      portfolioId,
+      resultId: portfolioId,
+    }),
+  );
+  renderPage();
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+
+  await userEvent.click(screen.getByRole('button', { name: 'ID 2' }));
+
+  expect((await screen.findAllByText('1,200만원')).length).toBeGreaterThan(0);
+  expect(getResultGraph).toHaveBeenCalledTimes(2);
+  expect(getResultIssues).toHaveBeenCalledTimes(2);
+});
+
+it('이전 URL의 조회 오류를 정상 portfolioId로 가져가지 않는다', async () => {
+  vi.mocked(loadRehearsalResult).mockImplementation((portfolioId) =>
+    portfolioId === 2
+      ? Promise.reject(
+          new ApiError({
+            status: 404,
+            code: 'RESULT_NOT_FOUND',
+            message: '결과를 찾을 수 없습니다.',
+          }),
+        )
+      : Promise.resolve(mockExecutionResult),
+  );
+  renderPage('/rehearsal/result/2');
+  expect(
+    await screen.findByText('저장된 리허설 결과를 찾지 못했어요'),
+  ).toBeTruthy();
+
+  await userEvent.click(screen.getByRole('button', { name: 'ID 1' }));
+
+  expect((await screen.findAllByText('1,100만원')).length).toBeGreaterThan(0);
+  expect(screen.queryByText('저장된 리허설 결과를 찾지 못했어요')).toBeNull();
+});
+
+async function openSaveDialog() {
+  renderPage();
+  await screen.findByText('1,100만원');
+  await userEvent.click(
+    screen.getByRole('button', { name: '이 전략 저장하기' }),
+  );
+  return screen.getByRole('dialog', { name: '전략 이름을 정해요' });
+}
+
+it('전략 이름을 입력해야 보관함에 저장하고 저장 후에는 버튼을 감춘다', async () => {
+  vi.mocked(saveRehearsalResult).mockResolvedValue({
+    portfolioId: 1,
+    title: '안정형 전략',
+    isSaved: true,
+    savedAt: '2026-09-04T15:30:00+09:00',
+  });
+  await openSaveDialog();
+
+  expect(screen.getByText('2020.01.01 – 2020.12.31')).toBeTruthy();
+  const save = screen.getByRole('button', { name: '저장하기' });
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+
+  await userEvent.type(screen.getByLabelText('전략 이름'), '  안정형 전략  ');
+  expect(screen.getByText('10 / 30')).toBeTruthy();
+  await userEvent.click(save);
+
+  await waitFor(() =>
+    expect(saveRehearsalResult).toHaveBeenCalledWith({
+      portfolioId: 1,
+      title: '안정형 전략',
+    }),
+  );
+  expect(await screen.findByText('보관함에 저장했어요.')).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: '이 전략 저장하기' })).toBeNull();
+});
+
+it('이미 저장된 전략이면 오류가 아니라 저장된 상태로 알린다', async () => {
+  vi.mocked(saveRehearsalResult).mockRejectedValue(
+    new ApiError({
+      status: 409,
+      code: 'PORTFOLIO_ALREADY_SAVED',
+      message: '이미 저장된 포트폴리오입니다.',
+    }),
+  );
+  await openSaveDialog();
+  await userEvent.type(screen.getByLabelText('전략 이름'), '안정형 전략');
+  await userEvent.click(screen.getByRole('button', { name: '저장하기' }));
+
+  expect(
+    await screen.findByText('이미 보관함에 저장된 전략이에요.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('저장에 실패하면 팝업을 열어 둔 채 오류를 보여준다', async () => {
+  vi.mocked(saveRehearsalResult).mockRejectedValue(
+    new ApiError({
+      status: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: '서버 오류가 발생했습니다.',
+    }),
+  );
+  await openSaveDialog();
+  await userEvent.type(screen.getByLabelText('전략 이름'), '안정형 전략');
+  await userEvent.click(screen.getByRole('button', { name: '저장하기' }));
+
+  expect(await screen.findByText('서버 오류가 발생했습니다.')).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(screen.queryByText('보관함에 저장했어요.')).toBeNull();
+});
+
+it('같은 조건 비교를 카드로 보여주고 내 비중과의 차이를 계산한다', async () => {
+  renderPage();
+
+  expect(await screen.findByText('같은 조건에서 다르게 나눴다면')).toBeTruthy();
+  expect(screen.getByText('가장 많이 올랐던 배분')).toBeTruthy();
+  expect(screen.getByText('가장 덜 떨어졌던 배분')).toBeTruthy();
+  // 내 주식 40% 대비 MAX_RETURN은 90%, MIN_MDD는 0%
+  expect(screen.getByText(/주식 \+50\.0%p/)).toBeTruthy();
+  expect(screen.getByText(/주식 −40\.0%p/)).toBeTruthy();
+  expect(screen.getByText('+18.4%')).toBeTruthy();
+  expect(screen.getByText('−32.7%')).toBeTruthy();
+});
+
+const comparisonGraph = {
+  ...mockResultGraph,
+  portfolioId: 901,
+  resultId: 901,
+  points: mockResultGraph.points.map((point) => ({
+    ...point,
+    value: point.value + 500_000,
+  })),
+};
+
+it('비교를 그래프에 겹쳤다가 다시 뺄 수 있다', async () => {
+  vi.mocked(getResultGraph).mockImplementation((portfolioId) =>
+    Promise.resolve(portfolioId === 1 ? mockResultGraph : comparisonGraph),
+  );
+  renderPage();
+  await screen.findByText('같은 조건에서 다르게 나눴다면');
+  const [overlayButton] = screen.getAllByRole('button', {
+    name: '그래프에 겹쳐 보기',
+  });
+
+  await userEvent.click(overlayButton!);
+
+  const chart = await screen.findByRole('figure', {
+    name: /가장 많이 올랐던 배분을 함께 보여줍니다/,
+  });
+  expect(chart.querySelectorAll('.recharts-line')).toHaveLength(2);
+  expect(getResultGraph).toHaveBeenCalledWith(901, expect.anything());
+
+  await userEvent.click(
+    screen.getByRole('button', { name: '그래프에서 빼기' }),
+  );
+
+  expect(
+    screen.getByRole('figure', { name: /^일별 평가금액 그래프\. 좌우/ }),
+  ).toBeTruthy();
+});
+
+it('비교 그래프 조회가 실패하면 기준 그래프는 그대로 두고 알린다', async () => {
+  vi.mocked(getResultGraph).mockImplementation((portfolioId) =>
+    portfolioId === 1
+      ? Promise.resolve(mockResultGraph)
+      : Promise.reject(new Error('비교 그래프를 불러오지 못했어요.')),
+  );
+  renderPage();
+  await screen.findByText('같은 조건에서 다르게 나눴다면');
+
+  await userEvent.click(
+    screen.getAllByRole('button', { name: '그래프에 겹쳐 보기' })[0]!,
+  );
+
+  expect(
+    await screen.findByText('비교 그래프를 불러오지 못했어요.'),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('figure', { name: /일별 평가금액 그래프/ })
+      .querySelectorAll('.recharts-line'),
+  ).toHaveLength(1);
+});
+
+it('비교 조회 실패는 결과 화면을 막지 않고 다시 시도할 수 있다', async () => {
+  vi.mocked(getResultComparison).mockRejectedValueOnce(
+    new ApiError({
+      status: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: '서버 오류가 발생했습니다.',
+    }),
+  );
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(
+    await screen.findByText('같은 조건 비교를 불러오지 못했어요'),
+  ).toBeTruthy();
+
+  await userEvent.click(
+    screen.getByRole('button', { name: '비교 다시 불러오기' }),
+  );
+
+  expect(await screen.findByText('같은 조건에서 다르게 나눴다면')).toBeTruthy();
+});
+
+it('구간마다 자산별 수익률과 성과 기여를 보여준다', async () => {
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(screen.getByText('자산별 구간 수익률과 성과 기여')).toBeTruthy();
+  // MDD 구간의 주식: 비중 38%, 수익률 −28.0%, 기여 −12.0%p
+  expect(screen.getByText('비중 38%')).toBeTruthy();
+  expect(screen.getByText('−28.0%')).toBeTruthy();
+  expect(screen.getByText('· 기여 −12.0%p')).toBeTruthy();
+  expect(screen.getByText('· 기여 +1.0%p')).toBeTruthy();
+  // assets가 빈 구간은 기여 영역을 만들지 않는다
+  expect(screen.getAllByText('자산별 구간 수익률과 성과 기여')).toHaveLength(1);
+});
+
+it('명세에 없는 이슈 코드가 와도 코드 문자열 그대로 보여주고 깨지지 않는다', async () => {
+  const [interval] = mockResultIssues.intervals;
+  const [issue] = interval!.issues;
+  vi.mocked(getResultIssues).mockResolvedValue({
+    ...mockResultIssues,
+    intervals: [
+      {
+        ...interval!,
+        issues: [
+          {
+            ...issue!,
+            eventType: 'UNKNOWN_EVENT',
+            relatedAssets: ['CRYPTO'],
+            possibleImpactPaths: [
+              { type: 'CRYPTO', text: '알 수 없는 자산군' },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  renderPage();
+
+  expect(await screen.findByText('UNKNOWN_EVENT')).toBeTruthy();
+  expect(screen.getByText('CRYPTO')).toBeTruthy();
+});
+
+it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를 알린다', async () => {
+  const [first, ...rest] = mockResultComparison.comparisons;
+  vi.mocked(getResultComparison).mockResolvedValue({
+    ...mockResultComparison,
+    comparisons: [
+      {
+        ...first!,
+        portfolio: { ...first!.portfolio, totalAmount: 20_000_000 },
+      },
+      ...rest,
+    ],
+  });
+  renderPage();
+  await screen.findByText('같은 조건에서 다르게 나눴다면');
+
+  await userEvent.click(
+    screen.getAllByRole('button', { name: '그래프에 겹쳐 보기' })[0]!,
+  );
+
+  expect(
+    await screen.findByText(
+      '초기 투자금이 달라 이 배분은 그래프에 겹쳐 볼 수 없어요.',
+    ),
+  ).toBeTruthy();
+  expect(getResultGraph).not.toHaveBeenCalledWith(901, expect.anything());
+  expect(
+    screen
+      .getByRole('figure', { name: /일별 평가금액 그래프/ })
+      .querySelectorAll('.recharts-line'),
+  ).toHaveLength(1);
+});

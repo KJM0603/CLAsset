@@ -16,5 +16,5 @@ packages = ["classet_data", "classet_data.static"]
 
 
 [tool.setuptools.package-data]
-classet_data = ["news_execution_policy.md", "manifest-schema-v2.json", "issue-payload-schema-v2.json"]
+classet_data = ["news_execution_policy.md", "manifest-schema-v2.json", "issue-payload-schema-v2.json", "candidate_denylist.v1.json", "source_type_domains.v1.json"]
 "classet_data.static" = ["*.html"]

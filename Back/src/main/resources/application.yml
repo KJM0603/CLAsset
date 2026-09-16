@@ -18,6 +18,11 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 100
+        order_inserts: true
   sql:
     init:
       mode: never
@@ -34,11 +39,20 @@ classet:
   jwt:
     secret: ${JWT_SECRET}
     access-seconds: ${JWT_ACCESS_SECONDS:1800}
+  learning:
+    chapter2:
+      # Chapter 2 개념 반응표. 실제 시장 데이터가 아니라 조건에서 기대되는 방향을 교육용 숫자로 옮긴 표 (docs/Chapter2-개념구성.md)
+      concept-path: classpath:data/learning/chapter2-concept.json
 
 assessment:
   json:
     question-path: classpath:data/assessment/question.json
     result-path: classpath:data/assessment/result.json
+
+learning:
+  json:
+    chapter1-path: classpath:data/learning/chapter1-content.json
+    chapter3-scenarios-path: classpath:data/learning/chapter3-scenarios.json
 
 server:
   port: 8080
@@ -55,3 +69,7 @@ management:
   endpoint:
     health:
       show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

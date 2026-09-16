@@ -1,0 +1,75 @@
+# 모니터링 스택. 본 서비스 compose 와 파일을 분리한다 (01 §4). 서버의 Infra/ 에서 수동 기동:
+#   docker compose -f docker-compose.monitoring.yml up -d
+# 네트워크는 본 서비스의 classet-net 을 external 로 빌려 쓴다. 본 서비스가 떠 있지 않으면 up 이 실패하는 것이 정상 (수집 대상 없음).
+# 호스트 포트는 하나도 열지 않는다. Grafana 는 nginx /grafana/ 프록시로만 접근한다 (nginx/conf.d/default.conf).
+# 절차는 05 §14, 설계는 01 §4·§9 12단계 (S15P21A607-65).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.14.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 디스크 상한. 15일 지난 지표는 버린다
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      # 수집 대상 정의. 레포가 정본이므로 서버에서 직접 고치지 않는다
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  grafana:
+    image: grafana/grafana:13.0.8
+    restart: unless-stopped
+    environment:
+      # nginx 가 /grafana/ 를 URI 그대로 넘기므로 Grafana 가 자기 위치를 알아야 한다 (Jenkins 의 --prefix 와 같은 이유)
+      GF_SERVER_ROOT_URL: https://j15a607.p.ssafy.io/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # 관리자 비밀번호. 없으면 admin/admin 으로 조용히 뜨는 대신 기동 실패를 택한다 (.env.example)
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      # 알림 채널(provisioning/alerting/classet-alerts.yml 이 $MATTERMOST_WEBHOOK_URL 로 읽는다). Jenkins 배포 알림과 같은 .env 값 (S15P21A607-150)
+      MATTERMOST_WEBHOOK_URL: ${MATTERMOST_WEBHOOK_URL:?MATTERMOST_WEBHOOK_URL is required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      TZ: Asia/Seoul
+    volumes:
+      # 데이터소스·대시보드 자동 등록. 화면에서 만든 것은 volume 에 남지만 정본은 레포다
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    restart: unless-stopped
+    # 호스트 CPU·메모리·디스크·네트워크. 호스트 파일시스템을 읽기 전용으로 본다. docker.sock 은 쓰지 않는다
+    pid: host
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
+    logging: *default-logging
+    networks:
+      - classet-net
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  classet-net:
+    external: true

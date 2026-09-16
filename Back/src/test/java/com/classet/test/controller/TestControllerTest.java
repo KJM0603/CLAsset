@@ -72,7 +72,10 @@ class TestControllerTest {
                 .andExpect(jsonPath("$.tendency.type").value("TURTLE"))
                 .andExpect(jsonPath("$.knowledge.correctCount").value(0))
                 .andExpect(jsonPath("$.knowledge.totalCount").value(1))
-                .andExpect(jsonPath("$.unfamiliarConcepts[0].conceptTag").value("분산 투자"));
+                .andExpect(jsonPath("$.unfamiliarConcepts[0].conceptTag").value("분산 투자"))
+                .andExpect(jsonPath("$.unfamiliarConcepts[0].chapter").value(1))
+                .andExpect(jsonPath("$.unfamiliarConcepts[0].bundle").value(1))
+                .andExpect(jsonPath("$.unfamiliarConcepts[0].pageId").value("C1-01"));
     }
 
     @Test
@@ -131,6 +134,7 @@ class TestControllerTest {
                         .conceptTag("분산 투자")
                         .chapter(1)
                         .bundle(1)
+                        .pageId("C1-01")
                         .build()))
                 .build();
     }

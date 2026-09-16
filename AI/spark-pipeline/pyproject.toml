@@ -11,6 +11,8 @@ dependencies = ["pyspark==4.1.3"]
 
 [project.scripts]
 classet-gdelt-spark = "classet_spark.cli:main"
+classet-gdelt-hdfs-ingest = "classet_spark.gdelt_hdfs_ingest:main"
+classet-gdelt-ingest-range = "classet_spark.gdelt_ingest_range:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,12 @@
+{
+  "version": "candidate-denylist.v1",
+  "domains": [
+    "businesswire.com",
+    "finanznachrichten.de",
+    "globenewswire.com",
+    "iconnect007.com",
+    "openpr.com",
+    "prnewswire.com",
+    "sbwire.com"
+  ]
+}

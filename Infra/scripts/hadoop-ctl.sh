@@ -5,7 +5,8 @@
 #
 # start-dfs.sh/start-yarn.sh 대신 `hdfs/yarn --daemon` 으로 데몬을 직접 띄운다.
 # 그래서 localhost ssh(= ~/.ssh/authorized_keys 추가)가 필요 없다.
-# 재부팅 후에는 자동으로 뜨지 않는다. 수동으로 `hadoop-ctl.sh start` (systemd 유닛은 [예정]).
+# 재부팅 후에는 systemd 유닛 hadoop.service 가 이 스크립트로 자동 기동한다(setup-server.sh data 가 등록).
+# 수동 조작은 그대로 쓸 수 있다. systemd 를 거치려면 `sudo systemctl start|stop hadoop`.
 # 실패를 숨기지 않는다: 시작 명령이 실패하거나 시작 직후 죽으면 비정상 종료한다.
 set -euo pipefail
 

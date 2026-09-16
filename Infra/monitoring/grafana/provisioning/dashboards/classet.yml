@@ -1,0 +1,12 @@
+# 대시보드 JSON 을 폴더에서 읽어 자동 등록한다. 화면에서 수정해도 정본은 레포의 JSON (S15P21A607-65)
+apiVersion: 1
+
+providers:
+  - name: classet
+    folder: Classet
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

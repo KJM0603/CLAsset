@@ -26,15 +26,18 @@ export interface SubmitTestAnswersRequest {
   answers: TestAnswer[];
 }
 
+export type TendencyType = 'TURTLE' | 'HAMSTER' | 'APE' | 'BULL';
+export type KnowledgeLevel = 'LOW' | 'MIDDLE' | 'HIGH';
+
 export interface TendencyResult {
-  type: string;
+  type: TendencyType;
   name: string;
   subtitle: string;
   description: string;
 }
 
 export interface KnowledgeResult {
-  level: string;
+  level: KnowledgeLevel;
   text: string;
   description: string | null;
   correctCount: number;
@@ -45,6 +48,7 @@ export interface UnfamiliarConcept {
   conceptTag: string;
   chapter: number;
   bundle: number;
+  pageId?: string;
 }
 
 export interface TestResultResponse {

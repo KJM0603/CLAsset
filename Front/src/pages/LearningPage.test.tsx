@@ -15,18 +15,49 @@ import {
   useNavigate,
 } from 'react-router';
 import LearningPage from './LearningPage';
-import { getChapter1Content } from '@/features/learning/api';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import {
+  getChapter1Content,
+  getLearningProgress,
+  saveLearningProgress,
+  saveLearningResponse,
+} from '@/features/learning/api';
+import { completeChapter, getLearningStatus } from '@/features/learning/api';
+import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
 import { mockLearningContent } from '@/mocks/data/learning';
+import { learningStatusOf } from '@/mocks/handlers/learning';
 
 vi.mock('@/features/learning/api');
 beforeEach(() => {
+  localStorage.setItem(
+    'classet.auth',
+    JSON.stringify({ userId: 1, nickname: '지은', accessToken: 'token' }),
+  );
   vi.mocked(getChapter1Content).mockResolvedValue(mockLearningContent);
+  vi.mocked(getLearningProgress).mockResolvedValue({
+    chapterId: 1,
+    bundleId: null,
+    pageId: null,
+  });
+  vi.mocked(saveLearningProgress).mockResolvedValue(undefined);
+  vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
+  vi.mocked(completeChapter).mockResolvedValue({
+    chapterId: 1,
+    completed: true,
+  });
+  vi.mocked(saveLearningResponse).mockResolvedValue({
+    elementId: '',
+    type: 'QUIZ',
+    selectedOptionId: '',
+    updatedAt: '',
+  });
   vi.stubGlobal('scrollTo', vi.fn());
 });
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 function Location() {
   const location = useLocation();
@@ -45,18 +76,38 @@ function Location() {
 function setup(url = '/learning') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <Location />
-      <Routes>
-        <Route path="/learning" element={<LearningPage />} />
-        <Route
-          path="/learning/chapters/1/:pageId?"
-          element={<LearningPage />}
-        />
-      </Routes>
+      <AuthProvider>
+        <LearningStatusProvider>
+          <Location />
+          <Routes>
+            <Route path="/learning" element={<LearningPage />} />
+            <Route
+              path="/learning/chapters/1/:pageId?"
+              element={<LearningPage />}
+            />
+          </Routes>
+        </LearningStatusProvider>
+      </AuthProvider>
     </MemoryRouter>,
   );
 }
 const pages = mockLearningContent.bundles.flatMap((b) => b.pages);
+
+function answerQuestionsOn(page: (typeof pages)[number]) {
+  for (const element of page.elements) {
+    if (element.type === 'QUIZ') {
+      document
+        .querySelector<HTMLInputElement>(`input[name="${element.questionId}"]`)
+        ?.click();
+    }
+    if (element.type === 'MATCHING') {
+      for (const item of element.items)
+        fireEvent.change(screen.getByLabelText(item.text), {
+          target: { value: element.options[0].optionId },
+        });
+    }
+  }
+}
 describe('확인 문제', () => {
   it('오답·정답 피드백과 재선택을 지원하고 페이지를 돌아와도 선택을 보존한다', async () => {
     setup('/learning/chapters/1/C1-04');
@@ -123,8 +174,95 @@ describe('확인 문제', () => {
     );
   });
 });
+describe('확인 문제 저장', () => {
+  const quiz = pages[3].elements.find((e) => e.type === 'QUIZ')!;
+  const matching = pages[13].elements.find((e) => e.type === 'MATCHING')!;
+  it('선택하면 문제 ID와 선택지를 서버에 저장하고, 연결형은 선택 전체를 보낸다', async () => {
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    fireEvent.click(screen.getByRole('radio', { name: quiz.options[0].text }));
+    expect(saveLearningResponse).toHaveBeenCalledWith(1, quiz.questionId, {
+      type: 'QUIZ',
+      selectedOptionId: quiz.options[0].optionId,
+    });
+    fireEvent.change(screen.getByLabelText('학습 페이지 선택'), {
+      target: { value: 'C1-14' },
+    });
+    await screen.findByRole('heading', { name: pages[13].title });
+    const [first, second] = matching.items;
+    fireEvent.change(screen.getByLabelText(first.text), {
+      target: { value: matching.options[0].optionId },
+    });
+    fireEvent.change(screen.getByLabelText(second.text), {
+      target: { value: matching.options[1].optionId },
+    });
+    // 첫 항목 저장이 끝난 뒤 두 항목이 모두 담긴 요청이 이어진다.
+    await waitFor(() =>
+      expect(saveLearningResponse).toHaveBeenLastCalledWith(
+        1,
+        matching.matchingId,
+        {
+          type: 'MATCHING',
+          selections: {
+            [first.itemId]: matching.options[0].optionId,
+            [second.itemId]: matching.options[1].optionId,
+          },
+        },
+      ),
+    );
+  });
+  it('저장 중 빠르게 바꾸면 중간 선택을 버리고 마지막 선택만 보낸다', async () => {
+    let finish!: () => void;
+    vi.mocked(saveLearningResponse).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            elementId: '',
+            type: 'QUIZ',
+            selectedOptionId: '',
+            updatedAt: '',
+          });
+      }),
+    );
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    for (const option of quiz.options.slice(0, 3))
+      fireEvent.click(screen.getByRole('radio', { name: option.text }));
+    expect(saveLearningResponse).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(saveLearningResponse).toHaveBeenCalledTimes(2));
+    expect(saveLearningResponse).toHaveBeenLastCalledWith(1, quiz.questionId, {
+      type: 'QUIZ',
+      selectedOptionId: quiz.options[2].optionId,
+    });
+  });
+  it('서버가 준 답안으로 선택을 복원하고, 저장에 실패해도 선택을 유지한다', async () => {
+    const content: typeof mockLearningContent = JSON.parse(
+      JSON.stringify(mockLearningContent),
+    );
+    const saved = content.bundles[0].pages[3].elements.find(
+      (e) => e.type === 'QUIZ',
+    )!;
+    saved.selectedOptionId = quiz.correctOptionId;
+    vi.mocked(getChapter1Content).mockResolvedValue(content);
+    vi.mocked(saveLearningResponse).mockRejectedValue(new Error('down'));
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    expect(screen.getByText(quiz.correctFeedback)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: quiz.options[0].text }));
+    await waitFor(() => expect(saveLearningResponse).toHaveBeenCalled());
+    expect(
+      (
+        screen.getByRole('radio', {
+          name: quiz.options[0].text,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(screen.getByText(quiz.wrongFeedback)).toBeTruthy();
+  });
+});
 describe('Chapter 1 탐색', () => {
-  it('31페이지와 묶음 경계를 조회 한 번으로 탐색한다', async () => {
+  it('모든 확인 문제에 응답하면 31페이지 뒤 수료 팝업과 Chapter 2 진입을 제공한다', async () => {
     setup();
     for (let i = 0; i < pages.length; i++) {
       expect(
@@ -138,17 +276,32 @@ describe('Chapter 1 탐색', () => {
           (screen.getByRole('button', { name: '이전' }) as HTMLButtonElement)
             .disabled,
         ).toBe(true);
+      answerQuestionsOn(pages[i]);
       fireEvent.click(
         screen.getByRole('button', {
-          name: i === 30 ? 'Chapter 1 정리 보기' : '다음',
+          name: i === 30 ? 'Chapter 1 수료하고 Chapter 2 열기' : '다음',
         }),
       );
     }
+    expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(
-      await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' }),
+      screen.getByRole('heading', { name: /작은 개미로 진화했습니다/ }),
     ).toBeTruthy();
     expect(getChapter1Content).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('link', { name: /Chapter 2/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Chapter 2 시작하기' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Chapter 2 시작하기' })
+        .getAttribute('href'),
+    ).toBe('/learning/chapters/2');
+  });
+  it('미응답 상태로 수료 주소에 직접 진입하면 첫 확인 문제로 돌려보낸다', async () => {
+    setup('/learning/chapters/1/complete');
+    await screen.findByRole('heading', { name: pages[3].title });
+    expect(screen.getByLabelText('주소').textContent).toContain('C1-04');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('직접 진입과 재마운트에서 URL의 페이지를 유지한다', async () => {
     const view = setup('/learning/chapters/1/C1-12');
@@ -165,6 +318,16 @@ describe('Chapter 1 탐색', () => {
     await screen.findByRole('heading', { name: pages[0].title });
     expect(screen.getByLabelText('주소').textContent).toBe(
       '/learning/chapters/1/C1-01?mockScenario=learning-content-delay',
+    );
+    expect(saveLearningProgress).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await waitFor(() =>
+      expect(saveLearningProgress).toHaveBeenCalledWith({
+        chapterId: 1,
+        bundleId: mockLearningContent.bundles[0].bundleId,
+        pageId: 'C1-02',
+      }),
     );
   });
   it('목록 이동과 뒤로·앞으로 이동이 화면과 일치한다', async () => {
@@ -202,6 +365,135 @@ describe('Chapter 1 탐색', () => {
       await screen.findByRole('heading', {
         name: '학습 내용을 불러오지 못했어요',
       }),
+    ).toBeTruthy();
+  });
+});
+describe('학습 진도', () => {
+  it('저장된 위치로 복원하고 없거나 조회에 실패하면 첫 페이지로 간다', async () => {
+    vi.mocked(getLearningProgress).mockResolvedValueOnce({
+      chapterId: 1,
+      bundleId: 'C1-B03',
+      pageId: 'C1-12',
+    });
+    const resumed = setup();
+    await screen.findByRole('heading', { name: pages[11].title });
+    resumed.unmount();
+    vi.mocked(getLearningProgress).mockResolvedValueOnce({
+      chapterId: 1,
+      bundleId: 'C9-B01',
+      pageId: 'C9-01',
+    });
+    const stale = setup();
+    await screen.findByRole('heading', { name: pages[0].title });
+    stale.unmount();
+    vi.mocked(getLearningProgress).mockRejectedValueOnce(
+      new Error('일시 오류'),
+    );
+    setup();
+    await screen.findByRole('heading', { name: pages[0].title });
+    expect(getLearningProgress).toHaveBeenCalledTimes(3);
+  });
+  it('페이지마다 위치를 저장하고 수료 팝업에서는 저장하지 않는다', async () => {
+    const view = setup('/learning/chapters/1/C1-31');
+    await screen.findByRole('heading', { name: pages[30].title });
+    await waitFor(() =>
+      expect(saveLearningProgress).toHaveBeenCalledWith({
+        chapterId: 1,
+        bundleId: mockLearningContent.bundles[6].bundleId,
+        pageId: 'C1-31',
+      }),
+    );
+    view.unmount();
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+    setup('/learning/chapters/1/complete');
+    await screen.findByRole('dialog');
+    expect(saveLearningProgress).toHaveBeenCalledTimes(1);
+    expect(getLearningProgress).not.toHaveBeenCalled();
+  });
+  it('저장 중 빠르게 넘기면 중간 위치를 버리고 최신 위치만 보낸다', async () => {
+    const started: string[] = [];
+    const release: (() => void)[] = [];
+    vi.mocked(saveLearningProgress).mockImplementation((body) => {
+      started.push(String(body.pageId));
+      return new Promise<void>((resolve) => release.push(resolve));
+    });
+    setup('/learning/chapters/1/C1-01');
+    await screen.findByRole('heading', { name: pages[0].title });
+    await waitFor(() => expect(started).toEqual(['C1-01']));
+
+    // 첫 저장이 끝나기 전에 두 페이지를 더 넘긴다.
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: pages[1].title });
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: pages[2].title });
+    expect(started).toEqual(['C1-01']);
+
+    release[0]();
+    await waitFor(() => expect(started).toEqual(['C1-01', 'C1-03']));
+  });
+  it('진도를 읽지 못하면 첫 페이지로 열되 서버 위치를 덮어쓰지 않는다', async () => {
+    vi.mocked(getLearningProgress).mockRejectedValue(new Error('일시 오류'));
+    setup();
+    await screen.findByRole('heading', { name: pages[0].title });
+    // 떨어진 화면을 저장하면 서버에 남은 실제 진도가 첫 페이지로 지워진다.
+    await waitFor(() => expect(getLearningProgress).toHaveBeenCalled());
+    expect(saveLearningProgress).not.toHaveBeenCalled();
+
+    // 사용자가 직접 넘긴 위치부터는 다시 저장한다.
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: pages[1].title });
+    await waitFor(() =>
+      expect(saveLearningProgress).toHaveBeenCalledWith({
+        chapterId: 1,
+        bundleId: mockLearningContent.bundles[0].bundleId,
+        pageId: 'C1-02',
+      }),
+    );
+  });
+  it('진도 조회가 늦으면 기다리지 않고 첫 페이지를 연다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(getLearningProgress).mockReturnValue(new Promise(() => {}));
+      setup();
+      expect(
+        screen.getByText('Chapter 1 학습 내용을 불러오는 중이에요'),
+      ).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(
+        await screen.findByRole('heading', { name: pages[0].title }),
+      ).toBeTruthy();
+      expect(saveLearningProgress).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Chapter 1 정리', () => {
+  it('정리 화면은 마지막 학습 페이지가 아니라 서버가 준 정리 내용을 보여준다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+    setup('/learning/chapters/1/complete');
+
+    await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' });
+    expect(
+      screen.getByText(mockLearningContent.completion.message),
+    ).toBeTruthy();
+    for (const item of mockLearningContent.completion.reviewItems) {
+      expect(screen.getByText(item)).toBeTruthy();
+    }
+    // 마지막 학습 페이지 제목이 본문으로 다시 나오지 않는다
+    expect(screen.queryByRole('heading', { name: pages[30].title })).toBeNull();
+  });
+
+  it('수료 팝업의 묶음·화면 수를 학습 콘텐츠에서 계산한다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+    setup('/learning/chapters/1/complete');
+
+    await screen.findByRole('dialog');
+    expect(
+      screen.getByText(
+        `${mockLearningContent.bundles.length} / ${mockLearningContent.bundles.length} 묶음 · ${pages.length}화면`,
+      ),
     ).toBeTruthy();
   });
 });

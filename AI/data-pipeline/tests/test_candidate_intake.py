@@ -1,0 +1,76 @@
+import json
+from hashlib import sha256
+from pathlib import Path
+import tempfile
+import unittest
+
+from classet_data.candidate_intake import CandidateIntakeError, create_candidates, load_candidate_bundle
+from classet_spark.intake_export import export_intake
+from classet_spark.intake_export import canonical_record_bytes as spark_canonical_record_bytes
+from classet_data.candidate_intake import canonical_record_bytes as intake_canonical_record_bytes
+
+
+def cluster(story_key="story-1", title="Trade shock"):
+    return {
+        "storyKey": story_key, "eventDate": "2024-12-03", "streams": ["ENGLISH"], "koreaScopes": ["GLOBAL"],
+        "candidateReasons": ["GLOBAL_TRANSMISSION"], "transmissionChannels": ["TRADE_EXPORT"], "burstThemes": [],
+        "burstEvidence": "NOT_CONFIRMED", "baselineDaysMax": 7, "articleCount": 5, "publisherCount": 3,
+        "maxCandidateScore": 38,
+        "sourceOptions": [{
+            "url": "https://www.cnbc.com/trade", "canonicalUrl": "https://www.cnbc.com/trade", "domain": "cnbc.com",
+            "title": title, "observedAt": "2024-12-03T00:00:00Z", "sourceLanguage": "eng", "candidateScore": 38,
+            "isTrustedDomain": True, "sourceArchive": "fixture.zip", "sourceChecksum": "fixture",
+        }],
+    }
+
+
+class CandidateIntakeTests(unittest.TestCase):
+    def export(self, root: Path):
+        return export_intake([cluster()], root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster", writer_mode="DRIVER_LOCAL")
+
+    def test_round_trip_is_verified_and_candidate_has_full_entry_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.export(root)
+            result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5)
+            envelope, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
+            self.assertEqual(1, result["selectedCount"])
+            self.assertEqual("story-1", envelope["candidates"][0]["storyKey"])
+            self.assertEqual(envelope["candidates"][0]["candidateEntrySha256"], manifest["selected"][0]["candidateEntrySha256"])
+
+    def test_tampered_title_is_rejected_before_collection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.export(root)
+            create_candidates(root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5)
+            path = root / "intake" / "candidates.json"
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["candidates"][0]["sourceOptions"][0]["title"] = "tampered"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(CandidateIntakeError, "CANDIDATES_MANIFEST_MISMATCH"):
+                load_candidate_bundle(path)
+
+    def test_major_news_volume_is_rejected_in_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            row = cluster()
+            row.update(publisherCount=1, articleCount=100)
+            export_intake([row], root / "export", run_id="fixture", filter_rule_version="policy",
+                          cluster_version="cluster", writer_mode="DRIVER_LOCAL")
+            result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG",
+                                       start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5,
+                                       min_publishers=3, min_articles=5)
+            self.assertEqual(0, result["selectedCount"])
+            _, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
+            self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", manifest["skipped"][0]["code"])
+            self.assertEqual(3, manifest["arguments"]["minPublishers"])
+
+    def test_writer_and_reader_share_the_golden_canonical_vector(self):
+        fixture = Path(__file__).resolve().parents[2] / "fixtures" / "canonical-json-vectors.json"
+        vector = json.loads(fixture.read_text(encoding="utf-8"))["vectors"][0]
+        self.assertEqual(vector["sha256"], sha256(spark_canonical_record_bytes(vector["input"])).hexdigest())
+        self.assertEqual(vector["sha256"], sha256(intake_canonical_record_bytes(vector["input"])).hexdigest())
+
+
+if __name__ == "__main__":
+    unittest.main()

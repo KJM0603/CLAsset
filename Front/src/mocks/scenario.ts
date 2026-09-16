@@ -1,6 +1,17 @@
 const mockScenarios = [
   'learning-content-delay',
   'learning-content-error',
+  'learning-status-delay',
+  'learning-status-error',
+  'chapter3-scenario-delay',
+  'chapter3-scenario-error',
+  'chapter3-scenario-not-found',
+  'chapter3-asset-empty',
+  'chapter3-asset-error',
+  'chapter3-asset-delay',
+  'chapter3-backtest-delay',
+  'chapter3-backtest-error',
+  'chapter3-backtest-504',
   'rehearsal-asset-empty',
   'rehearsal-asset-error',
   'rehearsal-asset-delay',
@@ -16,6 +27,13 @@ const mockScenarios = [
   'content-error',
   'result-delay',
   'result-error',
+  'result-load-delay',
+  'result-load-error',
+  'result-graph-delay',
+  'result-graph-error',
+  'result-comparison-delay',
+  'result-comparison-error',
+  'result-comparison-empty',
 ] as const;
 
 export type MockScenario = (typeof mockScenarios)[number];

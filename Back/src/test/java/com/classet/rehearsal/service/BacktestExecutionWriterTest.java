@@ -1,0 +1,209 @@
+package com.classet.rehearsal.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.classet.engine.api.AssetClass;
+import com.classet.engine.api.AssetContribution;
+import com.classet.engine.api.AssetOutcome;
+import com.classet.engine.api.BacktestResult;
+import com.classet.engine.api.BacktestRun;
+import com.classet.engine.api.BacktestSpec;
+import com.classet.engine.api.ComparisonResult;
+import com.classet.engine.api.ComparisonType;
+import com.classet.engine.api.Holding;
+import com.classet.engine.api.IntervalReport;
+import com.classet.engine.api.IntervalType;
+import com.classet.marketdata.entity.AssetMaster;
+import com.classet.rehearsal.entity.Portfolio;
+import com.classet.rehearsal.entity.StockAsset;
+import com.classet.rehearsal.repository.PortfolioRepository;
+import com.classet.rehearsal.repository.StockAssetRepository;
+import com.classet.result.dto.ExecutionResultResponse;
+import com.classet.result.entity.Result;
+import com.classet.result.entity.ResultInterval;
+import com.classet.result.repository.ResultAssetRatioRepository;
+import com.classet.result.repository.ResultDailyValueRepository;
+import com.classet.result.repository.ResultIntervalAssetRepository;
+import com.classet.result.repository.ResultIntervalRepository;
+import com.classet.result.repository.ResultIntervalTypeRepository;
+import com.classet.result.repository.ResultRepository;
+import com.classet.result.service.ResultResponseAssembler;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class BacktestExecutionWriterTest {
+
+    @Mock
+    private PortfolioRepository portfolioRepository;
+    @Mock
+    private StockAssetRepository stockAssetRepository;
+    @Mock
+    private ResultRepository resultRepository;
+    @Mock
+    private ResultAssetRatioRepository resultAssetRatioRepository;
+    @Mock
+    private ResultDailyValueRepository resultDailyValueRepository;
+    @Mock
+    private ResultIntervalRepository resultIntervalRepository;
+    @Mock
+    private ResultIntervalTypeRepository resultIntervalTypeRepository;
+    @Mock
+    private ResultIntervalAssetRepository resultIntervalAssetRepository;
+
+    private BacktestExecutionWriter writer;
+
+    @BeforeEach
+    void setUp() {
+        AtomicLong portfolioIds = new AtomicLong(10);
+        AtomicLong resultIds = new AtomicLong(100);
+        AtomicLong intervalIds = new AtomicLong(1000);
+        when(portfolioRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            Portfolio portfolio = invocation.getArgument(0);
+            ReflectionTestUtils.setField(portfolio, "id", portfolioIds.getAndIncrement());
+            return portfolio;
+        });
+        when(resultRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            Result result = invocation.getArgument(0);
+            ReflectionTestUtils.setField(result, "id", resultIds.getAndIncrement());
+            return result;
+        });
+        when(resultIntervalRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            ResultInterval interval = invocation.getArgument(0);
+            ReflectionTestUtils.setField(interval, "id", intervalIds.getAndIncrement());
+            return interval;
+        });
+        writer = new BacktestExecutionWriter(
+                portfolioRepository,
+                stockAssetRepository,
+                resultRepository,
+                resultAssetRatioRepository,
+                resultDailyValueRepository,
+                resultIntervalRepository,
+                resultIntervalTypeRepository,
+                resultIntervalAssetRepository,
+                new ResultResponseAssembler());
+    }
+
+    @Test
+    void 부모와_만원_단위가_아닌_비교_자식을_같은_버전으로_모두_저장한다() {
+        BacktestSpec userSpec = new BacktestSpec(
+                10_000_000L, LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
+                List.of(new Holding("ETF-ID", 1_000_000L)),
+                List.of(new Holding("STOCK-ID", 2_000_000L)),
+                3_000_000L, 2_000_000L, 2_000_000L);
+        BacktestSpec comparisonSpec = new BacktestSpec(
+                10_000_000L, userSpec.requestedStart(), userSpec.requestedEnd(),
+                List.of(new Holding("ETF-ID", 3_333_333L)),
+                List.of(new Holding("STOCK-ID", 6_666_667L)),
+                0L, 0L, 0L);
+        BacktestResult userResult = result(10_000_000L, 11_000_000L);
+        BacktestResult comparisonResult = result(10_000_000L, 12_000_000L);
+        BacktestRun run = new BacktestRun(
+                userResult,
+                List.of(new ComparisonResult(
+                        ComparisonType.MAX_RETURN,
+                        new int[]{100, 0, 0, 0},
+                        comparisonSpec,
+                        comparisonResult)),
+                "calc-v1.1");
+        Map<String, AssetMaster> assets = Map.of(
+                "ETF-ID", asset("069500", "KODEX 200"),
+                "STOCK-ID", asset("005930", "삼성전자"));
+
+        ExecutionResultResponse response = writer.persist(
+                7L, userSpec, assets, run, 321, "financial-v1", "issues-v1");
+
+        ArgumentCaptor<Portfolio> portfolioCaptor = ArgumentCaptor.forClass(Portfolio.class);
+        verify(portfolioRepository, times(2)).saveAndFlush(portfolioCaptor.capture());
+        List<Portfolio> portfolios = portfolioCaptor.getAllValues();
+        assertThat(portfolios.get(0).getParentPortfolioId()).isNull();
+        assertThat(portfolios.get(1).getParentPortfolioId()).isEqualTo(portfolios.get(0).getId());
+        assertThat(portfolios.get(1).getBond()).isZero();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<StockAsset>> stockCaptor = ArgumentCaptor.forClass(Iterable.class);
+        verify(stockAssetRepository, times(2)).saveAll(stockCaptor.capture());
+        List<StockAsset> allStockAssets = new ArrayList<>();
+        stockCaptor.getAllValues().forEach(rows -> rows.forEach(allStockAssets::add));
+        assertThat(allStockAssets)
+                .extracting(StockAsset::getCost)
+                .contains(3_333_333L, 6_666_667L);
+        assertThat(allStockAssets)
+                .extracting(StockAsset::getSymbol)
+                .containsOnly("069500", "005930")
+                .doesNotContain("ETF-ID", "STOCK-ID");
+
+        ArgumentCaptor<Result> resultCaptor = ArgumentCaptor.forClass(Result.class);
+        verify(resultRepository, times(2)).saveAndFlush(resultCaptor.capture());
+        List<Result> results = resultCaptor.getAllValues();
+        assertThat(results).extracting(Result::getFinancialDataVersion)
+                .containsOnly("financial-v1");
+        assertThat(results).extracting(Result::getCalculationPolicyVersion)
+                .containsOnly("calc-v1.1");
+        assertThat(results).extracting(Result::getIssueDataVersion)
+                .containsOnly("issues-v1");
+        assertThat(results.get(0).getCalculationMs()).isEqualTo(321);
+        assertThat(results.get(1).getCalculationMs()).isNull();
+
+        assertThat(response.portfolioId()).isEqualTo(portfolios.get(0).getId());
+        assertThat(response.resultId()).isEqualTo(results.get(0).getId());
+        assertThat(response.result().versions().financialDataVersion()).isEqualTo("financial-v1");
+        assertThat(response.result().versions().calculationPolicyVersion()).isEqualTo("calc-v1.1");
+        assertThat(response.result().versions().issueDataVersion()).isEqualTo("issues-v1");
+        assertThat(response.portfolio().assets())
+                .extracting("code")
+                .contains("069500", "005930");
+        assertThat(response.intervals()).hasSize(1);
+    }
+
+    private static BacktestResult result(long initialValue, long finalValue) {
+        LocalDate start = LocalDate.of(2020, 1, 2);
+        LocalDate end = LocalDate.of(2025, 1, 1);
+        Map<AssetClass, AssetOutcome> outcomes = new EnumMap<>(AssetClass.class);
+        outcomes.put(AssetClass.STOCK, new AssetOutcome(0.5, 0.1, finalValue / 2));
+        outcomes.put(AssetClass.BOND, new AssetOutcome(0.2, 0.05, finalValue / 5));
+        outcomes.put(AssetClass.GOLD, new AssetOutcome(0.2, 0.02, finalValue / 5));
+        outcomes.put(AssetClass.CASH,
+                new AssetOutcome(0.1, 0.01, finalValue - finalValue / 2 - finalValue / 5 - finalValue / 5));
+        List<AssetContribution> contributions = List.of(
+                new AssetContribution(AssetClass.STOCK, 0.5, -0.1, -0.05),
+                new AssetContribution(AssetClass.BOND, 0.2, 0.01, 0.002),
+                new AssetContribution(AssetClass.GOLD, 0.2, 0.02, 0.004),
+                new AssetContribution(AssetClass.CASH, 0.1, 0.001, 0.0001));
+        IntervalReport interval = new IntervalReport(
+                List.of(IntervalType.MDD), start, end, -0.0439, contributions);
+        return new BacktestResult(
+                start,
+                end,
+                List.of(start, end),
+                new double[]{initialValue, finalValue},
+                finalValue,
+                (double) finalValue / initialValue - 1.0,
+                -0.0439,
+                List.of(interval),
+                outcomes);
+    }
+
+    private static AssetMaster asset(String symbol, String name) {
+        AssetMaster asset = org.mockito.Mockito.mock(AssetMaster.class);
+        when(asset.getSymbol()).thenReturn(symbol);
+        when(asset.getName()).thenReturn(name);
+        return asset;
+    }
+}
