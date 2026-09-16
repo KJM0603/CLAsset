@@ -62,6 +62,24 @@ def run_collect(client, directory, sources, **kwargs):
 
 
 class NewsBudgetTests(unittest.TestCase):
+    def test_failed_json_call_settles_to_provider_usage(self):
+        class FailedClient:
+            last_usage = USAGE
+
+            def complete_json_with_usage(self, **kwargs):
+                raise RuntimeError("invalid JSON")
+
+        budget = GmsBudget(max_calls=4, max_estimated_credits=200)
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_collect(FailedClient(), directory, [SOURCE_A], budget=budget)
+        entry = result["gmsCalls"][0]
+        self.assertEqual(entry["promptTokens"], 100)
+        self.assertEqual(entry["completionTokens"], 20)
+        self.assertFalse(entry["usageUnknown"])
+        self.assertEqual(entry["code"], "RuntimeError")
+        self.assertEqual(budget.snapshot()["calls"], 1)
+        self.assertEqual(budget.snapshot()["inFlight"], 0)
+
     def test_ledger_records_tokens_per_purpose_without_a_budget(self):
         client = FakeClient()
         with tempfile.TemporaryDirectory() as directory:

@@ -78,12 +78,14 @@ class GMSClient:
 
         try:
             payload = response.json()
+            # A length-limited or invalid JSON completion can still be billed.
+            # Preserve provider usage before parsing the generated content.
+            usage = payload.get("usage") if isinstance(payload, dict) else None
+            self.last_usage = usage if isinstance(usage, dict) else None
             content = payload["choices"][0]["message"]["content"]
             result = json.loads(content)
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise GMSResponseError("GMS response does not contain a valid JSON message") from exc
         if not isinstance(result, dict):
             raise GMSResponseError("GMS message content must be a JSON object")
-        usage = payload.get("usage") if isinstance(payload, dict) else None
-        self.last_usage = usage if isinstance(usage, dict) else None
         return result, self.last_usage

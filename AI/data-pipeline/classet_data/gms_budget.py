@@ -145,7 +145,7 @@ class GmsBudget:
             self._checkpoint_locked()
         return dict(entry)
 
-    def settle(self, reservation: Reservation, usage: dict | None) -> dict:
+    def settle(self, reservation: Reservation, usage: dict | None, *, code: str | None = None) -> dict:
         prompt = usage.get("prompt_tokens") if isinstance(usage, dict) else None
         completion = usage.get("completion_tokens") if isinstance(usage, dict) else None
         known = (type(prompt) is int and type(completion) is int and prompt >= 0 and completion >= 0)
@@ -156,10 +156,12 @@ class GmsBudget:
             prompt, completion = reservation.prompt_tokens, reservation.completion_tokens
         entry = {"purpose": reservation.purpose, "startedAt": reservation.started_at, "promptTokens": prompt,
                  "completionTokens": completion, "cachedTokens": cached, "estimatedCredits": self._credits_for(prompt, completion),
-                 "usageUnknown": not known, "code": None}
+                 "usageUnknown": not known, "code": code}
         return self._finish(reservation, entry)
 
-    def settle_failed(self, reservation: Reservation, code: str) -> dict:
+    def settle_failed(self, reservation: Reservation, code: str, usage: dict | None = None) -> dict:
+        if usage is not None:
+            return self.settle(reservation, usage, code=code)
         entry = {"purpose": reservation.purpose, "startedAt": reservation.started_at, "promptTokens": reservation.prompt_tokens,
                  "completionTokens": reservation.completion_tokens, "cachedTokens": 0, "estimatedCredits": reservation.credits,
                  "usageUnknown": True, "code": code}

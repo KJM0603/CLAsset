@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from classet_news.gms_client import GMSClient
+from classet_news.gms_client import GMSClient, GMSResponseError
 from classet_news.settings import GMSSettings
 
 
@@ -78,6 +78,23 @@ class GMSClientUsageTests(unittest.TestCase):
             client = GMSClient(FakeSettings())
             self.assertEqual(client.complete_json(developer_prompt="p", user_payload={}, output_schema={"type": "object"}), {"ok": True})
         self.assertEqual(client.last_usage, usage)
+
+    def test_length_limited_invalid_json_preserves_billed_usage(self):
+        usage = {"prompt_tokens": 4380, "completion_tokens": 1500}
+        response = FakeResponse({"choices": [{"message": {"content": ""}, "finish_reason": "length"}], "usage": usage})
+        with patch("classet_news.gms_client.httpx.post", return_value=response):
+            client = GMSClient(FakeSettings())
+            with self.assertRaises(GMSResponseError):
+                client.complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertEqual(client.last_usage, usage)
+
+    def test_invalid_json_without_usage_does_not_reuse_previous_usage(self):
+        client = GMSClient(FakeSettings())
+        client.last_usage = {"prompt_tokens": 123, "completion_tokens": 456}
+        with patch("classet_news.gms_client.httpx.post", return_value=FakeResponse({"choices": [{"message": {"content": ""}}]})):
+            with self.assertRaises(GMSResponseError):
+                client.complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertIsNone(client.last_usage)
 
 
 if __name__ == "__main__":

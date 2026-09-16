@@ -219,7 +219,7 @@ def _gms_call(
         result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
                                                         output_schema=output_schema, max_completion_tokens=cap)
     except Exception as exc:
-        failed = budget.settle_failed(reservation, _bounded_code(exc))
+        failed = budget.settle_failed(reservation, _bounded_code(exc), getattr(client, "last_usage", None))
         ledger.append({**entry, **failed})
         raise
     settled = budget.settle(reservation, usage)
