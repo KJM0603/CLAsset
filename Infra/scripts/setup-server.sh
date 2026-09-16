@@ -8,7 +8,7 @@
 #   - 불완전한 설치는 자동 삭제하지 않고 명확히 실패한다 (폐기 절차는 05 런북)
 #   - 설정 파일은 내용이 다를 때만 .bak.<시각> 백업 후 교체. 같으면 손대지 않는다
 #   - NameNode 포맷은 name/data 디렉터리가 모두 비어 있을 때만 1회
-# 다루지 않는 것 (05 런북에서 수동): UFW, .env, .htpasswd, deploy key, 레포 클론, Hadoop 기동
+# 다루지 않는 것 (05 런북에서 수동): UFW, .env, .htpasswd, deploy key, 레포 클론
 set -euo pipefail
 
 ROLE="${1:-}"
@@ -24,6 +24,12 @@ PYSPARK_VERSION=4.1.3
 VENV=/home/ubuntu/venv
 SWAP_FILE=/swapfile
 SWAP_SIZE=4G
+# node_exporter 는 데이터 서버에만 설치한다. 서비스 서버는 docker-compose.monitoring.yml 로 띄운다
+NODE_EXPORTER_VERSION=1.12.1
+NODE_EXPORTER_TGZ_URL="https://github.com/prometheus/node_exporter/releases/download/v${NODE_EXPORTER_VERSION}/node_exporter-${NODE_EXPORTER_VERSION}.linux-amd64.tar.gz"
+NODE_EXPORTER_SHA_URL="https://github.com/prometheus/node_exporter/releases/download/v${NODE_EXPORTER_VERSION}/sha256sums.txt"
+NODE_EXPORTER_BIN=/usr/local/bin/node_exporter
+NODE_EXPORTER_USER=node_exporter
 DL_DIR=/home/ubuntu/downloads
 JAVA_HOME_DETECTED=""
 
@@ -232,6 +238,7 @@ ensure_hadoop_link() {
 }
 
 sha512_of_file() { sha512sum "$1" | cut -d' ' -f1; }
+sha256_of_file() { sha256sum "$1" | cut -d' ' -f1; }
 sha512_expected() {
   # Apache .sha512 는 "file: AB CD ..." 또는 "SHA512 (file) = ab..." 형식. 둘 다 처리
   sed 's/^[^:=]*[:=]//' "$1" | tr -d ' \n\r' | tr 'A-F' 'a-f'
@@ -457,6 +464,7 @@ print_versions() {
     echo "hadoop: $(JAVA_HOME="$JAVA_HOME_DETECTED" "$HADOOP_LINK/bin/hadoop" version | head -1)"
     echo "pyspark: $("$VENV/bin/python" -c 'import pyspark,sys;print(pyspark.__version__, "python", sys.version.split()[0])')"
     if [ -f "$HADOOP_DATA/namenode/current/VERSION" ]; then echo "namenode formatted: yes"; else echo "namenode formatted: no"; fi
+    echo "node_exporter: $("$NODE_EXPORTER_BIN" --version 2>&1 | head -1) [$(systemctl is-active node-exporter.service 2>/dev/null || echo inactive)]"
   fi
   if command -v ufw >/dev/null 2>&1; then
     echo "ufw:"; sudo ufw status verbose | sed 's/^/  /'
@@ -504,6 +512,94 @@ EOF
   fi
 }
 
+# 데이터 서버 호스트 지표를 서비스 서버 Prometheus 가 긁어 가도록 node_exporter 를 띄운다 (01 §4, S15P21A607-151).
+# 서비스 서버는 같은 exporter 를 도커로 띄우지만 여기서는 바이너리 + systemd 다.
+# 도커가 포트를 publish 하면 iptables 규칙이 UFW 앞에 꽂혀 UFW 를 그냥 통과한다.
+# 이 서버는 172.26.0.0/20 을 다른 팀 서버와 공유하므로 9100 은 UFW 로 막을 수 있어야 한다.
+# UFW 규칙(서비스 서버 IP 만 허용)은 이 스크립트가 다루지 않는다. 05 런북의 수동 단계다.
+install_node_exporter_binary() {
+  local tgz sha dir expected
+  [ "$(uname -m)" = x86_64 ] || die "node_exporter: linux-amd64 빌드만 받는다. 현재 arch=$(uname -m)"
+  if [ -x "$NODE_EXPORTER_BIN" ] && "$NODE_EXPORTER_BIN" --version 2>&1 | grep -q "version $NODE_EXPORTER_VERSION"; then
+    log "node_exporter binary: unchanged ($NODE_EXPORTER_VERSION)"
+  else
+    mkdir -p "$DL_DIR"
+    dir="$DL_DIR/node_exporter-${NODE_EXPORTER_VERSION}.linux-amd64"
+    tgz="$dir.tar.gz"
+    sha="$DL_DIR/node_exporter-${NODE_EXPORTER_VERSION}.sha256sums.txt"
+    # GitHub 릴리스가 간헐적으로 500 을 낸다(2026-09-16 실측). 기본 재시도는 간격이 1·2·4초라 짧아 늘린다
+    curl -fsSL --retry 5 --retry-delay 5 -o "$sha" "$NODE_EXPORTER_SHA_URL"
+    expected=$(awk -v f="node_exporter-${NODE_EXPORTER_VERSION}.linux-amd64.tar.gz" '$2 == f { print $1 }' "$sha")
+    [ ${#expected} -eq 64 ] || die "unexpected sha256 file format: $sha"
+    curl -fL --retry 5 --retry-delay 5 -o "$tgz" "$NODE_EXPORTER_TGZ_URL"
+    if [ "$(sha256_of_file "$tgz")" != "$expected" ]; then
+      rm -f "$tgz"; die "node_exporter tarball sha256 mismatch (파일 삭제; 재실행하면 다시 받는다)"
+    fi
+    rm -rf "$dir"
+    tar -xzf "$tgz" -C "$DL_DIR"
+    [ -f "$dir/node_exporter" ] || die "unexpected tarball layout under $dir"
+    sudo install -m 755 -o root -g root "$dir/node_exporter" "$NODE_EXPORTER_BIN"
+    rm -rf "$tgz" "$sha" "$dir"
+    log "node_exporter binary: changed (installed $NODE_EXPORTER_VERSION at $NODE_EXPORTER_BIN)"
+  fi
+  if id -u "$NODE_EXPORTER_USER" >/dev/null 2>&1; then
+    log "node_exporter user: unchanged"
+  else
+    sudo useradd --system --no-create-home --shell /usr/sbin/nologin "$NODE_EXPORTER_USER"
+    log "node_exporter user: changed"
+  fi
+}
+
+# 유닛 등록·부팅 자동 기동·기동까지. 유닛 내용이 바뀐 경우에만 재시작한다.
+# hadoop.service 와 달리 기동까지 여기서 한다. 지표만 읽는 가벼운 데몬이라 사람이 고를 일이 없다
+install_node_exporter_service() {
+  local unit=/etc/systemd/system/node-exporter.service want before="" after
+  [ -f "$unit" ] && before=$(sudo sha256sum "$unit" | cut -d' ' -f1)
+  want=$(mktemp)
+  cat > "$want" <<EOF
+[Unit]
+Description=Prometheus node_exporter (host metrics scraped by the service server)
+Documentation=https://lab.ssafy.com/s15-bigdata-dist-sub1/S15P21A607
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$NODE_EXPORTER_USER
+Group=$NODE_EXPORTER_USER
+# 9100 은 모든 인터페이스에 연다. EC2 는 공인 IP 를 사설 IP 로 NAT 하므로 사설 IP 에
+# bind 해도 외부 차단 효과가 없다. 접근 제어는 UFW 가 맡는다 (05 런북)
+ExecStart=$NODE_EXPORTER_BIN --web.listen-address=:9100
+Restart=on-failure
+RestartSec=5
+# /proc, /sys 를 읽기만 하는 프로세스다. 쓰기와 권한 상승을 막아 둔다
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  install_if_differs "$want" "$unit" 644 root "node-exporter.service"
+  after=$(sudo sha256sum "$unit" | cut -d' ' -f1)
+  sudo systemctl daemon-reload
+  if [ "$(systemctl is-enabled node-exporter.service 2>/dev/null || true)" != enabled ]; then
+    sudo systemctl enable node-exporter.service >/dev/null 2>&1; log "node-exporter.service boot enable: changed"
+  else
+    log "node-exporter.service boot enable: unchanged"
+  fi
+  if [ "$before" != "$after" ]; then
+    sudo systemctl restart node-exporter.service; log "node-exporter.service: restarted (유닛 내용 변경)"
+  elif [ "$(systemctl is-active node-exporter.service 2>/dev/null || true)" != active ]; then
+    sudo systemctl start node-exporter.service; log "node-exporter.service: started"
+  else
+    log "node-exporter.service: unchanged (already running)"
+  fi
+}
+
 main() {
   validate_role
   ensure_base_packages
@@ -524,6 +620,8 @@ main() {
     setup_python_venv
     setup_swap
     install_hadoop_service
+    install_node_exporter_binary
+    install_node_exporter_service
   else
     setup_service_dirs
   fi

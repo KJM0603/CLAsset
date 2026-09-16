@@ -113,7 +113,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "{{ .Labels.instance }} 루트 디스크 여유가 15% 미만이다"
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이다"
 
       # 사용 가능 메모리 10% 미만. 컨테이너 OOM kill 직전 신호
       - uid: classet-memory-low
@@ -140,4 +140,4 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "{{ .Labels.instance }} 사용 가능 메모리가 10% 미만이다"
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이다"
