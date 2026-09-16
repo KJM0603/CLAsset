@@ -10,12 +10,12 @@ def entry(key, publishers=3, articles=5, day="2024-12-03"):
 
 class MajorNewsGateTests(unittest.TestCase):
     def test_same_publisher_volume_does_not_pass(self):
-        kept, skipped = select_major_news([entry("spam", 1, 100), entry("major")])
+        kept, skipped = select_major_news([entry("spam", 1, 100), entry("major")], min_publishers=3, min_articles=5)
         self.assertEqual(["major"], [item["storyKey"] for item in kept])
         self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", skipped[0]["code"])
 
     def test_article_threshold_and_missing_counts_fail_closed(self):
-        kept, skipped = select_major_news([entry("few", 3, 4), entry("missing", None, None), entry("bad", 6, 5)])
+        kept, skipped = select_major_news([entry("few", 3, 4), entry("missing", None, None), entry("bad", 6, 5)], min_publishers=3, min_articles=5)
         self.assertEqual([], kept)
         self.assertEqual(["MAJOR_NEWS_TOO_FEW_ARTICLES", "MAJOR_NEWS_VOLUME_UNAVAILABLE",
                           "MAJOR_NEWS_VOLUME_UNAVAILABLE"], [item["code"] for item in skipped])
@@ -26,6 +26,11 @@ class MajorNewsGateTests(unittest.TestCase):
         kept, skipped = select_major_news(entries, story_cap=3)
         self.assertEqual(["a", "b", "d"], [item["storyKey"] for item in kept])
         self.assertEqual(["MAJOR_NEWS_PER_DAY_CAP", "MAJOR_NEWS_STORY_CAP"], [item["code"] for item in skipped])
+
+    def test_default_keeps_single_source_candidates_under_attempt_caps(self):
+        kept, skipped = select_major_news([entry("a", 1, 1), entry("b", 1, 1), entry("c", 1, 1)])
+        self.assertEqual(["a", "b"], [item["storyKey"] for item in kept])
+        self.assertEqual("MAJOR_NEWS_PER_DAY_CAP", skipped[0]["code"])
 
     def test_invalid_limits_and_counts(self):
         for value in [0, -1, True, 1.5]:

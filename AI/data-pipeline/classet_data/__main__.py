@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .pipeline import run
 from .server import serve
+from .gms_options import add_gms_options, budget_from_args
 
 
 def main():
@@ -21,15 +22,27 @@ def main():
     collect.add_argument("--article-limit", type=int, default=5)
     collect.add_argument("--collect-only", action="store_true", help="GMS를 호출하지 않고 뉴스 후보까지만 수집")
     collect.add_argument("--finance-manifest", type=Path, help="같은 기간의 기존 금융 수집 보고서 재사용; 금융 외부 호출 생략")
+    add_gms_options(collect, require_campaign=False)
     server = commands.add_parser("serve")
     server.add_argument("--port", type=int, default=8090)
     args = parser.parse_args()
     if args.command == "serve":
         serve(args.output, args.port)
         return
-    result = run(args.output, args.start_date, args.end_date, timestamp=args.news_timestamp,
-                 article_limit=args.article_limit, extract=not args.collect_only, finance_manifest=args.finance_manifest,
-                 spark_intake_export=args.spark_intake_export, spark_per_day_cap=args.spark_per_day_cap)
+    options = dict(timestamp=args.news_timestamp, article_limit=args.article_limit, extract=not args.collect_only,
+                   finance_manifest=args.finance_manifest, spark_intake_export=args.spark_intake_export,
+                   spark_per_day_cap=args.spark_per_day_cap, gms_completion_cap=args.completion_cap,
+                   gms_per_day_cap=args.gms_per_day_cap, gms_story_cap=args.gms_story_cap,
+                   gms_min_publishers=args.min_publishers, gms_min_articles=args.min_articles,
+                   expected_gms_model=args.expected_gms_model, gms_cache_dir=args.gms_cache_dir)
+    try:
+        if args.collect_only:
+            result = run(args.output, args.start_date, args.end_date, **options)
+        else:
+            with budget_from_args(args) as budget:
+                result = run(args.output, args.start_date, args.end_date, gms_budget=budget, **options)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
     print(json.dumps({"runId": result["runId"], "status": result["status"],
                       "financeRecords": result["finance"].get("recordCount", 0),
                       "newsCandidates": result["news"].get("candidateCount", 0),

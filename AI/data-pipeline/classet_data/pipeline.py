@@ -12,13 +12,18 @@ from dotenv import dotenv_values
 from . import finance, news
 from .candidate_intake import create_candidates
 from .storage import Store, write_json
+from .gms_budget import GmsBudget
+from .gms_campaign import campaign_budget
 
 AI_ROOT = Path(__file__).resolve().parents[2]
 
 
-def run(
+def _run(
     root: Path, start: str, end: str, *, timestamp=None, article_limit=5, extract=True,
     finance_manifest: Path | None = None, spark_intake_export: Path | None = None, spark_per_day_cap: int | None = None,
+    gms_budget: GmsBudget | None = None, gms_completion_cap: int = 1500, gms_per_day_cap: int = 2,
+    gms_story_cap: int = 20, gms_min_publishers: int = 1, gms_min_articles: int = 1,
+    expected_gms_model: str = "gpt-5-nano", gms_cache_dir: Path | None = None,
 ) -> dict:
     start_day, end_day = date.fromisoformat(start), date.fromisoformat(end)
     if end_day < start_day or (end_day - start_day).days > 30:
@@ -55,7 +60,9 @@ def run(
     try:
         if spark_intake_export is None:
             collected = news.collect(root / "cache" / "news" / (timestamp or "latest"), "gdelt-preview-" + run_id,
-                                     timestamp=timestamp, limit=article_limit, extract=extract)
+                                     timestamp=timestamp, limit=min(article_limit, gms_story_cap), extract=extract,
+                                     budget=gms_budget, completion_cap=gms_completion_cap, expected_model=expected_gms_model,
+                                     cache_root=gms_cache_dir)
         else:
             if timestamp is not None:
                 raise ValueError("SPARK_INTAKE_AND_GDELT_TIMESTAMP_CONFLICT")
@@ -63,6 +70,7 @@ def run(
             intake = create_candidates(
                 spark_intake_export, candidate_directory, analysis_mode="CATALOG", start=start, end=end,
                 market_context=None, limit=article_limit, per_day_cap=spark_per_day_cap or article_limit,
+                min_publishers=gms_min_publishers, min_articles=gms_min_articles,
             )
             intake_summary = {
                 "source": "SPARK_INTAKE", "selectedCount": intake["selectedCount"],
@@ -72,6 +80,9 @@ def run(
                 collected = news.collect_historical(
                     root / "cache" / "news" / "spark" / run_id, "spark-preview-" + run_id,
                     candidates_path=candidate_directory / "candidates.json", analysis_mode="CATALOG",
+                    budget=gms_budget, completion_cap=gms_completion_cap, per_day_cap=gms_per_day_cap,
+                    story_cap=gms_story_cap, min_publishers=gms_min_publishers, min_articles=gms_min_articles,
+                    expected_model=expected_gms_model, cache_root=gms_cache_dir,
                 )
             else:
                 collected = {
@@ -93,3 +104,13 @@ def run(
     write_json(directory / "manifest.json", result)
     store.save_run(result)
     return result
+
+
+def run(root: Path, start: str, end: str, *, extract=True, gms_budget: GmsBudget | None = None,
+        gms_campaign_dir: Path | None = None, gms_campaign_max_credits: float = 200, **kwargs) -> dict:
+    """Integrated calls share a persistent campaign, unless a guarded caller supplies one."""
+    if not extract or gms_budget is not None:
+        return _run(root, start, end, extract=extract, gms_budget=gms_budget, **kwargs)
+    with campaign_budget(gms_campaign_dir or root / "gms-campaign", campaign_max_credits=gms_campaign_max_credits,
+                         max_calls=8, max_estimated_credits=200, default_completion_cap=kwargs.get("gms_completion_cap", 1500)) as budget:
+        return _run(root, start, end, extract=True, gms_budget=budget, **kwargs)

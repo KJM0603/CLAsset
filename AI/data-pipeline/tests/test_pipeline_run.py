@@ -51,6 +51,10 @@ class PipelineRunTests(unittest.TestCase):
         self.assertEqual(2, intake_creator.call_args.kwargs["per_day_cap"])
         historical_collector.assert_called_once()
         self.assertEqual("CATALOG", historical_collector.call_args.kwargs["analysis_mode"])
+        self.assertEqual(8, historical_collector.call_args.kwargs["budget"].max_calls)
+        self.assertIsNotNone(historical_collector.call_args.kwargs["budget"].checkpoint_path)
+        self.assertEqual(2, historical_collector.call_args.kwargs["per_day_cap"])
+        self.assertEqual(20, historical_collector.call_args.kwargs["story_cap"])
         self.assertEqual("SPARK_INTAKE", result["news"]["candidateIntake"]["source"])
         self.assertEqual(2, result["news"]["candidateIntake"]["selectedCount"])
 

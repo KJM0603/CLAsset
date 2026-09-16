@@ -1,9 +1,9 @@
 """Cost-first gate, not a claim that reporting volume proves importance."""
 from collections import Counter
 
-POLICY_VERSION = "major-news-cost-gate.v1"
-DEFAULT_MIN_PUBLISHERS = 3
-DEFAULT_MIN_ARTICLES = 5
+POLICY_VERSION = "major-news-cost-gate.v2-ranked-cap"
+DEFAULT_MIN_PUBLISHERS = 1
+DEFAULT_MIN_ARTICLES = 1
 DEFAULT_PER_DAY_CAP = 2
 DEFAULT_STORY_CAP = 20
 

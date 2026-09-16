@@ -30,6 +30,13 @@ from .major_news_gate import (POLICY_VERSION as MAJOR_NEWS_POLICY_VERSION,
                              DEFAULT_PER_DAY_CAP, DEFAULT_STORY_CAP, select_major_news)
 
 NEWS_ROOT = Path(__file__).resolve().parents[2] / "news-pipeline"
+# The extraction contract lets the model answer UNKNOWN for eventScope, but the
+# handoff payload (and the receiving service) only accept the settled values.
+# The producer decides scope; an undecided draft is therefore not publishable.
+PUBLISHABLE_EVENT_SCOPES: tuple[str, ...] = tuple(
+    json.loads((Path(__file__).with_name("issue-payload-schema-v2.json")).read_text(encoding="utf-8"))
+    ["$defs"]["issue"]["properties"]["eventScope"]["enum"]
+)
 
 
 def utc_now():
@@ -212,7 +219,8 @@ def _gms_call(
         result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
                                                         output_schema=output_schema, max_completion_tokens=cap)
     except Exception as exc:
-        budget.settle_failed(reservation, _bounded_code(exc))
+        failed = budget.settle_failed(reservation, _bounded_code(exc))
+        ledger.append({**entry, **failed})
         raise
     settled = budget.settle(reservation, usage)
     ledger.append({**entry, **{key: settled[key] for key in ("promptTokens", "completionTokens", "cachedTokens", "estimatedCredits", "usageUnknown")}})
@@ -223,6 +231,7 @@ def collect(
     output: Path, version: str, *, timestamp=None, limit=5, extract=True, candidates=None, prepared_sources=None,
     period_context=None, analysis_mode="REALTIME_PROBE", cluster_id=None, selection_extra=None, requested_range=None,
     budget: GmsBudget | None = None, completion_cap: int | None = None, cache_root: Path | None = None,
+    expected_model: str | None = None,
 ) -> dict:
     if not 1 <= limit <= 50:
         raise ValueError("News article limit must be between 1 and 50")
@@ -250,6 +259,9 @@ def collect(
         result["status"] = "EXTRACTION_UNAVAILABLE"
         result["failures"].append({"code": "GMS_SETTINGS_UNAVAILABLE"})
         return result
+    if expected_model is not None and settings.model != expected_model:
+        raise ValueError("GMS_MODEL_MISMATCH")
+    result["gmsModel"] = settings.model
     client = GMSClient(settings)
     prompt, schema = contract()
     result['extractorVersion'] = VERSION
@@ -313,6 +325,10 @@ def collect(
                 requested_range["start"] <= finalized["eventStartDate"] <= finalized["eventEndDate"] <= requested_range["end"]
             ):
                 result["failures"].append({"sourceId": source_id, "code": "EVENT_OUTSIDE_REQUESTED_RANGE"})
+                continue
+            if finalized.get("eventScope") not in PUBLISHABLE_EVENT_SCOPES:
+                # Checked before review/translation so an undecided draft costs no further GMS calls.
+                result["failures"].append({"sourceId": source_id, "code": "EVENT_SCOPE_UNKNOWN", "eventScope": finalized.get("eventScope")})
                 continue
             if finalized["eventStartDate"] > utc_now()[:10] or finalized["eventEndDate"] > utc_now()[:10]:
                 raise ValueError("EVENT_DATE_IN_FUTURE")
@@ -412,6 +428,7 @@ def collect_historical(
     budget: GmsBudget | None = None, completion_cap: int | None = None, cache_root: Path | None = None,
     min_publishers: int = DEFAULT_MIN_PUBLISHERS, min_articles: int = DEFAULT_MIN_ARTICLES,
     per_day_cap: int = DEFAULT_PER_DAY_CAP, story_cap: int = DEFAULT_STORY_CAP,
+    expected_model: str = "gpt-5-nano",
 ) -> dict:
     """Run the model only through a verified Spark candidate artifact.
 
@@ -489,6 +506,7 @@ def collect_historical(
             prepared_sources={selected_source["url"]: selected_source}, period_context=period_context, analysis_mode=analysis_mode,
             cluster_id=story_key, selection_extra={"sparkStoryKey": story_key, "intakeRank": entry["selection"]["rank"]}, requested_range=requested_range,
             budget=budget, completion_cap=completion_cap, cache_root=cache_root,
+            expected_model=expected_model,
         )
         gms_calls.extend({"storyKey": story_key, **call} for call in result.get("gmsCalls", []))
         for failure in result.get("failures", []):
@@ -508,6 +526,7 @@ def collect_historical(
         "failures": failures, "sourceAttempts": source_attempts, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
         "gmsCalls": gms_calls, "gmsBudget": budget_snapshot,
         "costGate": cost_gate,
+        "expectedGmsModel": expected_model,
     }
     manifest = {
         "schemaVersion": "historical-news-collection-manifest.v1", "analysisMode": analysis_mode,
@@ -540,29 +559,16 @@ def main(argv: list[str] | None = None) -> int:
     collect_command.add_argument("--analysis-mode", choices=["CATALOG", "RETROSPECTIVE_BACKTEST"], required=True)
     collect_command.add_argument("--output", type=Path, required=True)
     collect_command.add_argument("--version", required=True)
-    collect_command.add_argument("--max-gms-calls", type=int, help="GMS 호출 횟수 상한")
-    collect_command.add_argument("--max-prompt-tokens", type=int, help="누적 prompt 토큰 상한(사전 추정 포함)")
-    collect_command.add_argument("--max-completion-tokens", type=int, help="누적 completion 토큰 상한(사전 예약 포함)")
-    collect_command.add_argument("--max-credits", type=float, help="추정 크레딧 상한(prompt 0.004, completion 0.01875/token)")
-    collect_command.add_argument("--completion-cap", type=int, default=None, help="요청당 max_completion_tokens. 한도(--max-*)를 주면 기본 1500")
-    collect_command.add_argument("--gms-cache-dir", type=Path, help="성공한 모델 출력 캐시를 버전 간 공유할 디렉터리")
-    collect_command.add_argument("--min-publishers", type=int, default=DEFAULT_MIN_PUBLISHERS)
-    collect_command.add_argument("--min-articles", type=int, default=DEFAULT_MIN_ARTICLES)
-    collect_command.add_argument("--per-day-cap", type=int, default=DEFAULT_PER_DAY_CAP)
-    collect_command.add_argument("--story-cap", type=int, default=DEFAULT_STORY_CAP)
+    from .gms_options import add_gms_options, budget_from_args
+    add_gms_options(collect_command)
     args = parser.parse_args(argv)
-    limits = {"max_calls": args.max_gms_calls, "max_prompt_tokens": args.max_prompt_tokens,
-              "max_completion_tokens": args.max_completion_tokens, "max_estimated_credits": args.max_credits}
     try:
-        if args.completion_cap is not None and args.completion_cap <= 0:
-            raise ValueError("--completion-cap must be positive")
-        budget = GmsBudget(**limits, default_completion_cap=args.completion_cap or 1500) if any(value is not None for value in limits.values()) else None
-        # Without limits the request stays uncapped as before; with limits the reservation and the request share one cap.
-        completion_cap = args.completion_cap or (budget.default_completion_cap if budget else None)
-        result = collect_historical(args.output, args.version, candidates_path=args.candidates, analysis_mode=args.analysis_mode,
-                                    market_context_path=args.market_context, budget=budget, completion_cap=completion_cap, cache_root=args.gms_cache_dir,
-                                    min_publishers=args.min_publishers, min_articles=args.min_articles,
-                                    per_day_cap=args.per_day_cap, story_cap=args.story_cap)
+        with budget_from_args(args) as budget:
+            result = collect_historical(args.output, args.version, candidates_path=args.candidates, analysis_mode=args.analysis_mode,
+                                       market_context_path=args.market_context, budget=budget, completion_cap=args.completion_cap,
+                                       cache_root=args.gms_cache_dir, min_publishers=args.min_publishers, min_articles=args.min_articles,
+                                       per_day_cap=args.gms_per_day_cap, story_cap=args.gms_story_cap,
+                                       expected_model=args.expected_gms_model)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False))

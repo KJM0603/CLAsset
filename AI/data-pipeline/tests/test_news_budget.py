@@ -6,14 +6,14 @@ import unittest
 from unittest.mock import patch
 
 from classet_data.gms_budget import GmsBudget
-from classet_data.news import collect, collect_historical, main
+from classet_data.news import PUBLISHABLE_EVENT_SCOPES, collect, collect_historical, main
 from classet_data.storage import digest
 
 USAGE = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120, "prompt_tokens_details": {"cached_tokens": 30}}
 SOURCE_A = {"sourceId": "SRC-a", "sourceType": "PRESS", "publisher": "a.example", "title": "Rates held", "url": "https://a.example/1",
             "publishedAt": "2024-12-03T00:00:00Z", "language": "en", "contentStatus": "AVAILABLE", "content": "The bank held rates. " * 20}
 SOURCE_B = {**SOURCE_A, "sourceId": "SRC-b", "publisher": "b.example", "title": "Rates cut", "url": "https://b.example/2"}
-FINALIZED = {"decision": "PUBLISH_CANDIDATE", "eventStartDate": "2024-12-03", "eventEndDate": "2024-12-03",
+FINALIZED = {"decision": "PUBLISH_CANDIDATE", "eventStartDate": "2024-12-03", "eventEndDate": "2024-12-03", "eventScope": "DAILY",
              "reportedFactDrafts": [{"text": "금리를 동결했습니다.", "evidence": [{"sourceId": "SRC-a", "quote": "The bank held rates."}]}]}
 REPORT = {"semanticDeduplication": {}, "rejectedCount": 0, "rejected": []}
 
@@ -198,29 +198,82 @@ class NewsBudgetTests(unittest.TestCase):
              patch("classet_data.news.source_from_candidate") as fetch, \
              patch("classet_data.news.collect") as collect_mock, \
              patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, REPORT)):
-            result = collect_historical(Path(directory), "v1", candidates_path=Path("candidates.json"), analysis_mode="CATALOG")
+            result = collect_historical(Path(directory), "v1", candidates_path=Path("candidates.json"), analysis_mode="CATALOG",
+                                        min_publishers=3, min_articles=5)
         fetch.assert_not_called()
         collect_mock.assert_not_called()
         self.assertEqual([], result["gmsCalls"])
         self.assertEqual(0, result["costGate"]["selectedCount"])
         self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", result["failures"][0]["code"])
 
-    def test_cli_builds_a_budget_only_when_a_limit_is_given(self):
-        with patch("classet_data.news.collect_historical", return_value={"status": "PROCESSED"}) as run, patch("builtins.print"):
-            main(["collect", "--candidates", "c.json", "--analysis-mode", "CATALOG", "--output", "out", "--version", "v1"])
-            self.assertIsNone(run.call_args.kwargs["budget"])
-            self.assertIsNone(run.call_args.kwargs["completion_cap"])  # no limit: requests stay uncapped as before
-            main(["collect", "--candidates", "c.json", "--analysis-mode", "CATALOG", "--output", "out", "--version", "v1", "--max-gms-calls", "3"])
-            self.assertEqual(run.call_args.kwargs["completion_cap"], 1500)  # a limit turns the default request cap on
-            self.assertEqual(run.call_args.kwargs["budget"].default_completion_cap, 1500)
-            main(["collect", "--candidates", "c.json", "--analysis-mode", "CATALOG", "--output", "out", "--version", "v1",
-                  "--max-gms-calls", "3", "--max-credits", "12.5", "--completion-cap", "400", "--gms-cache-dir", "shared-cache"])
+    def test_cli_always_uses_a_bounded_campaign_and_configurable_rates(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("classet_data.news.collect_historical", return_value={"status": "PROCESSED"}) as run, patch("builtins.print"):
+            base = ["collect", "--candidates", "c.json", "--analysis-mode", "CATALOG", "--output", "out", "--version", "v1",
+                    "--gms-campaign-dir", directory]
+            main(base)
+            self.assertEqual(8, run.call_args.kwargs["budget"].max_calls)
+            self.assertEqual(1500, run.call_args.kwargs["completion_cap"])
+            self.assertEqual(1, run.call_args.kwargs["min_publishers"])
+            main(base + ["--max-gms-calls", "3", "--max-credits", "12.5", "--completion-cap", "400", "--gms-cache-dir", "shared-cache",
+                         "--prompt-credit-per-token", "0.01", "--completion-credit-per-token", "0.02",
+                         "--gms-per-day-cap", "1", "--gms-story-cap", "2"])
         budget = run.call_args.kwargs["budget"]
         self.assertIsInstance(budget, GmsBudget)
         self.assertEqual((budget.max_calls, budget.max_estimated_credits, budget.default_completion_cap), (3, 12.5, 400))
         self.assertEqual(run.call_args.kwargs["completion_cap"], 400)
         self.assertEqual(run.call_args.kwargs["cache_root"], Path("shared-cache"))
+        self.assertEqual((0.01, 0.02), (budget.prompt_credit_per_token, budget.completion_credit_per_token))
+        self.assertEqual(1, run.call_args.kwargs["per_day_cap"])
+        self.assertEqual(2, run.call_args.kwargs["story_cap"])
+
+    def test_legacy_cap_aliases_and_missing_campaign(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch("classet_data.news.collect_historical", return_value={"status": "PROCESSED"}) as run, patch("builtins.print"):
+            base = ["collect", "--candidates", "c.json", "--analysis-mode", "CATALOG", "--output", "out", "--version", "v1"]
+            with self.assertRaises(SystemExit), patch("sys.stderr"):
+                main(base)
+            run.assert_not_called()
+            main(base + ["--gms-campaign-dir", directory, "--per-day-cap", "1", "--story-cap", "2"])
+            self.assertEqual(1, run.call_args.kwargs["per_day_cap"])
+            self.assertEqual(2, run.call_args.kwargs["story_cap"])
+
+    def test_model_mismatch_stops_before_request(self):
+        client = FakeClient()
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "GMS_MODEL_MISMATCH"):
+                run_collect(client, directory, [SOURCE_A], expected_model="gpt-5-nano")
+        self.assertEqual([], client.calls)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EventScopeGateTests(unittest.TestCase):
+    def test_publishable_scopes_come_from_the_handoff_schema(self):
+        self.assertEqual(PUBLISHABLE_EVENT_SCOPES, ("DAILY", "MULTI_DAY", "STRUCTURAL"))
+
+    def test_unknown_event_scope_is_not_published_and_costs_no_review_calls(self):
+        client = FakeClient()
+        undecided = {**FINALIZED, "eventScope": "UNKNOWN"}
+        patches = patched_collect(client)
+        patches[3] = patch("classet_data.news.finalize_and_validate", return_value=(undecided, []))
+        for item in patches:
+            item.start()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                result = collect(Path(directory), "v1", limit=5, candidates=[candidate(SOURCE_A)], prepared_sources={SOURCE_A["url"]: SOURCE_A})
+        finally:
+            for item in patches:
+                item.stop()
+        self.assertEqual([{"sourceId": "SRC-" + digest(SOURCE_A["url"].encode())[:20], "code": "EVENT_SCOPE_UNKNOWN", "eventScope": "UNKNOWN"}], result["failures"])
+        self.assertEqual(1, len(client.calls))  # extraction only; no review, translation or title review
+        self.assertEqual([], result["issues"])
+
+    def test_settled_event_scope_still_publishes(self):
+        client = FakeClient()
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_collect(client, directory, [SOURCE_A])
+        self.assertEqual([], [item for item in result["failures"] if item["code"] == "EVENT_SCOPE_UNKNOWN"])
+        self.assertEqual(4, len(client.calls))

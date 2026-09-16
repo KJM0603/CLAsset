@@ -58,7 +58,8 @@ class CandidateIntakeTests(unittest.TestCase):
             export_intake([row], root / "export", run_id="fixture", filter_rule_version="policy",
                           cluster_version="cluster", writer_mode="DRIVER_LOCAL")
             result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG",
-                                       start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5)
+                                       start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5,
+                                       min_publishers=3, min_articles=5)
             self.assertEqual(0, result["selectedCount"])
             _, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
             self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", manifest["skipped"][0]["code"])
