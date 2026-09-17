@@ -574,23 +574,11 @@ function FeatureSection() {
             </p>
           </article>
 
-          <article className="lv2-bento__tile" data-reveal>
-            <span className="lv2-bento__label">단계형 학습</span>
-            <h3>세 챕터로 나눠 배워요</h3>
-            <ol className="lv2-bento__chapters">
-              <li>
-                <span>1</span>투자 기초 개념
-              </li>
-              <li>
-                <span>2</span>단순화된 시장에서 배분
-              </li>
-              <li>
-                <span>3</span>실제 과거 상황
-              </li>
-            </ol>
-          </article>
-
-          <article className="lv2-bento__tile" data-reveal>
+          {/* 세 챕터 이야기는 바로 아래 학습 과정 섹션이 자세히 하므로 여기서는 빼 둔다. */}
+          <article
+            className="lv2-bento__tile lv2-bento__tile--wide"
+            data-reveal
+          >
             <span className="lv2-bento__label">네 자산</span>
             <h3>주식 · 채권 · 금 · 현금</h3>
             <div className="lv2-bento__donut">
