@@ -21,6 +21,11 @@ describe('전략 실험실 입력 계약', () => {
     expect(normalizeAmountInput('', '10')).toBe('');
     expect(normalizeAmountInput('123', '')).toBe('123');
     expect(normalizeAmountInput('1,000 ', '')).toBe('1000');
+    // '0' 뒤에 이어 써도 앞자리 0이 남지 않는다. 0 하나만 있으면 그대로 둔다.
+    expect(normalizeAmountInput('0100', '0')).toBe('100');
+    expect(normalizeAmountInput('010', '0')).toBe('10');
+    expect(normalizeAmountInput('00', '0')).toBe('0');
+    expect(normalizeAmountInput('0', '')).toBe('0');
     for (const invalid of ['1e3', '-10', '10.5', '만원']) {
       expect(normalizeAmountInput(invalid, '10')).toBe('10');
     }

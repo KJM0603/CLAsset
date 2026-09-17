@@ -76,10 +76,19 @@ export function parseAmount(input: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+/**
+ * 금액 칸에 들어온 문자열을 숫자만 남긴 형태로 다듬는다.
+ * 앞자리 0은 지운다. 칸이 '0'으로 시작하는데 그 뒤에 이어 쓰면 '0100'이 되기 때문이다.
+ */
 export function normalizeAmountInput(next: string, previous = '') {
-  if (/^\d*$/.test(next)) return next;
-  if (/^[\d,\s]*$/.test(next)) return next.replace(/[,\s]/g, '');
+  if (/^\d*$/.test(next)) return stripLeadingZeros(next);
+  if (/^[\d,\s]*$/.test(next))
+    return stripLeadingZeros(next.replace(/[,\s]/g, ''));
   return previous;
+}
+
+function stripLeadingZeros(digits: string) {
+  return digits.replace(/^0+(?=\d)/, '');
 }
 
 export function isValidDate(input: string) {

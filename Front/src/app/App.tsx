@@ -43,7 +43,7 @@ export default function App() {
             element={<LearningPage />}
           />
           <Route
-            path="learning/chapters/2"
+            path="learning/chapters/2/:situationCode?"
             element={<Chapter2AllocationPage />}
           />
           <Route
