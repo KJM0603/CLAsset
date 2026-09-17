@@ -32,6 +32,15 @@ REPAIR_INSTRUCTIONS = {
     'v2.9': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Cite evidence only as sentence ids that exist in the numbered content and support the fact; use contiguous ids or split the evidence into separate items. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
 }
 REPAIR_INSTRUCTION = REPAIR_INSTRUCTIONS[CONTRACT_FAMILY]
+# 2026-09-17: measured off against the 73 human articleFit labels of S15P21A607-167.
+# The gate reads only the model's summarised facts, which drop the country when it is
+# contextually obvious ("중앙은행이 기준금리를 인하했다"), so it rejected 11 of the 16
+# items a human called 적합 - including the Bank of Korea rate cut and the Korean export
+# figures - while a political report naming "한국 대통령" passed. Keyword presence in a
+# summary is not a transmission path. Re-enable only once koreaMarketConnection and its
+# grounded connectionEvidence are part of the extraction contract, and re-run
+# tools/recheck_korea_market_evidence.py against the same labels before flipping this.
+REQUIRE_KOREA_MARKET_EVIDENCE = False
 # Modes in which periodImportance has no meaning; the model's value is normalised, not punished.
 _NO_PERIOD_MODES = {'CATALOG', 'REALTIME_PROBE'}
 
@@ -191,7 +200,15 @@ def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
             date_errors = _apply_publication_date_fallback(payload, raw)
             if date_errors:
                 return None, date_errors
-    output = finalize_relevance_output(raw, period_context=context, analysis_mode=mode)
+    output = finalize_relevance_output(
+        raw,
+        period_context=context,
+        analysis_mode=mode,
+        # Stored v2.8 outputs are historical comparison inputs. Re-evaluating
+        # them must preserve the old decision policy; callers that want the new
+        # Korea-evidence counterfactual invoke the current policy explicitly.
+        require_korea_market_evidence=REQUIRE_KOREA_MARKET_EVIDENCE and family != 'v2.8',
+    )
     # Do not let a different date mentioned in another fact silently replace the event date.
     if output['decision'] != 'REJECT':
         output['eventStartDate'] = raw['eventStartDate']

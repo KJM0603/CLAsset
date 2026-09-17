@@ -239,17 +239,41 @@ def _client_effort(client) -> str | None:
     return effort if isinstance(effort, str) else None
 
 
+def _response_id(client) -> str | None:
+    value = getattr(client, "last_response_id", None)
+    return value if isinstance(value, str) else None
+
+
+def purpose_totals(ledger: list[dict]) -> dict:
+    """Per-purpose call counts and estimated credits (cache hits counted separately)."""
+    totals: dict[str, dict] = {}
+    for entry in ledger:
+        bucket = totals.setdefault(entry["purpose"], {"calls": 0, "cacheHits": 0, "estimatedCredits": 0.0, "usageUnknown": 0})
+        if entry.get("cacheHit"):
+            bucket["cacheHits"] += 1
+            continue
+        bucket["calls"] += 1
+        bucket["estimatedCredits"] = round(bucket["estimatedCredits"] + (entry.get("estimatedCredits") or 0.0), 4)
+        if entry.get("usageUnknown"):
+            bucket["usageUnknown"] += 1
+    return totals
+
+
 def _gms_call(
     client, budget: GmsBudget | None, *, purpose: str, developer_prompt: str, user_payload: dict, output_schema: dict,
     completion_cap: int | None, ledger: list, source_id: str | None = None,
 ) -> dict:
     """One measured GMS call: reserve worst case, call, settle to reported usage, append to ``ledger``."""
     entry = {"purpose": purpose, **({"sourceId": source_id} if source_id else {}), "cacheHit": False,
-             "reasoningEffort": _client_effort(client)}
+             "reasoningEffort": _client_effort(client), "calledAt": utc_now()}
     if budget is None:
-        result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
-                                                        output_schema=output_schema, max_completion_tokens=completion_cap)
-        ledger.append({**entry, **_usage_entry(usage)})
+        try:
+            result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
+                                                            output_schema=output_schema, max_completion_tokens=completion_cap)
+        except Exception as exc:
+            ledger.append({**entry, **_usage_entry(getattr(client, "last_usage", None)), "code": _bounded_code(exc), "responseId": _response_id(client)})
+            raise
+        ledger.append({**entry, **_usage_entry(usage), "responseId": _response_id(client)})
         return result
     prompt_chars = len(developer_prompt) + len(json.dumps(user_payload, ensure_ascii=False)) + len(json.dumps(output_schema))
     cap = completion_cap or budget.default_completion_cap
@@ -259,10 +283,11 @@ def _gms_call(
                                                         output_schema=output_schema, max_completion_tokens=cap)
     except Exception as exc:
         failed = budget.settle_failed(reservation, _bounded_code(exc), getattr(client, "last_usage", None))
-        ledger.append({**entry, **failed})
+        ledger.append({**entry, **failed, "responseId": _response_id(client)})
         raise
     settled = budget.settle(reservation, usage)
-    ledger.append({**entry, **{key: settled[key] for key in ("promptTokens", "completionTokens", "cachedTokens", "reasoningTokens", "estimatedCredits", "usageUnknown")}})
+    ledger.append({**entry, **{key: settled[key] for key in ("promptTokens", "completionTokens", "cachedTokens", "reasoningTokens", "estimatedCredits", "usageUnknown")},
+                   "responseId": _response_id(client)})
     return result
 
 
@@ -339,7 +364,15 @@ def collect(
     budget: GmsBudget | None = None, completion_cap: int | None = None, cache_root: Path | None = None,
     expected_model: str | None = None,
     reasoning_effort: str | None = None,
+    extract_only: bool = False,
 ) -> dict:
+    """Collect and extract; ``extract_only`` stops after the relevance decision.
+
+    With ``extract_only`` every source still gets its extraction (and repair when
+    needed) and a ``decisions/<sourceId>.json`` record, but no review, translation
+    or title-review call is made and nothing is drafted. Used by diagnostic
+    samples that only need the decision, not a publishable issue.
+    """
     if not 1 <= limit <= 50:
         raise ValueError("News article limit must be between 1 and 50")
     guarded_settings = require_gms_model(expected_model) if extract and expected_model is not None else None
@@ -425,6 +458,7 @@ def collect(
                     write_json(cache / "predictions" / (cache_key + ".json"), {
                         "fallbackTo": actual_key, "requestedReasoningEffort": reasoning_effort, "reasoningEffort": effort_used, "sourceId": source_id})
             finalized, errors = finalize_and_validate(payload, prediction)
+            first_pass_errors = list(errors)
             if errors:
                 repair_prompt = prompt + REPAIR_INSTRUCTION
                 repair_payload = {**model_payload, 'previousExtraction': prediction, 'validationErrors': errors}
@@ -438,6 +472,16 @@ def collect(
                                          completion_cap=completion_cap, ledger=ledger, source_id=source_id)
                     write_json(repair_path, {'input':repair_payload, 'rawOutput':repaired, 'originalPrediction':str(prediction_path), 'model':settings.model, 'promptSha256':digest(repair_prompt.encode())})
                 finalized, errors = finalize_and_validate(payload, repaired)
+            decision_record = {"sourceId": source_id, "storyKey": cluster_id or source_id, "extractorVersion": VERSION,
+                               "model": settings.model, "reasoningEffort": reasoning_effort, "firstPassErrors": first_pass_errors,
+                               "repaired": bool(first_pass_errors), "errors": errors,
+                               "decision": None if errors else finalized["decision"]}
+            if not errors:
+                decision_record.update({key: finalized.get(key) for key in (
+                    "confidence", "eventType", "eventStatus", "eventStartDate", "eventEndDate", "dateBasis", "eventScope",
+                    "primaryChannel", "economicRelevance", "decisionReasons")})
+                decision_record["factCount"] = len(finalized.get("reportedFactDrafts", []))
+            write_json(output / "decisions" / (source_id + ".json"), decision_record)
             if errors:
                 write_json(output / 'diagnostics' / (cache_key + '.json'), {'sourceId': source_id, 'extractorVersion': VERSION, 'errors': errors})
                 result['failures'].append({'sourceId': source_id, 'code': 'MODEL_CONTRACT_INVALID', 'details': errors})
@@ -445,6 +489,9 @@ def collect(
             completed += 1
             if finalized["decision"] != "PUBLISH_CANDIDATE":
                 result["failures"].append({"sourceId": source_id, "code": finalized["decision"]})
+                continue
+            if extract_only:
+                result["failures"].append({"sourceId": source_id, "code": "EXTRACT_ONLY"})
                 continue
             if requested_range and not (
                 requested_range["start"] <= finalized["eventStartDate"] <= finalized["eventEndDate"] <= requested_range["end"]
@@ -523,6 +570,7 @@ def collect(
                    "gmsBudget": budget.snapshot() if budget else None})
     if budget_stopped:
         result["status"] = "BUDGET_STOPPED"
+    result["gmsPurposeTotals"] = purpose_totals(ledger)
     return result
 
 
