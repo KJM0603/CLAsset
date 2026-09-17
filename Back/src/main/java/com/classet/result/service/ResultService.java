@@ -58,6 +58,7 @@ public class ResultService {
     private final ResultIntervalTypeRepository resultIntervalTypeRepository;
     private final ResultIntervalAssetRepository resultIntervalAssetRepository;
     private final ResultResponseAssembler resultResponseAssembler;
+    private final ComparisonGraphService comparisonGraphService;
     private final Clock clock;
 
     public ResultService(
@@ -71,6 +72,7 @@ public class ResultService {
             ResultIntervalTypeRepository resultIntervalTypeRepository,
             ResultIntervalAssetRepository resultIntervalAssetRepository,
             ResultResponseAssembler resultResponseAssembler,
+            ComparisonGraphService comparisonGraphService,
             Clock clock) {
         this.portfolioAccessService = portfolioAccessService;
         this.portfolioRepository = portfolioRepository;
@@ -82,6 +84,7 @@ public class ResultService {
         this.resultIntervalTypeRepository = resultIntervalTypeRepository;
         this.resultIntervalAssetRepository = resultIntervalAssetRepository;
         this.resultResponseAssembler = resultResponseAssembler;
+        this.comparisonGraphService = comparisonGraphService;
         this.clock = clock;
     }
 
@@ -134,13 +137,16 @@ public class ResultService {
 
     /** 전체 일별 평가금액을 정렬하고 Result 핵심 값과의 무결성을 확인해 반환한다. */
     public ResultGraphResponse graph(Long portfolioId, Long userId) {
-        portfolioAccessService.getOwnedPortfolio(portfolioId, userId);
+        Portfolio portfolio = portfolioAccessService.getOwnedPortfolio(portfolioId, userId);
         Result result = findResult(portfolioId);
         List<ResultDailyValue> dailyValues = resultDailyValueRepository
                 .findByIdResultIdOrderByIdValuationDateAsc(result.getId()).stream()
                 .sorted(Comparator.comparing(ResultDailyValue::getValuationDate))
                 .toList();
 
+        if (dailyValues.isEmpty() && portfolio.getParentPortfolioId() != null) {
+            return comparisonGraphService.recalculate(portfolio, result, userId);
+        }
         if (!isValidGraph(result, dailyValues)) {
             throw new BusinessException(ResultErrorCode.RESULT_GRAPH_DATA_UNAVAILABLE);
         }

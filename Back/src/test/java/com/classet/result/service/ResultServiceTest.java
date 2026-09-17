@@ -67,6 +67,8 @@ class ResultServiceTest {
     private ResultIntervalTypeRepository resultIntervalTypeRepository;
     @Mock
     private ResultIntervalAssetRepository resultIntervalAssetRepository;
+    @Mock
+    private ComparisonGraphService comparisonGraphService;
 
     private ResultService resultService;
 
@@ -83,6 +85,7 @@ class ResultServiceTest {
                 resultIntervalTypeRepository,
                 resultIntervalAssetRepository,
                 new ResultResponseAssembler(),
+                comparisonGraphService,
                 Clock.fixed(SAVED_AT, ZoneOffset.UTC));
     }
 
@@ -238,6 +241,32 @@ class ResultServiceTest {
         assertThat(response.currency()).isEqualTo("KRW");
         assertThat(response.points()).extracting(ResultGraphResponse.Point::date)
                 .containsExactly(LocalDate.of(2020, 1, 2), LocalDate.of(2024, 12, 30));
+        verify(comparisonGraphService, never()).recalculate(portfolio, result, USER_ID);
+    }
+
+    @Test
+    void 일별_값이_없는_비교_Portfolio는_그래프를_재계산한다() {
+        Portfolio comparison = comparisonPortfolio(2L, 1L, ComparisonType.MAX_RETURN);
+        Result result = result(12L, 2L, 14_000_000L);
+        ResultGraphResponse recalculated = new ResultGraphResponse(
+                2L,
+                12L,
+                "KRW",
+                LocalDate.of(2020, 1, 2),
+                LocalDate.of(2024, 12, 30),
+                List.of(
+                        new ResultGraphResponse.Point(LocalDate.of(2020, 1, 2), 10_000_000L),
+                        new ResultGraphResponse.Point(LocalDate.of(2024, 12, 30), 14_000_000L)));
+        when(portfolioAccessService.getOwnedPortfolio(2L, USER_ID)).thenReturn(comparison);
+        when(resultRepository.findByPortfolioId(2L)).thenReturn(Optional.of(result));
+        when(resultDailyValueRepository.findByIdResultIdOrderByIdValuationDateAsc(12L))
+                .thenReturn(List.of());
+        when(comparisonGraphService.recalculate(comparison, result, USER_ID)).thenReturn(recalculated);
+
+        ResultGraphResponse response = resultService.graph(2L, USER_ID);
+
+        assertThat(response).isSameAs(recalculated);
+        verify(comparisonGraphService).recalculate(comparison, result, USER_ID);
     }
 
     @ParameterizedTest
@@ -267,6 +296,24 @@ class ResultServiceTest {
                 Arguments.of(List.of(
                         new ResultDailyValue(11L, LocalDate.of(2020, 1, 2), 10_000_000L),
                         new ResultDailyValue(11L, LocalDate.of(2024, 12, 30), 13_199_999L))));
+    }
+
+    @Test
+    void 일부_일별_값만_있는_비교_Portfolio는_재계산하지_않고_500이다() {
+        Portfolio comparison = comparisonPortfolio(2L, 1L, ComparisonType.MAX_RETURN);
+        Result result = result(12L, 2L, 14_000_000L);
+        when(portfolioAccessService.getOwnedPortfolio(2L, USER_ID)).thenReturn(comparison);
+        when(resultRepository.findByPortfolioId(2L)).thenReturn(Optional.of(result));
+        when(resultDailyValueRepository.findByIdResultIdOrderByIdValuationDateAsc(12L))
+                .thenReturn(List.of(
+                        new ResultDailyValue(12L, LocalDate.of(2020, 1, 2), 10_000_000L)));
+
+        assertThatThrownBy(() -> resultService.graph(2L, USER_ID))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getErrorCode())
+                        .isEqualTo(ResultErrorCode.RESULT_GRAPH_DATA_UNAVAILABLE));
+
+        verify(comparisonGraphService, never()).recalculate(comparison, result, USER_ID);
     }
 
     @Test
