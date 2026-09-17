@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -67,14 +67,18 @@ describe('LandingV2Page', () => {
 
   it('배분 예시를 바꾸면 수익률과 최대 낙폭이 함께 바뀐다', async () => {
     renderPage();
+    // 보관함 카드가 같은 지표를 보여 주므로 실험실 패널 안으로 범위를 좁힌다.
+    const panel = within(
+      document.querySelector<HTMLElement>('.lv2-lab__panel')!,
+    );
 
-    expect(screen.getByText('+10.0%')).toBeTruthy();
-    expect(screen.getByText('−20.0%')).toBeTruthy();
+    expect(panel.getByText('+10.0%')).toBeTruthy();
+    expect(panel.getByText('−20.0%')).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: '안정형' }));
 
-    expect(screen.getByText('+9.4%')).toBeTruthy();
-    expect(screen.getByText('−11.2%')).toBeTruthy();
+    expect(panel.getByText('+9.4%')).toBeTruthy();
+    expect(panel.getByText('−11.2%')).toBeTruthy();
   });
 
   it('낙폭 구간과 겹치는 경제 이슈를 출처와 함께 보여 준다', () => {

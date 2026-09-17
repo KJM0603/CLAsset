@@ -9,6 +9,10 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
+import assetBondImage from '@/assets/landing/asset-bond.png';
+import assetCashImage from '@/assets/landing/asset-cash.png';
+import assetGoldImage from '@/assets/landing/asset-gold.png';
+import assetStockImage from '@/assets/landing/asset-stock.png';
 import eggImage from '@/assets/landing/char-egg-v3.png';
 import littleAntImage from '@/assets/landing/char-little-v3.png';
 import queenAntImage from '@/assets/landing/char-queen-v4.png';
@@ -36,6 +40,14 @@ const ASSET_LABELS = [
   { key: 'bond', name: '채권', color: assetChartColors.BOND },
   { key: 'gold', name: '금', color: assetChartColors.GOLD },
   { key: 'cash', name: '현금', color: assetChartColors.CASH },
+] as const;
+
+/** 순서는 ASSET_LABELS와 같다. 비중 배열을 그대로 index로 맞춰 쓴다. */
+const ASSET_IMAGES = [
+  { ...ASSET_LABELS[0], image: assetStockImage },
+  { ...ASSET_LABELS[1], image: assetBondImage },
+  { ...ASSET_LABELS[2], image: assetGoldImage },
+  { ...ASSET_LABELS[3], image: assetCashImage },
 ] as const;
 
 /**
@@ -120,13 +132,15 @@ const START_STAGE = {
   size: 4.5,
 } as const;
 
-/** 챕터 하나를 마칠 때마다 단계가 하나 오른다. 챕터 3개와 단계 4개가 이렇게 맞물린다. */
+/**
+ * 챕터 하나를 마칠 때마다 단계가 하나 오른다. 챕터 3개와 단계 4개가 이렇게 맞물린다.
+ * 가로로 늘어놓으면 한 칸이 좁아 설명은 한 줄로 줄인다. 제목이 대부분을 말해 준다.
+ */
 const LEARNING_STEPS = [
   {
     chapter: 'CHAPTER 1',
     title: '투자 기초 개념',
-    description:
-      'ETF와 자산군, 분산, 최대 낙폭처럼 결과를 읽는 데 꼭 필요한 말부터 익혀요.',
+    short: '결과를 읽는 데 필요한 말부터',
     stage: 'STAGE 2',
     stageName: '작은 개미',
     image: littleAntImage,
@@ -135,8 +149,7 @@ const LEARNING_STEPS = [
   {
     chapter: 'CHAPTER 2',
     title: '단순화된 시장에서 자산 배분',
-    description:
-      '변수를 줄인 시장에서 비중을 바꿔 보며 배분이 결과를 어떻게 바꾸는지 확인해요.',
+    short: '비중을 바꿔 가며 결과를 비교',
     stage: 'STAGE 3',
     stageName: '일개미',
     image: workerAntImage,
@@ -145,8 +158,7 @@ const LEARNING_STEPS = [
   {
     chapter: 'CHAPTER 3',
     title: '실제 과거 상황에서 전략 확정',
-    description:
-      '진짜 있었던 기간을 골라 전략을 확정하고, 결과와 그 이유를 함께 해석해요.',
+    short: '진짜 있었던 기간을 골라 해석',
     stage: 'STAGE 4',
     stageName: '여왕개미',
     image: queenAntImage,
@@ -354,21 +366,30 @@ function useRevealOnScroll(rootRef: RefObject<HTMLDivElement | null>) {
     }
 
     root.dataset.animate = 'true';
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          (entry.target as HTMLElement).dataset.revealed = 'true';
-          observer.unobserve(entry.target);
-        });
-      },
-      { rootMargin: '0px 0px -10% 0px' },
-    );
 
-    root
-      .querySelectorAll('[data-reveal]')
-      .forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
+    const watch = (selector: string, rootMargin: string) => {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            (entry.target as HTMLElement).dataset.revealed = 'true';
+            observer.unobserve(entry.target);
+          });
+        },
+        { rootMargin },
+      );
+      root
+        .querySelectorAll(selector)
+        .forEach((element) => observer.observe(element));
+      return observer;
+    };
+
+    const observers = [
+      watch('[data-reveal]', '0px 0px -10% 0px'),
+      // 좌우에서 들어오는 카드는 화면 한가운데까지 와야 움직인다. 한 장씩 읽히게 하려는 것.
+      watch('[data-reveal-center]', '0px 0px -45% 0px'),
+    ];
+    return () => observers.forEach((observer) => observer.disconnect());
   }, [rootRef]);
 }
 
@@ -605,12 +626,14 @@ const FeatureSection = memo(function FeatureSection() {
           <h2 id="lv2-features-title">결과를 보여 주는 데서 멈추지 않아요</h2>
         </div>
 
-        <div className="lv2-bento">
+        {/* 한 장씩 좌우에서 들어온다. 한 화면에 몰아 보여 주지 않고 스크롤을 따라 하나씩 읽게 한다. */}
+        <div className="lv2-zigzag">
           <article
-            className="lv2-bento__tile lv2-bento__tile--hero"
-            data-reveal
+            className="lv2-zigzag__card"
+            data-side="left"
+            data-reveal-center
           >
-            <span className="lv2-bento__label">경제 이슈 해석</span>
+            <span className="lv2-zigzag__label">경제 이슈 해석</span>
             <h3>떨어진 구간에 무슨 일이 있었는지 같이 봐요</h3>
             <p>
               크게 떨어진 구간을 찾아 표시하고, 그 기간과 겹치는 경제 이슈를
@@ -633,50 +656,106 @@ const FeatureSection = memo(function FeatureSection() {
           </article>
 
           <article
-            className="lv2-bento__tile lv2-bento__tile--wide"
-            data-reveal
+            className="lv2-zigzag__card"
+            data-side="right"
+            data-reveal-center
           >
-            <span className="lv2-bento__label">성향 · 지식 테스트</span>
+            <span className="lv2-zigzag__label">성향 · 지식 테스트</span>
             <h3>상황 하나로 두 가지를 같이 확인해요</h3>
             <p>
               고르기 어려운 상황을 제시하고, 그 선택으로 지금의 투자 성향과 지식
               수준을 함께 읽어요. 결과는 표시로 끝나고 다른 화면을 잠그지
               않아요.
             </p>
-          </article>
 
-          {/* 세 챕터 이야기는 바로 아래 학습 과정 섹션이 자세히 하므로 여기서는 빼 둔다. */}
-          <article
-            className="lv2-bento__tile lv2-bento__tile--wide"
-            data-reveal
-          >
-            <span className="lv2-bento__label">네 자산</span>
-            <h3>주식 · 채권 · 금 · 현금</h3>
-            <div className="lv2-bento__donut">
-              <DonutChart
-                segments={ASSET_LABELS.map((asset, index) => ({
-                  label: asset.name,
-                  value: DEMO_STRATEGIES[1].weights[index],
-                  color: asset.color,
-                }))}
-                size={96}
-                thickness={15}
-              />
-              <p>종목을 고르는 대신 비중을 정하는 연습을 해요.</p>
+            {/* 실제 테스트 화면을 줄여 놓은 모습. 진행바와 선택지 생김새를 그대로 따른다. */}
+            <div className="lv2-quiz" aria-hidden="true">
+              <div className="lv2-quiz__bar">
+                <span>성향 · 지식 테스트</span>
+                <strong>2 / 5</strong>
+              </div>
+              <span className="lv2-quiz__track">
+                <span style={{ width: '40%' }} />
+              </span>
+              <div className="lv2-quiz__head">
+                <span className="lv2-quiz__step">문항 2</span>
+                <span className="lv2-quiz__type">성향</span>
+              </div>
+              <p className="lv2-quiz__question">
+                갑자기 100만원이 생겼습니다. 어떻게 하시겠어요?
+              </p>
+              <ul className="lv2-quiz__choices">
+                <li>
+                  <i />
+                  전부 예금에 넣는다
+                </li>
+                <li data-picked="true">
+                  <i />
+                  절반은 예금, 절반은 투자한다
+                </li>
+                <li>
+                  <i />
+                  전부 투자한다
+                </li>
+              </ul>
             </div>
           </article>
 
           <article
-            className="lv2-bento__tile lv2-bento__tile--full"
-            data-reveal
+            className="lv2-zigzag__card"
+            data-side="left"
+            data-reveal-center
           >
-            <span className="lv2-bento__label">포트폴리오 리허설</span>
+            <span className="lv2-zigzag__label">네 자산</span>
+            <h3>종목을 고르는 대신 비중을 정해요</h3>
+            <p>
+              고를 수 있는 자산은 주식, 채권, 금, 현금 네 가지예요. 어떤 종목이
+              오를지 맞히는 대신, 네 자산을 어떻게 나눌지에 집중해요.
+            </p>
+            <ul className="lv2-assets">
+              {ASSET_IMAGES.map((asset, index) => (
+                <li key={asset.name}>
+                  <img src={asset.image} alt="" onError={hideBrokenImage} />
+                  <span>{asset.name}</span>
+                  <strong style={{ color: asset.color }}>
+                    {DEMO_STRATEGIES[1].weights[index]}%
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          <article
+            className="lv2-zigzag__card"
+            data-side="right"
+            data-reveal-center
+          >
+            <span className="lv2-zigzag__label">포트폴리오 리허설</span>
             <h3>과거 데이터로 돌려 보고, 보관함에 담아 비교해요</h3>
             <p>
               기간과 자산별 금액을 정하면 그 시절 데이터로 결과와 최대 낙폭을
               계산해요. 설정과 결과를 한 세트로 저장해 두면 나중에 만든 전략과
               나란히 놓고 볼 수 있어요.
             </p>
+
+            {/* 보관함에 쌓인 전략들. 실험실 데모와 같은 이름과 지표를 쓴다. */}
+            <div className="lv2-vault" aria-hidden="true">
+              {DEMO_STRATEGIES.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="lv2-vault__card"
+                  style={{ '--index': index } as CSSProperties}
+                >
+                  <strong>{item.name}</strong>
+                  <span className="lv2-vault__up">
+                    +{item.returnRate.toFixed(1)}%
+                  </span>
+                  <span className="lv2-vault__down">
+                    −{item.maxDrawdown.toFixed(1)}%
+                  </span>
+                </div>
+              ))}
+            </div>
           </article>
         </div>
       </div>
@@ -703,55 +782,55 @@ const LearningSection = memo(function LearningSection() {
           </p>
         </div>
 
-        <div className="lv2-journey">
-          <div className="lv2-journey__row lv2-journey__row--start" data-reveal>
-            <span className="lv2-journey__dot" aria-hidden="true" />
-            <div className="lv2-journey__copy">
-              <span className="lv2-journey__chapter">시작</span>
-              <p>{START_STAGE.description}</p>
+        {/*
+          네 단계를 가로로 늘어놓아야 알과 여왕개미가 한눈에 비교된다.
+          세로로 쌓으면 스크롤하며 하나씩 보게 되어 자란다는 느낌이 약해진다.
+        */}
+        <ol className="lv2-rail">
+          <li
+            className="lv2-rail__step"
+            data-reveal
+            style={{ '--index': 0 } as CSSProperties}
+          >
+            <div
+              className="lv2-rail__art"
+              style={{ '--art': `${START_STAGE.size}rem` } as CSSProperties}
+            >
+              <img src={START_STAGE.image} alt="" onError={hideBrokenImage} />
             </div>
-            <div className="lv2-journey__stage">
-              <div
-                className="lv2-journey__art"
-                style={{ ['--art' as string]: `${START_STAGE.size}rem` }}
-              >
-                <img src={START_STAGE.image} alt="" onError={hideBrokenImage} />
-              </div>
-              <span>
-                {START_STAGE.stage} · {START_STAGE.name}
-              </span>
-            </div>
-          </div>
+            <span className="lv2-rail__dot" aria-hidden="true" />
+            <span className="lv2-rail__stage">
+              {START_STAGE.stage} · {START_STAGE.name}
+            </span>
+            <strong className="lv2-rail__chapter">시작</strong>
+            <p>아직 아무것도 배우지 않은 상태</p>
+          </li>
 
-          <ol className="lv2-journey__steps">
-            {LEARNING_STEPS.map((step, index) => (
-              <li
-                key={step.chapter}
-                className="lv2-journey__row"
-                data-reveal
-                style={{ '--index': index } as CSSProperties}
+          {LEARNING_STEPS.map((step, index) => (
+            <li
+              key={step.chapter}
+              className="lv2-rail__step"
+              data-reveal
+              style={{ '--index': index + 1 } as CSSProperties}
+            >
+              <div
+                className="lv2-rail__art"
+                style={{ '--art': `${step.size}rem` } as CSSProperties}
               >
-                <span className="lv2-journey__number">{index + 1}</span>
-                <div className="lv2-journey__copy">
-                  <span className="lv2-journey__chapter">{step.chapter}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
-                </div>
-                <div className="lv2-journey__stage">
-                  <div
-                    className="lv2-journey__art"
-                    style={{ ['--art' as string]: `${step.size}rem` }}
-                  >
-                    <img src={step.image} alt="" onError={hideBrokenImage} />
-                  </div>
-                  <span>
-                    {step.stage} · {step.stageName}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+                <img src={step.image} alt="" onError={hideBrokenImage} />
+              </div>
+              <span className="lv2-rail__number" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className="lv2-rail__stage">
+                {step.stage} · {step.stageName}
+              </span>
+              <strong className="lv2-rail__chapter">{step.chapter}</strong>
+              <h3>{step.title}</h3>
+              <p>{step.short}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
