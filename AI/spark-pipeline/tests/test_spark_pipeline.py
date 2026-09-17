@@ -327,7 +327,7 @@ def test_stored_theme_counts_supply_burst_history_for_a_bounded_run(spark):
 
     merged = merge_theme_count_baseline(current, stored)
     summary = summarize_theme_count_history(merged, current)
-    observations = restrict_to_current_dates(detect_theme_burst_observations(merged, 28, 7), current)
+    observations = detect_theme_burst_observations(merged, 28, 7, current_dates=current)
     row = observations.filter("theme = 'ECON_STOCKMARKET'").first()
 
     assert merged.filter("eventDate = date'2024-12-03'").count() == 1

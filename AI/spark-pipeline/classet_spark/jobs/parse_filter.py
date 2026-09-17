@@ -331,7 +331,7 @@ class BurstThresholds:
 
 def detect_theme_burst_observations(
     theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7,
-    thresholds: BurstThresholds | None = None,
+    thresholds: BurstThresholds | None = None, current_dates: DataFrame | None = None,
 ) -> DataFrame:
     """Evaluate every observed theme/day, including insufficient baselines.
 
@@ -347,6 +347,16 @@ def detect_theme_burst_observations(
         F.col("uniqueUrlCount").alias("currentUniqueUrlCount"),
         F.col("publisherCount").alias("currentPublisherCount"),
     ).alias("current")
+    if current_dates is not None:
+        # A merged baseline may contain months or years of history.  Only the
+        # run's dates are eligible as the left side of the burst calculation;
+        # all other rows are history candidates.  The previous flow evaluated
+        # every historical date and discarded those observations afterwards.
+        current = current.join(
+            current_dates.select("eventDate").distinct().alias("current_dates"),
+            F.col("current.eventDate") == F.col("current_dates.eventDate"),
+            "left_semi",
+        ).alias("current")
     history = theme_counts.select(
         *dimensions,
         F.col("eventDate").alias("historyDate"),
@@ -586,10 +596,9 @@ def summarize_theme_count_history(merged: DataFrame, current: DataFrame) -> dict
 def build_candidates(
     article_index: DataFrame, bursts: DataFrame, observations: DataFrame | None = None,
 ) -> DataFrame:
-    burst_keys = bursts.filter(_is_economy_theme(F.col("theme"))).select(
-        "eventDate", "stream", "koreaScope", "theme"
-    )
-    burst_eligible = article_index.filter(
+    observation_columns = set(observations.columns) if observations is not None else set()
+    has_observations = {"eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays"} <= observation_columns
+    burst_eligible = (
         F.col("currentEventSignal")
         & ~F.col("hardNegativeSignal")
         & F.col("explicitEconomySignal")
@@ -600,41 +609,75 @@ def build_candidates(
             | F.col("globalImpactSignal")
         )
     )
-    matched = (
-        burst_eligible.select("articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"))
-        .join(burst_keys, ["eventDate", "stream", "koreaScope", "theme"], "inner")
-        .groupBy("articleKey")
-        .agg(F.sort_array(F.collect_set("theme")).alias("burstThemes"))
-    )
-    enriched = article_index.join(matched, "articleKey", "left").withColumn(
-        "burstThemes", F.coalesce("burstThemes", _empty_strings()),
-    ).withColumn(
-        "candidateReasons",
-        F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
-    ).withColumn(
-        "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
-    ).withColumn(
-        "burstEvidence", F.when(F.size("burstThemes") > 0, F.lit("CONFIRMED")).otherwise(F.lit("NOT_EVALUATED")),
-    ).withColumn("baselineDaysMax", F.lit(None).cast("int"))
-    if observations is not None:
-        observation_columns = set(observations.columns)
-        if {"eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays"} <= observation_columns:
-            evidence = observations.filter(_is_economy_theme(F.col("theme"))).select(
-                "eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays",
+
+    if has_observations:
+        # The previous implementation built a burst match and then scanned the
+        # exploded article themes a second time to attach baseline evidence.
+        # Fuse both results into one keyed aggregation.  This keeps the
+        # population semantics unchanged while removing one full article scan,
+        # one join, and one shuffle from every normal CLI run.
+        evidence = observations.filter(_is_economy_theme(F.col("theme"))).select(
+            "eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays",
+        )
+        article_observations = (
+            article_index.select(
+                "articleKey", "eventDate", "stream", "koreaScope",
+                "currentEventSignal", "hardNegativeSignal", "explicitEconomySignal",
+                "themeEconomySignal", "titleKoreaSignal", "koreanSourceSignal", "globalImpactSignal",
+                F.explode("themes").alias("theme"),
             )
-            article_observations = article_index.select(
-                "articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"),
-            ).join(evidence, ["eventDate", "stream", "koreaScope", "theme"], "left").groupBy("articleKey").agg(
-                F.max(F.when(F.col("isBurst"), F.lit(3)).when(F.col("baselineDays") >= 7, F.lit(2)).when(F.col("baselineDays").isNotNull(), F.lit(1)).otherwise(F.lit(0))).alias("_burstState"),
+            .join(evidence, ["eventDate", "stream", "koreaScope", "theme"], "left")
+            .groupBy("articleKey")
+            .agg(
+                F.sort_array(F.collect_set(F.when(
+                    burst_eligible & F.coalesce(F.col("isBurst"), F.lit(False)), F.col("theme")
+                ))).alias("burstThemes"),
+                F.max(
+                    F.when(F.col("isBurst"), F.lit(3))
+                    .when(F.col("baselineDays") >= 7, F.lit(2))
+                    .when(F.col("baselineDays").isNotNull(), F.lit(1))
+                    .otherwise(F.lit(0))
+                ).alias("_burstState"),
                 F.max("baselineDays").cast("int").alias("_baselineDaysMax"),
             )
-            enriched = enriched.drop("burstEvidence", "baselineDaysMax").join(article_observations, "articleKey", "left").withColumn(
-                "burstEvidence",
-                F.when(F.size("burstThemes") > 0, "CONFIRMED")
-                .when(F.col("_burstState") == 1, "INSUFFICIENT_BASELINE")
-                .when(F.col("_burstState") == 2, "NOT_CONFIRMED")
-                .otherwise("NOT_EVALUATED"),
-            ).withColumn("baselineDaysMax", F.col("_baselineDaysMax")).drop("_burstState", "_baselineDaysMax")
+        )
+        enriched = article_index.join(article_observations, "articleKey", "left").withColumn(
+            "burstThemes", F.coalesce("burstThemes", _empty_strings()),
+        ).withColumn(
+            "candidateReasons",
+            F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
+        ).withColumn(
+            "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
+        ).withColumn(
+            "burstEvidence",
+            F.when(F.size("burstThemes") > 0, "CONFIRMED")
+            .when(F.col("_burstState") == 1, "INSUFFICIENT_BASELINE")
+            .when(F.col("_burstState") == 2, "NOT_CONFIRMED")
+            .otherwise("NOT_EVALUATED"),
+        ).withColumn("baselineDaysMax", F.col("_baselineDaysMax")).drop("_burstState", "_baselineDaysMax")
+    else:
+        # Keep the small public helper path used by policy tests and callers
+        # that provide only a confirmed burst table without observations.
+        burst_keys = bursts.filter(_is_economy_theme(F.col("theme"))).select(
+            "eventDate", "stream", "koreaScope", "theme"
+        )
+        matched = (
+            article_index.filter(burst_eligible)
+            .select("articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"))
+            .join(burst_keys, ["eventDate", "stream", "koreaScope", "theme"], "inner")
+            .groupBy("articleKey")
+            .agg(F.sort_array(F.collect_set("theme")).alias("burstThemes"))
+        )
+        enriched = article_index.join(matched, "articleKey", "left").withColumn(
+            "burstThemes", F.coalesce("burstThemes", _empty_strings()),
+        ).withColumn(
+            "candidateReasons",
+            F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
+        ).withColumn(
+            "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
+        ).withColumn(
+            "burstEvidence", F.when(F.size("burstThemes") > 0, F.lit("CONFIRMED")).otherwise(F.lit("NOT_EVALUATED")),
+        ).withColumn("baselineDaysMax", F.lit(None).cast("int"))
     return enriched.filter(F.size("candidateReasons") > 0).select(
         "articleKey", "observedAt", "eventDate", "domain", "url", "canonicalUrl", "title",
         "sourceArchive", "sourceChecksum", "stream", "sourceLanguage", "koreaScope", "themes",

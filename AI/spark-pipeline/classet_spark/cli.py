@@ -35,7 +35,6 @@ from classet_spark.jobs.parse_filter import (
     load_theme_counts,
     merge_theme_count_baseline,
     normalize_gkg,
-    restrict_to_current_dates,
     select_burst_current_counts,
     summarize_theme_count_history,
 )
@@ -102,6 +101,14 @@ def main(argv: list[str] | None = None) -> None:
     spark = builder.config("spark.sql.shuffle.partitions", str(args.shuffle_partitions)).getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     started = datetime.now(UTC)
+    phase_timings: dict[str, float] = {}
+
+    def timed_action(name: str, action):
+        tick = time.perf_counter()
+        result = action()
+        phase_timings[name] = round((time.perf_counter() - tick) * 1000, 3)
+        return result
+
     try:
         burst_thresholds = BurstThresholds(
             minimum_publishers=args.burst_minimum_publishers,
@@ -146,10 +153,8 @@ def main(argv: list[str] | None = None) -> None:
                 }
             observations = detect_theme_burst_observations(
                 burst_input, args.baseline_days, args.minimum_baseline_days, burst_thresholds,
+                current_dates=current_counts if args.baseline_theme_counts else None,
             )
-            if args.baseline_theme_counts:
-                # History rows were evaluated too; only this run's dates are reported.
-                observations = restrict_to_current_dates(observations, current_counts)
         observations = observations.persist()
         bursts = observations.filter("isBurst").persist()
         candidates = build_candidates(article_index, bursts, observations).persist()
@@ -181,6 +186,21 @@ def main(argv: list[str] | None = None) -> None:
             )
 
         completed_marker = datetime.now(UTC)
+        line_counts = timed_action(
+            "input_counts",
+            lambda: lines.agg(
+                F.countDistinct("sourceArchive").alias("archiveCount"),
+                F.sum(F.when(F.col("rowNumber") > 0, 1).otherwise(0)).alias("rawRowCount"),
+            ).first(),
+        )
+        quarantine_count = timed_action("quarantine_count", quarantine.count)
+        article_count = timed_action("dedup_count", article_index.count)
+        # Materialize this independently so the robust-baseline join is not
+        # hidden inside candidate timing.  It also makes a slow burst stage
+        # visible in the run artifact instead of relying on guesswork.
+        burst_count = timed_action("burst_count", bursts.count)
+        candidate_count = timed_action("candidate_count", candidates.count)
+        cluster_count = timed_action("cluster_count", clusters.count)
         counters = {
             "runId": run_id,
             "startedAt": started.isoformat(),
@@ -201,13 +221,14 @@ def main(argv: list[str] | None = None) -> None:
             "themeCountPopulation": population,
             "burstEvaluation": burst_mode,
             "populationThemeCounts": list(args.population_theme_counts or []),
-            "archiveCount": lines.select("sourceArchive").distinct().count(),
-            "rawRowCount": lines.filter(F.col("rowNumber") > 0).count(),
-            "quarantineCount": quarantine.count(),
-            "articleCountAfterDedup": article_index.count(),
-            "candidateCount": candidates.count(),
-            "clusterCount": clusters.count(),
-            "burstCount": bursts.count(),
+            "archiveCount": int(line_counts["archiveCount"] or 0),
+            "rawRowCount": int(line_counts["rawRowCount"] or 0),
+            "quarantineCount": quarantine_count,
+            "articleCountAfterDedup": article_count,
+            "candidateCount": candidate_count,
+            "clusterCount": cluster_count,
+            "burstCount": burst_count,
+            "phaseTimingMs": phase_timings,
             "themeCountBaseline": baseline_summary,
             "output": root,
             "dataWriteSkipped": args.skip_data_write,
