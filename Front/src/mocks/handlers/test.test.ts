@@ -28,11 +28,12 @@ function postResult(body: unknown, pageSearch = '') {
 }
 
 describe('test API handlers', () => {
-  it('returns all eight questions', async () => {
+  it('returns the v4 content and all twelve questions', async () => {
     const response = await getContent();
 
     expect(response?.status).toBe(200);
     await expect(response?.json()).resolves.toEqual(mockTestContent);
+    expect(mockTestContent.questions).toHaveLength(12);
   });
 
   it('leaves requests it does not handle to the real proxy', async () => {
@@ -50,14 +51,20 @@ describe('test API handlers', () => {
   });
 
   it('returns a result for a valid submission', async () => {
-    const response = await postResult({ answers: validAnswers });
+    const response = await postResult({
+      contentVersion: mockTestContent.contentVersion,
+      answers: validAnswers,
+    });
 
     expect(response?.status).toBe(200);
     await expect(response?.json()).resolves.toEqual(mockTestResult);
   });
 
   it('returns details for invalid answers', async () => {
-    const response = await postResult({ answers: [] });
+    const response = await postResult({
+      contentVersion: mockTestContent.contentVersion,
+      answers: [],
+    });
     const body = await response?.json();
 
     expect(response?.status).toBe(400);
@@ -71,7 +78,9 @@ describe('test API handlers', () => {
   });
 
   it('returns null as the value of a missing field', async () => {
-    const response = await postResult({});
+    const response = await postResult({
+      contentVersion: mockTestContent.contentVersion,
+    });
     const body = await response?.json();
 
     expect(body.details).toContainEqual({
@@ -85,7 +94,10 @@ describe('test API handlers', () => {
     const answers = validAnswers.map((answer) => ({ ...answer }));
     answers[7] = { ...answers[0] };
 
-    const response = await postResult({ answers });
+    const response = await postResult({
+      contentVersion: mockTestContent.contentVersion,
+      answers,
+    });
     const body = await response?.json();
 
     expect(response?.status).toBe(400);
@@ -101,7 +113,10 @@ describe('test API handlers', () => {
     const answers = validAnswers.map((answer) => ({ ...answer }));
     answers[7] = { questionId: 'TQ-99', responseId: 'TQ-99-R01' };
 
-    const response = await postResult({ answers });
+    const response = await postResult({
+      contentVersion: mockTestContent.contentVersion,
+      answers,
+    });
     const body = await response?.json();
 
     expect(response?.status).toBe(400);
@@ -116,7 +131,10 @@ describe('test API handlers', () => {
     const answers = validAnswers.map((answer) => ({ ...answer }));
     answers[0] = { questionId: 'TQ-01', responseId: 'TQ-02-R01' };
 
-    const response = await postResult({ answers });
+    const response = await postResult({
+      contentVersion: mockTestContent.contentVersion,
+      answers,
+    });
     const body = await response?.json();
 
     expect(response?.status).toBe(400);
@@ -139,7 +157,10 @@ describe('test API handlers', () => {
 
   it('reproduces a result server error from the page query', async () => {
     const response = await postResult(
-      { answers: validAnswers },
+      {
+        contentVersion: mockTestContent.contentVersion,
+        answers: validAnswers,
+      },
       '?mockScenario=result-error',
     );
 
@@ -155,12 +176,38 @@ describe('test API handlers', () => {
 
     expect(response?.status).toBe(200);
   });
+
+  it('rejects a stale content version with the public conflict code', async () => {
+    const response = await postResult({
+      contentVersion: 'v3',
+      answers: validAnswers,
+    });
+
+    expect(response?.status).toBe(409);
+    await expect(response?.json()).resolves.toMatchObject({
+      status: 409,
+      code: 'TEST_CONTENT_VERSION_MISMATCH',
+    });
+  });
+
+  it('rejects a missing content version as an invalid request', async () => {
+    const response = await postResult({ answers: validAnswers });
+
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      status: 400,
+      code: 'INVALID_REQUEST',
+    });
+  });
 });
 
 describe('getMockScenario', () => {
   it('selects supported scenarios and ignores unknown values', () => {
     expect(getMockScenario('?mockScenario=content-delay')).toBe(
       'content-delay',
+    );
+    expect(getMockScenario('?mockScenario=test-version-mismatch')).toBe(
+      'test-version-mismatch',
     );
     expect(getMockScenario('?mockScenario=unknown')).toBeNull();
     expect(getMockScenario('')).toBeNull();

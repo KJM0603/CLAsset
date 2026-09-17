@@ -9,7 +9,8 @@ export interface TestFlowState {
 export type TestFlowAction =
   | { type: 'select'; questionId: string; responseId: string }
   | { type: 'next'; questions: TestQuestion[] }
-  | { type: 'prev' };
+  | { type: 'prev' }
+  | { type: 'reset' };
 
 export const initialTestFlowState: TestFlowState = { step: 0, answers: {} };
 
@@ -69,5 +70,7 @@ export function testFlowReducer(
         : state;
     case 'prev':
       return state.step === 0 ? state : { ...state, step: state.step - 1 };
+    case 'reset':
+      return initialTestFlowState;
   }
 }

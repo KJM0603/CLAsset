@@ -27,6 +27,7 @@ const mockScenarios = [
   'content-error',
   'result-delay',
   'result-error',
+  'test-version-mismatch',
   'result-load-delay',
   'result-load-error',
   'result-graph-delay',

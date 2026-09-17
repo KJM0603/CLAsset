@@ -88,6 +88,7 @@ describe('apiRequest', () => {
 
     await getTestContent();
     const request = {
+      contentVersion: 'v4',
       answers: [{ questionId: 'TQ-01', responseId: 'TQ-01-R02' }],
     };
     await submitTestAnswers(request);

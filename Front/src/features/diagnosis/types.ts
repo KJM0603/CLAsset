@@ -3,17 +3,20 @@ export type TestQuestionType = 'TENDENCY' | 'KNOWLEDGE';
 export interface TestResponse {
   id: string;
   text: string;
+  pinnedLast: boolean;
 }
 
 export interface TestQuestion {
   id: string;
   type: TestQuestionType;
+  scene: string;
   situation: string | null;
   question: string;
   responses: TestResponse[];
 }
 
 export interface TestContentResponse {
+  contentVersion: string;
   questions: TestQuestion[];
 }
 
@@ -23,25 +26,27 @@ export interface TestAnswer {
 }
 
 export interface SubmitTestAnswersRequest {
+  contentVersion: string;
   answers: TestAnswer[];
 }
 
-export type TendencyType = 'TURTLE' | 'HAMSTER' | 'APE' | 'BULL';
-export type KnowledgeLevel = 'LOW' | 'MIDDLE' | 'HIGH';
+export type TendencyType =
+  'CONSERVATIVE' | 'MODERATE' | 'GROWTH' | 'AGGRESSIVE';
 
 export interface TendencyResult {
   type: TendencyType;
   name: string;
-  subtitle: string;
   description: string;
 }
 
 export interface KnowledgeResult {
-  level: KnowledgeLevel;
-  text: string;
-  description: string | null;
   correctCount: number;
   totalCount: number;
+}
+
+export interface JourneySummary {
+  questionId: string;
+  text: string;
 }
 
 export interface UnfamiliarConcept {
@@ -52,7 +57,9 @@ export interface UnfamiliarConcept {
 }
 
 export interface TestResultResponse {
+  contentVersion: string;
   tendency: TendencyResult;
+  journeySummaries: JourneySummary[];
   knowledge: KnowledgeResult;
   unfamiliarConcepts: UnfamiliarConcept[];
 }

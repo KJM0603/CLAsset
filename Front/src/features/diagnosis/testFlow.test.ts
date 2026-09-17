@@ -79,6 +79,17 @@ describe('testFlowReducer', () => {
     );
   });
 
+  it('콘텐츠가 바뀌면 진행 단계와 답변을 함께 초기화한다', () => {
+    const progressed = {
+      step: 3,
+      answers: { 'TQ-01': 'TQ-01-R02' },
+    };
+
+    expect(testFlowReducer(progressed, { type: 'reset' })).toEqual(
+      initialTestFlowState,
+    );
+  });
+
   it('마지막 문항에서는 더 이상 진행하지 않는다', () => {
     const last = { step: questions.length, answers: answerAll() };
 
