@@ -24,6 +24,7 @@ import com.classet.rehearsal.repository.PortfolioRepository;
 import com.classet.rehearsal.repository.StockAssetRepository;
 import com.classet.result.dto.ExecutionResultResponse;
 import com.classet.result.entity.Result;
+import com.classet.result.entity.ResultDailyValue;
 import com.classet.result.entity.ResultInterval;
 import com.classet.result.repository.ResultAssetRatioRepository;
 import com.classet.result.repository.ResultDailyValueRepository;
@@ -101,7 +102,7 @@ class BacktestExecutionWriterTest {
     }
 
     @Test
-    void 부모와_만원_단위가_아닌_비교_자식을_같은_버전으로_모두_저장한다() {
+    void 부모와_비교_자식_세_개를_저장하되_일별_값은_부모만_저장한다() {
         BacktestSpec userSpec = new BacktestSpec(
                 10_000_000L, LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
                 List.of(new Holding("ETF-ID", 1_000_000L)),
@@ -116,11 +117,22 @@ class BacktestExecutionWriterTest {
         BacktestResult comparisonResult = result(10_000_000L, 12_000_000L);
         BacktestRun run = new BacktestRun(
                 userResult,
-                List.of(new ComparisonResult(
-                        ComparisonType.MAX_RETURN,
-                        new int[]{100, 0, 0, 0},
-                        comparisonSpec,
-                        comparisonResult)),
+                List.of(
+                        new ComparisonResult(
+                                ComparisonType.MAX_RETURN,
+                                new int[]{100, 0, 0, 0},
+                                comparisonSpec,
+                                comparisonResult),
+                        new ComparisonResult(
+                                ComparisonType.MIN_MDD,
+                                new int[]{100, 0, 0, 0},
+                                comparisonSpec,
+                                comparisonResult),
+                        new ComparisonResult(
+                                ComparisonType.MDD_DEFENSE,
+                                new int[]{100, 0, 0, 0},
+                                comparisonSpec,
+                                comparisonResult)),
                 "calc-v1.1");
         Map<String, AssetMaster> assets = Map.of(
                 "ETF-ID", asset("069500", "KODEX 200"),
@@ -130,15 +142,18 @@ class BacktestExecutionWriterTest {
                 7L, userSpec, assets, run, 321, "financial-v1", "issues-v1");
 
         ArgumentCaptor<Portfolio> portfolioCaptor = ArgumentCaptor.forClass(Portfolio.class);
-        verify(portfolioRepository, times(2)).saveAndFlush(portfolioCaptor.capture());
+        verify(portfolioRepository, times(4)).saveAndFlush(portfolioCaptor.capture());
         List<Portfolio> portfolios = portfolioCaptor.getAllValues();
         assertThat(portfolios.get(0).getParentPortfolioId()).isNull();
-        assertThat(portfolios.get(1).getParentPortfolioId()).isEqualTo(portfolios.get(0).getId());
-        assertThat(portfolios.get(1).getBond()).isZero();
+        assertThat(portfolios.subList(1, 4))
+                .allSatisfy(portfolio -> {
+                    assertThat(portfolio.getParentPortfolioId()).isEqualTo(portfolios.get(0).getId());
+                    assertThat(portfolio.getBond()).isZero();
+                });
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Iterable<StockAsset>> stockCaptor = ArgumentCaptor.forClass(Iterable.class);
-        verify(stockAssetRepository, times(2)).saveAll(stockCaptor.capture());
+        verify(stockAssetRepository, times(4)).saveAll(stockCaptor.capture());
         List<StockAsset> allStockAssets = new ArrayList<>();
         stockCaptor.getAllValues().forEach(rows -> rows.forEach(allStockAssets::add));
         assertThat(allStockAssets)
@@ -150,7 +165,7 @@ class BacktestExecutionWriterTest {
                 .doesNotContain("ETF-ID", "STOCK-ID");
 
         ArgumentCaptor<Result> resultCaptor = ArgumentCaptor.forClass(Result.class);
-        verify(resultRepository, times(2)).saveAndFlush(resultCaptor.capture());
+        verify(resultRepository, times(4)).saveAndFlush(resultCaptor.capture());
         List<Result> results = resultCaptor.getAllValues();
         assertThat(results).extracting(Result::getFinancialDataVersion)
                 .containsOnly("financial-v1");
@@ -159,7 +174,22 @@ class BacktestExecutionWriterTest {
         assertThat(results).extracting(Result::getIssueDataVersion)
                 .containsOnly("issues-v1");
         assertThat(results.get(0).getCalculationMs()).isEqualTo(321);
-        assertThat(results.get(1).getCalculationMs()).isNull();
+        assertThat(results.subList(1, 4)).extracting(Result::getCalculationMs).containsOnlyNulls();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<ResultDailyValue>> dailyValueCaptor = ArgumentCaptor.forClass(Iterable.class);
+        verify(resultDailyValueRepository).saveAll(dailyValueCaptor.capture());
+        List<ResultDailyValue> dailyValues = new ArrayList<>();
+        dailyValueCaptor.getValue().forEach(dailyValues::add);
+        assertThat(dailyValues).hasSize(userResult.dates().size());
+        assertThat(dailyValues)
+                .extracting(value -> value.getId().getResultId())
+                .containsOnly(results.get(0).getId());
+        assertThat(dailyValues)
+                .extracting(ResultDailyValue::getValuationDate, ResultDailyValue::getTotalValue)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(userResult.actualStart(), 10_000_000L),
+                        org.assertj.core.groups.Tuple.tuple(userResult.actualEnd(), 11_000_000L));
 
         assertThat(response.portfolioId()).isEqualTo(portfolios.get(0).getId());
         assertThat(response.resultId()).isEqualTo(results.get(0).getId());

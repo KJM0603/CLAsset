@@ -1896,7 +1896,8 @@ Authorization: Bearer {accessToken}
 6. Result 생성. 4번에서 읽은 `financialDataVersion`, `calculationPolicyVersion`, `issueDataVersion`(없으면 `null`)을 Result에 기록한다(1.7).
 7. 주요 변동 구간을 ResultInterval로 생성
 8. 필요한 경우 같은 조건 비교용 자식 Portfolio와 각각의 Result 생성. 하나의 실행에서 만든 원본·비교 Result는 4번의 동일한 이슈 버전을 사용한다.
-9. 해당 실행의 일별 평가금액을 `GET /api/result/graph`에서 조회할 수 있도록 보관하거나 같은 실행 데이터로 재생성 가능한 경로 확보
+9. 원본 Result의 일별 평가금액은 `GET /api/result/graph` 조회용으로 저장한다. 비교 Result의 일별 값은 저장하지 않고,
+   그래프 요청 시 같은 실행 데이터와 계산 정책으로 재생성한다. 기존 비교 일별 값이 있으면 저장값을 우선 사용한다.
 10. 최초 결과 화면에 필요한 Portfolio + Result + ResultInterval 반환
 
 계산 완료 후 `200 OK`와 결과를 반환하는 동기 실행 계약이다. 그래프·이슈 조회를 별도의 계산 대기 상태로 제공하는 계약은 포함하지 않는다. 실행 응답에 경제 이슈는 포함하지 않으며 `GET /api/result/issues`로 별도 조회한다.
