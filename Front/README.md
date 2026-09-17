@@ -111,7 +111,7 @@ await fetch('/api/test/result', {
 
 `npm run dev:mock` 실행 후 목 로그인 → 홈 → 전략 실험실로 이동합니다. 시작일 `2020-01-01`, 종료일 `2025-01-01`, 총 투자금과 현금 `100000`을 입력하면 실행과 `/rehearsal/result/1` 이동을 확인할 수 있습니다. 결과 화면의 일별 평가금액 그래프는 `components/ui/chart`의 `ValueLineChart`로 그립니다.
 
-전략 실험실 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
+전략 실험실 API는 `GET /api/rehearsal/asset?type=ETF|STOCK&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` 및 `POST /api/rehearsal/backtest`입니다. 목 결과의 수익률은 시연용 0이며 실제 금융 계산이 아닙니다.
 
 | `/rehearsal?mockScenario=` 값 | 재현 상태               |
 | ----------------------------- | ----------------------- |

@@ -39,9 +39,10 @@ export function deleteArchivePortfolio(portfolioId: number) {
 export function getRehearsalAssets(
   type: AssetType,
   startDate: string,
+  endDate: string,
   signal: AbortSignal,
 ) {
-  const query = new URLSearchParams({ type, startDate });
+  const query = new URLSearchParams({ type, startDate, endDate });
   return apiRequest<AssetResponse[]>(`/api/rehearsal/asset?${query}`, {
     signal,
   });

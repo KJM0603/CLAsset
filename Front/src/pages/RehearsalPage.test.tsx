@@ -237,10 +237,13 @@ describe('전략 실험실 실행 화면', () => {
       ).value,
     ).toBe('1000');
   });
-  it('시작일에서 빠른 기간을 계산하고 종목을 다시 조회하지 않는다', async () => {
+  it('두 날짜가 갖춰진 뒤 조회하고 종료일이 바뀌면 다시 조회한다', async () => {
     setup();
     selectDate('시작일', '2020-02-29');
-    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(2));
+    expect(getRehearsalAssets).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText('시작일과 종료일을 선택하면 종목을 조회해요.'),
+    ).toHaveLength(2);
     expect(
       (screen.getByRole('button', { name: '10년' }) as HTMLButtonElement)
         .disabled,
@@ -249,7 +252,21 @@ describe('전략 실험실 실행 화면', () => {
     expect(
       screen.getByRole('button', { name: /종료일 2021\.02\.28/ }),
     ).toBeTruthy();
-    expect(getRehearsalAssets).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(2));
+    expect(getRehearsalAssets).toHaveBeenCalledWith(
+      'ETF',
+      '2020-02-29',
+      '2021-02-28',
+      expect.any(AbortSignal),
+    );
+    selectDate('종료일', '2022-02-28');
+    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(4));
+    expect(getRehearsalAssets).toHaveBeenCalledWith(
+      'STOCK',
+      '2020-02-29',
+      '2022-02-28',
+      expect.any(AbortSignal),
+    );
   });
   it('실패 후 입력을 보존하고 수동 재시도한다', async () => {
     setup();
@@ -276,12 +293,13 @@ describe('전략 실험실 실행 화면', () => {
   it('이전 날짜의 늦은 응답이 최신 목록을 덮지 않는다', async () => {
     setup();
     const old: Array<(value: AssetResponse[]) => void> = [];
-    vi.mocked(getRehearsalAssets).mockImplementation((_type, date) =>
-      date === '2020-01-01'
+    vi.mocked(getRehearsalAssets).mockImplementation((_type, startDate) =>
+      startDate === '2020-01-01'
         ? new Promise((resolve) => old.push(resolve))
         : Promise.resolve(stock),
     );
     selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2025-01-01');
     expect(screen.getByLabelText('ETF 종목 조회 중')).toBeTruthy();
     selectDate('시작일', '2022-01-01');
     await waitFor(() =>
@@ -310,7 +328,7 @@ describe('전략 실험실 실행 화면', () => {
     vi.mocked(getRehearsalAssets).mockResolvedValue([]);
     selectDate('시작일', '2019-01-01');
     expect(
-      await screen.findByText(/변경된 시작일에는 사용할 수 없습니다/),
+      await screen.findByText(/변경된 기간에는 사용할 수 없습니다/),
     ).toBeTruthy();
     expect(
       (
@@ -334,6 +352,7 @@ describe('전략 실험실 실행 화면', () => {
     setup();
     vi.mocked(getRehearsalAssets).mockRejectedValueOnce(new Error('조회 오류'));
     selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2025-01-01');
     await userEvent.click(
       await screen.findByRole('button', { name: '다시 조회' }),
     );
@@ -377,6 +396,7 @@ describe('전략 실험실 실행 화면', () => {
   it('종목명과 코드로 검색해 여러 종목 중 하나를 선택한다', async () => {
     setup([], [...stock, { code: '323410', name: '카카오뱅크' }]);
     selectDate('시작일', '2022-01-01');
+    selectDate('종료일', '2025-01-01');
     await userEvent.click(
       await screen.findByRole('button', { name: '단일종목 추가' }),
     );
@@ -423,6 +443,7 @@ describe('전략 실험실 실행 화면', () => {
       screen.getByRole('button', { name: '모바일 전략 실험실 실행하기' }),
     ).toBeTruthy();
     selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2025-01-01');
     await userEvent.click(
       await screen.findByRole('button', { name: 'ETF 추가' }),
     );
