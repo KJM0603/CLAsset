@@ -329,7 +329,7 @@ function useHeroMorph(
       const settled = Math.abs(gap) < 0.001;
       shownRef.current = settled
         ? targetRef.current
-        : shownRef.current + gap * 0.22;
+        : shownRef.current + gap * 0.14;
 
       // 목표가 아니라 실제로 도착한 다음에 잠가야 마지막에 튀지 않는다.
       if (settled && shownRef.current >= 0.999) {
@@ -409,8 +409,8 @@ function useOneWayProgress(ref: RefObject<HTMLElement | null>) {
     const update = () => {
       const rect = element.getBoundingClientRect();
       const height = window.innerHeight;
-      // 글이 화면 아래 85% 지점에 닿으면 시작해 35% 지점에서 끝난다.
-      const raw = clamp((height * 0.85 - rect.top) / (height * 0.5));
+      // 글이 화면 아래 95% 지점에 닿으면 시작해 15% 지점에서 끝난다.
+      const raw = clamp((height * 0.95 - rect.top) / (height * 0.8));
       if (raw <= maxRef.current) return;
       maxRef.current = raw;
       setProgress(raw);
