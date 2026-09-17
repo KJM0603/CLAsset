@@ -9,6 +9,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import time
 from zipfile import ZipFile
 
 from classet_news.clustering import canonicalize_url, normalize_title
@@ -261,19 +262,30 @@ def purpose_totals(ledger: list[dict]) -> dict:
 
 def _gms_call(
     client, budget: GmsBudget | None, *, purpose: str, developer_prompt: str, user_payload: dict, output_schema: dict,
-    completion_cap: int | None, ledger: list, source_id: str | None = None,
+    completion_cap: int | None, ledger: list, source_id: str | None = None, story_key: str | None = None,
 ) -> dict:
     """One measured GMS call: reserve worst case, call, settle to reported usage, append to ``ledger``."""
     entry = {"purpose": purpose, **({"sourceId": source_id} if source_id else {}), "cacheHit": False,
+             **({"storyKey": story_key} if story_key else {}),
              "reasoningEffort": _client_effort(client), "calledAt": utc_now()}
+    started = time.perf_counter()
+
+    def measured(fields: dict) -> dict:
+        return {
+            **entry,
+            **fields,
+            "completedAt": utc_now(),
+            "durationMs": round((time.perf_counter() - started) * 1000, 3),
+        }
+
     if budget is None:
         try:
             result, usage = client.complete_json_with_usage(developer_prompt=developer_prompt, user_payload=user_payload,
                                                             output_schema=output_schema, max_completion_tokens=completion_cap)
         except Exception as exc:
-            ledger.append({**entry, **_usage_entry(getattr(client, "last_usage", None)), "code": _bounded_code(exc), "responseId": _response_id(client)})
+            ledger.append(measured({**_usage_entry(getattr(client, "last_usage", None)), "code": _bounded_code(exc), "responseId": _response_id(client)}))
             raise
-        ledger.append({**entry, **_usage_entry(usage), "responseId": _response_id(client)})
+        ledger.append(measured({**_usage_entry(usage), "responseId": _response_id(client)}))
         return result
     prompt_chars = len(developer_prompt) + len(json.dumps(user_payload, ensure_ascii=False)) + len(json.dumps(output_schema))
     cap = completion_cap or budget.default_completion_cap
@@ -283,11 +295,11 @@ def _gms_call(
                                                         output_schema=output_schema, max_completion_tokens=cap)
     except Exception as exc:
         failed = budget.settle_failed(reservation, _bounded_code(exc), getattr(client, "last_usage", None))
-        ledger.append({**entry, **failed, "responseId": _response_id(client)})
+        ledger.append(measured({**failed, "responseId": _response_id(client)}))
         raise
     settled = budget.settle(reservation, usage)
-    ledger.append({**entry, **{key: settled[key] for key in ("promptTokens", "completionTokens", "cachedTokens", "reasoningTokens", "estimatedCredits", "usageUnknown")},
-                   "responseId": _response_id(client)})
+    ledger.append(measured({**{key: settled[key] for key in ("promptTokens", "completionTokens", "cachedTokens", "reasoningTokens", "estimatedCredits", "usageUnknown")},
+                           "responseId": _response_id(client)}))
     return result
 
 
@@ -312,7 +324,7 @@ def is_empty_length_response(exc: BaseException) -> bool:
             and exc.code == "GMS_OUTPUT_TRUNCATED" and not exc.content_preview)
 
 
-def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, schema, completion_cap, ledger, source_id, output):
+def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, schema, completion_cap, ledger, source_id, story_key, output):
     """One extraction plus at most one retry (see :func:`is_empty_length_response`).
 
     Returns ``(prediction, reasoning_effort_used, retried)`` so the caller can
@@ -320,7 +332,7 @@ def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, 
     """
     try:
         prediction = _gms_call(client, budget, purpose="EXTRACT", developer_prompt=prompt, user_payload=model_payload, output_schema=schema,
-                               completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+                               completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=story_key)
         return prediction, _client_effort(client), False
     except GMSResponseError as exc:
         _record_provider_failure(output, source_id, "EXTRACT", exc)
@@ -328,7 +340,7 @@ def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, 
             raise
         retry_client = retry_client or client
         prediction = _gms_call(retry_client, budget, purpose="EXTRACT_RETRY", developer_prompt=prompt, user_payload=model_payload,
-                               output_schema=schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+                               output_schema=schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=story_key)
         return prediction, _client_effort(retry_client), True
 
 
@@ -445,7 +457,8 @@ def collect(
                 ledger.append({**_cache_hit_entry("EXTRACT", source_id), **cache_meta})
             else:
                 prediction, effort_used, retried = _extract_with_retry(client, retry_client, budget, prompt=prompt, model_payload=model_payload, schema=schema,
-                                                                       completion_cap=completion_cap, ledger=ledger, source_id=source_id, output=output)
+                                                                       completion_cap=completion_cap, ledger=ledger, source_id=source_id,
+                                                                       story_key=cluster_id or source_id, output=output)
                 record = {"input": payload, "modelInput": model_payload, "rawOutput": prediction, "model": settings.model,
                           "reasoningEffort": effort_used, "requestedReasoningEffort": reasoning_effort, "retried": retried,
                           "promptSha256": digest(prompt.encode()), "schemaSha256": digest(json.dumps(schema, sort_keys=True).encode())}
@@ -469,7 +482,7 @@ def collect(
                     ledger.append(_cache_hit_entry("REPAIR", source_id))
                 else:
                     repaired = _gms_call(client, budget, purpose="REPAIR", developer_prompt=repair_prompt, user_payload=repair_payload, output_schema=schema,
-                                         completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+                                         completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
                     write_json(repair_path, {'input':repair_payload, 'rawOutput':repaired, 'originalPrediction':str(prediction_path), 'model':settings.model, 'promptSha256':digest(repair_prompt.encode())})
                 finalized, errors = finalize_and_validate(payload, repaired)
             decision_record = {"sourceId": source_id, "storyKey": cluster_id or source_id, "extractorVersion": VERSION,
@@ -511,7 +524,7 @@ def collect(
                 ledger.append(_cache_hit_entry("REVIEW", source_id))
             else:
                 review = _gms_call(client, budget, purpose="REVIEW", developer_prompt=REVIEW_PROMPT, user_payload={'source': source, 'facts': finalized['reportedFactDrafts']},
-                                   output_schema=REVIEW_SCHEMA, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+                                   output_schema=REVIEW_SCHEMA, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
                 write_json(review_path, {'sourceId': source_id, 'review': review, 'model': settings.model, 'promptSha256':digest(REVIEW_PROMPT.encode())})
             if not review_valid(review, len(finalized['reportedFactDrafts'])):
                 result['failures'].append({'sourceId': source_id, 'code': 'SEMANTIC_REVIEW_FAILED', 'details': review.get('findings', [])})
@@ -525,7 +538,7 @@ def collect(
                 ledger.append(_cache_hit_entry("TITLE_TRANSLATE", source_id))
             else:
                 translated = _gms_call(client, budget, purpose="TITLE_TRANSLATE", developer_prompt=translation_prompt, user_payload={'title':source['title']},
-                                       output_schema=translation_schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+                                       output_schema=translation_schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
                 write_json(translation_path, translated)
             if list(Draft202012Validator(translation_schema).iter_errors(translated)) or not re.search('[가-힣]', translated['titleKo']):
                 raise ValueError('KOREAN_TITLE_REQUIRED')
@@ -538,7 +551,7 @@ def collect(
                 ledger.append(_cache_hit_entry("TITLE_REVIEW", source_id))
             else:
                 title_review = _gms_call(client, budget, purpose="TITLE_REVIEW", developer_prompt=REVIEW_PROMPT, user_payload={'source':title_source, 'facts':title_facts},
-                                         output_schema=REVIEW_SCHEMA, completion_cap=completion_cap, ledger=ledger, source_id=source_id)
+                                         output_schema=REVIEW_SCHEMA, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
                 write_json(title_review_path, {'sourceId':source_id, 'review':title_review, 'model':settings.model, 'promptSha256':digest(REVIEW_PROMPT.encode())})
             if not review_valid(title_review, 1):
                 result['failures'].append({'sourceId':source_id, 'code':'TITLE_REVIEW_FAILED', 'details':title_review.get('findings',[])})

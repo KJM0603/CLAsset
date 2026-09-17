@@ -17,6 +17,7 @@ from classet_spark.intake_export import export_intake
 from classet_spark.jobs.parse_filter import (
     THEME_COUNT_POPULATION,
     THEME_COUNT_POPULATION_DETAIL,
+    BurstThresholds,
     build_candidates,
     build_daily_tables,
     cluster_candidates,
@@ -50,6 +51,10 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--shuffle-partitions", type=int, default=24)
     result.add_argument("--baseline-days", type=int, default=28)
     result.add_argument("--minimum-baseline-days", type=int, default=7)
+    result.add_argument("--burst-minimum-publishers", type=int, default=2)
+    result.add_argument("--burst-minimum-unique-urls", type=int, default=3)
+    result.add_argument("--burst-robust-z", type=float, default=3.0)
+    result.add_argument("--burst-zero-mad-delta", type=int, default=3)
     result.add_argument(
         "--baseline-theme-counts", nargs="+", default=None,
         help="Parquet paths of earlier runs' daily_theme_counts; supplies burst history so a bounded run can evaluate its own dates",
@@ -91,6 +96,12 @@ def main(argv: list[str] | None = None) -> None:
     spark.sparkContext.setLogLevel("WARN")
     started = datetime.now(UTC)
     try:
+        burst_thresholds = BurstThresholds(
+            minimum_publishers=args.burst_minimum_publishers,
+            minimum_unique_urls=args.burst_minimum_unique_urls,
+            robust_z=args.burst_robust_z,
+            zero_mad_delta=args.burst_zero_mad_delta,
+        )
         lines = read_input_lines(spark, args.input, args.input_format).persist()
         article_index, quarantine = normalize_gkg(lines)
         if args.policy_diff_report:
@@ -110,7 +121,9 @@ def main(argv: list[str] | None = None) -> None:
             if args.baseline_theme_counts:
                 raise ValueError("POPULATION_THEME_COUNTS_REQUIRED_FOR_DETAIL_INPUT")
             # Schema-only empty frame: candidates keep burstEvidence NOT_EVALUATED.
-            observations = detect_theme_burst_observations(daily_themes, args.baseline_days, args.minimum_baseline_days).filter(F.lit(False))
+            observations = detect_theme_burst_observations(
+                daily_themes, args.baseline_days, args.minimum_baseline_days, burst_thresholds,
+            ).filter(F.lit(False))
         else:
             burst_input = current_counts
             if args.baseline_theme_counts:
@@ -124,7 +137,9 @@ def main(argv: list[str] | None = None) -> None:
                     "minimumBaselineDays": args.minimum_baseline_days,
                     **summarize_theme_count_history(burst_input, current_counts),
                 }
-            observations = detect_theme_burst_observations(burst_input, args.baseline_days, args.minimum_baseline_days)
+            observations = detect_theme_burst_observations(
+                burst_input, args.baseline_days, args.minimum_baseline_days, burst_thresholds,
+            )
             if args.baseline_theme_counts:
                 # History rows were evaluated too; only this run's dates are reported.
                 observations = restrict_to_current_dates(observations, current_counts)
@@ -163,6 +178,13 @@ def main(argv: list[str] | None = None) -> None:
             "parserVersion": PARSER_VERSION,
             "filterRuleVersion": FILTER_RULE_VERSION,
             "clusterVersion": CLUSTER_VERSION,
+            "burstThresholdVersion": burst_thresholds.threshold_version,
+            "burstThresholds": {
+                "minimumPublishers": burst_thresholds.minimum_publishers,
+                "minimumUniqueUrls": burst_thresholds.minimum_unique_urls,
+                "robustZ": burst_thresholds.robust_z,
+                "zeroMadDelta": burst_thresholds.zero_mad_delta,
+            },
             "inputFormat": args.input_format,
             "themeCountPopulation": population,
             "burstEvaluation": burst_mode,

@@ -78,13 +78,13 @@ def _sort_source_options(options: list[dict[str, Any]]) -> list[dict[str, Any]]:
         existing = by_url.get(url)
         key = (
             not bool(option.get("isTrustedDomain")),
-            -int(option.get("candidateScore", 0)),
+            -int(option.get("representativeScore", option.get("candidateScore", 0))),
             str(option.get("observedAt", "")),
             url,
         )
         if existing is None or key < (
             not bool(existing.get("isTrustedDomain")),
-            -int(existing.get("candidateScore", 0)),
+            -int(existing.get("representativeScore", existing.get("candidateScore", 0))),
             str(existing.get("observedAt", "")),
             url,
         ):
@@ -92,7 +92,7 @@ def _sort_source_options(options: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(
         by_url.values(),
         key=lambda item: (
-            not bool(item.get("isTrustedDomain")), -int(item.get("candidateScore", 0)),
+            not bool(item.get("isTrustedDomain")), -int(item.get("representativeScore", item.get("candidateScore", 0))),
             str(item.get("observedAt", "")), str(item.get("canonicalUrl", "")),
         ),
     )
