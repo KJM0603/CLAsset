@@ -18,7 +18,7 @@ from .major_news_gate import (DEFAULT_MIN_ARTICLES, DEFAULT_MIN_PUBLISHERS,
                               validate_limits, volume_rejection)
 
 
-SCHEMA_VERSION = "spark-intake-export.v1"
+SCHEMA_VERSION = "spark-intake-export.v2"
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
 INTAKE_POLICY_VERSION = "intake-policy.v3-ranked-cap"

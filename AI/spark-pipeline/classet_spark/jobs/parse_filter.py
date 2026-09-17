@@ -519,8 +519,13 @@ def check_theme_count_compatibility(stored: DataFrame, *, allow_unversioned: boo
             observed_scope = LEGACY_SCOPE_RULE_VERSION_MAP.get(item.get("filterRuleVersion"))
         if observed_scope != expected["scopeRuleVersion"]:
             mismatched.append("scopeRuleVersion" if has_scope_version else "filterRuleVersion")
-        if item.get("filterRuleVersion") is not None and LEGACY_SCOPE_RULE_VERSION_MAP.get(item["filterRuleVersion"]) != expected["scopeRuleVersion"]:
-            mismatched.append("filterRuleVersion")
+        # ``filterRuleVersion`` is retained as a deprecated metadata alias.
+        # Once a row has the split scope field, candidate-rule changes must
+        # not invalidate the population counts.  Consult the legacy alias
+        # only for old rows that have no explicit scope version.
+        if not has_scope_version and item.get("filterRuleVersion") is not None:
+            if LEGACY_SCOPE_RULE_VERSION_MAP.get(item["filterRuleVersion"]) != expected["scopeRuleVersion"]:
+                mismatched.append("filterRuleVersion")
         if mismatched:
             raise ValueError("BASELINE_THEME_COUNTS_INCOMPATIBLE:" + ",".join(mismatched))
     return {"status": "VERSIONED_LEGACY_MAPPED" if not has_scope_version else "VERSIONED", "metadata": expected}
@@ -666,6 +671,15 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
             F.col("sourceChecksum").alias("sourceChecksum"),
         ).alias("sourceOption"),
     ).groupBy("storyKey").agg(F.collect_list("sourceOption").alias("sourceOptions"))
+    bounded_title_rank = Window.partitionBy("storyKey").orderBy(
+        F.col("title").asc(), F.col("canonicalUrl").asc(), F.col("url").asc(),
+    )
+    bounded_titles = (
+        staged.withColumn("_titleRank", F.dense_rank().over(bounded_title_rank))
+        .filter(F.col("_titleRank") <= 10)
+        .groupBy("storyKey")
+        .agg(F.sort_array(F.collect_set("title")).alias("clusterTitles"))
+    )
     summary = staged.groupBy("storyKey").agg(
         F.count("*").alias("articleCount"),
         F.countDistinct("domain").alias("publisherCount"),
@@ -676,10 +690,9 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
         F.sort_array(F.array_distinct(F.flatten(F.collect_list("burstThemes")))).alias("burstThemesUnion"),
         F.sort_array(F.collect_set("stream")).alias("streams"),
         F.sort_array(F.collect_set("koreaScope")).alias("koreaScopes"),
-        F.sort_array(F.collect_set("title")).alias("clusterTitles"),
         F.max("baselineDaysMax").cast("int").alias("baselineDaysMax"),
         F.max(F.when(F.col("burstEvidence") == "CONFIRMED", 3).when(F.col("burstEvidence") == "INSUFFICIENT_BASELINE", 2).when(F.col("burstEvidence") == "NOT_CONFIRMED", 1).otherwise(0)).alias("_burstState"),
-    )
+    ).join(bounded_titles, "storyKey")
     representative = representatives.drop("burstEvidence", "baselineDaysMax")
     return representative.join(summary, "storyKey").join(source_options, "storyKey").withColumn(
         "candidateScore", F.col("maxCandidateScore"),

@@ -5,14 +5,14 @@
       "label": "계엄 전 연속 기준선",
       "start": "2024-11-22",
       "end": "2024-11-24",
-      "randomSample": {"size": 50, "seed": 20260917}
+      "randomSample": {"size": 50, "seed": 20260917, "pool": "PUBLISHABLE_UNION"}
     },
     {
       "id": "lead-up-2024-11-25",
       "label": "계엄 전 연속 관측",
       "start": "2024-11-25",
       "end": "2024-12-02",
-      "randomSample": {"size": 50, "seed": 20260918}
+      "randomSample": {"size": 50, "seed": 20260918, "pool": "PUBLISHABLE_UNION"}
     },
     {
       "id": "martial-law-2024-12-03",
@@ -26,7 +26,7 @@
           "minMatches": 1
         }
       ],
-      "randomSample": {"size": 50, "seed": 20260919}
+      "randomSample": {"size": 50, "seed": 20260919, "pool": "PUBLISHABLE_UNION"}
     }
   ]
 }

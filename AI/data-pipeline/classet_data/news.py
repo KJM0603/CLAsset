@@ -231,8 +231,17 @@ def _usage_entry(usage: dict | None) -> dict:
             "reasoningTokens": reasoning, "estimatedCredits": estimate_credits(prompt, completion) if known else None, "usageUnknown": not known}
 
 
-def _cache_hit_entry(purpose: str, source_id: str) -> dict:
-    return {"purpose": purpose, "sourceId": source_id, "cacheHit": True, "promptTokens": 0, "completionTokens": 0, "cachedTokens": 0, "estimatedCredits": 0.0}
+def _cache_hit_entry(purpose: str, source_id: str, story_key: str | None = None) -> dict:
+    return {
+        "purpose": purpose,
+        "sourceId": source_id,
+        **({"storyKey": story_key} if story_key else {}),
+        "cacheHit": True,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "cachedTokens": 0,
+        "estimatedCredits": 0.0,
+    }
 
 
 def _client_effort(client) -> str | None:
@@ -454,7 +463,7 @@ def collect(
             cached = _load_cached_prediction(cache, cache_key)
             if cached is not None:
                 prediction, cache_meta = cached
-                ledger.append({**_cache_hit_entry("EXTRACT", source_id), **cache_meta})
+                ledger.append({**_cache_hit_entry("EXTRACT", source_id, cluster_id or source_id), **cache_meta})
             else:
                 prediction, effort_used, retried = _extract_with_retry(client, retry_client, budget, prompt=prompt, model_payload=model_payload, schema=schema,
                                                                        completion_cap=completion_cap, ledger=ledger, source_id=source_id,
@@ -479,7 +488,7 @@ def collect(
                 repair_path = cache / 'repairs' / (repair_key + '.json')
                 if repair_path.exists():
                     repaired = json.loads(repair_path.read_text(encoding='utf-8'))['rawOutput']
-                    ledger.append(_cache_hit_entry("REPAIR", source_id))
+                    ledger.append(_cache_hit_entry("REPAIR", source_id, cluster_id or source_id))
                 else:
                     repaired = _gms_call(client, budget, purpose="REPAIR", developer_prompt=repair_prompt, user_payload=repair_payload, output_schema=schema,
                                          completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
@@ -521,7 +530,7 @@ def collect(
             review_path = cache / 'reviews' / (review_key + '.json')
             if review_path.exists():
                 review = json.loads(review_path.read_text(encoding='utf-8'))['review']
-                ledger.append(_cache_hit_entry("REVIEW", source_id))
+                ledger.append(_cache_hit_entry("REVIEW", source_id, cluster_id or source_id))
             else:
                 review = _gms_call(client, budget, purpose="REVIEW", developer_prompt=REVIEW_PROMPT, user_payload={'source': source, 'facts': finalized['reportedFactDrafts']},
                                    output_schema=REVIEW_SCHEMA, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
@@ -535,7 +544,7 @@ def collect(
             translation_path = cache / 'translations' / (translation_key + '.json')
             if translation_path.exists():
                 translated = json.loads(translation_path.read_text(encoding='utf-8'))
-                ledger.append(_cache_hit_entry("TITLE_TRANSLATE", source_id))
+                ledger.append(_cache_hit_entry("TITLE_TRANSLATE", source_id, cluster_id or source_id))
             else:
                 translated = _gms_call(client, budget, purpose="TITLE_TRANSLATE", developer_prompt=translation_prompt, user_payload={'title':source['title']},
                                        output_schema=translation_schema, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
@@ -548,7 +557,7 @@ def collect(
             title_review_path = cache / 'title-reviews' / (title_review_key + '.json')
             if title_review_path.exists():
                 title_review = json.loads(title_review_path.read_text(encoding='utf-8'))['review']
-                ledger.append(_cache_hit_entry("TITLE_REVIEW", source_id))
+                ledger.append(_cache_hit_entry("TITLE_REVIEW", source_id, cluster_id or source_id))
             else:
                 title_review = _gms_call(client, budget, purpose="TITLE_REVIEW", developer_prompt=REVIEW_PROMPT, user_payload={'source':title_source, 'facts':title_facts},
                                          output_schema=REVIEW_SCHEMA, completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)

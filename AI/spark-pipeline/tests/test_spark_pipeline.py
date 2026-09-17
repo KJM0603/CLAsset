@@ -402,7 +402,7 @@ def test_stored_theme_counts_built_under_other_rules_are_rejected(spark):
     base = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1))
     other_rules = base.withColumn("parserVersion", F.lit("gkg-v2.1-parser-v3-unicode-url"))
     candidates_only = base.withColumn("population", F.lit("CANDIDATES_ONLY"))
-    old_domain_rules = base.withColumn("filterRuleVersion", F.lit("three-net-v5.2-policy-regime"))
+    old_domain_rules = base.drop("scopeRuleVersion").withColumn("filterRuleVersion", F.lit("three-net-v5.2-policy-regime"))
 
     with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:parserVersion"):
         merge_theme_count_baseline(current, other_rules)
@@ -412,6 +412,16 @@ def test_stored_theme_counts_built_under_other_rules_are_rejected(spark):
         merge_theme_count_baseline(current, old_domain_rules)
 
 
+def test_split_scope_version_ignores_candidate_rule_alias_changes(spark):
+    from pyspark.sql import functions as F
+
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    stored = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1))
+    candidate_rule_only = stored.withColumn("filterRuleVersion", F.lit("candidate-score-v2"))
+
+    assert merge_theme_count_baseline(current, candidate_rule_only).count() == 2
+
+
 def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path):
     archive = tmp_path / "20241203000000.gkg.csv.zip"
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
@@ -419,9 +429,10 @@ def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path)
     article_index, _ = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
     _, daily_themes, _ = build_daily_tables(deduplicate_articles(article_index))
 
-    assert daily_themes.select("aggregationVersion", "parserVersion", "filterRuleVersion", "population").distinct().collect()[0].asDict() == {
+    assert daily_themes.select("aggregationVersion", "parserVersion", "scopeRuleVersion", "filterRuleVersion", "population").distinct().collect()[0].asDict() == {
         "aggregationVersion": "daily-theme-counts-v1",
         "parserVersion": "gkg-v2.1-parser-v4-title-fallback",
+        "scopeRuleVersion": "korea-scope-v5.3-domain-boundary",
         "filterRuleVersion": "three-net-v5.3-domain-boundary",
         "population": "DEDUP_ARTICLES_BEFORE_FILTER",
     }

@@ -26,7 +26,11 @@ def cluster(story_key="story-1", title="Trade shock"):
 
 class CandidateIntakeTests(unittest.TestCase):
     def export(self, root: Path):
-        return export_intake([cluster()], root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster", writer_mode="DRIVER_LOCAL")
+        return export_intake(
+            [cluster()], root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
+            scope_rule_version="scope", candidate_rule_version="candidate", burst_threshold_version="burst",
+            writer_mode="DRIVER_LOCAL",
+        )
 
     def test_round_trip_is_verified_and_candidate_has_full_entry_hash(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -56,7 +60,8 @@ class CandidateIntakeTests(unittest.TestCase):
             row = cluster()
             row.update(publisherCount=1, articleCount=100)
             export_intake([row], root / "export", run_id="fixture", filter_rule_version="policy",
-                          cluster_version="cluster", writer_mode="DRIVER_LOCAL")
+                          cluster_version="cluster", scope_rule_version="scope", candidate_rule_version="candidate",
+                          burst_threshold_version="burst", writer_mode="DRIVER_LOCAL")
             result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG",
                                        start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5,
                                        min_publishers=3, min_articles=5)

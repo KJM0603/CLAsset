@@ -17,7 +17,7 @@ import uuid
 from typing import Any, Iterable
 
 
-SCHEMA_VERSION = "spark-intake-export.v1"
+SCHEMA_VERSION = "spark-intake-export.v2"
 CANONICALIZATION_VERSION = "canonical-json.v1"
 DRIVER_LOCAL_MAX_RECORDS = 20_000
 DRIVER_LOCAL_MAX_CANONICAL_BYTES = 128 * 1024 * 1024
@@ -118,6 +118,9 @@ def record_from_cluster(row: Any, *, source_option_export_cap: int = 50) -> dict
         "schemaVersion": SCHEMA_VERSION,
         "runId": str(raw["runId"]),
         "filterRuleVersion": str(raw["filterRuleVersion"]),
+        "scopeRuleVersion": str(raw.get("scopeRuleVersion") or "UNSPECIFIED"),
+        "candidateRuleVersion": str(raw.get("candidateRuleVersion") or "UNSPECIFIED"),
+        "burstThresholdVersion": str(raw.get("burstThresholdVersion") or "UNSPECIFIED"),
         "clusterVersion": str(raw["clusterVersion"]),
         "storyKey": str(raw["storyKey"]),
         "eventDate": _json_value(raw["eventDate"]),
@@ -155,6 +158,9 @@ def export_intake(
     run_id: str,
     filter_rule_version: str,
     cluster_version: str,
+    scope_rule_version: str,
+    candidate_rule_version: str,
+    burst_threshold_version: str,
     writer_mode: str = "SPARK_DISTRIBUTED",
     source_option_export_cap: int = 50,
     driver_local_max_records: int = DRIVER_LOCAL_MAX_RECORDS,
@@ -181,7 +187,14 @@ def export_intake(
     try:
         for row in _iter_rows(clusters):
             raw = row.asDict(recursive=True) if hasattr(row, "asDict") else dict(row)
-            raw.update({"runId": run_id, "filterRuleVersion": filter_rule_version, "clusterVersion": cluster_version})
+            raw.update({
+                "runId": run_id,
+                "filterRuleVersion": filter_rule_version,
+                "scopeRuleVersion": scope_rule_version,
+                "candidateRuleVersion": candidate_rule_version,
+                "burstThresholdVersion": burst_threshold_version,
+                "clusterVersion": cluster_version,
+            })
             record = record_from_cluster(raw, source_option_export_cap=source_option_export_cap)
             story_key = record["storyKey"]
             if story_key in seen_story_keys:
@@ -216,6 +229,9 @@ def export_intake(
             "complete": True,
             "runId": run_id,
             "filterRuleVersion": filter_rule_version,
+            "scopeRuleVersion": scope_rule_version,
+            "candidateRuleVersion": candidate_rule_version,
+            "burstThresholdVersion": burst_threshold_version,
             "clusterVersion": cluster_version,
             "writerMode": writer_mode,
             "canonicalizationVersion": CANONICALIZATION_VERSION,

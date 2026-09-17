@@ -6,12 +6,19 @@ import argparse
 from datetime import UTC, datetime
 import json
 from pathlib import Path
+import time
 import uuid
 
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark import (
+    CANDIDATE_RULE_VERSION,
+    CLUSTER_VERSION,
+    FILTER_RULE_VERSION,
+    PARSER_VERSION,
+    SCOPE_RULE_VERSION,
+)
 from classet_spark.bigquery_input import INPUT_FORMATS, read_input_lines
 from classet_spark.intake_export import export_intake
 from classet_spark.jobs.parse_filter import (
@@ -68,7 +75,7 @@ def parser() -> argparse.ArgumentParser:
         help="Accept daily_theme_counts written before provenance columns existed; the run records UNVERSIONED_ALLOWED",
     )
     result.add_argument("--top-per-interval", type=int, default=20)
-    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v1 artifact")
+    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v2 artifact")
     result.add_argument(
         "--intake-export-writer", choices=["SPARK_DISTRIBUTED", "DRIVER_LOCAL"], default="SPARK_DISTRIBUTED",
         help="DRIVER_LOCAL is a bounded Windows verification writer",
@@ -168,13 +175,18 @@ def main(argv: list[str] | None = None) -> None:
             ]
             intake_manifest = export_intake(
                 clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
+                scope_rule_version=SCOPE_RULE_VERSION, candidate_rule_version=CANDIDATE_RULE_VERSION,
+                burst_threshold_version=burst_thresholds.threshold_version,
                 cluster_version=CLUSTER_VERSION, writer_mode=args.intake_export_writer, archives=archives,
             )
 
+        completed_marker = datetime.now(UTC)
         counters = {
             "runId": run_id,
             "startedAt": started.isoformat(),
-            "completedAt": datetime.now(UTC).isoformat(),
+            # Keep completedAt as the historical transform-boundary marker.
+            # Report timing is recorded separately below.
+            "completedAt": completed_marker.isoformat(),
             "parserVersion": PARSER_VERSION,
             "filterRuleVersion": FILTER_RULE_VERSION,
             "clusterVersion": CLUSTER_VERSION,
@@ -200,9 +212,20 @@ def main(argv: list[str] | None = None) -> None:
             "output": root,
             "dataWriteSkipped": args.skip_data_write,
         }
+        # This marker is deliberately after the counter actions above.  The
+        # legacy completedAt field remains untouched for compatibility, while
+        # transformCompletedAt now measures the complete Spark/counter phase.
+        transform_completed = datetime.now(UTC)
+        counters.update({
+            "transformCompletedAt": transform_completed.isoformat(),
+            "transformDurationMs": round((transform_completed - started).total_seconds() * 1000, 3),
+            "counterDurationMs": round((transform_completed - completed_marker).total_seconds() * 1000, 3),
+        })
         if intake_manifest is not None:
             counters["intakeExport"] = {"path": args.intake_export, "artifactHash": intake_manifest["artifactHash"], "recordCount": intake_manifest["recordCount"]}
         if args.intervals:
+            report_started = datetime.now(UTC)
+            report_timer = time.perf_counter()
             report = build_interval_report(
                 article_index,
                 candidates,
@@ -210,6 +233,13 @@ def main(argv: list[str] | None = None) -> None:
                 load_intervals(args.intervals),
                 top_limit=args.top_per_interval,
             )
+            report_completed = datetime.now(UTC)
+            counters.update({
+                "reportStartedAt": report_started.isoformat(),
+                "reportCompletedAt": report_completed.isoformat(),
+                "reportDurationMs": round((time.perf_counter() - report_timer) * 1000, 3),
+                "totalDurationMs": round((report_completed - started).total_seconds() * 1000, 3),
+            })
             report.update(counters)
             if not args.report:
                 raise ValueError("--report is required with --intervals")
