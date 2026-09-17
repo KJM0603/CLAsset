@@ -57,7 +57,7 @@ erDiagram
 | `result_interval_type` | 한 구간에 `MDD`·`DOWN20`·`UP20` 복수 연결 | 구간 중복 병합 규칙 |
 | `result_interval_asset` | 미투자 자산의 `return_rate`는 NULL | SQL 원본의 NOT NULL과 다름. API v4의 NULL 계약 보완 필요 |
 | `result_asset_ratio` | 종료 비중, 자산군별 `return_rate`, `final_value` | 이미지의 최종 평가금은 NOT NULL, SQL 원본은 NULL. 신규 응답 항목은 API 명세 반영 필요 |
-| `result_daily_value` | 결과별 날짜·전체 평가금액 | 시계열 저장 방식·보존 정책과 원 단위 반올림 일치 |
+| `result_daily_value` | 원본 결과의 날짜·전체 평가금액 | 비교 결과는 조회 시 재계산하고 기존 저장 행은 유지. 원 단위 반올림 일치 |
 
 원본 이미지에는 `learning_progress_detail`과 학습 상태 컬럼도 남아 있다. 이는 전체 설계 참고용이며 V1 포함을 뜻하지 않는다. 테스트 답변·Chapter 1 확인 문제 응답은 API v4대로 DB에 저장하지 않는다.
 
