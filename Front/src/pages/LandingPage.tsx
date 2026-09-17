@@ -757,25 +757,31 @@ const FeatureSection = memo(function FeatureSection() {
             data-side="left"
             data-reveal-center
           >
-            <span className="landing-zigzag__label">경제 이슈 해석</span>
-            <h3>떨어진 구간에 무슨 일이 있었는지 같이 봐요</h3>
+            <span className="landing-zigzag__label">포트폴리오 리허설</span>
+            <h3>과거 데이터로 돌려 보고, 보관함에 담아 비교해요</h3>
             <p>
-              크게 떨어진 구간을 찾아 표시하고, 그 기간과 겹치는 경제 이슈를
-              붙여 줘요. 확인된 사실과 출처, 영향을 받을 수 있는 자산까지 함께
-              보여 줘서 숫자만 덩그러니 남지 않아요.
+              기간과 자산별 금액을 정하면 그 시절 데이터로 결과와 최대 낙폭을
+              계산해요. 설정과 결과를 한 세트로 저장해 두면 나중에 만든 전략과
+              나란히 놓고 볼 수 있어요.
             </p>
-            <div className="landing-issue-mini">
-              <div className="landing-issue-mini__head">
-                <span className="landing-marker">1</span>
-                <div>
-                  <strong>{DEMO_ISSUE.title}</strong>
-                  <span>{withDots(DEMO_ISSUE.eventDate)}</span>
+
+            {/* 보관함에 쌓인 전략들. 실험실 데모와 같은 이름과 지표를 쓴다. */}
+            <div className="landing-vault" aria-hidden="true">
+              {DEMO_STRATEGIES.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="landing-vault__card"
+                  style={{ '--index': index } as CSSProperties}
+                >
+                  <strong>{item.name}</strong>
+                  <span className="landing-vault__up">
+                    +{item.returnRate.toFixed(1)}%
+                  </span>
+                  <span className="landing-vault__down">
+                    −{item.maxDrawdown.toFixed(1)}%
+                  </span>
                 </div>
-              </div>
-              <p>{DEMO_ISSUE.fact}</p>
-              <span className="landing-issue-mini__source">
-                출처 · {DEMO_ISSUE.source}
-              </span>
+              ))}
             </div>
           </article>
 
@@ -808,31 +814,25 @@ const FeatureSection = memo(function FeatureSection() {
             data-side="left"
             data-reveal-center
           >
-            <span className="landing-zigzag__label">포트폴리오 리허설</span>
-            <h3>과거 데이터로 돌려 보고, 보관함에 담아 비교해요</h3>
+            <span className="landing-zigzag__label">경제 이슈 해석</span>
+            <h3>떨어진 구간에 무슨 일이 있었는지 같이 봐요</h3>
             <p>
-              기간과 자산별 금액을 정하면 그 시절 데이터로 결과와 최대 낙폭을
-              계산해요. 설정과 결과를 한 세트로 저장해 두면 나중에 만든 전략과
-              나란히 놓고 볼 수 있어요.
+              크게 떨어진 구간을 찾아 표시하고, 그 기간과 겹치는 경제 이슈를
+              붙여 줘요. 확인된 사실과 출처, 영향을 받을 수 있는 자산까지 함께
+              보여 줘서 숫자만 덩그러니 남지 않아요.
             </p>
-
-            {/* 보관함에 쌓인 전략들. 실험실 데모와 같은 이름과 지표를 쓴다. */}
-            <div className="landing-vault" aria-hidden="true">
-              {DEMO_STRATEGIES.map((item, index) => (
-                <div
-                  key={item.id}
-                  className="landing-vault__card"
-                  style={{ '--index': index } as CSSProperties}
-                >
-                  <strong>{item.name}</strong>
-                  <span className="landing-vault__up">
-                    +{item.returnRate.toFixed(1)}%
-                  </span>
-                  <span className="landing-vault__down">
-                    −{item.maxDrawdown.toFixed(1)}%
-                  </span>
+            <div className="landing-issue-mini">
+              <div className="landing-issue-mini__head">
+                <span className="landing-marker">1</span>
+                <div>
+                  <strong>{DEMO_ISSUE.title}</strong>
+                  <span>{withDots(DEMO_ISSUE.eventDate)}</span>
                 </div>
-              ))}
+              </div>
+              <p>{DEMO_ISSUE.fact}</p>
+              <span className="landing-issue-mini__source">
+                출처 · {DEMO_ISSUE.source}
+              </span>
             </div>
           </article>
         </div>
