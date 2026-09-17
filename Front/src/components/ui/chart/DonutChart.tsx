@@ -58,7 +58,13 @@ export default function DonutChart({
       className={`relative shrink-0 ${className}`}
       style={{ width: size, height: size }}
     >
-      <div aria-hidden="true">
+      {/*
+        Recharts는 accessibilityLayer를 꺼도 조각 그룹에 tabindex="0"을 붙이고, Pie에 tabIndex를
+        내려도 무시한다. 그대로 두면 클릭할 때 브라우저 기본 테두리가 뜨고, 위에서 aria-hidden으로
+        감춘 영역 안에 초점 받는 요소가 남는 문제도 생긴다. inert로 통째로 빼고, inert가 없는
+        브라우저를 위해 테두리도 지운다.
+      */}
+      <div inert aria-hidden="true" className="[&_*:focus]:outline-none">
         <PieChart
           width={size}
           height={size}
