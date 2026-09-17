@@ -241,6 +241,22 @@
   position: static;
 }
 
+/*
+ * 연출이 끝난 뒤. 로고는 헤더에 있고 도넛은 다시 부르지 않으므로 오른쪽 칸을 비운다.
+ * 섹션 높이는 그대로 둬야 이 순간 페이지가 짧아지면서 스크롤이 튀지 않는다.
+ */
+.lv2-hero[data-done='true'] .lv2-hero__visual {
+  display: none;
+}
+
+.lv2-hero[data-done='true'] .lv2-hero__inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lv2-hero[data-done='true'] .lv2-hero__copy {
+  max-width: 46rem;
+}
+
 /* 앰비언트 메시. 파랑 하나만 쓰고 채도를 낮춰 배경에 녹인다. */
 .lv2-hero__sticky::before {
   position: absolute;

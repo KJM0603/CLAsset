@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -193,9 +194,16 @@ function useHeroMorph(
   slotRef: RefObject<HTMLElement | null>,
 ) {
   const [reduced] = useState(prefersReducedMotion);
-  const [state, setState] = useState<{ t: number; geom: MorphGeometry | null }>(
-    { t: 0, geom: null },
-  );
+  const [state, setState] = useState<{
+    t: number;
+    geom: MorphGeometry | null;
+    locked: boolean;
+  }>({ t: 0, geom: null, locked: false });
+
+  const targetRef = useRef(0);
+  const shownRef = useRef(0);
+  const frameRef = useRef(0);
+  const lockedRef = useRef(false);
 
   useEffect(() => {
     const hero = heroRef.current;
@@ -203,9 +211,11 @@ function useHeroMorph(
     const slot = slotRef.current;
     if (reduced || !hero || !anchor || !slot) return undefined;
 
-    const update = () => {
-      const heroRect = hero.getBoundingClientRect();
-      const scrollable = heroRect.height - window.innerHeight;
+    /*
+     * 히어로가 sticky로 고정돼 있어 출발·도착 지점은 스크럽 내내 제자리다.
+     * 그래서 좌표는 처음과 크기가 바뀔 때만 재고, 스크롤에서는 진행도만 갱신한다.
+     */
+    const measure = (): MorphGeometry => {
       const anchorRect = anchor.getBoundingClientRect();
       const slotRect = slot.getBoundingClientRect();
       const logoD = slotRect.height;
@@ -237,33 +247,90 @@ function useHeroMorph(
         window.innerWidth - displayW / 2 - 24,
       );
 
-      setState({
-        t: scrollable > 0 ? clamp(-heroRect.top / scrollable) : 0,
-        geom: {
-          from: { x: anchorCenterX, y: centerY },
-          display: {
-            x: displayBoxCenterX - displayW / 2 + displayD * C_CENTER_RATIO,
-            y: centerY,
-          },
-          to: {
-            x: slotRect.left + logoD * C_CENTER_RATIO,
-            y: slotRect.top + logoD / 2,
-          },
-          // 확대 배율을 화면 크기와 무관하게 유지한다.
-          baseD: peakD * 0.42,
-          peakD,
-          displayD,
-          logoD,
+      return {
+        from: { x: anchorCenterX, y: centerY },
+        display: {
+          x: displayBoxCenterX - displayW / 2 + displayD * C_CENTER_RATIO,
+          y: centerY,
         },
-      });
+        to: {
+          x: slotRect.left + logoD * C_CENTER_RATIO,
+          y: slotRect.top + logoD / 2,
+        },
+        // 확대 배율을 화면 크기와 무관하게 유지한다.
+        baseD: peakD * 0.42,
+        peakD,
+        displayD,
+        logoD,
+      };
     };
 
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    /*
+     * 휠은 한 번에 100px씩 건너뛴다. 그 값을 그대로 쓰면 마크가 계단처럼 튀므로
+     * 목표치를 향해 매 프레임 조금씩 따라가게 해서 사이를 메운다.
+     */
+    const follow = () => {
+      const gap = targetRef.current - shownRef.current;
+      const settled = Math.abs(gap) < 0.001;
+      shownRef.current = settled
+        ? targetRef.current
+        : shownRef.current + gap * 0.22;
+
+      // 목표가 아니라 실제로 도착한 다음에 잠가야 마지막에 튀지 않는다.
+      if (settled && shownRef.current >= 0.999) {
+        lockedRef.current = true;
+        frameRef.current = 0;
+        setState((prev) => ({ ...prev, t: 1, locked: true }));
+        return;
+      }
+
+      setState((prev) =>
+        prev.locked ? prev : { ...prev, t: shownRef.current },
+      );
+      frameRef.current = settled ? 0 : requestAnimationFrame(follow);
+    };
+
+    const readProgress = () => {
+      const heroRect = hero.getBoundingClientRect();
+      const scrollable = heroRect.height - window.innerHeight;
+      return scrollable > 0 ? clamp(-heroRect.top / scrollable) : 0;
+    };
+
+    const onScroll = () => {
+      // 한 번 헤더에 앉은 로고는 되돌리지 않는다. 다시 올라가도 도넛으로 돌아가지 않는다.
+      if (lockedRef.current) return;
+      targetRef.current = readProgress();
+
+      // 화면을 그리지 않는 동안에는 rAF가 돌지 않으므로 값을 바로 맞춘다.
+      if (document.hidden) {
+        shownRef.current = targetRef.current;
+        if (shownRef.current >= 0.999) {
+          lockedRef.current = true;
+          setState((prev) => ({ ...prev, t: 1, locked: true }));
+          return;
+        }
+        setState((prev) => ({ ...prev, t: shownRef.current }));
+        return;
+      }
+      if (!frameRef.current) frameRef.current = requestAnimationFrame(follow);
+    };
+
+    const onResize = () => {
+      if (lockedRef.current) return;
+      setState((prev) => ({ ...prev, geom: measure() }));
+      onScroll();
+    };
+
+    shownRef.current = readProgress();
+    targetRef.current = shownRef.current;
+    setState({ t: shownRef.current, geom: measure(), locked: false });
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
     return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      cancelAnimationFrame(frameRef.current);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
     };
   }, [anchorRef, heroRef, reduced, slotRef]);
 
@@ -407,6 +474,8 @@ interface HeroSectionProps {
   legendOpacity: number;
   /** 연출을 끄고 정지 화면으로 보여 주는 경우 */
   reduced: boolean;
+  /** 로고가 헤더에 앉아 연출이 끝난 뒤. 되돌아와도 도넛을 다시 보여 주지 않는다. */
+  locked: boolean;
 }
 
 function HeroSection({
@@ -414,12 +483,14 @@ function HeroSection({
   anchorRef,
   legendOpacity,
   reduced,
+  locked,
 }: HeroSectionProps) {
   return (
     <section
       ref={heroRef}
       className="lv2-hero"
       data-scrub={!reduced}
+      data-done={locked}
       aria-labelledby="lv2-title"
     >
       <div className="lv2-hero__sticky">
@@ -506,7 +577,7 @@ function HeroSection({
   );
 }
 
-function StatementSection() {
+const StatementSection = memo(function StatementSection() {
   return (
     <section className="lv2-statement" aria-label="클라셋이 보는 문제">
       <div className="lv2-container">
@@ -519,9 +590,9 @@ function StatementSection() {
       </div>
     </section>
   );
-}
+});
 
-function FeatureSection() {
+const FeatureSection = memo(function FeatureSection() {
   return (
     <section
       id="features"
@@ -611,9 +682,9 @@ function FeatureSection() {
       </div>
     </section>
   );
-}
+});
 
-function LearningSection() {
+const LearningSection = memo(function LearningSection() {
   return (
     <section
       id="learning"
@@ -684,9 +755,9 @@ function LearningSection() {
       </div>
     </section>
   );
-}
+});
 
-function LabSection() {
+const LabSection = memo(function LabSection() {
   const [selected, setSelected] = useState(1);
   const strategy = DEMO_STRATEGIES[selected];
   const points = DEMO_DATES.map((date, index) => ({
@@ -822,9 +893,9 @@ function LabSection() {
       </div>
     </section>
   );
-}
+});
 
-function FactSection() {
+const FactSection = memo(function FactSection() {
   return (
     <section className="lv2-facts" aria-label="클라셋 구성 요약">
       <div className="lv2-container lv2-facts__grid">
@@ -844,9 +915,9 @@ function FactSection() {
       </div>
     </section>
   );
-}
+});
 
-function FinalCtaSection() {
+const FinalCtaSection = memo(function FinalCtaSection() {
   return (
     <section className="lv2-final" aria-labelledby="lv2-final-title">
       <div className="lv2-container lv2-final__inner">
@@ -875,9 +946,9 @@ function FinalCtaSection() {
       </div>
     </section>
   );
-}
+});
 
-function LandingFooter() {
+const LandingFooter = memo(function LandingFooter() {
   return (
     <footer className="lv2-footer">
       <div className="lv2-container lv2-footer__inner">
@@ -895,7 +966,7 @@ function LandingFooter() {
       </div>
     </footer>
   );
-}
+});
 
 export default function LandingV2Page() {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -903,7 +974,11 @@ export default function LandingV2Page() {
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLSpanElement | null>(null);
   useRevealOnScroll(rootRef);
-  const { t, geom, reduced } = useHeroMorph(heroRef, anchorRef, slotRef);
+  const { t, geom, reduced, locked } = useHeroMorph(
+    heroRef,
+    anchorRef,
+    slotRef,
+  );
 
   /*
    * 확대 → C로 접힘 → 로고 완성(제자리) → 0.70~0.88 사이는 그대로 멈춰 로고를 보여 준다
@@ -938,6 +1013,7 @@ export default function LandingV2Page() {
           anchorRef={anchorRef}
           legendOpacity={reduced ? 1 : 1 - phase(t, 0.12, 0.3)}
           reduced={reduced}
+          locked={locked}
         />
         <StatementSection />
         <FeatureSection />
@@ -949,7 +1025,7 @@ export default function LandingV2Page() {
       <LandingFooter />
 
       {/* 히어로에서 출발해 헤더 로고 자리에 앉는 마크. 레이아웃에 영향을 주지 않도록 fixed. */}
-      {geom && !reduced && (
+      {geom && !reduced && !locked && (
         <LogoMorph
           shape={shape}
           letters={letters}
