@@ -181,9 +181,14 @@ class RehearsalRequestContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "", "?type=ETF", "?startDate=2020-01-01",
-            "?type=BOND&startDate=2020-01-01", "?type=etf&startDate=2020-01-01",
-            "?type=ETF&startDate=2020-02-30", "?type=ETF&startDate=wrong"
+            "", "?type=ETF", "?startDate=2020-01-01&endDate=2021-01-01",
+            "?type=ETF&endDate=2021-01-01", "?type=ETF&startDate=2020-01-01",
+            "?type=BOND&startDate=2020-01-01&endDate=2021-01-01",
+            "?type=etf&startDate=2020-01-01&endDate=2021-01-01",
+            "?type=ETF&startDate=2020-02-30&endDate=2021-01-01",
+            "?type=ETF&startDate=wrong&endDate=2021-01-01",
+            "?type=ETF&startDate=2020-01-01&endDate=2021-02-30",
+            "?type=ETF&startDate=2020-01-01&endDate=wrong"
     })
     void assetQueryValidatesRequiredFieldsAndTypes(String query) throws Exception {
         mvc.perform(get("/api/contract-probe/asset" + query))
@@ -194,7 +199,10 @@ class RehearsalRequestContractTest {
     @ParameterizedTest
     @ValueSource(strings = {"ETF", "STOCK"})
     void assetQueryAcceptsBothTypesAndAllowsAnEmptyList(String type) throws Exception {
-        mvc.perform(get("/api/contract-probe/asset").param("type", type).param("startDate", "2020-02-29"))
+        mvc.perform(get("/api/contract-probe/asset")
+                        .param("type", type)
+                        .param("startDate", "2020-02-29")
+                        .param("endDate", "2021-02-28"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }

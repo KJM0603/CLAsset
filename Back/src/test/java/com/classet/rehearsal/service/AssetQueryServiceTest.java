@@ -3,6 +3,7 @@ package com.classet.rehearsal.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -11,9 +12,9 @@ import static org.mockito.Mockito.when;
 import com.classet.engine.api.EngineConfig;
 import com.classet.engine.spi.TradingCalendar;
 import com.classet.global.exception.BusinessException;
-import com.classet.marketdata.entity.AssetMaster;
 import com.classet.marketdata.entity.AssetMasterType;
-import com.classet.marketdata.repository.AssetMasterRepository;
+import com.classet.marketdata.model.AvailableAsset;
+import com.classet.marketdata.repository.AssetAvailabilityRepository;
 import com.classet.rehearsal.dto.AssetQueryRequest;
 import com.classet.rehearsal.dto.AssetResponse;
 import com.classet.rehearsal.exception.RehearsalErrorCode;
@@ -22,105 +23,188 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** 지원 기간 판정과 응답 매핑. 실제 조회 조건은 {@code AssetQueryIntegrationTest}가 DB로 확인한다. */
+/** 요청 기간 보정·지원 범위·전체 기간 조회 연결을 검증한다. */
 class AssetQueryServiceTest {
 
     private static final EngineConfig CONFIG = EngineConfig.defaults()
             .withSupport(LocalDate.of(2015, 3, 1), LocalDate.of(2026, 7, 31));
+    private static final LocalDate REQUESTED_START = LocalDate.of(2018, 1, 1);
+    private static final LocalDate REQUESTED_END = LocalDate.of(2018, 12, 30);
+    private static final LocalDate ACTUAL_START = LocalDate.of(2018, 1, 2);
+    private static final LocalDate ACTUAL_END = LocalDate.of(2018, 12, 28);
 
-    private AssetMasterRepository repository;
+    private AssetAvailabilityRepository repository;
     private TradingCalendar calendar;
     private AssetQueryService service;
 
     @BeforeEach
     void setUp() {
-        repository = mock(AssetMasterRepository.class);
+        repository = mock(AssetAvailabilityRepository.class);
         calendar = mock(TradingCalendar.class);
         service = new AssetQueryService(repository, CONFIG, calendar);
     }
 
     @Test
-    void 지원_기간_안의_시작일은_유형을_변환해_조회하고_symbol을_code로_내려준다() {
-        LocalDate startDate = LocalDate.of(2018, 1, 1);
-        LocalDate actualStart = LocalDate.of(2018, 1, 2);
-        // 목 생성(내부 스텁)을 when(...) 인자 안에서 하면 중첩 스텁이 되므로 먼저 만든다
-        List<AssetMaster> rows = List.of(asset("069500", "KODEX 200"), asset("102110", "TIGER 200"));
-        when(calendar.nextTradingDayOnOrAfter(startDate)).thenReturn(actualStart);
-        when(repository.findSelectableAt(AssetMasterType.ETF, actualStart)).thenReturn(rows);
+    void 시작과_종료를_거래일로_보정해_전체_기간_ETF를_조회한다() {
+        when(calendar.nextTradingDayOnOrAfter(REQUESTED_START)).thenReturn(ACTUAL_START);
+        when(calendar.prevTradingDayOnOrBefore(REQUESTED_END)).thenReturn(ACTUAL_END);
+        when(repository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
+                .thenReturn(List.of(
+                        new AvailableAsset("069500", "KODEX 200"),
+                        new AvailableAsset("102110", "TIGER 200")));
 
-        List<AssetResponse> result = service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, startDate));
+        List<AssetResponse> result = service.findSelectable(query(
+                AssetQueryRequest.Type.ETF, REQUESTED_START, REQUESTED_END));
 
         assertThat(result).containsExactly(
                 new AssetResponse("069500", "KODEX 200"),
                 new AssetResponse("102110", "TIGER 200"));
+        verify(repository).findAvailableAcrossPeriod(
+                AssetMasterType.ETF, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays());
     }
 
     @Test
     void STOCK_유형은_단일종목만_조회한다() {
-        LocalDate startDate = LocalDate.of(2020, 6, 1);
-        when(calendar.nextTradingDayOnOrAfter(startDate)).thenReturn(startDate);
-        when(repository.findSelectableAt(AssetMasterType.STOCK, startDate)).thenReturn(List.of());
+        givenTradingPeriod();
+        when(repository.findAvailableAcrossPeriod(
+                AssetMasterType.STOCK, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
+                .thenReturn(List.of());
 
-        assertThat(service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.STOCK, startDate))).isEmpty();
-        verify(repository).findSelectableAt(AssetMasterType.STOCK, startDate);
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.STOCK, REQUESTED_START, REQUESTED_END))).isEmpty();
+
+        verify(repository).findAvailableAcrossPeriod(
+                AssetMasterType.STOCK, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays());
     }
 
     @Test
-    void 지원_기간_경계는_포함이고_밖이면_INVALID_REQUEST로_거절하며_조회하지_않는다() {
-        when(repository.findSelectableAt(any(), any())).thenReturn(List.of());
-        when(calendar.nextTradingDayOnOrAfter(CONFIG.supportStart()))
-                .thenReturn(LocalDate.of(2015, 3, 2));
-        when(calendar.nextTradingDayOnOrAfter(CONFIG.supportEnd())).thenReturn(CONFIG.supportEnd());
+    void 요청_시작일이_종료일보다_늦으면_조회하지_않는다() {
+        assertError(
+                query(AssetQueryRequest.Type.ETF, REQUESTED_END, REQUESTED_START),
+                RehearsalErrorCode.INVALID_DATE_RANGE);
 
-        service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, CONFIG.supportStart()));
-        service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, CONFIG.supportEnd()));
+        verify(calendar, never()).nextTradingDayOnOrAfter(any());
+        verify(calendar, never()).prevTradingDayOnOrBefore(any());
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
+    }
 
-        AssetMasterRepository untouched = mock(AssetMasterRepository.class);
-        TradingCalendar untouchedCalendar = mock(TradingCalendar.class);
-        AssetQueryService strict = new AssetQueryService(untouched, CONFIG, untouchedCalendar);
-        for (LocalDate outside : List.of(CONFIG.supportStart().minusDays(1), CONFIG.supportEnd().plusDays(1))) {
-            assertThatThrownBy(() -> strict.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, outside)))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting(e -> ((BusinessException) e).getErrorCode())
-                    .isEqualTo(RehearsalErrorCode.START_DATE_OUT_OF_SUPPORT);
+    @Test
+    void 지원_기간_경계는_포함한다() {
+        LocalDate actualStart = LocalDate.of(2015, 3, 2);
+        when(calendar.nextTradingDayOnOrAfter(CONFIG.supportStart())).thenReturn(actualStart);
+        when(calendar.prevTradingDayOnOrBefore(CONFIG.supportEnd())).thenReturn(CONFIG.supportEnd());
+        when(repository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF, actualStart, CONFIG.supportEnd(), CONFIG.ffillLimitDays()))
+                .thenReturn(List.of());
+
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.ETF, CONFIG.supportStart(), CONFIG.supportEnd()))).isEmpty();
+    }
+
+    @Test
+    void 시작일이_지원_기간_밖이면_조회하지_않는다() {
+        for (AssetQueryRequest request : List.of(
+                query(AssetQueryRequest.Type.ETF, CONFIG.supportStart().minusDays(1), CONFIG.supportStart()),
+                query(AssetQueryRequest.Type.ETF, CONFIG.supportEnd().plusDays(1), CONFIG.supportEnd().plusDays(1)))) {
+            assertError(request, RehearsalErrorCode.START_DATE_OUT_OF_SUPPORT);
         }
-        verify(untouched, never()).findSelectableAt(any(), any());
-        verify(untouchedCalendar, never()).nextTradingDayOnOrAfter(any());
-        assertThat(RehearsalErrorCode.START_DATE_OUT_OF_SUPPORT.code()).isEqualTo("INVALID_REQUEST");
+
+        verify(calendar, never()).nextTradingDayOnOrAfter(any());
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
     }
 
     @Test
-    void 지원_범위_안에도_이후_거래일이_없으면_INVALID_REQUEST다() {
-        LocalDate startDate = LocalDate.of(2026, 7, 31);
-        when(calendar.nextTradingDayOnOrAfter(startDate)).thenReturn(null);
+    void 종료일이_지원_기간_밖이면_조회하지_않는다() {
+        assertError(
+                query(AssetQueryRequest.Type.ETF, CONFIG.supportEnd(), CONFIG.supportEnd().plusDays(1)),
+                RehearsalErrorCode.END_DATE_OUT_OF_SUPPORT);
 
-        assertThatThrownBy(() -> service.findSelectable(
-                new AssetQueryRequest(AssetQueryRequest.Type.ETF, startDate)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(RehearsalErrorCode.NO_TRADING_DAY_AT_START);
-        verify(repository, never()).findSelectableAt(any(), any());
-        assertThat(RehearsalErrorCode.NO_TRADING_DAY_AT_START.code()).isEqualTo("INVALID_REQUEST");
+        verify(calendar, never()).nextTradingDayOnOrAfter(any());
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
     }
 
     @Test
-    void 이후_첫_거래일이_지원_종료일을_넘으면_INVALID_REQUEST다() {
-        LocalDate startDate = CONFIG.supportEnd();
-        when(calendar.nextTradingDayOnOrAfter(startDate)).thenReturn(startDate.plusDays(3));
+    void 이후_거래일이_없는_시작일은_거절한다() {
+        when(calendar.nextTradingDayOnOrAfter(REQUESTED_START)).thenReturn(null);
 
-        assertThatThrownBy(() -> service.findSelectable(
-                new AssetQueryRequest(AssetQueryRequest.Type.ETF, startDate)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(RehearsalErrorCode.NO_TRADING_DAY_AT_START);
-        verify(repository, never()).findSelectableAt(any(), any());
+        assertError(
+                query(AssetQueryRequest.Type.ETF, REQUESTED_START, REQUESTED_END),
+                RehearsalErrorCode.NO_TRADING_DAY_AT_START);
+
+        verify(calendar, never()).prevTradingDayOnOrBefore(any());
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
     }
 
-    /** AssetMaster는 불변 엔티티라 생성자가 없다. 응답 매핑에 쓰는 두 getter만 스텁한다 */
-    private static AssetMaster asset(String symbol, String name) {
-        AssetMaster asset = mock(AssetMaster.class);
-        when(asset.getSymbol()).thenReturn(symbol);
-        when(asset.getName()).thenReturn(name);
-        return asset;
+    @Test
+    void 이후_첫_거래일이_지원_종료일을_넘으면_거절한다() {
+        when(calendar.nextTradingDayOnOrAfter(REQUESTED_START))
+                .thenReturn(CONFIG.supportEnd().plusDays(1));
+
+        assertError(
+                query(AssetQueryRequest.Type.ETF, REQUESTED_START, REQUESTED_END),
+                RehearsalErrorCode.NO_TRADING_DAY_AT_START);
+
+        verify(calendar, never()).prevTradingDayOnOrBefore(any());
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void 이전_거래일이_없는_종료일은_거절한다() {
+        when(calendar.nextTradingDayOnOrAfter(REQUESTED_START)).thenReturn(ACTUAL_START);
+        when(calendar.prevTradingDayOnOrBefore(REQUESTED_END)).thenReturn(null);
+
+        assertError(
+                query(AssetQueryRequest.Type.ETF, REQUESTED_START, REQUESTED_END),
+                RehearsalErrorCode.NO_TRADING_DAY_AT_END);
+
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void 이전_마지막_거래일이_지원_시작일보다_앞이면_거절한다() {
+        when(calendar.nextTradingDayOnOrAfter(REQUESTED_START)).thenReturn(ACTUAL_START);
+        when(calendar.prevTradingDayOnOrBefore(REQUESTED_END))
+                .thenReturn(CONFIG.supportStart().minusDays(1));
+
+        assertError(
+                query(AssetQueryRequest.Type.ETF, REQUESTED_START, REQUESTED_END),
+                RehearsalErrorCode.NO_TRADING_DAY_AT_END);
+
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void 같은_휴일의_보정_결과에_거래일이_없으면_기간_내_거래일_오류를_반환한다() {
+        LocalDate holiday = LocalDate.of(2020, 2, 22);
+        when(calendar.nextTradingDayOnOrAfter(holiday)).thenReturn(LocalDate.of(2020, 2, 24));
+        when(calendar.prevTradingDayOnOrBefore(holiday)).thenReturn(LocalDate.of(2020, 2, 21));
+
+        assertError(
+                query(AssetQueryRequest.Type.ETF, holiday, holiday),
+                RehearsalErrorCode.NO_TRADING_DAY_IN_RANGE);
+
+        verify(repository, never()).findAvailableAcrossPeriod(any(), any(), any(), anyInt());
+    }
+
+    private void givenTradingPeriod() {
+        when(calendar.nextTradingDayOnOrAfter(REQUESTED_START)).thenReturn(ACTUAL_START);
+        when(calendar.prevTradingDayOnOrBefore(REQUESTED_END)).thenReturn(ACTUAL_END);
+    }
+
+    private void assertError(AssetQueryRequest request, RehearsalErrorCode expected) {
+        assertThatThrownBy(() -> service.findSelectable(request))
+                .isInstanceOf(BusinessException.class)
+                .extracting(exception -> ((BusinessException) exception).getErrorCode())
+                .isEqualTo(expected);
+        assertThat(expected.code()).isEqualTo("INVALID_REQUEST");
+    }
+
+    private static AssetQueryRequest query(
+            AssetQueryRequest.Type type,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        return new AssetQueryRequest(type, startDate, endDate);
     }
 }

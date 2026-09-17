@@ -32,7 +32,8 @@ public class RehearsalController {
     }
 
     /**
-     * 6.1 투자 종목 조회. {@code type}·{@code startDate} 누락이나 형식 오류는 바인딩 검증이 {@code 400 INVALID_REQUEST}로 돌려준다.
+     * 6.1 투자 종목 조회. {@code type}·{@code startDate}·{@code endDate} 누락이나 형식 오류는
+     * 바인딩 검증이 {@code 400 INVALID_REQUEST}로 돌려준다.
      *
      * @return 선택 가능 목록. 조건에 맞는 종목이 없으면 {@code 200}과 빈 배열
      */

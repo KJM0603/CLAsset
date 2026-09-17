@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { handleRehearsalRequest } from './rehearsal';
-const query = (date = '2020-01-01') =>
+const query = (startDate = '2020-01-01', endDate = '2025-01-01') =>
   new Request(
-    `http://localhost/api/rehearsal/asset?type=STOCK&startDate=${date}`,
+    `http://localhost/api/rehearsal/asset?type=STOCK&startDate=${startDate}&endDate=${endDate}`,
   );
 describe('전략 실험실 목 API', () => {
-  it('시작일에 따라 종목이 달라진다', async () => {
+  it('분석 기간에 따라 종목이 달라진다', async () => {
     expect(
       await (await handleRehearsalRequest(query(), null))!.json(),
     ).toHaveLength(1);
@@ -25,6 +25,18 @@ describe('전략 실험실 목 API', () => {
     ).toBe(500);
     expect(
       (await handleRehearsalRequest(query('2020-02-30'), null))!.status,
+    ).toBe(400);
+    expect(
+      (await handleRehearsalRequest(query('2025-01-01', '2020-01-01'), null))!
+        .status,
+    ).toBe(400);
+    expect(
+      (await handleRehearsalRequest(
+        new Request(
+          'http://localhost/api/rehearsal/asset?type=STOCK&startDate=2020-01-01',
+        ),
+        null,
+      ))!.status,
     ).toBe(400);
   });
   it('지연 응답을 재현한다', async () => {
