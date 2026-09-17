@@ -18,6 +18,12 @@ DIRECT_TYPES = {
 TRANSMISSION_TYPES = {"FISCAL_POLICY", "TRADE_POLICY", "MACRO_RELEASE", "ECONOMIC_EPISODE"}
 KOREAN_DATE = re.compile(r"(?P<year>\d{4})년\s*(?P<month>\d{1,2})월\s*(?P<day>\d{1,2})일")
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+MONETARY_POLICY_MARKET_ANCHORS = (
+    re.compile(r"한국은행|(?<![가-힣])한은(?![가-힣])", re.IGNORECASE),
+    re.compile(r"\bbank\s+of\s+korea\b|\bbok\b", re.IGNORECASE),
+    re.compile(r"미국\s*(?:연방준비제도|중앙은행)|미\s*연준|(?<![가-힣])연준(?![가-힣])", re.IGNORECASE),
+    re.compile(r"\bfederal\s+reserve\b|\bfomc\b|\bu\.?s\.?\s+central\s+bank\b|\bu\.?s\.?\s+fed\b", re.IGNORECASE),
+)
 
 
 def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
@@ -33,6 +39,21 @@ def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
                 if value not in dates:
                     dates.append(value)
     return dates
+
+
+def _allowed_monetary_policy_market(raw: dict[str, Any]) -> bool:
+    """Temporary cost guard: cover Korean rates and the US Fed, not every central bank.
+
+    This is deliberately narrower than the planned evidence-based transmission
+    policy.  Remove it once ``koreaMarketConnection`` and its grounded evidence
+    are part of the extraction contract and deterministic publication gate.
+    """
+    facts = raw.get("reportedFactDrafts") or []
+    # The first grounded fact must name the policy actor.  Looking through the
+    # whole article would let a PBOC/ECB decision pass merely because it compares
+    # itself with the Fed later in the story.
+    text = facts[0].get("text", "") if facts and isinstance(facts[0], dict) else ""
+    return any(pattern.search(text) for pattern in MONETARY_POLICY_MARKET_ANCHORS)
 
 
 def finalize_relevance_output(
@@ -99,6 +120,9 @@ def finalize_relevance_output(
     if event_type == "CORPORATE_GOVERNANCE" and output.get("primaryChannel") != "CORPORATE_GOVERNANCE":
         decision = "REJECT"
         reasons.append("CORPORATE_GOVERNANCE에는 같은 이름의 주 채널이 필요합니다.")
+    if event_type == "MONETARY_POLICY" and not _allowed_monetary_policy_market(output):
+        decision = "REJECT"
+        reasons.append("통화정책은 한국은행 또는 미국 연방준비제도 사건만 게시합니다.")
     if event_type == "MARKET_STRESS" and "marketStressEvidence" in output:
         stress = output.get("marketStressEvidence") or {}
         move = stress.get("indexMovePct")
@@ -131,6 +155,9 @@ def finalize_relevance_output(
         if not valid_catalyst:
             decision = "REJECT"
             reasons.append("MARKET_CATALYST에는 명시적 시장 반응·인과 근거·시장 범위가 필요합니다.")
+    if output.get("marketScope") not in {"BROAD_MARKET", "SECTOR"}:
+        decision = "REJECT"
+        reasons.append("시장 전체 또는 업종 범위가 확인되지 않은 사건은 게시하지 않습니다.")
     if connection == "NONE":
         decision = "REJECT"
 

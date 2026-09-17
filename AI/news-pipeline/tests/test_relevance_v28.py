@@ -193,6 +193,76 @@ class RelevanceV28Tests(unittest.TestCase):
         output = finalize_relevance_output(raw_event("MARKET_CATALYST", "RISK_APPETITE"))
         self.assertEqual("REJECT", output["decision"])
 
+    def test_high_confidence_foreign_central_bank_is_rejected(self):
+        output = finalize_relevance_output(raw_event(
+            "MONETARY_POLICY",
+            "INTEREST_RATE",
+            confidence=0.95,
+            reportedFactDrafts=[{
+                "text": "이스라엘 중앙은행은 기준금리를 동결했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "The Bank of Israel held its policy rate."}],
+            }],
+        ))
+        self.assertEqual("REJECT", output["decision"])
+        self.assertIn("한국은행 또는 미국 연방준비제도", " ".join(output["decisionReasons"]))
+
+    def test_bank_of_korea_policy_is_allowed(self):
+        output = finalize_relevance_output(raw_event(
+            "MONETARY_POLICY",
+            "INTEREST_RATE",
+            reportedFactDrafts=[{
+                "text": "한국은행은 기준금리를 동결했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "The Bank of Korea held its policy rate."}],
+            }],
+        ))
+        self.assertEqual("PUBLISH_CANDIDATE", output["decision"])
+
+    def test_foreign_rate_article_does_not_pass_on_later_fed_comparison(self):
+        output = finalize_relevance_output(raw_event(
+            "MONETARY_POLICY",
+            "INTEREST_RATE",
+            reportedFactDrafts=[
+                {
+                    "text": "중국 인민은행은 중기유동성지원창구 금리를 동결했습니다.",
+                    "evidence": [{"sourceId": "s", "quote": "The PBOC held its MLF rate."}],
+                },
+                {
+                    "text": "기사에서는 미국 연방준비제도와 정책 수단을 비교했습니다.",
+                    "evidence": [{"sourceId": "s", "quote": "Unlike the Fed, the PBOC uses several rates."}],
+                },
+            ],
+        ))
+        self.assertEqual("REJECT", output["decision"])
+
+    def test_us_federal_reserve_policy_is_allowed(self):
+        output = finalize_relevance_output(raw_event(
+            "MONETARY_POLICY",
+            "INTEREST_RATE",
+            reportedFactDrafts=[{
+                "text": "미국 연방준비제도는 기준금리를 인하했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "The Federal Reserve cut its policy rate."}],
+            }],
+        ))
+        self.assertEqual("PUBLISH_CANDIDATE", output["decision"])
+
+    def test_no_market_scope_is_rejected_even_with_high_confidence(self):
+        output = finalize_relevance_output(raw_event(
+            "ECONOMIC_EPISODE",
+            "FISCAL_POLICY",
+            confidence=0.95,
+            marketScope="NONE",
+            causalEvidence="NONE",
+        ))
+        self.assertEqual("REJECT", output["decision"])
+
+    def test_single_company_scope_is_not_a_market_wide_candidate(self):
+        output = finalize_relevance_output(raw_event(
+            "CORPORATE_GOVERNANCE",
+            "CORPORATE_GOVERNANCE",
+            marketScope="SINGLE_COMPANY",
+        ))
+        self.assertEqual("REJECT", output["decision"])
+
 
 if __name__ == "__main__":
     unittest.main()
