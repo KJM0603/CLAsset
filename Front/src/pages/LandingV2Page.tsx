@@ -1,4 +1,5 @@
 import {
+  Fragment,
   memo,
   useEffect,
   useRef,
@@ -165,6 +166,39 @@ const LEARNING_STEPS = [
     size: 10.5,
   },
 ] as const;
+
+/** 스크롤을 따라 한 글자씩 드러나는 선언 문장. 줄 단위로 나눠 둔다. */
+const STATEMENT_LINES = [
+  '오를 때의 숫자는 쉽게 기억되고,',
+  '떨어질 때의 이유는 쉽게 잊힙니다.',
+] as const;
+
+/** 각 줄이 전체 글자 순서에서 몇 번째부터 시작하는지 */
+const STATEMENT_OFFSETS = STATEMENT_LINES.reduce<number[]>(
+  (acc, _, index) =>
+    index === 0
+      ? [0]
+      : [...acc, acc[index - 1] + STATEMENT_LINES[index - 1].length],
+  [],
+);
+
+const STATEMENT_CHARS = STATEMENT_LINES.reduce(
+  (sum, line) => sum + line.length,
+  0,
+);
+
+/**
+ * 줄 → 단어 → 글자. 낱글자를 그대로 늘어놓으면 좁은 화면에서 단어 중간이 잘려 줄바꿈된다.
+ * 띄어쓰기도 순서를 한 칸 차지해 글자가 드러나는 속도가 고르게 유지된다.
+ */
+const STATEMENT_WORDS = STATEMENT_LINES.map((line, lineIndex) => {
+  let index = STATEMENT_OFFSETS[lineIndex];
+  return line.split(' ').map((word) => {
+    const chars = [...word].map((char) => ({ char, index: index++ }));
+    index += 1;
+    return chars;
+  });
+});
 
 const FACTS = [
   { value: '3', unit: '개 챕터', description: '개념 · 배분 · 실제 과거 상황' },
@@ -347,6 +381,42 @@ function useHeroMorph(
   }, [anchorRef, heroRef, reduced, slotRef]);
 
   return { ...state, reduced };
+}
+
+/**
+ * 요소가 화면을 지나가는 동안의 0~1 진행도. 한 번 오른 값은 다시 내려가지 않는다.
+ * 되감으면 드러났던 글자가 사라져 버리므로 최대값만 들고 간다.
+ */
+function useOneWayProgress(ref: RefObject<HTMLElement | null>) {
+  const [progress, setProgress] = useState(() =>
+    prefersReducedMotion() ? 1 : 0,
+  );
+  const maxRef = useRef(0);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || prefersReducedMotion()) return undefined;
+
+    const update = () => {
+      const rect = element.getBoundingClientRect();
+      const height = window.innerHeight;
+      // 글이 화면 아래 85% 지점에 닿으면 시작해 35% 지점에서 끝난다.
+      const raw = clamp((height * 0.85 - rect.top) / (height * 0.5));
+      if (raw <= maxRef.current) return;
+      maxRef.current = raw;
+      setProgress(raw);
+    };
+
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [ref]);
+
+  return progress;
 }
 
 /**
@@ -599,15 +669,58 @@ function HeroSection({
 }
 
 const StatementSection = memo(function StatementSection() {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const progress = useOneWayProgress(sectionRef);
+
+  // 글자 수보다 조금 더 세어 두면 마지막 글자가 드러난 뒤에 꼬리 문장이 따라온다.
+  const shown = progress * (STATEMENT_CHARS + 8);
+
   return (
-    <section className="lv2-statement" aria-label="클라셋이 보는 문제">
+    <section
+      ref={sectionRef}
+      className="lv2-statement"
+      aria-label="클라셋이 보는 문제"
+    >
       <div className="lv2-container">
-        <p data-reveal>
-          오를 때의 숫자는 쉽게 기억되고,
-          <br />
-          떨어질 때의 이유는 쉽게 잊힙니다.
+        <p className="lv2-statement__lines">
+          {/* 글자를 쪼개면 읽어 주는 순서가 망가지므로 온전한 문장을 따로 둔다. */}
+          <span className="sr-only">{STATEMENT_LINES.join(' ')}</span>
+          {STATEMENT_WORDS.map((words, lineIndex) => (
+            <span
+              key={STATEMENT_LINES[lineIndex]}
+              className="lv2-statement__line"
+              aria-hidden="true"
+            >
+              {words.map((chars, wordIndex) => (
+                <Fragment key={wordIndex}>
+                  {wordIndex > 0 && ' '}
+                  <span className="lv2-statement__word">
+                    {chars.map(({ char, index }) => {
+                      const opacity = clamp(shown - index);
+                      return (
+                        <span
+                          key={index}
+                          style={{
+                            opacity,
+                            transform: `translateY(${(1 - opacity) * 0.4}rem)`,
+                          }}
+                        >
+                          {char}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
+          ))}
         </p>
-        <span data-reveal>클라셋은 그 둘을 같은 화면에 둡니다.</span>
+        <span
+          className="lv2-statement__tail"
+          style={{ opacity: clamp(shown - STATEMENT_CHARS - 2) }}
+        >
+          클라셋은 그 둘을 같은 화면에 둡니다.
+        </span>
       </div>
     </section>
   );
@@ -1060,15 +1173,15 @@ export default function LandingV2Page() {
   );
 
   /*
-   * 확대 → C로 접힘 → 로고 완성(제자리) → 0.70~0.88 사이는 그대로 멈춰 로고를 보여 준다
+   * 확대 → C로 접힘 → 로고 완성(제자리) → 0.72~0.88 사이는 그대로 멈춰 로고를 보여 준다
    * → 헤더로 날아가며 축소 → 진짜 로고에 인계.
    * 단계끼리 조금씩 겹쳐 둔다. 딱 끊어 이어 붙이면 동작이 토막나 보인다.
    */
-  const zoom = easeInOut(phase(t, 0.02, 0.24));
-  const shape = easeInOut(phase(t, 0.22, 0.46));
-  const gather = easeInOut(phase(t, 0.46, 0.64));
-  const letters = phase(t, 0.48, 0.66);
-  const swap = phase(t, 0.54, 0.7);
+  const zoom = easeInOut(phase(t, 0.02, 0.2));
+  const shape = easeInOut(phase(t, 0.18, 0.5));
+  const gather = easeInOut(phase(t, 0.5, 0.66));
+  const letters = phase(t, 0.52, 0.68);
+  const swap = phase(t, 0.58, 0.72);
   const fly = easeInOut(phase(t, 0.88, 0.98));
   const handoff = phase(t, 0.96, 1);
 

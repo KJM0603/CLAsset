@@ -218,7 +218,7 @@
 
 /* 스크럽 구간. 모핑이 끝날 때까지 히어로가 화면에 고정된다. */
 .lv2-hero {
-  height: 240svh;
+  height: 320svh;
   margin-top: -4rem;
 }
 
@@ -421,13 +421,13 @@
 /* --------------------------------------------------------------- statement */
 
 .lv2-statement {
-  padding-block: 6rem;
+  padding-block: 7rem;
   background: var(--lv2-ink);
   color: #fff;
   text-align: center;
 }
 
-.lv2-statement p {
+.lv2-statement__lines {
   margin: 0;
   font-size: clamp(1.5rem, 3.6vw, 2.5rem);
   font-weight: 700;
@@ -435,7 +435,24 @@
   line-height: 1.45;
 }
 
-.lv2-statement span {
+.lv2-statement__line {
+  display: block;
+}
+
+/*
+ * 글자마다 투명도를 스크롤에서 직접 받는다. 여기에 트랜지션을 걸면 손가락보다 늦게 따라온다.
+ * 빈칸은 nbsp로 넣어 두어 글자 폭이 유지된다.
+ */
+.lv2-statement__word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.lv2-statement__word > span {
+  display: inline-block;
+}
+
+.lv2-statement__tail {
   display: block;
   margin-top: 1.5rem;
   color: var(--lv2-ink-text);
@@ -1286,7 +1303,7 @@
 
   /* 한 줄로 접히면 스크럽 구간도 짧게 잡아야 손가락이 덜 힘들다. */
   .lv2-hero {
-    height: 210svh;
+    height: 280svh;
   }
 
   .lv2-hero__anchor {
