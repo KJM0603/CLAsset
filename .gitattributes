@@ -1,6 +1,8 @@
 # 컨테이너에 bind mount 되는 셸 스크립트는 Windows(core.autocrlf=true)에서도 LF 로 체크아웃한다.
 # CRLF 가 붙으면 "#!/bin/bash\r" 가 되어 리눅스에서 실행되지 않는다.
 *.sh text eol=lf
+# k6 시나리오·정리 SQL 도 컨테이너에 마운트된다
+Infra/k6/** text eol=lf
 
 # 프론트 소스와 공통 품질 설정의 줄바꿈을 통일한다.
 Front/** text=auto eol=lf
