@@ -43,7 +43,7 @@ snapshot before
 docker run --rm --network classet-net --user "$(id -u):$(id -g)" \
   -v "$INFRA/k6:/scripts:ro" -v "$OUT:/out" \
   -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATION="$DURATION" -e RUN_ID="$STAMP" \
-  "$K6_IMAGE" run --summary-export /out/summary.json /scripts/backtest-flow.js 2>&1 | tee "$OUT/k6.log"
+  "$K6_IMAGE" run --summary-trend-stats "avg,min,med,max,p(90),p(95),p(99)" --summary-export /out/summary.json /scripts/backtest-flow.js 2>&1 | tee "$OUT/k6.log"
 RC=${PIPESTATUS[0]}
 
 snapshot after
