@@ -1,15 +1,15 @@
 /*
- * 랜딩 v2. 기존 LandingPage.css와 독립적으로 동작하도록 lv2- 접두사를 쓴다.
+ * 랜딩 페이지 스타일. 클래스는 landing- 접두사로 모아 둔다.
  * 색은 tokens.css 값만 쓰고, 이 파일에서만 필요한 딥 톤과 곡선만 아래에 따로 둔다.
  */
-.lv2-page {
-  --lv2-ink: #0e1a2b;
-  --lv2-ink-2: #172740;
-  --lv2-ink-text: #cbd6e6;
-  --lv2-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --lv2-shadow-sm: 0 0.125rem 0.5rem rgb(14 26 43 / 6%);
-  --lv2-shadow-md: 0 1rem 2.5rem rgb(14 26 43 / 8%);
-  --lv2-shadow-lg: 0 1.5rem 4rem rgb(14 26 43 / 16%);
+.landing-page {
+  --landing-ink: #0e1a2b;
+  --landing-ink-2: #172740;
+  --landing-ink-text: #cbd6e6;
+  --landing-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --landing-shadow-sm: 0 0.125rem 0.5rem rgb(14 26 43 / 6%);
+  --landing-shadow-md: 0 1rem 2.5rem rgb(14 26 43 / 8%);
+  --landing-shadow-lg: 0 1.5rem 4rem rgb(14 26 43 / 16%);
 
   min-height: 100svh;
   overflow-x: clip;
@@ -18,27 +18,27 @@
   word-break: keep-all;
 }
 
-.lv2-page,
-.lv2-page * {
+.landing-page,
+.landing-page * {
   box-sizing: border-box;
 }
 
-.lv2-page a {
+.landing-page a {
   text-decoration: none;
 }
 
-.lv2-page h1,
-.lv2-page h2,
-.lv2-page h3 {
+.landing-page h1,
+.landing-page h2,
+.landing-page h3 {
   margin: 0;
   text-wrap: balance;
 }
 
-.lv2-page p {
+.landing-page p {
   text-wrap: pretty;
 }
 
-.lv2-container {
+.landing-container {
   width: 100%;
   max-width: 75rem;
   margin-inline: auto;
@@ -46,39 +46,39 @@
 }
 
 /* 스크롤 진입 연출. JS가 data-animate를 켜기 전에는 아무것도 숨기지 않는다. */
-.lv2-page[data-animate='true'] [data-reveal] {
+.landing-page[data-animate='true'] [data-reveal] {
   opacity: 0;
   transform: translateY(1.25rem);
 }
 
-.lv2-page[data-animate='true'] [data-reveal][data-revealed='true'] {
+.landing-page[data-animate='true'] [data-reveal][data-revealed='true'] {
   opacity: 1;
   transform: none;
   transition:
-    opacity 0.7s var(--lv2-ease),
-    transform 0.7s var(--lv2-ease);
+    opacity 0.7s var(--landing-ease),
+    transform 0.7s var(--landing-ease);
   transition-delay: calc(var(--index, 0) * 90ms);
 }
 
-.lv2-cta {
+.landing-cta {
   transition:
-    transform 0.35s var(--lv2-ease),
-    box-shadow 0.35s var(--lv2-ease),
+    transform 0.35s var(--landing-ease),
+    box-shadow 0.35s var(--landing-ease),
     background-color 0.2s ease,
     border-color 0.2s ease;
 }
 
-.lv2-cta:hover {
+.landing-cta:hover {
   transform: translateY(-0.1875rem);
   box-shadow: 0 0.75rem 1.75rem rgb(49 130 246 / 28%);
 }
 
-.lv2-cta:active {
+.landing-cta:active {
   transform: scale(0.985);
   box-shadow: none;
 }
 
-.lv2-eyebrow {
+.landing-eyebrow {
   display: inline-block;
   padding: 0.375rem 0.75rem;
   border-radius: 999px;
@@ -89,17 +89,17 @@
   letter-spacing: 0.01em;
 }
 
-.lv2-eyebrow--inverse {
+.landing-eyebrow--inverse {
   background: rgb(255 255 255 / 10%);
   color: #9cc4fb;
 }
 
-.lv2-section-heading {
+.landing-section-heading {
   max-width: 40rem;
   margin-bottom: 3rem;
 }
 
-.lv2-section-heading h2 {
+.landing-section-heading h2 {
   margin-top: 1rem;
   font-size: clamp(1.75rem, 3.4vw, 2.5rem);
   font-weight: 800;
@@ -107,7 +107,7 @@
   line-height: 1.3;
 }
 
-.lv2-section-heading p {
+.landing-section-heading p {
   max-width: 34rem;
   margin: 0.875rem 0 0;
   color: var(--color-text-3);
@@ -115,7 +115,7 @@
   line-height: 1.65;
 }
 
-.lv2-marker {
+.landing-marker {
   display: inline-flex;
   width: 1.375rem;
   height: 1.375rem;
@@ -132,7 +132,7 @@
 
 /* ------------------------------------------------------------------ header */
 
-.lv2-header {
+.landing-header {
   position: sticky;
   z-index: 40;
   top: 0;
@@ -143,56 +143,56 @@
     backdrop-filter 0.3s ease;
 }
 
-.lv2-header[data-scrolled='true'] {
+.landing-header[data-scrolled='true'] {
   border-bottom-color: var(--color-border);
   background: rgb(255 255 255 / 82%);
   backdrop-filter: saturate(180%) blur(12px);
 }
 
-.lv2-header__inner {
+.landing-header__inner {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   height: 4rem;
   align-items: center;
 }
 
-.lv2-header__brand {
+.landing-header__brand {
   width: fit-content;
 }
 
 /* 로고 전체 크기로 자리를 잡아 둔다. 안에서 아이콘과 로고가 자리만 바꾼다. */
-.lv2-header__slot {
+.landing-header__slot {
   position: relative;
   display: block;
   width: 7.156rem;
   height: 1.75rem;
 }
 
-.lv2-header__logo {
+.landing-header__logo {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
 
-.lv2-logo {
+.landing-logo {
   display: inline-flex;
   height: 1.75rem;
   align-items: center;
 }
 
-.lv2-logo img {
+.landing-logo img {
   width: auto;
   height: 100%;
   object-fit: contain;
 }
 
-.lv2-header__nav {
+.landing-header__nav {
   display: flex;
   align-self: stretch;
   gap: 0.25rem;
 }
 
-.lv2-header__nav a {
+.landing-header__nav a {
   display: flex;
   align-items: center;
   padding-inline: 0.875rem;
@@ -203,11 +203,11 @@
   transition: color 0.2s ease;
 }
 
-.lv2-header__nav a:hover {
+.landing-header__nav a:hover {
   color: var(--color-primary-hover);
 }
 
-.lv2-header__actions {
+.landing-header__actions {
   display: flex;
   align-items: center;
   justify-self: end;
@@ -217,16 +217,16 @@
 /* -------------------------------------------------------------------- hero */
 
 /* 스크럽 구간. 모핑이 끝날 때까지 히어로가 화면에 고정된다. */
-.lv2-hero {
+.landing-hero {
   height: 320svh;
   margin-top: -4rem;
 }
 
-.lv2-hero[data-scrub='false'] {
+.landing-hero[data-scrub='false'] {
   height: auto;
 }
 
-.lv2-hero__sticky {
+.landing-hero__sticky {
   position: sticky;
   top: 0;
   display: flex;
@@ -237,7 +237,7 @@
   isolation: isolate;
 }
 
-.lv2-hero[data-scrub='false'] .lv2-hero__sticky {
+.landing-hero[data-scrub='false'] .landing-hero__sticky {
   position: static;
 }
 
@@ -245,20 +245,20 @@
  * 연출이 끝난 뒤. 로고는 헤더에 있고 도넛은 다시 부르지 않으므로 오른쪽 칸을 비운다.
  * 섹션 높이는 그대로 둬야 이 순간 페이지가 짧아지면서 스크롤이 튀지 않는다.
  */
-.lv2-hero[data-done='true'] .lv2-hero__visual {
+.landing-hero[data-done='true'] .landing-hero__visual {
   display: none;
 }
 
-.lv2-hero[data-done='true'] .lv2-hero__inner {
+.landing-hero[data-done='true'] .landing-hero__inner {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.lv2-hero[data-done='true'] .lv2-hero__copy {
+.landing-hero[data-done='true'] .landing-hero__copy {
   max-width: 46rem;
 }
 
 /* 앰비언트 메시. 파랑 하나만 쓰고 채도를 낮춰 배경에 녹인다. */
-.lv2-hero__sticky::before {
+.landing-hero__sticky::before {
   position: absolute;
   z-index: -2;
   inset: 0;
@@ -281,7 +281,7 @@
   content: '';
 }
 
-.lv2-hero__sticky::after {
+.landing-hero__sticky::after {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -291,7 +291,7 @@
   pointer-events: none;
 }
 
-.lv2-hero__inner {
+.landing-hero__inner {
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
@@ -300,7 +300,7 @@
   padding-block: 3rem 4rem;
 }
 
-.lv2-hero__copy h1 {
+.landing-hero__copy h1 {
   margin: 1.5rem 0 0;
   font-size: clamp(2.25rem, 5.4vw, 3.75rem);
   font-weight: 800;
@@ -308,7 +308,7 @@
   line-height: 1.16;
 }
 
-.lv2-hero__lead {
+.landing-hero__lead {
   max-width: 30rem;
   margin: 1.5rem 0 0;
   color: var(--color-text-2);
@@ -316,20 +316,20 @@
   line-height: 1.7;
 }
 
-.lv2-hero__actions {
+.landing-hero__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 2.5rem;
 }
 
-.lv2-hero__note {
+.landing-hero__note {
   margin: 1rem 0 0;
   color: var(--color-text-4);
   font-size: 0.875rem;
 }
 
-.lv2-hero__visual {
+.landing-hero__visual {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -337,7 +337,7 @@
   gap: 1.5rem;
 }
 
-.lv2-hero__glow {
+.landing-hero__glow {
   position: absolute;
   z-index: -1;
   top: 50%;
@@ -354,7 +354,7 @@
 }
 
 /* 날아다니는 마크의 출발 자리. 비어 있지만 크기와 중심이 기준이 된다. */
-.lv2-hero__anchor {
+.landing-hero__anchor {
   display: flex;
   width: 100%;
   height: 20rem;
@@ -363,17 +363,17 @@
 }
 
 /* 스크롤 값이 그대로 들어오므로 트랜지션을 걸면 오히려 손가락보다 늦게 따라온다. */
-.lv2-hero__legend {
+.landing-hero__legend {
   text-align: center;
 }
 
-.lv2-hero__legend strong {
+.landing-hero__legend strong {
   display: block;
   color: var(--color-text-2);
   font-size: 0.9375rem;
 }
 
-.lv2-hero__legend ul {
+.landing-hero__legend ul {
   display: flex;
   margin: 0.75rem 0 0;
   flex-wrap: wrap;
@@ -383,7 +383,7 @@
   list-style: none;
 }
 
-.lv2-hero__legend li {
+.landing-hero__legend li {
   display: flex;
   align-items: center;
   color: var(--color-text-3);
@@ -391,18 +391,18 @@
   gap: 0.375rem;
 }
 
-.lv2-hero__legend li > span {
+.landing-hero__legend li > span {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 999px;
 }
 
-.lv2-hero__legend b {
+.landing-hero__legend b {
   color: var(--color-text-1);
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-hero__legend em {
+.landing-hero__legend em {
   display: block;
   margin-top: 1rem;
   color: var(--color-text-4);
@@ -411,7 +411,7 @@
 }
 
 /* 뷰포트에 고정해 두고 좌표만 옮긴다. 레이아웃에는 영향을 주지 않는다. */
-.lv2-flying-mark {
+.landing-flying-mark {
   position: fixed;
   z-index: 45;
   top: 0;
@@ -420,14 +420,14 @@
 
 /* --------------------------------------------------------------- statement */
 
-.lv2-statement {
+.landing-statement {
   padding-block: 7rem;
-  background: var(--lv2-ink);
+  background: var(--landing-ink);
   color: #fff;
   text-align: center;
 }
 
-.lv2-statement__lines {
+.landing-statement__lines {
   margin: 0;
   font-size: clamp(1.5rem, 3.6vw, 2.5rem);
   font-weight: 700;
@@ -435,7 +435,7 @@
   line-height: 1.45;
 }
 
-.lv2-statement__line {
+.landing-statement__line {
   display: block;
 }
 
@@ -443,78 +443,78 @@
  * 글자마다 투명도를 스크롤에서 직접 받는다. 여기에 트랜지션을 걸면 손가락보다 늦게 따라온다.
  * 빈칸은 nbsp로 넣어 두어 글자 폭이 유지된다.
  */
-.lv2-statement__word {
+.landing-statement__word {
   display: inline-block;
   white-space: nowrap;
 }
 
-.lv2-statement__word > span {
+.landing-statement__word > span {
   display: inline-block;
 }
 
-.lv2-statement__tail {
+.landing-statement__tail {
   display: block;
   margin-top: 1.5rem;
-  color: var(--lv2-ink-text);
+  color: var(--landing-ink-text);
   font-size: 1.0625rem;
 }
 
 /* ---------------------------------------------------------------- features */
 
-.lv2-features {
+.landing-features {
   padding-block: 6rem 7rem;
   background: var(--color-surface-1);
 }
 
 /* 한 장씩 좌우에서 들어온다. 사이를 넉넉히 띄워야 한 화면에 두 장이 같이 걸리지 않는다. */
-.lv2-zigzag {
+.landing-zigzag {
   display: flex;
   flex-direction: column;
   gap: 13vh;
 }
 
-.lv2-zigzag__card {
+.landing-zigzag__card {
   width: 72%;
   padding: 2.25rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-card);
-  box-shadow: var(--lv2-shadow-md);
+  box-shadow: var(--landing-shadow-md);
 }
 
-.lv2-zigzag__card[data-side='left'] {
+.landing-zigzag__card[data-side='left'] {
   --from: -1;
 }
 
-.lv2-zigzag__card[data-side='right'] {
+.landing-zigzag__card[data-side='right'] {
   --from: 1;
 
   margin-left: auto;
 }
 
 /* 좌우에서 들어오는 카드만 가로로 움직인다. 나머지 요소는 기본 세로 등장 그대로다. */
-.lv2-page[data-animate='true'] .lv2-zigzag__card[data-reveal-center] {
+.landing-page[data-animate='true'] .landing-zigzag__card[data-reveal-center] {
   opacity: 0;
   transform: translateX(calc(var(--from) * 5rem));
 }
 
-.lv2-page[data-animate='true']
-  .lv2-zigzag__card[data-reveal-center][data-revealed='true'] {
+.landing-page[data-animate='true']
+  .landing-zigzag__card[data-reveal-center][data-revealed='true'] {
   opacity: 1;
   transform: none;
   transition:
-    opacity 0.7s var(--lv2-ease),
-    transform 0.9s var(--lv2-ease);
+    opacity 0.7s var(--landing-ease),
+    transform 0.9s var(--landing-ease);
 }
 
-.lv2-zigzag__label {
+.landing-zigzag__label {
   color: var(--color-primary-hover);
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.lv2-zigzag__card h3 {
+.landing-zigzag__card h3 {
   margin-top: 0.625rem;
   font-size: clamp(1.25rem, 2vw, 1.625rem);
   font-weight: 700;
@@ -522,7 +522,7 @@
   line-height: 1.4;
 }
 
-.lv2-zigzag__card > p {
+.landing-zigzag__card > p {
   max-width: 34rem;
   margin: 0.875rem 0 0;
   color: var(--color-text-3);
@@ -530,7 +530,7 @@
   line-height: 1.7;
 }
 
-.lv2-issue-mini {
+.landing-issue-mini {
   margin-top: 1.75rem;
   padding: 1.125rem;
   border: 1px solid var(--color-border);
@@ -538,33 +538,33 @@
   background: var(--color-surface-1);
 }
 
-.lv2-issue-mini__head {
+.landing-issue-mini__head {
   display: flex;
   align-items: flex-start;
   gap: 0.625rem;
 }
 
-.lv2-issue-mini__head strong {
+.landing-issue-mini__head strong {
   display: block;
   color: var(--color-text-1);
   font-size: 0.9375rem;
   line-height: 1.4;
 }
 
-.lv2-issue-mini__head span {
+.landing-issue-mini__head span {
   color: var(--color-text-4);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-issue-mini p {
+.landing-issue-mini p {
   margin: 0.75rem 0 0;
   color: var(--color-text-2);
   font-size: 0.875rem;
   line-height: 1.65;
 }
 
-.lv2-issue-mini__source {
+.landing-issue-mini__source {
   display: inline-block;
   margin-top: 0.75rem;
   color: var(--color-text-4);
@@ -572,7 +572,7 @@
 }
 
 /* 실제 테스트 화면을 줄인 모습. 진행바와 선택지 생김새를 그대로 따른다. */
-.lv2-quiz {
+.landing-quiz {
   max-width: 28rem;
   margin-top: 1.75rem;
   padding: 1.25rem;
@@ -581,26 +581,26 @@
   background: var(--color-surface-1);
 }
 
-.lv2-quiz__bar {
+.landing-quiz__bar {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.lv2-quiz__bar span {
+.landing-quiz__bar span {
   color: var(--color-text-1);
   font-size: 0.8125rem;
   font-weight: 700;
 }
 
-.lv2-quiz__bar strong {
+.landing-quiz__bar strong {
   color: var(--color-primary-hover);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-quiz__track {
+.landing-quiz__track {
   display: block;
   overflow: hidden;
   height: 0.375rem;
@@ -609,27 +609,27 @@
   background: var(--color-surface-3);
 }
 
-.lv2-quiz__track > span {
+.landing-quiz__track > span {
   display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--color-primary);
 }
 
-.lv2-quiz__head {
+.landing-quiz__head {
   display: flex;
   align-items: center;
   margin-top: 1.25rem;
   gap: 0.5rem;
 }
 
-.lv2-quiz__step {
+.landing-quiz__step {
   color: var(--color-primary-hover);
   font-size: 0.75rem;
   font-weight: 700;
 }
 
-.lv2-quiz__type {
+.landing-quiz__type {
   padding: 0.125rem 0.5rem;
   border-radius: 0.375rem;
   background: var(--color-surface-2);
@@ -638,7 +638,7 @@
   font-weight: 600;
 }
 
-.lv2-quiz__question {
+.landing-quiz__question {
   margin: 0.5rem 0 0;
   color: var(--color-text-1);
   font-size: 0.9375rem;
@@ -646,7 +646,7 @@
   line-height: 1.45;
 }
 
-.lv2-quiz__choices {
+.landing-quiz__choices {
   display: flex;
   margin: 0.875rem 0 0;
   flex-direction: column;
@@ -655,7 +655,7 @@
   list-style: none;
 }
 
-.lv2-quiz__choices li {
+.landing-quiz__choices li {
   display: flex;
   align-items: center;
   padding: 0.5rem 0.75rem;
@@ -667,7 +667,7 @@
   gap: 0.5rem;
 }
 
-.lv2-quiz__choices i {
+.landing-quiz__choices i {
   width: 0.875rem;
   height: 0.875rem;
   flex-shrink: 0;
@@ -675,21 +675,21 @@
   border-radius: 999px;
 }
 
-.lv2-quiz__choices li[data-picked='true'] {
+.landing-quiz__choices li[data-picked='true'] {
   border-color: var(--color-primary);
   background: var(--color-tint);
   color: var(--color-text-1);
   font-weight: 600;
 }
 
-.lv2-quiz__choices li[data-picked='true'] i {
+.landing-quiz__choices li[data-picked='true'] i {
   border-color: var(--color-primary);
   border-width: 0.25rem;
   background: var(--color-card);
 }
 
 /* 자산 아이콘 넉 장. 비중은 자산 색으로 써서 도넛과 같은 약속을 유지한다. */
-.lv2-assets {
+.landing-assets {
   display: grid;
   margin: 1.75rem 0 0;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -698,7 +698,7 @@
   list-style: none;
 }
 
-.lv2-assets li {
+.landing-assets li {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -708,19 +708,19 @@
   gap: 0.25rem;
 }
 
-.lv2-assets img {
+.landing-assets img {
   width: auto;
   height: 4.5rem;
   object-fit: contain;
 }
 
-.lv2-assets span {
+.landing-assets span {
   margin-top: 0.5rem;
   color: var(--color-text-3);
   font-size: 0.8125rem;
 }
 
-.lv2-assets strong {
+.landing-assets strong {
   font-size: 1.125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -728,51 +728,51 @@
 }
 
 /* 보관함에 쌓인 전략. 뒤로 갈수록 조금씩 밀려 카드가 겹쳐 보인다. */
-.lv2-vault {
+.landing-vault {
   position: relative;
   margin-top: 1.75rem;
   padding-left: 1.5rem;
 }
 
-.lv2-vault__card {
+.landing-vault__card {
   display: flex;
   align-items: center;
   padding: 0.875rem 1.125rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-card);
-  box-shadow: var(--lv2-shadow-sm);
+  box-shadow: var(--landing-shadow-sm);
   gap: 0.75rem;
   transform: translateX(calc(var(--index) * -0.75rem));
 }
 
-.lv2-vault__card + .lv2-vault__card {
+.landing-vault__card + .landing-vault__card {
   margin-top: -0.375rem;
 }
 
-.lv2-vault__card strong {
+.landing-vault__card strong {
   flex: 1;
   font-size: 0.9375rem;
 }
 
-.lv2-vault__up,
-.lv2-vault__down {
+.landing-vault__up,
+.landing-vault__down {
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-vault__up {
+.landing-vault__up {
   color: var(--color-success-text);
 }
 
-.lv2-vault__down {
+.landing-vault__down {
   color: var(--color-error-text);
 }
 
 /* ---------------------------------------------------------------- learning */
 
-.lv2-learning {
+.landing-learning {
   padding-block: 6rem;
   background: var(--color-card);
 }
@@ -781,7 +781,7 @@
  * 네 단계를 가로로 늘어놓는다. 아래를 가로지르는 레일이 진행 방향을 만들고,
  * 개미 크기가 커지는 것이 그 자체로 설명이 된다.
  */
-.lv2-rail {
+.landing-rail {
   position: relative;
   display: grid;
   margin: 0;
@@ -792,7 +792,7 @@
   list-style: none;
 }
 
-.lv2-rail::before {
+.landing-rail::before {
   position: absolute;
   bottom: 8.25rem;
   left: 6%;
@@ -806,21 +806,21 @@
   content: '';
 }
 
-.lv2-rail__step {
+.landing-rail__step {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
 }
 
-.lv2-rail__art {
+.landing-rail__art {
   display: flex;
   height: var(--art);
   align-items: flex-end;
   justify-content: center;
 }
 
-.lv2-rail__art img {
+.landing-rail__art img {
   width: auto;
   max-width: 100%;
   height: 100%;
@@ -828,8 +828,8 @@
 }
 
 /* 레일 위에 올라타는 표시. 배경색 링으로 선을 끊어 준다. */
-.lv2-rail__dot,
-.lv2-rail__number {
+.landing-rail__dot,
+.landing-rail__number {
   position: relative;
   z-index: 1;
   display: flex;
@@ -842,14 +842,14 @@
   box-shadow: 0 0 0 0.375rem var(--color-card);
 }
 
-.lv2-rail__dot {
+.landing-rail__dot {
   width: 0.75rem;
   height: 0.75rem;
   margin-top: 2rem;
   background: var(--color-border-strong);
 }
 
-.lv2-rail__number {
+.landing-rail__number {
   background: var(--color-primary);
   color: #fff;
   font-size: 0.9375rem;
@@ -857,7 +857,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-rail__stage {
+.landing-rail__stage {
   margin-top: 1.125rem;
   color: var(--color-text-4);
   font-size: 0.6875rem;
@@ -865,7 +865,7 @@
   letter-spacing: 0.06em;
 }
 
-.lv2-rail__chapter {
+.landing-rail__chapter {
   margin-top: 0.375rem;
   color: var(--color-primary-hover);
   font-size: 0.75rem;
@@ -873,7 +873,7 @@
   letter-spacing: 0.04em;
 }
 
-.lv2-rail__step h3 {
+.landing-rail__step h3 {
   margin-top: 0.25rem;
   font-size: 1rem;
   font-weight: 700;
@@ -881,7 +881,7 @@
   line-height: 1.4;
 }
 
-.lv2-rail__step p {
+.landing-rail__step p {
   margin: 0.375rem 0 0;
   color: var(--color-text-3);
   font-size: 0.8125rem;
@@ -890,14 +890,14 @@
 
 /* --------------------------------------------------------------------- lab */
 
-.lv2-lab {
+.landing-lab {
   position: relative;
   padding-block: 6.5rem;
-  background: var(--lv2-ink);
+  background: var(--landing-ink);
   color: #fff;
 }
 
-.lv2-lab::before {
+.landing-lab::before {
   position: absolute;
   inset: 0;
   background: radial-gradient(
@@ -909,7 +909,7 @@
   pointer-events: none;
 }
 
-.lv2-lab__inner {
+.landing-lab__inner {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
@@ -917,12 +917,12 @@
   gap: 3rem;
 }
 
-.lv2-lab__copy {
+.landing-lab__copy {
   position: sticky;
   top: 6rem;
 }
 
-.lv2-lab__copy h2 {
+.landing-lab__copy h2 {
   margin-top: 1.25rem;
   font-size: clamp(1.75rem, 3vw, 2.375rem);
   font-weight: 800;
@@ -930,23 +930,23 @@
   line-height: 1.32;
 }
 
-.lv2-lab__copy p {
+.landing-lab__copy p {
   margin: 1.25rem 0 0;
-  color: var(--lv2-ink-text);
+  color: var(--landing-ink-text);
   font-size: 1.0625rem;
   line-height: 1.75;
 }
 
 /* 어두운 배경 위에 흰 카드를 띄운다. 차트 컴포넌트가 밝은 표면을 전제로 한다. */
-.lv2-lab__panel {
+.landing-lab__panel {
   padding: 1.75rem;
   border-radius: var(--radius-modal);
   background: var(--color-card);
-  box-shadow: var(--lv2-shadow-lg);
+  box-shadow: var(--landing-shadow-lg);
   color: var(--color-text-1);
 }
 
-.lv2-lab__head {
+.landing-lab__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -954,13 +954,13 @@
   gap: 0.75rem;
 }
 
-.lv2-lab__period {
+.landing-lab__period {
   color: var(--color-text-4);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-tabs {
+.landing-tabs {
   display: inline-flex;
   padding: 0.25rem;
   border-radius: 999px;
@@ -968,7 +968,7 @@
   gap: 0.25rem;
 }
 
-.lv2-tabs button {
+.landing-tabs button {
   padding: 0.5rem 1rem;
   border: 0;
   border-radius: 999px;
@@ -982,23 +982,23 @@
     box-shadow 0.25s ease;
 }
 
-.lv2-tabs button:hover {
+.landing-tabs button:hover {
   color: var(--color-text-1);
 }
 
-.lv2-tabs button[aria-pressed='true'] {
+.landing-tabs button[aria-pressed='true'] {
   background: var(--color-card);
   color: var(--color-primary-hover);
-  box-shadow: var(--lv2-shadow-sm);
+  box-shadow: var(--landing-shadow-sm);
 }
 
-.lv2-lab__summary {
+.landing-lab__summary {
   margin: 1rem 0 0;
   color: var(--color-text-3);
   font-size: 0.9375rem;
 }
 
-.lv2-lab__allocation {
+.landing-lab__allocation {
   display: flex;
   align-items: center;
   margin-top: 1.25rem;
@@ -1008,7 +1008,7 @@
   gap: 1.5rem;
 }
 
-.lv2-lab__allocation ul {
+.landing-lab__allocation ul {
   display: grid;
   margin: 0;
   flex: 1;
@@ -1018,7 +1018,7 @@
   list-style: none;
 }
 
-.lv2-lab__allocation li {
+.landing-lab__allocation li {
   display: flex;
   align-items: center;
   color: var(--color-text-2);
@@ -1026,20 +1026,20 @@
   gap: 0.5rem;
 }
 
-.lv2-lab__allocation li > span:first-child {
+.landing-lab__allocation li > span:first-child {
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 999px;
 }
 
-.lv2-lab__allocation strong {
+.landing-lab__allocation strong {
   margin-left: auto;
   color: var(--color-text-1);
   font-variant-numeric: tabular-nums;
 }
 
 /* 차트를 받아오는 동안 자리만 지킨다. 크기는 차트가 자리 잡을 값과 같게 둔다. */
-.lv2-lab__donut-placeholder {
+.landing-lab__donut-placeholder {
   display: block;
   width: 7.5rem;
   height: 7.5rem;
@@ -1048,32 +1048,32 @@
   background: var(--color-surface-2);
 }
 
-.lv2-lab__chart-placeholder {
+.landing-lab__chart-placeholder {
   aspect-ratio: 760 / 260;
   border-radius: var(--radius-panel);
   background: var(--color-surface-1);
 }
 
-.lv2-metrics {
+.landing-metrics {
   display: grid;
   margin: 0.5rem 0 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
-.lv2-metrics > div {
+.landing-metrics > div {
   padding: 1rem;
   border-radius: var(--radius-panel);
   background: var(--color-surface-1);
   text-align: center;
 }
 
-.lv2-metrics dt {
+.landing-metrics dt {
   color: var(--color-text-4);
   font-size: 0.8125rem;
 }
 
-.lv2-metrics dd {
+.landing-metrics dd {
   margin: 0.375rem 0 0;
   font-size: 1.25rem;
   font-weight: 700;
@@ -1081,15 +1081,15 @@
   letter-spacing: -0.02em;
 }
 
-.lv2-metrics__up {
+.landing-metrics__up {
   color: var(--color-success-text);
 }
 
-.lv2-metrics__down {
+.landing-metrics__down {
   color: var(--color-error-text);
 }
 
-.lv2-lab__issue {
+.landing-lab__issue {
   margin-top: 1rem;
   padding: 1.25rem;
   border: 1px solid var(--color-error-border);
@@ -1097,42 +1097,42 @@
   background: var(--color-error-bg);
 }
 
-.lv2-lab__issue-head {
+.landing-lab__issue-head {
   display: flex;
   align-items: flex-start;
   gap: 0.625rem;
 }
 
-.lv2-lab__issue-head strong {
+.landing-lab__issue-head strong {
   display: block;
   font-size: 1rem;
 }
 
-.lv2-lab__issue-head span {
+.landing-lab__issue-head span {
   color: var(--color-text-3);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.lv2-lab__issue-fact {
+.landing-lab__issue-fact {
   margin: 0.875rem 0 0;
   color: var(--color-text-1);
   font-size: 0.9375rem;
   line-height: 1.65;
 }
 
-.lv2-lab__issue-meta {
+.landing-lab__issue-meta {
   display: grid;
   margin: 1rem 0 0;
   gap: 0.5rem;
 }
 
-.lv2-lab__issue-meta > div {
+.landing-lab__issue-meta > div {
   display: flex;
   gap: 0.625rem;
 }
 
-.lv2-lab__issue-meta dt {
+.landing-lab__issue-meta dt {
   width: 5.5rem;
   flex-shrink: 0;
   color: var(--color-text-4);
@@ -1140,14 +1140,14 @@
   font-weight: 600;
 }
 
-.lv2-lab__issue-meta dd {
+.landing-lab__issue-meta dd {
   margin: 0;
   color: var(--color-text-2);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
 
-.lv2-lab__issue-source {
+.landing-lab__issue-source {
   display: inline-block;
   margin-top: 1rem;
   color: var(--color-text-4);
@@ -1156,23 +1156,23 @@
 
 /* ------------------------------------------------------------------- facts */
 
-.lv2-facts {
+.landing-facts {
   padding-block: 4rem;
   background: var(--color-card);
 }
 
-.lv2-facts__grid {
+.landing-facts__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.5rem;
 }
 
-.lv2-facts__grid > div {
+.landing-facts__grid > div {
   padding-left: 1.25rem;
   border-left: 2px solid var(--color-tint-border);
 }
 
-.lv2-facts strong {
+.landing-facts strong {
   display: flex;
   align-items: baseline;
   color: var(--color-primary-hover);
@@ -1183,13 +1183,13 @@
   letter-spacing: -0.03em;
 }
 
-.lv2-facts strong span {
+.landing-facts strong span {
   color: var(--color-text-1);
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.lv2-facts p {
+.landing-facts p {
   margin: 0.5rem 0 0;
   color: var(--color-text-3);
   font-size: 0.875rem;
@@ -1198,15 +1198,15 @@
 
 /* ------------------------------------------------------------------ final */
 
-.lv2-final {
+.landing-final {
   position: relative;
   padding-block: 6rem;
-  background: var(--lv2-ink);
+  background: var(--landing-ink);
   color: #fff;
   isolation: isolate;
 }
 
-.lv2-final::before {
+.landing-final::before {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -1218,19 +1218,19 @@
   content: '';
 }
 
-.lv2-final__inner {
+.landing-final__inner {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
 }
 
-.lv2-final__art {
+.landing-final__art {
   width: auto;
   height: 6.5rem;
 }
 
-.lv2-final h2 {
+.landing-final h2 {
   margin-top: 1.75rem;
   font-size: clamp(1.75rem, 3.6vw, 2.5rem);
   font-weight: 800;
@@ -1238,13 +1238,13 @@
   line-height: 1.32;
 }
 
-.lv2-final p {
+.landing-final p {
   margin: 1rem 0 0;
-  color: var(--lv2-ink-text);
+  color: var(--landing-ink-text);
   font-size: 1.0625rem;
 }
 
-.lv2-final__button {
+.landing-final__button {
   margin-top: 2.25rem;
   padding-inline: 2.5rem;
   font-size: 1.0625rem;
@@ -1252,13 +1252,13 @@
 
 /* ----------------------------------------------------------------- footer */
 
-.lv2-footer {
+.landing-footer {
   padding-block: 2.5rem;
-  background: var(--lv2-ink-2);
-  color: var(--lv2-ink-text);
+  background: var(--landing-ink-2);
+  color: var(--landing-ink-text);
 }
 
-.lv2-footer__inner {
+.landing-footer__inner {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -1266,20 +1266,20 @@
   gap: 1.5rem;
 }
 
-.lv2-footer .lv2-logo {
+.landing-footer .landing-logo {
   height: 1.5rem;
   filter: brightness(0) invert(1);
   opacity: 0.85;
 }
 
-.lv2-footer__inner p {
+.landing-footer__inner p {
   max-width: 24rem;
   margin: 0.875rem 0 0;
   font-size: 0.875rem;
   line-height: 1.65;
 }
 
-.lv2-footer__disclaimer {
+.landing-footer__disclaimer {
   max-width: 26rem;
   color: rgb(203 214 230 / 70%);
   font-size: 0.8125rem;
@@ -1288,155 +1288,155 @@
 /* ------------------------------------------------------------- responsive */
 
 @media (max-width: 64rem) {
-  .lv2-zigzag__card {
+  .landing-zigzag__card {
     width: 84%;
   }
 
-  .lv2-rail {
+  .landing-rail {
     gap: 1rem;
   }
 
-  .lv2-lab__inner {
+  .landing-lab__inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
   }
 
-  .lv2-lab__copy {
+  .landing-lab__copy {
     position: static;
   }
 }
 
 @media (max-width: 60rem) {
-  .lv2-header__nav {
+  .landing-header__nav {
     display: none;
   }
 
-  .lv2-hero__inner {
+  .landing-hero__inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
     padding-block: 2.5rem 3rem;
   }
 
   /* 한 줄로 접히면 스크럽 구간도 짧게 잡아야 손가락이 덜 힘들다. */
-  .lv2-hero {
+  .landing-hero {
     height: 280svh;
   }
 
-  .lv2-hero__anchor {
+  .landing-hero__anchor {
     height: 13rem;
   }
 
-  .lv2-hero__glow {
+  .landing-hero__glow {
     width: 15rem;
     height: 15rem;
   }
 }
 
 @media (max-width: 48rem) {
-  .lv2-container {
+  .landing-container {
     padding-inline: 1.25rem;
   }
 
-  .lv2-statement,
-  .lv2-features,
-  .lv2-learning,
-  .lv2-final {
+  .landing-statement,
+  .landing-features,
+  .landing-learning,
+  .landing-final {
     padding-block: 4rem;
   }
 
-  .lv2-lab {
+  .landing-lab {
     padding-block: 4.5rem;
   }
 
-  .lv2-lab__panel {
+  .landing-lab__panel {
     padding: 1.25rem;
   }
 
-  .lv2-lab__allocation {
+  .landing-lab__allocation {
     flex-direction: column;
     gap: 1rem;
   }
 
-  .lv2-lab__allocation ul {
+  .landing-lab__allocation ul {
     width: 100%;
   }
 
   /* 좁은 폭에서 760/260 비율은 너무 납작해 음영 구간이 읽히지 않는다. */
-  .lv2-lab__panel figure {
+  .landing-lab__panel figure {
     aspect-ratio: 4 / 3;
   }
 
-  .lv2-metrics {
+  .landing-metrics {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lv2-metrics > div {
+  .landing-metrics > div {
     display: flex;
     align-items: center;
     justify-content: space-between;
     text-align: left;
   }
 
-  .lv2-metrics dd {
+  .landing-metrics dd {
     margin: 0;
   }
 
   /* 좁은 폭에서는 좌우 어긋남이 안 보인다. 그냥 세로로 쌓고 아래에서 올라오게 둔다. */
-  .lv2-zigzag {
+  .landing-zigzag {
     gap: 2.5rem;
   }
 
-  .lv2-zigzag__card,
-  .lv2-zigzag__card[data-side='right'] {
+  .landing-zigzag__card,
+  .landing-zigzag__card[data-side='right'] {
     width: 100%;
     padding: 1.5rem;
     margin-left: 0;
   }
 
-  .lv2-page[data-animate='true'] .lv2-zigzag__card[data-reveal-center] {
+  .landing-page[data-animate='true'] .landing-zigzag__card[data-reveal-center] {
     transform: translateY(1.25rem);
   }
 
-  .lv2-assets {
+  .landing-assets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .lv2-assets img {
+  .landing-assets img {
     height: 3.75rem;
   }
 
   /* 가로 레일은 2×2로 접는다. 레일 선은 열이 끊기므로 숨긴다. */
-  .lv2-rail {
+  .landing-rail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 2.5rem;
   }
 
-  .lv2-rail::before {
+  .landing-rail::before {
     display: none;
   }
 
-  .lv2-rail__art {
+  .landing-rail__art {
     height: calc(var(--art) * 0.7);
   }
 
-  .lv2-facts__grid {
+  .landing-facts__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .lv2-lab__issue-meta > div {
+  .landing-lab__issue-meta > div {
     flex-direction: column;
     gap: 0.125rem;
   }
 
-  .lv2-lab__issue-meta dt {
+  .landing-lab__issue-meta dt {
     width: auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv2-page *,
-  .lv2-page *::before,
-  .lv2-page *::after {
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

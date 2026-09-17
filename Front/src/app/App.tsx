@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { Route, Routes } from 'react-router';
 import AppLayout from '@/components/layout/AppLayout';
 import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
@@ -12,10 +12,6 @@ import UiDemoPage from '@/pages/UiDemoPage';
  * 차트를 쓰는 화면이 일곱 곳이라 하나라도 정적으로 남기면 Recharts가 초기 번들에 딸려온다.
  * UiDemoPage는 정적 import라야 import.meta.env.DEV 가드로 프로덕션 빌드에서 통째로 빠진다.
  */
-/** 로고 모핑 연출 프로토타입. 타이밍을 맞춰 보는 용도이며 연출이 굳으면 지운다. */
-const LogoMorphPrototypePage = lazy(
-  () => import('@/pages/LogoMorphPrototypePage'),
-);
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const SignupPage = lazy(() => import('@/pages/SignupPage'));
 const LearningOverviewPage = lazy(() => import('@/pages/LearningOverviewPage'));
@@ -38,14 +34,6 @@ export default function App() {
   return (
     <Routes>
       <Route index element={<LandingPage />} />
-      <Route
-        path="landing-morph"
-        element={
-          <Suspense fallback={null}>
-            <LogoMorphPrototypePage />
-          </Suspense>
-        }
-      />
       <Route element={<AppLayout />}>
         <Route element={<AuthenticatedRoute />}>
           <Route path="home" element={<HomePage />} />

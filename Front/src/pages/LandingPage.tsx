@@ -474,7 +474,7 @@ function useRevealOnScroll(rootRef: RefObject<HTMLDivElement | null>) {
 
 function BrandLogo() {
   return (
-    <span className="lv2-logo">
+    <span className="landing-logo">
       <img
         src={logoImage}
         alt="CLAsset"
@@ -504,16 +504,16 @@ function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
   }, []);
 
   return (
-    <header className="lv2-header" data-scrolled={scrolled}>
-      <div className="lv2-container lv2-header__inner">
+    <header className="landing-header" data-scrolled={scrolled}>
+      <div className="landing-container landing-header__inner">
         {/*
           자리는 늘 로고 전체 크기로 잡아 두되 처음에는 비워 둔다. 모핑이 헤더에 앉으면서
           로고가 채워지므로, 자리를 미리 잡아 둬야 그때 레이아웃이 흔들리지 않는다.
         */}
-        <Link to="/" aria-label="CLAsset 홈" className="lv2-header__brand">
-          <span className="lv2-header__slot" ref={slotRef}>
+        <Link to="/" aria-label="CLAsset 홈" className="landing-header__brand">
+          <span className="landing-header__slot" ref={slotRef}>
             <img
-              className="lv2-header__logo"
+              className="landing-header__logo"
               src={logoImage}
               alt=""
               style={{ opacity: logoOpacity }}
@@ -522,13 +522,13 @@ function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
           </span>
         </Link>
 
-        <nav aria-label="랜딩 페이지 주요 메뉴" className="lv2-header__nav">
+        <nav aria-label="랜딩 페이지 주요 메뉴" className="landing-header__nav">
           <a href="#features">클라셋의 특징</a>
           <a href="#lab">전략 실험실</a>
           <a href="#learning">학습 과정</a>
         </nav>
 
-        <div className="lv2-header__actions">
+        <div className="landing-header__actions">
           {session ? (
             <>
               <Link
@@ -588,31 +588,31 @@ function HeroSection({
   return (
     <section
       ref={heroRef}
-      className="lv2-hero"
+      className="landing-hero"
       data-scrub={!reduced}
       data-done={locked}
-      aria-labelledby="lv2-title"
+      aria-labelledby="landing-title"
     >
-      <div className="lv2-hero__sticky">
-        <div className="lv2-container lv2-hero__inner">
-          <div className="lv2-hero__copy">
-            <span className="lv2-eyebrow">투자 학습 서비스</span>
-            <h1 id="lv2-title">
+      <div className="landing-hero__sticky">
+        <div className="landing-container landing-hero__inner">
+          <div className="landing-hero__copy">
+            <span className="landing-eyebrow">투자 학습 서비스</span>
+            <h1 id="landing-title">
               수익률만 보면
               <br />
               절반만 본 거예요.
             </h1>
-            <p className="lv2-hero__lead">
+            <p className="landing-hero__lead">
               클라셋은 과거 시장에 내 자산 배분을 직접 올려 보고, 크게 떨어진
               구간에 무슨 일이 있었는지까지 같이 읽는 투자 학습 서비스예요.
             </p>
-            <div className="lv2-hero__actions">
+            <div className="landing-hero__actions">
               <Link
                 to="/diagnosis"
                 className={buttonClassName({
                   variant: 'primary',
                   size: 'lg',
-                  className: 'lv2-cta',
+                  className: 'landing-cta',
                 })}
               >
                 내 투자 성향 알아보기
@@ -622,37 +622,37 @@ function HeroSection({
                 className={buttonClassName({
                   variant: 'secondary',
                   size: 'lg',
-                  className: 'lv2-cta',
+                  className: 'landing-cta',
                 })}
               >
                 전략 실험실 먼저 보기
               </a>
             </div>
-            <p className="lv2-hero__note">
+            <p className="landing-hero__note">
               회원가입 없이 바로 시작할 수 있어요.
             </p>
           </div>
 
-          <div className="lv2-hero__visual">
-            <span className="lv2-hero__glow" aria-hidden="true" />
+          <div className="landing-hero__visual">
+            <span className="landing-hero__glow" aria-hidden="true" />
             {/*
              * 날아다니는 마크는 position: fixed라 이 자리는 비워 둔다.
              * 여기의 크기와 중심이 모핑의 출발점이 된다.
              */}
-            <div className="lv2-hero__anchor" ref={anchorRef}>
+            <div className="landing-hero__anchor" ref={anchorRef}>
               {reduced && (
                 <LogoMorph
                   shape={0}
                   letters={0}
                   swap={0}
                   size="10rem"
-                  className="lv2-hero__static-mark"
+                  className="landing-hero__static-mark"
                 />
               )}
             </div>
 
             <div
-              className="lv2-hero__legend"
+              className="landing-hero__legend"
               style={{ opacity: legendOpacity }}
             >
               <strong>내 자산 배분</strong>
@@ -687,23 +687,23 @@ const StatementSection = memo(function StatementSection() {
   return (
     <section
       ref={sectionRef}
-      className="lv2-statement"
+      className="landing-statement"
       aria-label="클라셋이 보는 문제"
     >
-      <div className="lv2-container">
-        <p className="lv2-statement__lines">
+      <div className="landing-container">
+        <p className="landing-statement__lines">
           {/* 글자를 쪼개면 읽어 주는 순서가 망가지므로 온전한 문장을 따로 둔다. */}
           <span className="sr-only">{STATEMENT_LINES.join(' ')}</span>
           {STATEMENT_WORDS.map((words, lineIndex) => (
             <span
               key={STATEMENT_LINES[lineIndex]}
-              className="lv2-statement__line"
+              className="landing-statement__line"
               aria-hidden="true"
             >
               {words.map((chars, wordIndex) => (
                 <Fragment key={wordIndex}>
                   {wordIndex > 0 && ' '}
-                  <span className="lv2-statement__word">
+                  <span className="landing-statement__word">
                     {chars.map(({ char, index }) => {
                       const opacity = clamp(shown - index);
                       return (
@@ -725,7 +725,7 @@ const StatementSection = memo(function StatementSection() {
           ))}
         </p>
         <span
-          className="lv2-statement__tail"
+          className="landing-statement__tail"
           style={{ opacity: clamp(shown - STATEMENT_CHARS - 2) }}
         >
           클라셋은 그 둘을 같은 화면에 둡니다.
@@ -739,50 +739,52 @@ const FeatureSection = memo(function FeatureSection() {
   return (
     <section
       id="features"
-      className="lv2-features"
-      aria-labelledby="lv2-features-title"
+      className="landing-features"
+      aria-labelledby="landing-features-title"
     >
-      <div className="lv2-container">
-        <div className="lv2-section-heading" data-reveal>
-          <span className="lv2-eyebrow">클라셋의 특징</span>
-          <h2 id="lv2-features-title">결과를 보여 주는 데서 멈추지 않아요</h2>
+      <div className="landing-container">
+        <div className="landing-section-heading" data-reveal>
+          <span className="landing-eyebrow">클라셋의 특징</span>
+          <h2 id="landing-features-title">
+            결과를 보여 주는 데서 멈추지 않아요
+          </h2>
         </div>
 
         {/* 한 장씩 좌우에서 들어온다. 한 화면에 몰아 보여 주지 않고 스크롤을 따라 하나씩 읽게 한다. */}
-        <div className="lv2-zigzag">
+        <div className="landing-zigzag">
           <article
-            className="lv2-zigzag__card"
+            className="landing-zigzag__card"
             data-side="left"
             data-reveal-center
           >
-            <span className="lv2-zigzag__label">경제 이슈 해석</span>
+            <span className="landing-zigzag__label">경제 이슈 해석</span>
             <h3>떨어진 구간에 무슨 일이 있었는지 같이 봐요</h3>
             <p>
               크게 떨어진 구간을 찾아 표시하고, 그 기간과 겹치는 경제 이슈를
               붙여 줘요. 확인된 사실과 출처, 영향을 받을 수 있는 자산까지 함께
               보여 줘서 숫자만 덩그러니 남지 않아요.
             </p>
-            <div className="lv2-issue-mini">
-              <div className="lv2-issue-mini__head">
-                <span className="lv2-marker">1</span>
+            <div className="landing-issue-mini">
+              <div className="landing-issue-mini__head">
+                <span className="landing-marker">1</span>
                 <div>
                   <strong>{DEMO_ISSUE.title}</strong>
                   <span>{withDots(DEMO_ISSUE.eventDate)}</span>
                 </div>
               </div>
               <p>{DEMO_ISSUE.fact}</p>
-              <span className="lv2-issue-mini__source">
+              <span className="landing-issue-mini__source">
                 출처 · {DEMO_ISSUE.source}
               </span>
             </div>
           </article>
 
           <article
-            className="lv2-zigzag__card"
+            className="landing-zigzag__card"
             data-side="right"
             data-reveal-center
           >
-            <span className="lv2-zigzag__label">성향 · 지식 테스트</span>
+            <span className="landing-zigzag__label">성향 · 지식 테스트</span>
             <h3>상황 하나로 두 가지를 같이 확인해요</h3>
             <p>
               고르기 어려운 상황을 제시하고, 그 선택으로 지금의 투자 성향과 지식
@@ -791,22 +793,22 @@ const FeatureSection = memo(function FeatureSection() {
             </p>
 
             {/* 실제 테스트 화면을 줄여 놓은 모습. 진행바와 선택지 생김새를 그대로 따른다. */}
-            <div className="lv2-quiz" aria-hidden="true">
-              <div className="lv2-quiz__bar">
+            <div className="landing-quiz" aria-hidden="true">
+              <div className="landing-quiz__bar">
                 <span>성향 · 지식 테스트</span>
                 <strong>2 / 5</strong>
               </div>
-              <span className="lv2-quiz__track">
+              <span className="landing-quiz__track">
                 <span style={{ width: '40%' }} />
               </span>
-              <div className="lv2-quiz__head">
-                <span className="lv2-quiz__step">문항 2</span>
-                <span className="lv2-quiz__type">성향</span>
+              <div className="landing-quiz__head">
+                <span className="landing-quiz__step">문항 2</span>
+                <span className="landing-quiz__type">성향</span>
               </div>
-              <p className="lv2-quiz__question">
+              <p className="landing-quiz__question">
                 갑자기 100만원이 생겼습니다. 어떻게 하시겠어요?
               </p>
-              <ul className="lv2-quiz__choices">
+              <ul className="landing-quiz__choices">
                 <li>
                   <i />
                   전부 예금에 넣는다
@@ -824,17 +826,17 @@ const FeatureSection = memo(function FeatureSection() {
           </article>
 
           <article
-            className="lv2-zigzag__card"
+            className="landing-zigzag__card"
             data-side="left"
             data-reveal-center
           >
-            <span className="lv2-zigzag__label">네 자산</span>
+            <span className="landing-zigzag__label">네 자산</span>
             <h3>종목을 고르는 대신 비중을 정해요</h3>
             <p>
               고를 수 있는 자산은 주식, 채권, 금, 현금 네 가지예요. 어떤 종목이
               오를지 맞히는 대신, 네 자산을 어떻게 나눌지에 집중해요.
             </p>
-            <ul className="lv2-assets">
+            <ul className="landing-assets">
               {ASSET_IMAGES.map((asset, index) => (
                 <li key={asset.name}>
                   <img src={asset.image} alt="" onError={hideBrokenImage} />
@@ -848,11 +850,11 @@ const FeatureSection = memo(function FeatureSection() {
           </article>
 
           <article
-            className="lv2-zigzag__card"
+            className="landing-zigzag__card"
             data-side="right"
             data-reveal-center
           >
-            <span className="lv2-zigzag__label">포트폴리오 리허설</span>
+            <span className="landing-zigzag__label">포트폴리오 리허설</span>
             <h3>과거 데이터로 돌려 보고, 보관함에 담아 비교해요</h3>
             <p>
               기간과 자산별 금액을 정하면 그 시절 데이터로 결과와 최대 낙폭을
@@ -861,18 +863,18 @@ const FeatureSection = memo(function FeatureSection() {
             </p>
 
             {/* 보관함에 쌓인 전략들. 실험실 데모와 같은 이름과 지표를 쓴다. */}
-            <div className="lv2-vault" aria-hidden="true">
+            <div className="landing-vault" aria-hidden="true">
               {DEMO_STRATEGIES.map((item, index) => (
                 <div
                   key={item.id}
-                  className="lv2-vault__card"
+                  className="landing-vault__card"
                   style={{ '--index': index } as CSSProperties}
                 >
                   <strong>{item.name}</strong>
-                  <span className="lv2-vault__up">
+                  <span className="landing-vault__up">
                     +{item.returnRate.toFixed(1)}%
                   </span>
-                  <span className="lv2-vault__down">
+                  <span className="landing-vault__down">
                     −{item.maxDrawdown.toFixed(1)}%
                   </span>
                 </div>
@@ -889,13 +891,13 @@ const LearningSection = memo(function LearningSection() {
   return (
     <section
       id="learning"
-      className="lv2-learning"
-      aria-labelledby="lv2-learning-title"
+      className="landing-learning"
+      aria-labelledby="landing-learning-title"
     >
-      <div className="lv2-container">
-        <div className="lv2-section-heading" data-reveal>
-          <span className="lv2-eyebrow">학습 과정</span>
-          <h2 id="lv2-learning-title">
+      <div className="landing-container">
+        <div className="landing-section-heading" data-reveal>
+          <span className="landing-eyebrow">학습 과정</span>
+          <h2 id="landing-learning-title">
             챕터를 하나 마칠 때마다 개미가 한 단계 자라요
           </h2>
           <p>
@@ -908,46 +910,46 @@ const LearningSection = memo(function LearningSection() {
           네 단계를 가로로 늘어놓아야 알과 여왕개미가 한눈에 비교된다.
           세로로 쌓으면 스크롤하며 하나씩 보게 되어 자란다는 느낌이 약해진다.
         */}
-        <ol className="lv2-rail">
+        <ol className="landing-rail">
           <li
-            className="lv2-rail__step"
+            className="landing-rail__step"
             data-reveal
             style={{ '--index': 0 } as CSSProperties}
           >
             <div
-              className="lv2-rail__art"
+              className="landing-rail__art"
               style={{ '--art': `${START_STAGE.size}rem` } as CSSProperties}
             >
               <img src={START_STAGE.image} alt="" onError={hideBrokenImage} />
             </div>
-            <span className="lv2-rail__dot" aria-hidden="true" />
-            <span className="lv2-rail__stage">
+            <span className="landing-rail__dot" aria-hidden="true" />
+            <span className="landing-rail__stage">
               {START_STAGE.stage} · {START_STAGE.name}
             </span>
-            <strong className="lv2-rail__chapter">시작</strong>
+            <strong className="landing-rail__chapter">시작</strong>
             <p>아직 아무것도 배우지 않은 상태</p>
           </li>
 
           {LEARNING_STEPS.map((step, index) => (
             <li
               key={step.chapter}
-              className="lv2-rail__step"
+              className="landing-rail__step"
               data-reveal
               style={{ '--index': index + 1 } as CSSProperties}
             >
               <div
-                className="lv2-rail__art"
+                className="landing-rail__art"
                 style={{ '--art': `${step.size}rem` } as CSSProperties}
               >
                 <img src={step.image} alt="" onError={hideBrokenImage} />
               </div>
-              <span className="lv2-rail__number" aria-hidden="true">
+              <span className="landing-rail__number" aria-hidden="true">
                 {index + 1}
               </span>
-              <span className="lv2-rail__stage">
+              <span className="landing-rail__stage">
                 {step.stage} · {step.stageName}
               </span>
-              <strong className="lv2-rail__chapter">{step.chapter}</strong>
+              <strong className="landing-rail__chapter">{step.chapter}</strong>
               <h3>{step.title}</h3>
               <p>{step.short}</p>
             </li>
@@ -967,11 +969,17 @@ const LabSection = memo(function LabSection() {
   }));
 
   return (
-    <section id="lab" className="lv2-lab" aria-labelledby="lv2-lab-title">
-      <div className="lv2-container lv2-lab__inner">
-        <div className="lv2-lab__copy" data-reveal>
-          <span className="lv2-eyebrow lv2-eyebrow--inverse">전략 실험실</span>
-          <h2 id="lv2-lab-title">
+    <section
+      id="lab"
+      className="landing-lab"
+      aria-labelledby="landing-lab-title"
+    >
+      <div className="landing-container landing-lab__inner">
+        <div className="landing-lab__copy" data-reveal>
+          <span className="landing-eyebrow landing-eyebrow--inverse">
+            전략 실험실
+          </span>
+          <h2 id="landing-lab-title">
             같은 기간, 다른 배분.
             <br />
             수익률과 낙폭이 같이 움직여요.
@@ -983,9 +991,13 @@ const LabSection = memo(function LabSection() {
           </p>
         </div>
 
-        <div className="lv2-lab__panel" data-reveal>
-          <div className="lv2-lab__head">
-            <div className="lv2-tabs" role="group" aria-label="배분 예시 선택">
+        <div className="landing-lab__panel" data-reveal>
+          <div className="landing-lab__head">
+            <div
+              className="landing-tabs"
+              role="group"
+              aria-label="배분 예시 선택"
+            >
               {DEMO_STRATEGIES.map((item, index) => (
                 <button
                   key={item.id}
@@ -997,17 +1009,17 @@ const LabSection = memo(function LabSection() {
                 </button>
               ))}
             </div>
-            <span className="lv2-lab__period">
+            <span className="landing-lab__period">
               2020.01 — 2020.12 · 예시 데이터
             </span>
           </div>
 
-          <p className="lv2-lab__summary">{strategy.summary}</p>
+          <p className="landing-lab__summary">{strategy.summary}</p>
 
-          <div className="lv2-lab__allocation">
+          <div className="landing-lab__allocation">
             {/* 차트를 받아오는 동안 자리만 잡아 둔다. 비면 아래 내용이 튀어 오른다. */}
             <Suspense
-              fallback={<span className="lv2-lab__donut-placeholder" />}
+              fallback={<span className="landing-lab__donut-placeholder" />}
             >
               <DonutChart
                 segments={ASSET_LABELS.map((asset, index) => ({
@@ -1033,7 +1045,9 @@ const LabSection = memo(function LabSection() {
             </ul>
           </div>
 
-          <Suspense fallback={<div className="lv2-lab__chart-placeholder" />}>
+          <Suspense
+            fallback={<div className="landing-lab__chart-placeholder" />}
+          >
             <ValueLineChart
               points={points}
               baseline={10_000_000}
@@ -1046,7 +1060,7 @@ const LabSection = memo(function LabSection() {
             />
           </Suspense>
 
-          <dl className="lv2-metrics" aria-live="polite">
+          <dl className="landing-metrics" aria-live="polite">
             <div>
               <dt>최종 평가금액</dt>
               <dd>
@@ -1055,21 +1069,21 @@ const LabSection = memo(function LabSection() {
             </div>
             <div>
               <dt>누적 수익률</dt>
-              <dd className="lv2-metrics__up">
+              <dd className="landing-metrics__up">
                 +{strategy.returnRate.toFixed(1)}%
               </dd>
             </div>
             <div>
               <dt>최대 낙폭</dt>
-              <dd className="lv2-metrics__down">
+              <dd className="landing-metrics__down">
                 −{strategy.maxDrawdown.toFixed(1)}%
               </dd>
             </div>
           </dl>
 
-          <div className="lv2-lab__issue">
-            <div className="lv2-lab__issue-head">
-              <span className="lv2-marker">1</span>
+          <div className="landing-lab__issue">
+            <div className="landing-lab__issue-head">
+              <span className="landing-marker">1</span>
               <div>
                 <strong>{DEMO_ISSUE.title}</strong>
                 <span>
@@ -1078,8 +1092,8 @@ const LabSection = memo(function LabSection() {
                 </span>
               </div>
             </div>
-            <p className="lv2-lab__issue-fact">{DEMO_ISSUE.fact}</p>
-            <dl className="lv2-lab__issue-meta">
+            <p className="landing-lab__issue-fact">{DEMO_ISSUE.fact}</p>
+            <dl className="landing-lab__issue-meta">
               <div>
                 <dt>관련 자산</dt>
                 <dd>{DEMO_ISSUE.relatedAssets.join(' · ')}</dd>
@@ -1093,7 +1107,7 @@ const LabSection = memo(function LabSection() {
                 <dd>{DEMO_ISSUE.uncertainty}</dd>
               </div>
             </dl>
-            <span className="lv2-lab__issue-source">
+            <span className="landing-lab__issue-source">
               출처 · {DEMO_ISSUE.source}
             </span>
           </div>
@@ -1105,8 +1119,8 @@ const LabSection = memo(function LabSection() {
 
 const FactSection = memo(function FactSection() {
   return (
-    <section className="lv2-facts" aria-label="클라셋 구성 요약">
-      <div className="lv2-container lv2-facts__grid">
+    <section className="landing-facts" aria-label="클라셋 구성 요약">
+      <div className="landing-container landing-facts__grid">
         {FACTS.map((fact, index) => (
           <div
             key={fact.unit}
@@ -1127,15 +1141,15 @@ const FactSection = memo(function FactSection() {
 
 const FinalCtaSection = memo(function FinalCtaSection() {
   return (
-    <section className="lv2-final" aria-labelledby="lv2-final-title">
-      <div className="lv2-container lv2-final__inner">
+    <section className="landing-final" aria-labelledby="landing-final-title">
+      <div className="landing-container landing-final__inner">
         <img
-          className="lv2-final__art"
+          className="landing-final__art"
           src={eggImage}
           alt="알 캐릭터"
           onError={hideBrokenImage}
         />
-        <h2 id="lv2-final-title">
+        <h2 id="landing-final-title">
           지금 내 투자 성향부터
           <br />
           확인해 볼까요?
@@ -1146,7 +1160,7 @@ const FinalCtaSection = memo(function FinalCtaSection() {
           className={buttonClassName({
             variant: 'primary',
             size: 'lg',
-            className: 'lv2-cta lv2-final__button',
+            className: 'landing-cta landing-final__button',
           })}
         >
           테스트 시작하기
@@ -1158,8 +1172,8 @@ const FinalCtaSection = memo(function FinalCtaSection() {
 
 const LandingFooter = memo(function LandingFooter() {
   return (
-    <footer className="lv2-footer">
-      <div className="lv2-container lv2-footer__inner">
+    <footer className="landing-footer">
+      <div className="landing-container landing-footer__inner">
         <div>
           <BrandLogo />
           <p>
@@ -1167,7 +1181,7 @@ const LandingFooter = memo(function LandingFooter() {
             학습 서비스
           </p>
         </div>
-        <p className="lv2-footer__disclaimer">
+        <p className="landing-footer__disclaimer">
           클라셋이 보여 주는 결과는 모두 과거 데이터를 바탕으로 한 학습용
           자료예요. 특정 종목이나 전략을 권유하지 않아요.
         </p>
@@ -1213,7 +1227,7 @@ export default function LandingPage() {
     : 0;
 
   return (
-    <div className="lv2-page" ref={rootRef}>
+    <div className="landing-page" ref={rootRef}>
       <LandingHeader slotRef={slotRef} logoOpacity={reduced ? 1 : handoff} />
       <main>
         <HeroSection
@@ -1239,7 +1253,7 @@ export default function LandingPage() {
           letters={letters}
           swap={swap}
           size={`${diameter}px`}
-          className="lv2-flying-mark"
+          className="landing-flying-mark"
           style={{
             transform: `translate(${centerX - diameter * C_CENTER_RATIO}px, ${centerY - diameter / 2}px)`,
             opacity: 1 - handoff,

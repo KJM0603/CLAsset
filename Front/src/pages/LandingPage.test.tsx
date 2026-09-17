@@ -52,9 +52,9 @@ describe('LandingPage', () => {
     const html = markup();
 
     expect(html).toContain('data-scrub="true"');
-    expect(html).toContain('lv2-hero__anchor');
+    expect(html).toContain('landing-hero__anchor');
     // 헤더는 로고 자리를 잡아만 두고, 모핑이 앉기 전까지 투명하게 비워 둔다.
-    expect(html).toContain('lv2-header__slot');
+    expect(html).toContain('landing-header__slot');
     expect(html).toContain('opacity:0');
   });
 
@@ -69,7 +69,7 @@ describe('LandingPage', () => {
     renderPage();
     // 보관함 카드가 같은 지표를 보여 주므로 실험실 패널 안으로 범위를 좁힌다.
     const panel = within(
-      document.querySelector<HTMLElement>('.lv2-lab__panel')!,
+      document.querySelector<HTMLElement>('.landing-lab__panel')!,
     );
 
     expect(panel.getByText('+10.0%')).toBeTruthy();
