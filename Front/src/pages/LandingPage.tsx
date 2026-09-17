@@ -523,9 +523,9 @@ function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
         </Link>
 
         <nav aria-label="랜딩 페이지 주요 메뉴" className="landing-header__nav">
-          <a href="#features">클라셋의 특징</a>
-          <a href="#lab">전략 실험실</a>
           <a href="#learning">학습 과정</a>
+          <a href="#lab">전략 실험실</a>
+          <a href="#features">클라셋의 특징</a>
         </nav>
 
         <div className="landing-header__actions">
@@ -784,52 +784,6 @@ const FeatureSection = memo(function FeatureSection() {
             data-side="right"
             data-reveal-center
           >
-            <span className="landing-zigzag__label">성향 · 지식 테스트</span>
-            <h3>상황 하나로 두 가지를 같이 확인해요</h3>
-            <p>
-              고르기 어려운 상황을 제시하고, 그 선택으로 지금의 투자 성향과 지식
-              수준을 함께 읽어요. 결과는 표시로 끝나고 다른 화면을 잠그지
-              않아요.
-            </p>
-
-            {/* 실제 테스트 화면을 줄여 놓은 모습. 진행바와 선택지 생김새를 그대로 따른다. */}
-            <div className="landing-quiz" aria-hidden="true">
-              <div className="landing-quiz__bar">
-                <span>성향 · 지식 테스트</span>
-                <strong>2 / 5</strong>
-              </div>
-              <span className="landing-quiz__track">
-                <span style={{ width: '40%' }} />
-              </span>
-              <div className="landing-quiz__head">
-                <span className="landing-quiz__step">문항 2</span>
-                <span className="landing-quiz__type">성향</span>
-              </div>
-              <p className="landing-quiz__question">
-                갑자기 100만원이 생겼습니다. 어떻게 하시겠어요?
-              </p>
-              <ul className="landing-quiz__choices">
-                <li>
-                  <i />
-                  전부 예금에 넣는다
-                </li>
-                <li data-picked="true">
-                  <i />
-                  절반은 예금, 절반은 투자한다
-                </li>
-                <li>
-                  <i />
-                  전부 투자한다
-                </li>
-              </ul>
-            </div>
-          </article>
-
-          <article
-            className="landing-zigzag__card"
-            data-side="left"
-            data-reveal-center
-          >
             <span className="landing-zigzag__label">네 자산</span>
             <h3>종목을 고르는 대신 비중을 정해요</h3>
             <p>
@@ -851,7 +805,7 @@ const FeatureSection = memo(function FeatureSection() {
 
           <article
             className="landing-zigzag__card"
-            data-side="right"
+            data-side="left"
             data-reveal-center
           >
             <span className="landing-zigzag__label">포트폴리오 리허설</span>
@@ -1238,9 +1192,9 @@ export default function LandingPage() {
           locked={locked}
         />
         <StatementSection />
-        <FeatureSection />
         <LearningSection />
         <LabSection />
+        <FeatureSection />
         <FactSection />
         <FinalCtaSection />
       </main>
