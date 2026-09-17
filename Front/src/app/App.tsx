@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router';
 import AppLayout from '@/components/layout/AppLayout';
+import DiagnosisLayout from '@/components/layout/DiagnosisLayout';
 import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
 import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
@@ -34,6 +35,10 @@ export default function App() {
   return (
     <Routes>
       <Route index element={<LandingPage />} />
+      <Route path="diagnosis" element={<DiagnosisLayout />}>
+        <Route index element={<DiagnosisPage />} />
+        <Route path="result" element={<DiagnosisResultPage />} />
+      </Route>
       <Route element={<AppLayout />}>
         <Route element={<AuthenticatedRoute />}>
           <Route path="home" element={<HomePage />} />
@@ -73,8 +78,6 @@ export default function App() {
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />
         </Route>
-        <Route path="diagnosis" element={<DiagnosisPage />} />
-        <Route path="diagnosis/result" element={<DiagnosisResultPage />} />
         {import.meta.env.DEV && (
           <Route path="dev/ui" element={<UiDemoPage />} />
         )}

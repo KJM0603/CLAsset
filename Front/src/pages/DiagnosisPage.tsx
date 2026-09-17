@@ -1,77 +1,25 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
-import Badge from '@/components/ui/Badge';
+import { ApiError } from '@/api/client';
+import DiagnosisHeader from '@/components/layout/DiagnosisHeader';
 import Button from '@/components/ui/Button';
-import Card from '@/components/ui/Card';
 import ErrorState from '@/components/ui/ErrorState';
-import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
-import { buttonClassName } from '@/components/ui/buttonStyles';
+import DiagnosisCharacterCarousel from '@/features/diagnosis/DiagnosisCharacterCarousel';
+import DiagnosisQuestionVisual from '@/features/diagnosis/DiagnosisQuestionVisual';
 import { getTestContent, submitTestAnswers } from '@/features/diagnosis/api';
+import { prepareQuestions } from '@/features/diagnosis/responseOrder';
 import {
-  allocationsByResponseId,
-  conicGradient,
-  type AllocationSlice,
-} from '@/features/diagnosis/questionAllocations';
-import {
-  allQuestionImages,
-  introImage,
-  questionImages,
-} from '@/features/diagnosis/questionImages';
-import {
-  canGoNext,
   currentQuestion,
   initialTestFlowState,
   isLastStep,
-  isCurrentAnswered,
   testFlowReducer,
   toAnswers,
 } from '@/features/diagnosis/testFlow';
-import type {
-  TestQuestion,
-  TestQuestionType,
-} from '@/features/diagnosis/types';
+import type { TestContentResponse } from '@/features/diagnosis/types';
 
-const questionTypeLabels: Record<TestQuestionType, string> = {
-  TENDENCY: '성향',
-  KNOWLEDGE: '지식',
-};
-
-function AllocationDonut({ slices }: { slices: AllocationSlice[] }) {
-  return (
-    <span className="flex justify-center py-2">
-      <span
-        aria-hidden="true"
-        className="relative block size-23 rounded-full"
-        style={{ background: conicGradient(slices) }}
-      >
-        <span className="absolute inset-[27%] block rounded-full bg-card" />
-      </span>
-    </span>
-  );
-}
-
-function AllocationLegend({ slices }: { slices: AllocationSlice[] }) {
-  return (
-    <span className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-      {slices.map((slice) => (
-        <span
-          key={slice.name}
-          className="flex items-center justify-center gap-1 text-caption"
-        >
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-xs"
-            style={{ background: slice.color }}
-          />
-          <span className="text-text-3">{slice.name}</span>
-          <span className="font-bold text-text-1">{slice.amount}만</span>
-        </span>
-      ))}
-    </span>
-  );
-}
+const AUTO_ADVANCE_DELAY_MS = 240;
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -80,21 +28,28 @@ function errorMessage(error: unknown, fallback: string) {
 export default function DiagnosisPage() {
   const navigate = useNavigate();
   const [state, dispatch] = useReducer(testFlowReducer, initialTestFlowState);
-  const [questions, setQuestions] = useState<TestQuestion[] | null>(null);
+  const [content, setContent] = useState<TestContentResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const submitLock = useRef(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const transitionLock = useRef(false);
+  const transitionTimer = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     getTestContent().then(
-      (content) => {
+      (response) => {
         if (!cancelled) {
-          setQuestions(content.questions);
+          setContent({
+            ...response,
+            questions: prepareQuestions(response.questions),
+          });
+          setLoadError(null);
         }
       },
       (error: unknown) => {
@@ -109,274 +64,294 @@ export default function DiagnosisPage() {
     };
   }, [retryCount]);
 
-  // 문항이 바뀌면 화면을 위로 올리고 제목에 포커스를 줘 스크린 리더에도 알린다.
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [state.step]);
 
-  useEffect(() => {
-    for (const { src } of allQuestionImages) {
-      new Image().src = src;
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (transitionTimer.current !== null) {
+        window.clearTimeout(transitionTimer.current);
+      }
+    },
+    [],
+  );
 
-  async function handleSubmit() {
-    if (
-      submitLock.current ||
-      !questions ||
-      !isCurrentAnswered(state, questions)
-    ) {
-      return;
-    }
+  const questions = content?.questions ?? [];
+  const question = currentQuestion(state, questions);
 
-    submitLock.current = true;
+  function unlockTransition() {
+    transitionLock.current = false;
+    setIsTransitioning(false);
+  }
+
+  function resetWithLatestContent(message: string) {
+    if (transitionTimer.current !== null) {
+      window.clearTimeout(transitionTimer.current);
+      transitionTimer.current = null;
+    }
+    dispatch({ type: 'reset' });
+    setContent(null);
+    setSubmitError(null);
+    setIsSubmitting(false);
+    unlockTransition();
+    setNotice(message);
+    setRetryCount((count) => count + 1);
+  }
+
+  async function submitAnswers(answers: Record<string, string>) {
+    if (!content || isSubmitting) return;
+
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
       const result = await submitTestAnswers({
-        answers: toAnswers(state, questions),
+        contentVersion: content.contentVersion,
+        answers: toAnswers({ ...state, answers }, questions),
       });
-      // 결과 상세 UI는 후속 작업이라 결과만 넘기고 이동한다.
       void navigate('/diagnosis/result', { state: result });
     } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.code === 'TEST_CONTENT_VERSION_MISMATCH'
+      ) {
+        resetWithLatestContent(error.message);
+        return;
+      }
+
       setSubmitError(errorMessage(error, '결과를 만들지 못했습니다.'));
-      submitLock.current = false;
       setIsSubmitting(false);
+      unlockTransition();
     }
+  }
+
+  function handleSelect(responseId: string) {
+    if (
+      !question ||
+      transitionLock.current ||
+      isSubmitting ||
+      questions.length === 0
+    ) {
+      return;
+    }
+
+    const answers = { ...state.answers, [question.id]: responseId };
+    dispatch({ type: 'select', questionId: question.id, responseId });
+    setSubmitError(null);
+    transitionLock.current = true;
+    setIsTransitioning(true);
+
+    transitionTimer.current = window.setTimeout(() => {
+      transitionTimer.current = null;
+      if (isLastStep(state, questions)) {
+        void submitAnswers(answers);
+        return;
+      }
+
+      dispatch({ type: 'next', questions });
+      unlockTransition();
+    }, AUTO_ADVANCE_DELAY_MS);
+  }
+
+  function handleBack() {
+    if (transitionTimer.current !== null) {
+      window.clearTimeout(transitionTimer.current);
+      transitionTimer.current = null;
+    }
+    unlockTransition();
+    setSubmitError(null);
+    dispatch({ type: 'prev' });
   }
 
   if (loadError !== null) {
     return (
-      <ErrorState
-        headingLevel={1}
-        title="문항을 불러오지 못했습니다"
-        description={loadError}
-        action={
-          <Button
-            onClick={() => {
-              setLoadError(null);
-              setRetryCount((count) => count + 1);
-            }}
-          >
-            다시 시도
-          </Button>
-        }
-      />
+      <>
+        <DiagnosisHeader />
+        <main className="page-container py-10">
+          <ErrorState
+            headingLevel={1}
+            title="문항을 불러오지 못했습니다"
+            description={loadError}
+            action={
+              <Button
+                onClick={() => {
+                  setLoadError(null);
+                  setRetryCount((count) => count + 1);
+                }}
+              >
+                다시 시도
+              </Button>
+            }
+          />
+        </main>
+      </>
     );
   }
 
-  if (questions === null) {
+  if (content === null) {
     return (
-      <div className="flex flex-col items-center gap-4 py-20">
-        <Spinner size="lg" label="문항을 불러오는 중" />
-        <p className="text-body text-text-3">문항을 불러오는 중이에요</p>
-      </div>
+      <>
+        <DiagnosisHeader />
+        <main className="grid min-h-[calc(100svh-3.75rem)] place-items-center">
+          <div className="flex flex-col items-center gap-4">
+            <Spinner size="lg" label="문항을 불러오는 중" />
+            <p className="text-body text-text-3">문항을 불러오는 중이에요</p>
+          </div>
+        </main>
+      </>
     );
   }
 
-  const question = currentQuestion(state, questions);
-  const image = question ? questionImages[question.id] : introImage;
-  const isLast = isLastStep(state, questions);
-  const hasAllocations =
-    question?.responses.some((r) => allocationsByResponseId[r.id]) ?? false;
-  const counter =
-    question === null ? '시작' : `${state.step} / ${questions.length}`;
-  const percentage = Math.round((state.step / questions.length) * 100);
+  const isIntro = question === null;
 
   return (
-    <section aria-labelledby="diagnosis-title" className="space-y-3 pb-20">
-      <Card className="space-y-2.5 py-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="text-caption font-bold text-text-1">
-              성향·지식 테스트
-            </span>
-            <span className="text-caption text-text-3">
-              약 2~3분 · {questions.length}문항
-            </span>
-          </div>
-          <span className="text-caption font-bold text-primary-hover">
-            {counter} · {percentage}%
-          </span>
-        </div>
-        <Progress
-          value={state.step}
-          max={questions.length}
-          showLabel={false}
-          showValue={false}
-          aria-label="테스트 진행률"
-          aria-valuetext={`${questions.length}문항 중 ${state.step}문항`}
-        />
-      </Card>
+    <>
+      <DiagnosisHeader
+        onBack={isIntro ? undefined : handleBack}
+        backDisabled={isSubmitting}
+        stepLabel={isIntro ? undefined : `${state.step}/${questions.length}`}
+        progress={{ value: state.step, max: questions.length }}
+      />
 
-      <Card>
-        {question === null ? (
-          <div className="mx-auto max-w-xl space-y-4 text-center">
-            <img
-              src={introImage.src}
-              alt={introImage.alt}
-              className="mx-auto w-full max-w-[340px] rounded-card bg-tint"
-            />
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              id="diagnosis-title"
-              className="text-title text-text-1 outline-none"
-            >
-              🎉축하합니다🎉
-              <br />
-              갑자기 100만원이 생겼습니다.
-            </h1>
-            <p className="text-body text-text-2">
-              놀랍게도 당장 쓸 데도 없습니다. 인생에 한 번 올까 말까 한
-              상황입니다. 당신은 어떤 선택을 하실 건가요?
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-5">
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2">
-                <span className="text-caption font-bold text-primary-hover">
-                  문항 {state.step}
-                </span>
-                <Badge variant="locked">
-                  {questionTypeLabels[question.type]}
-                </Badge>
-              </div>
+      <main className="mx-auto min-h-[calc(100svh-4rem)] w-full max-w-3xl bg-card sm:my-6 sm:min-h-0 sm:rounded-[2rem] sm:shadow-[0_0_52px_rgb(23_78_166_/_0.12)]">
+        {isIntro ? (
+          <section
+            aria-labelledby="diagnosis-title"
+            className="flex min-h-[calc(100svh-4rem)] flex-col justify-center px-5 py-8 sm:min-h-0 sm:px-8 sm:py-10"
+          >
+            <DiagnosisCharacterCarousel />
+            <div className="mx-auto mt-7 max-w-xl text-center">
+              {notice && (
+                <p role="status" className="mb-3 text-caption text-error">
+                  {notice}
+                </p>
+              )}
+              <p className="text-body font-extrabold text-primary-hover">
+                100만 원과 함께 떠나는 투자 여행
+              </p>
               <h1
                 ref={headingRef}
                 tabIndex={-1}
                 id="diagnosis-title"
-                className="text-display text-text-1 outline-none"
+                className="mt-2 text-[2.25rem] leading-tight font-extrabold tracking-[-0.05em] text-text-1 outline-none sm:text-[2.75rem]"
+              >
+                나는 어떤
+                <br />
+                투자 동물일까?
+              </h1>
+              <p className="mt-4 text-body leading-7 text-text-2">
+                돈이 생긴 순간부터 시장이 흔들리는 날까지.
+                <br className="hidden sm:block" /> 내 선택을 따라가면 투자
+                스타일이 보여요.
+              </p>
+            </div>
+            <Button
+              className="mx-auto mt-7 w-full max-w-sm"
+              onClick={() => dispatch({ type: 'next', questions })}
+            >
+              테스트 시작하기
+            </Button>
+            <p className="mt-3 text-center text-caption text-text-4">
+              총 {questions.length}문항 · 약 3분 · 회원가입 없이 시작
+            </p>
+          </section>
+        ) : (
+          <section
+            aria-labelledby="diagnosis-title"
+            className="px-5 py-6 sm:px-8 sm:py-8"
+          >
+            <DiagnosisQuestionVisual
+              questionId={question.id}
+              scene={question.scene}
+            />
+
+            <div className="mt-6">
+              {question.situation && (
+                <p className="text-body leading-6 text-text-3">
+                  {question.situation}
+                </p>
+              )}
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                id="diagnosis-title"
+                className="mt-2 text-[1.75rem] leading-tight font-extrabold tracking-[-0.04em] text-text-1 outline-none sm:text-[2.125rem]"
               >
                 {question.question}
               </h1>
-              {question.situation !== null && (
-                <p className="text-body text-text-2">{question.situation}</p>
-              )}
             </div>
 
-            <div className="flex flex-col gap-6 md:flex-row md:items-start">
-              {image && (
-                <img
-                  src={image.src}
-                  alt={image.alt}
-                  className="w-full rounded-card bg-tint md:w-80 md:shrink-0"
-                />
-              )}
-              <fieldset className="min-w-0 flex-1">
-                <legend className="sr-only">응답 선택</legend>
-                <div
-                  className={
-                    hasAllocations
-                      ? 'grid gap-2.5 sm:grid-cols-2'
-                      : 'space-y-2.5'
-                  }
-                >
-                  {question.responses.map((response) => {
-                    const checked = state.answers[question.id] === response.id;
-                    const slices = allocationsByResponseId[response.id];
+            <fieldset
+              className="mt-6"
+              disabled={isTransitioning || isSubmitting}
+            >
+              <legend className="sr-only">응답 선택</legend>
+              <div className="space-y-3">
+                {question.responses.map((response) => {
+                  const checked = state.answers[question.id] === response.id;
 
-                    return (
-                      <label
-                        key={response.id}
+                  return (
+                    <button
+                      key={response.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      onClick={() => handleSelect(response.id)}
+                      className={[
+                        'flex min-h-15 w-full items-center gap-3 rounded-[1rem] border px-5 py-4 text-left text-body transition-all motion-reduce:transition-none',
+                        checked
+                          ? 'translate-y-[-1px] border-primary bg-tint font-bold text-text-1 shadow-[0_5px_16px_rgb(27_100_218_/_0.12)]'
+                          : 'border-border bg-card text-text-2 hover:border-primary/50 hover:bg-tint-weak',
+                        isTransitioning || isSubmitting
+                          ? 'cursor-not-allowed'
+                          : 'cursor-pointer',
+                      ].join(' ')}
+                    >
+                      <span
+                        aria-hidden="true"
                         className={[
-                          'cursor-pointer rounded-control border px-4 py-3 transition-colors',
-                          slices
-                            ? 'block'
-                            : 'flex min-h-touch items-center gap-3',
+                          'grid size-6 shrink-0 place-items-center rounded-full border',
                           checked
-                            ? 'border-primary bg-tint font-semibold text-text-1'
-                            : 'border-border bg-card text-text-2 hover:bg-surface-1',
+                            ? 'border-primary bg-primary text-xs text-white'
+                            : 'border-border bg-card',
                         ].join(' ')}
                       >
-                        <span
-                          className={
-                            slices
-                              ? 'flex min-h-touch items-center gap-3'
-                              : 'contents'
-                          }
-                        >
-                          <input
-                            type="radio"
-                            name={question.id}
-                            value={response.id}
-                            checked={checked}
-                            onChange={() =>
-                              dispatch({
-                                type: 'select',
-                                questionId: question.id,
-                                responseId: response.id,
-                              })
-                            }
-                            className="size-5 shrink-0 accent-primary"
-                          />
-                          <span className="text-body">{response.text}</span>
-                        </span>
-                        {slices && (
-                          <>
-                            <AllocationDonut slices={slices} />
-                            <AllocationLegend slices={slices} />
-                          </>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            </div>
-          </div>
+                        {checked ? '✓' : ''}
+                      </span>
+                      <span>{response.text}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {isSubmitting && (
+              <div
+                role="status"
+                className="mt-5 flex items-center justify-center gap-3 text-body text-text-3"
+              >
+                <Spinner size="sm" decorative />
+                결과를 만들고 있어요
+              </div>
+            )}
+
+            {submitError && (
+              <ErrorState
+                className="mt-5"
+                title="결과를 만들지 못했습니다"
+                description={submitError}
+                action={
+                  <Button onClick={() => void submitAnswers(state.answers)}>
+                    다시 시도
+                  </Button>
+                }
+              />
+            )}
+          </section>
         )}
-      </Card>
-
-      {submitError !== null && (
-        <ErrorState
-          title="결과를 만들지 못했습니다"
-          description={submitError}
-          action={
-            <Button onClick={() => void handleSubmit()}>다시 시도</Button>
-          }
-        />
-      )}
-
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface-1/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="page-container flex justify-center gap-3 py-3">
-          {state.step === 0 ? (
-            <Link to="/" className={buttonClassName({ variant: 'secondary' })}>
-              나가기
-            </Link>
-          ) : (
-            <Button
-              variant="secondary"
-              disabled={isSubmitting}
-              onClick={() => dispatch({ type: 'prev' })}
-            >
-              이전
-            </Button>
-          )}
-          {isLast ? (
-            <Button
-              className="flex-1 sm:w-56 sm:flex-none"
-              disabled={!isCurrentAnswered(state, questions)}
-              loading={isSubmitting}
-              loadingLabel="결과 만드는 중"
-              onClick={() => void handleSubmit()}
-            >
-              결과 보기
-            </Button>
-          ) : (
-            <Button
-              className="flex-1 sm:w-56 sm:flex-none"
-              disabled={!canGoNext(state, questions)}
-              onClick={() => dispatch({ type: 'next', questions })}
-            >
-              {state.step === 0 ? '시작하기' : '다음'}
-            </Button>
-          )}
-        </div>
-      </div>
-    </section>
+      </main>
+    </>
   );
 }

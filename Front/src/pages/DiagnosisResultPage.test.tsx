@@ -6,7 +6,6 @@ import { MemoryRouter } from 'react-router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { clearAuthSession, saveAuthSession } from '@/features/auth/session';
 import type {
-  KnowledgeLevel,
   TendencyType,
   TestResultResponse,
 } from '@/features/diagnosis/types';
@@ -14,15 +13,15 @@ import { mockTestResult } from '@/mocks/data/test';
 import DiagnosisResultPage from '@/pages/DiagnosisResultPage';
 
 const tendencyNames: Record<TendencyType, string> = {
-  TURTLE: '거북이',
-  HAMSTER: '햄스터',
-  APE: '유인원',
-  BULL: '황소',
+  CONSERVATIVE: '안정추구형 거북이',
+  MODERATE: '위험중립형 햄스터',
+  GROWTH: '적극투자형 유인원',
+  AGGRESSIVE: '공격투자형 황소',
 };
 
 function resultFor(
   type: TendencyType,
-  level: KnowledgeLevel,
+  correctCount: number,
 ): TestResultResponse {
   return {
     ...mockTestResult,
@@ -31,7 +30,7 @@ function resultFor(
       type,
       name: tendencyNames[type],
     },
-    knowledge: { ...mockTestResult.knowledge, level },
+    knowledge: { ...mockTestResult.knowledge, correctCount },
   };
 }
 
@@ -59,18 +58,18 @@ afterEach(() => {
 
 describe('DiagnosisResultPage', () => {
   it.each([
-    ['APE', 'LOW', 'ape-unfamiliar.png'],
-    ['APE', 'MIDDLE', 'ape-familiar.png'],
-    ['HAMSTER', 'LOW', 'hamster-unfamiliar.png'],
-    ['HAMSTER', 'HIGH', 'hamster-familiar.png'],
-    ['BULL', 'LOW', 'bull-unfamiliar.png'],
-    ['BULL', 'HIGH', 'bull-familiar.png'],
-    ['TURTLE', 'LOW', 'turtle-unfamiliar.png'],
-    ['TURTLE', 'MIDDLE', 'turtle-familiar.png'],
+    ['GROWTH', 2, 'ape-unfamiliar.png'],
+    ['GROWTH', 3, 'ape-familiar.png'],
+    ['MODERATE', 0, 'hamster-unfamiliar.png'],
+    ['MODERATE', 4, 'hamster-familiar.png'],
+    ['AGGRESSIVE', 1, 'bull-unfamiliar.png'],
+    ['AGGRESSIVE', 3, 'bull-familiar.png'],
+    ['CONSERVATIVE', 2, 'turtle-unfamiliar.png'],
+    ['CONSERVATIVE', 4, 'turtle-familiar.png'],
   ] as const)(
-    '%s와 %s 조합에 맞는 결과 이미지를 표시한다',
-    (type, level, filename) => {
-      setup(resultFor(type, level));
+    '%s와 정답 %s개 조합에 맞는 결과 이미지를 표시한다',
+    (type, correctCount, filename) => {
+      setup(resultFor(type, correctCount));
 
       const image = screen.getByRole('img', {
         name: new RegExp(tendencyNames[type]),
@@ -83,10 +82,13 @@ describe('DiagnosisResultPage', () => {
     setup(mockTestResult);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: '햄스터' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: '위험중립형 햄스터',
+      }),
     ).toBeTruthy();
     expect(screen.getByText(mockTestResult.tendency.description)).toBeTruthy();
-    expect(screen.getByText('절반쯤 익숙해요')).toBeTruthy();
+    expect(screen.getByText('4개 중 2개 내용이 익숙해요')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
       '4문항 중 2문항 정답',
     );
@@ -109,10 +111,12 @@ describe('DiagnosisResultPage', () => {
 
     expect(
       screen
-        .getByText('수익률과 최대 낙폭은 다른 얘기')
+        .getByText(
+          '새 상품의 이자가 높아지면 기존의 낮은 이자 상품은 값이 내려갈 수 있어요',
+        )
         .closest('a')
         ?.getAttribute('href'),
-    ).toBe('/learning/chapters/1/C1-29');
+    ).toBe('/learning/chapters/1/C1-07');
     expect(
       screen.getByRole('link', { name: '학습 시작하기' }).getAttribute('href'),
     ).toBe('/learning/chapters/1/C1-01');
