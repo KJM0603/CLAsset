@@ -98,10 +98,10 @@ export default function LogoMorphPrototypePage() {
       <section className="morph-after">
         <h1>여기부터 원래 랜딩 내용이 이어집니다</h1>
         <p>
-          이 화면은 타이밍 확인용입니다. 실제 연출은 /landing-v2 히어로에 들어가
+          이 화면은 타이밍 확인용입니다. 실제 연출은 랜딩 히어로에 들어가
           있습니다.
         </p>
-        <Link to="/landing-v2">v2 랜딩으로 가기</Link>
+        <Link to="/">랜딩으로 가기</Link>
       </section>
 
       {/* 프로토타입 전용 스크러버. 스크롤하지 않고 구간을 확인하려고 둔다. */}

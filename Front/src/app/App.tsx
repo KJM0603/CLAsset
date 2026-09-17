@@ -12,9 +12,7 @@ import UiDemoPage from '@/pages/UiDemoPage';
  * 차트를 쓰는 화면이 일곱 곳이라 하나라도 정적으로 남기면 Recharts가 초기 번들에 딸려온다.
  * UiDemoPage는 정적 import라야 import.meta.env.DEV 가드로 프로덕션 빌드에서 통째로 빠진다.
  */
-/** 개편 중인 새 랜딩. 기존 `/`는 그대로 두고 비교용으로만 띄운다. 확정되면 `/`로 옮기고 이 라우트를 지운다. */
-const LandingV2Page = lazy(() => import('@/pages/LandingV2Page'));
-/** 로고 모핑 연출 프로토타입. 배치가 정해지면 지운다. */
+/** 로고 모핑 연출 프로토타입. 타이밍을 맞춰 보는 용도이며 연출이 굳으면 지운다. */
 const LogoMorphPrototypePage = lazy(
   () => import('@/pages/LogoMorphPrototypePage'),
 );
@@ -40,14 +38,6 @@ export default function App() {
   return (
     <Routes>
       <Route index element={<LandingPage />} />
-      <Route
-        path="landing-v2"
-        element={
-          <Suspense fallback={null}>
-            <LandingV2Page />
-          </Suspense>
-        }
-      />
       <Route
         path="landing-morph"
         element={
