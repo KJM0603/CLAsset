@@ -103,6 +103,9 @@ jobs:
           gitlab {
             triggerOnPush(false)
             triggerOnMergeRequest(true)
+            // MR 갱신(update) 이벤트는 새 커밋이 push 된 것만 돈다. 제목·설명 수정, 병합 순간의 이벤트는 건너뛴다.
+            // open·reopen 은 그대로 돈다 (검증 결과 없는 옛 MR 은 Close→Reopen 으로 태운다)
+            triggerOnlyIfNewCommitsPushed(true)
             triggerOnNoteRequest(false)
             // MR 의 타깃 브랜치로 거른다. dev 로 가는 MR 만 검사한다 (master 릴리스 MR 은 이미 dev 에서 검사된 코드다)
             branchFilterType('NameBasedFilter')
