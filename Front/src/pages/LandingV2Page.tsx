@@ -918,17 +918,17 @@ export default function LandingV2Page() {
   const { t, geom, reduced } = useHeroMorph(heroRef, anchorRef, slotRef);
 
   /*
-   * 확대 → C로 접힘 → 로고 완성(제자리) → 0.76~0.86 사이는 그대로 멈춰 로고를 보여 준다
+   * 확대 → C로 접힘 → 로고 완성(제자리) → 0.70~0.88 사이는 그대로 멈춰 로고를 보여 준다
    * → 헤더로 날아가며 축소 → 진짜 로고에 인계.
    * 단계끼리 조금씩 겹쳐 둔다. 딱 끊어 이어 붙이면 동작이 토막나 보인다.
    */
-  const zoom = easeInOut(phase(t, 0.02, 0.26));
-  const shape = easeInOut(phase(t, 0.24, 0.5));
-  const gather = easeInOut(phase(t, 0.5, 0.7));
-  const letters = phase(t, 0.52, 0.72);
-  const swap = phase(t, 0.58, 0.78);
-  const fly = easeInOut(phase(t, 0.86, 0.97));
-  const handoff = phase(t, 0.95, 1);
+  const zoom = easeInOut(phase(t, 0.02, 0.24));
+  const shape = easeInOut(phase(t, 0.22, 0.46));
+  const gather = easeInOut(phase(t, 0.46, 0.64));
+  const letters = phase(t, 0.48, 0.66);
+  const swap = phase(t, 0.54, 0.7);
+  const fly = easeInOut(phase(t, 0.88, 0.98));
+  const handoff = phase(t, 0.96, 1);
 
   // 출발 자리 → 로고를 보여 주는 자리 → 헤더 순으로 두 번 보간한다.
   const zoomed = geom ? lerp(geom.baseD, geom.peakD, zoom) : 0;

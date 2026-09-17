@@ -218,7 +218,7 @@
 
 /* 스크럽 구간. 모핑이 끝날 때까지 히어로가 화면에 고정된다. */
 .lv2-hero {
-  height: 220svh;
+  height: 240svh;
   margin-top: -4rem;
 }
 
@@ -1155,7 +1155,7 @@
 
   /* 한 줄로 접히면 스크럽 구간도 짧게 잡아야 손가락이 덜 힘들다. */
   .lv2-hero {
-    height: 190svh;
+    height: 210svh;
   }
 
   .lv2-hero__anchor {
