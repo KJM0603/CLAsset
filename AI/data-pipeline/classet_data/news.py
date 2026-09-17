@@ -492,7 +492,9 @@ def collect(
                 else:
                     repaired = _gms_call(client, budget, purpose="REPAIR", developer_prompt=repair_prompt, user_payload=repair_payload, output_schema=schema,
                                          completion_cap=completion_cap, ledger=ledger, source_id=source_id, story_key=cluster_id or source_id)
-                    write_json(repair_path, {'input':repair_payload, 'rawOutput':repaired, 'originalPrediction':str(prediction_path), 'model':settings.model, 'promptSha256':digest(repair_prompt.encode())})
+                    write_json(repair_path, {'input':repair_payload, 'rawOutput':repaired,
+                                             'originalPrediction':str(cache / 'predictions' / (cache_key + '.json')),
+                                             'model':settings.model, 'promptSha256':digest(repair_prompt.encode())})
                 finalized, errors = finalize_and_validate(payload, repaired)
             decision_record = {"sourceId": source_id, "storyKey": cluster_id or source_id, "extractorVersion": VERSION,
                                "model": settings.model, "reasoningEffort": reasoning_effort, "firstPassErrors": first_pass_errors,
