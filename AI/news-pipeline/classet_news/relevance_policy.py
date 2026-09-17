@@ -18,11 +18,14 @@ DIRECT_TYPES = {
 TRANSMISSION_TYPES = {"FISCAL_POLICY", "TRADE_POLICY", "MACRO_RELEASE", "ECONOMIC_EPISODE"}
 KOREAN_DATE = re.compile(r"(?P<year>\d{4})년\s*(?P<month>\d{1,2})월\s*(?P<day>\d{1,2})일")
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-MONETARY_POLICY_MARKET_ANCHORS = (
-    re.compile(r"한국은행|(?<![가-힣])한은(?![가-힣])", re.IGNORECASE),
-    re.compile(r"\bbank\s+of\s+korea\b|\bbok\b", re.IGNORECASE),
-    re.compile(r"미국\s*(?:연방준비제도|중앙은행)|미\s*연준|(?<![가-힣])연준(?![가-힣])", re.IGNORECASE),
-    re.compile(r"\bfederal\s+reserve\b|\bfomc\b|\bu\.?s\.?\s+central\s+bank\b|\bu\.?s\.?\s+fed\b", re.IGNORECASE),
+KOREA_MARKET_EVIDENCE = (
+    re.compile(r"한국|대한민국|남한", re.IGNORECASE),
+    re.compile(r"(?<![가-힣])국내\s*(?:증시|주식시장|채권시장|금융시장|외환시장|경제|수출|기업)", re.IGNORECASE),
+    re.compile(r"코스피|코스닥|한국거래소|(?<![A-Z])KRX(?![A-Z])|(?<![A-Z])KOSPI(?![A-Z])|(?<![A-Z])KOSDAQ(?![A-Z])", re.IGNORECASE),
+    re.compile(r"원화|원[/-]달러|달러[/-]원|(?<![A-Z])KRW(?![A-Z])|\bkorean\s+won\b", re.IGNORECASE),
+    re.compile(r"한국은행|(?<![가-힣])한은(?![가-힣])|\bbank\s+of\s+korea\b|\bbok\b", re.IGNORECASE),
+    re.compile(r"금융위원회|금융감독원|기획재정부|산업통상자원부", re.IGNORECASE),
+    re.compile(r"\b(?:south\s+)?korea(?:n|'s)?\b", re.IGNORECASE),
 )
 
 
@@ -41,25 +44,39 @@ def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
     return dates
 
 
-def _allowed_monetary_policy_market(raw: dict[str, Any]) -> bool:
-    """Temporary cost guard: cover Korean rates and the US Fed, not every central bank.
+def _grounded_statement_texts(raw: dict[str, Any]) -> list[str]:
+    """Return only model statements and exact quotes that carry source evidence."""
+    values: list[str] = []
+    for field in ("reportedFactDrafts", "reportedMarketReactions"):
+        for statement in raw.get(field) or []:
+            if not isinstance(statement, dict) or not statement.get("evidence"):
+                continue
+            text = statement.get("text")
+            if isinstance(text, str):
+                values.append(text)
+            for evidence in statement["evidence"]:
+                quote = evidence.get("quote") if isinstance(evidence, dict) else None
+                if isinstance(quote, str):
+                    values.append(quote)
+    return values
 
-    This is deliberately narrower than the planned evidence-based transmission
-    policy.  Remove it once ``koreaMarketConnection`` and its grounded evidence
-    are part of the extraction contract and deterministic publication gate.
+
+def _has_korea_market_evidence(raw: dict[str, Any]) -> bool:
+    """Require an explicit Korean-market anchor in a source-grounded statement.
+
+    Event type, confidence, article origin and a mention of a foreign central
+    bank never establish this connection by themselves.  Conversely, any
+    country can pass when the grounded facts or reactions explicitly connect
+    it to Korea's economy or markets.
     """
-    facts = raw.get("reportedFactDrafts") or []
-    # The first grounded fact must name the policy actor.  Looking through the
-    # whole article would let a PBOC/ECB decision pass merely because it compares
-    # itself with the Fed later in the story.
-    text = facts[0].get("text", "") if facts and isinstance(facts[0], dict) else ""
-    return any(pattern.search(text) for pattern in MONETARY_POLICY_MARKET_ANCHORS)
+    return any(pattern.search(text) for text in _grounded_statement_texts(raw) for pattern in KOREA_MARKET_EVIDENCE)
 
 
 def finalize_relevance_output(
     raw: dict[str, Any],
     period_context: dict[str, Any] | None = None,
     analysis_mode: str | None = None,
+    require_korea_market_evidence: bool = True,
 ) -> dict[str, Any]:
     """Derive decision/connection and normalize non-publishable extraction."""
     output = deepcopy(raw)
@@ -102,9 +119,10 @@ def finalize_relevance_output(
     else:
         decision = "PUBLISH_CANDIDATE"
 
-    if event_type in DIRECT_TYPES:
+    korea_market_evidence = _has_korea_market_evidence(output) if require_korea_market_evidence else True
+    if korea_market_evidence and event_type in DIRECT_TYPES:
         connection = "DIRECT"
-    elif event_type in TRANSMISSION_TYPES:
+    elif korea_market_evidence and event_type in TRANSMISSION_TYPES:
         connection = "TRANSMISSION"
     else:
         connection = "NONE"
@@ -120,9 +138,9 @@ def finalize_relevance_output(
     if event_type == "CORPORATE_GOVERNANCE" and output.get("primaryChannel") != "CORPORATE_GOVERNANCE":
         decision = "REJECT"
         reasons.append("CORPORATE_GOVERNANCE에는 같은 이름의 주 채널이 필요합니다.")
-    if event_type == "MONETARY_POLICY" and not _allowed_monetary_policy_market(output):
+    if require_korea_market_evidence and not korea_market_evidence:
         decision = "REJECT"
-        reasons.append("통화정책은 한국은행 또는 미국 연방준비제도 사건만 게시합니다.")
+        reasons.append("출처 근거가 있는 사실·시장 반응에서 한국시장 연결을 확인할 수 없습니다.")
     if event_type == "MARKET_STRESS" and "marketStressEvidence" in output:
         stress = output.get("marketStressEvidence") or {}
         move = stress.get("indexMovePct")

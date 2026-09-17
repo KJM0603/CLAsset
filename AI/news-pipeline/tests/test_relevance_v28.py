@@ -29,7 +29,7 @@ def raw_event(event_type: str, channel: str, **overrides):
             "crossMarketStress": False,
             "crisisLanguage": False,
         },
-        "reportedFactDrafts": [{"text": "사건", "evidence": [{"sourceId": "s", "quote": "2025-07-03 사건"}]}],
+        "reportedFactDrafts": [{"text": "한국시장 사건", "evidence": [{"sourceId": "s", "quote": "2025-07-03 한국시장 사건"}]}],
         "reportedMarketReactions": [],
         "uncertainties": [],
         "extractionReasons": ["검증"],
@@ -204,7 +204,7 @@ class RelevanceV28Tests(unittest.TestCase):
             }],
         ))
         self.assertEqual("REJECT", output["decision"])
-        self.assertIn("한국은행 또는 미국 연방준비제도", " ".join(output["decisionReasons"]))
+        self.assertIn("한국시장 연결", " ".join(output["decisionReasons"]))
 
     def test_bank_of_korea_policy_is_allowed(self):
         output = finalize_relevance_output(raw_event(
@@ -217,7 +217,7 @@ class RelevanceV28Tests(unittest.TestCase):
         ))
         self.assertEqual("PUBLISH_CANDIDATE", output["decision"])
 
-    def test_foreign_rate_article_does_not_pass_on_later_fed_comparison(self):
+    def test_foreign_rate_article_does_not_pass_on_later_foreign_comparison(self):
         output = finalize_relevance_output(raw_event(
             "MONETARY_POLICY",
             "INTEREST_RATE",
@@ -234,13 +234,43 @@ class RelevanceV28Tests(unittest.TestCase):
         ))
         self.assertEqual("REJECT", output["decision"])
 
-    def test_us_federal_reserve_policy_is_allowed(self):
+    def test_us_federal_reserve_policy_without_korea_connection_is_rejected(self):
         output = finalize_relevance_output(raw_event(
             "MONETARY_POLICY",
             "INTEREST_RATE",
             reportedFactDrafts=[{
                 "text": "미국 연방준비제도는 기준금리를 인하했습니다.",
                 "evidence": [{"sourceId": "s", "quote": "The Federal Reserve cut its policy rate."}],
+            }],
+        ))
+        self.assertEqual("REJECT", output["decision"])
+
+    def test_us_federal_reserve_policy_with_grounded_kospi_reaction_is_allowed(self):
+        output = finalize_relevance_output(raw_event(
+            "MONETARY_POLICY",
+            "INTEREST_RATE",
+            reportedFactDrafts=[{
+                "text": "미국 연방준비제도는 기준금리를 인하했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "The Federal Reserve cut its policy rate."}],
+            }],
+            reportedMarketReactions=[{
+                "text": "이 결정 뒤 코스피와 원화가 상승했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "The KOSPI and Korean won rose after the decision."}],
+            }],
+        ))
+        self.assertEqual("PUBLISH_CANDIDATE", output["decision"])
+
+    def test_chinese_policy_with_grounded_korean_market_reaction_is_allowed(self):
+        output = finalize_relevance_output(raw_event(
+            "MONETARY_POLICY",
+            "INTEREST_RATE",
+            reportedFactDrafts=[{
+                "text": "중국 인민은행은 지급준비율을 인하했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "The PBOC cut its reserve requirement ratio."}],
+            }],
+            reportedMarketReactions=[{
+                "text": "중국 노출이 큰 한국 증시의 업종이 상승했습니다.",
+                "evidence": [{"sourceId": "s", "quote": "South Korean shares with China exposure rose."}],
             }],
         ))
         self.assertEqual("PUBLISH_CANDIDATE", output["decision"])

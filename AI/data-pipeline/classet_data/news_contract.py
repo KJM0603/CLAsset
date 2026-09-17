@@ -191,7 +191,15 @@ def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
             date_errors = _apply_publication_date_fallback(payload, raw)
             if date_errors:
                 return None, date_errors
-    output = finalize_relevance_output(raw, period_context=context, analysis_mode=mode)
+    output = finalize_relevance_output(
+        raw,
+        period_context=context,
+        analysis_mode=mode,
+        # Stored v2.8 outputs are historical comparison inputs. Re-evaluating
+        # them must preserve the old decision policy; callers that want the new
+        # Korea-evidence counterfactual invoke the current policy explicitly.
+        require_korea_market_evidence=family != 'v2.8',
+    )
     # Do not let a different date mentioned in another fact silently replace the event date.
     if output['decision'] != 'REJECT':
         output['eventStartDate'] = raw['eventStartDate']
