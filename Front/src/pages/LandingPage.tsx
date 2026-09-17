@@ -864,10 +864,9 @@ const LearningSection = memo(function LearningSection() {
           네 단계를 가로로 늘어놓아야 알과 여왕개미가 한눈에 비교된다.
           세로로 쌓으면 스크롤하며 하나씩 보게 되어 자란다는 느낌이 약해진다.
         */}
-        <ol className="landing-rail">
+        <ol className="landing-rail" data-reveal>
           <li
             className="landing-rail__step"
-            data-reveal
             style={{ '--index': 0 } as CSSProperties}
           >
             <div
@@ -888,7 +887,6 @@ const LearningSection = memo(function LearningSection() {
             <li
               key={step.chapter}
               className="landing-rail__step"
-              data-reveal
               style={{ '--index': index + 1 } as CSSProperties}
             >
               <div

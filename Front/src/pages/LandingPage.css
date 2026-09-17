@@ -684,12 +684,51 @@
   left: 6%;
   width: 88%;
   height: 2px;
+  transform-origin: left center;
   background: linear-gradient(
     to right,
     var(--color-border-strong),
     var(--color-primary)
   );
   content: '';
+}
+
+/*
+ * 네 단계는 키가 서로 달라 각자 감시하면 큰 것부터 화면에 걸려 순서가 뒤집힌다.
+ * 그래서 레일 전체가 한 번에 발동하고, 알에서 여왕개미까지는 지연으로 차례를 만든다.
+ * 선은 같은 시간 동안 왼쪽에서 오른쪽으로 뻗고, 동그라미는 선이 닿는 때에 맞춰 나타난다.
+ */
+.landing-page[data-animate='true'] .landing-rail[data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+.landing-page[data-animate='true'] .landing-rail[data-reveal]::before {
+  transform: scaleX(0);
+}
+
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal][data-revealed='true']::before {
+  transform: scaleX(1);
+  transition: transform 2.2s linear;
+}
+
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal]
+  .landing-rail__step {
+  opacity: 0;
+  transform: translateY(1.5rem);
+}
+
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal][data-revealed='true']
+  .landing-rail__step {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s var(--landing-ease),
+    transform 0.7s var(--landing-ease);
+  transition-delay: calc(var(--index) * 0.55s);
 }
 
 .landing-rail__step {
