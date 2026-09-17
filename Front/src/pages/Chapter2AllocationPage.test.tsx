@@ -70,14 +70,14 @@ function Destination() {
   );
 }
 
-function setup() {
+function setup(path = '/learning/chapters/2') {
   return render(
     <AuthProvider>
       <LearningStatusProvider>
-        <MemoryRouter initialEntries={['/learning/chapters/2']}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
-              path="/learning/chapters/2"
+              path="/learning/chapters/2/:situationCode?"
               element={<Chapter2AllocationPage />}
             />
             <Route
@@ -204,6 +204,61 @@ describe('Chapter 2 자산 배분', () => {
         (screen.getByLabelText('채권 비중') as HTMLInputElement).value,
       ).toBe('50'),
     );
+  });
+
+  it('마친 상황도 주소로 열어 다시 풀 수 있고, 이전 버튼은 앞 상황으로 간다', async () => {
+    window.localStorage.setItem(
+      'classet.learning.chapter2-cleared.1',
+      JSON.stringify(['RATE_UP', 'SLOWDOWN']),
+    );
+    setup('/learning/chapters/2/RATE_UP');
+
+    expect(
+      await screen.findByRole('heading', { name: '금리가 오른 시장' }),
+    ).toBeTruthy();
+    expect(screen.getByText('마친 상황 · 다시 풀기')).toBeTruthy();
+    // 첫 상황이라 이전은 Chapter 1 마지막 화면으로 간다.
+    expect(
+      screen.getByRole('link', { name: /이전 학습/ }).getAttribute('href'),
+    ).toBe('/learning/chapters/1/C1-31');
+    cleanup();
+
+    // 둘째 상황부터는 이전 버튼이 바로 앞 상황으로 간다.
+    setup('/learning/chapters/2/SLOWDOWN');
+    expect(
+      await screen.findByRole('heading', { name: '경기가 식는 시장' }),
+    ).toBeTruthy();
+    expect(screen.getByText('학습 상황 2 / 2')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /이전 상황/ }).getAttribute('href'),
+    ).toBe('/learning/chapters/2/RATE_UP');
+  });
+
+  it('목록에 없는 상황 코드는 기본 상황으로 되돌린다', async () => {
+    setup('/learning/chapters/2/UNKNOWN');
+
+    expect(
+      await screen.findByRole('heading', { name: '금리가 오른 시장' }),
+    ).toBeTruthy();
+    expect(screen.getByText('학습 상황 1 / 2')).toBeTruthy();
+  });
+
+  it('숫자 칸에 0 뒤로 이어 써도 앞자리 0이 사라진다', async () => {
+    setup();
+    const input = (await screen.findByLabelText(
+      '주식 비중 숫자 입력',
+    )) as HTMLInputElement;
+    expect(input.value).toBe('0');
+
+    fireEvent.change(input, { target: { value: '0100' } });
+    expect(input.value).toBe('100');
+    fireEvent.change(input, { target: { value: '010' } });
+    expect(input.value).toBe('10');
+    // 비우면 0으로 돌아가고, 숫자가 아닌 글자는 버린다.
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('0');
+    fireEvent.change(input, { target: { value: '5a' } });
+    expect(input.value).toBe('5');
   });
 
   it('상황 조회에 실패하면 다시 조회할 수 있다', async () => {

@@ -54,6 +54,33 @@ export function isLastSituation(situations: Chapter2Situation[], code: string) {
   return situations[situations.length - 1]?.code === code;
 }
 
+/** 배분 화면 주소. 코드를 주면 그 상황을, 비우면 아직 마치지 않은 첫 상황을 연다. */
+export function situationPath(code?: string) {
+  return code
+    ? `/learning/chapters/2/${encodeURIComponent(code)}`
+    : '/learning/chapters/2';
+}
+
+/** 목록에서 이 상황 바로 앞 상황. 첫 상황이거나 목록에 없으면 null. */
+export function previousSituation(
+  situations: Chapter2Situation[],
+  code: string,
+): Chapter2Situation | null {
+  const index = situations.findIndex((situation) => situation.code === code);
+  return index > 0 ? situations[index - 1] : null;
+}
+
+/** 목록에서 이 상황 바로 뒤 상황. 마지막이거나 목록에 없으면 null. */
+export function nextSituation(
+  situations: Chapter2Situation[],
+  code: string,
+): Chapter2Situation | null {
+  const index = situations.findIndex((situation) => situation.code === code);
+  return index >= 0 && index < situations.length - 1
+    ? situations[index + 1]
+    : null;
+}
+
 /** 모든 상황을 마쳤는지. Chapter 2 수료 조건이다. */
 export function allSituationsCleared(
   situations: Chapter2Situation[],

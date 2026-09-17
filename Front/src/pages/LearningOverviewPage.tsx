@@ -14,8 +14,15 @@ import {
 } from '@/features/learning/chapter1Answers';
 import {
   getChapter1Content,
+  getChapter2Situations,
   getLearningProgress,
 } from '@/features/learning/api';
+import {
+  currentSituation,
+  readClearedSituations,
+  situationPath,
+} from '@/features/learning/chapter2Stage';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
   EMPTY_LEARNING_STATUS,
@@ -24,6 +31,7 @@ import {
 } from '@/features/learning/learningStatus';
 import { flattenPages, learningPath } from '@/features/learning/learningFlow';
 import type {
+  Chapter2Situation,
   ChapterContentResponse,
   LearningProgress,
 } from '@/features/learning/types';
@@ -113,6 +121,26 @@ export default function LearningOverviewPage() {
   >();
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const { session } = useAuth();
+  // Chapter 2 상황 목록. Chapter 1 카드의 묶음 칩처럼 상황을 바로 골라 들어가는 데 쓴다.
+  const [situations, setSituations] = useState<Chapter2Situation[]>([]);
+  const chapter2Unlocked = isChapterCompleted(
+    serverStatus ?? EMPTY_LEARNING_STATUS,
+    1,
+  );
+
+  useEffect(() => {
+    if (!chapter2Unlocked) return;
+    const controller = new AbortController();
+    getChapter2Situations(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setSituations(items);
+      })
+      .catch(() => {
+        // 상황 목록은 부가 정보다. 실패해도 시작 버튼으로 진입할 수 있으니 칩만 생략한다.
+      });
+    return () => controller.abort();
+  }, [chapter2Unlocked, retry]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -196,6 +224,8 @@ export default function LearningOverviewPage() {
   const chapter1Completed = isChapterCompleted(status, 1);
   const chapter2Completed = isChapterCompleted(status, 2);
   const completedCount = completedChapterCount(status);
+  const clearedSituations = readClearedSituations(session?.userId);
+  const currentCode = currentSituation(situations, clearedSituations)?.code;
   const pages = flattenPages(content);
   const answers = answersFromContent(content);
   const answerProgress = getChapter1AnswerProgress(content, answers);
@@ -400,6 +430,32 @@ export default function LearningOverviewPage() {
                 Chapter 1의 일곱 확인 문제를 모두 맞히고 수료하면 열려요. 틀려도
                 다시 선택할 수 있어요.
               </p>
+            )}
+            {chapter1Completed && situations.length > 0 && (
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                {situations.map((situation) => {
+                  const done = clearedSituations.includes(situation.code);
+                  const current = currentCode === situation.code && !done;
+                  return (
+                    <Link
+                      key={situation.code}
+                      to={situationPath(situation.code)}
+                      className={`inline-flex min-h-touch items-center gap-2 rounded-control border px-3.5 text-caption sm:rounded-full ${
+                        done
+                          ? 'border-success-border bg-success-bg text-success-text'
+                          : current
+                            ? 'border-primary bg-tint-weak font-semibold text-primary-hover'
+                            : 'border-border bg-card text-text-3'
+                      }`}
+                    >
+                      <span aria-hidden="true">
+                        {done ? '✓' : current ? '●' : '○'}
+                      </span>
+                      {situation.stage}. {situation.title}
+                    </Link>
+                  );
+                })}
+              </div>
             )}
           </ChapterCard>
 

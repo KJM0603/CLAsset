@@ -23,6 +23,8 @@ import {
 import {
   isLastSituation,
   markSituationCleared,
+  nextSituation,
+  situationPath,
 } from '@/features/learning/chapter2Stage';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import { useChapterGate } from '@/features/learning/chapterGate';
@@ -453,7 +455,9 @@ export default function Chapter2ComparePage() {
     if (!situation || completing) return;
     markSituationCleared(session?.userId, situation.code);
     if (!last) {
-      void navigate('/learning/chapters/2');
+      // 마친 상황을 다시 푼 뒤에도 바로 뒤 상황으로 이어진다.
+      const next = nextSituation(query.situations, situation.code);
+      void navigate(situationPath(next?.code));
       return;
     }
     setCompleting(true);
@@ -555,7 +559,7 @@ export default function Chapter2ComparePage() {
                 다시 계산
               </Button>
               <Link
-                to="/learning/chapters/2"
+                to={situationPath(submitted.situation)}
                 className={buttonClassName({ variant: 'secondary' })}
               >
                 배분 다시 설정하기
@@ -696,7 +700,7 @@ export default function Chapter2ComparePage() {
       >
         <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-end">
           <Link
-            to="/learning/chapters/2"
+            to={situationPath(submitted.situation)}
             className={buttonClassName({
               variant: 'secondary',
               size: 'lg',

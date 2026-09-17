@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import Card from '@/components/ui/Card';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import Button from '@/components/ui/Button';
@@ -19,7 +19,9 @@ import {
 } from '@/features/learning/chapter2Draft';
 import {
   currentSituation,
+  previousSituation,
   readClearedSituations,
+  situationPath,
 } from '@/features/learning/chapter2Stage';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { isChapterUnlocked } from '@/features/learning/learningStatus';
@@ -130,11 +132,17 @@ function AllocationSummary({
 function SituationForm({
   situation,
   totalStages,
+  previous,
+  cleared,
   userId,
   onSubmit,
 }: {
   situation: Chapter2Situation;
   totalStages: number;
+  /** 목록에서 바로 앞 상황. 첫 상황이면 null이고 이전 버튼은 Chapter 1 마지막 화면으로 간다. */
+  previous: Chapter2Situation | null;
+  /** 이미 마친 상황을 다시 푸는 중인지. */
+  cleared: boolean;
   userId: number | undefined;
   onSubmit: (allocation: Allocation, reasons: string[]) => void;
 }) {
@@ -197,9 +205,15 @@ function SituationForm({
           <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
             학습 상황 {situation.stage} / {totalStages}
           </span>
-          <span className="text-text-4">
-            상황을 하나씩 마치며 Chapter 2를 진행해요
-          </span>
+          {cleared ? (
+            <span className="rounded-md bg-tint px-2 py-1 font-bold text-primary-hover">
+              마친 상황 · 다시 풀기
+            </span>
+          ) : (
+            <span className="text-text-4">
+              상황을 하나씩 마치며 Chapter 2를 진행해요
+            </span>
+          )}
         </div>
         <h2 className="text-subtitle text-text-1">{situation.title}</h2>
         <section aria-labelledby="known-conditions" className="space-y-2">
@@ -312,13 +326,17 @@ function SituationForm({
                     </span>
                     <input
                       aria-label={`${asset.label} 비중 숫자 입력`}
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={1}
-                      value={allocation[asset.key]}
+                      // number 입력은 '0' 뒤에 이어 쓰면 '0100'이 그대로 남는다.
+                      // 숫자만 남겨 값으로 바꾸면 앞자리 0이 사라지고 100으로 읽힌다.
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={String(allocation[asset.key])}
                       onChange={(event) =>
-                        updateAllocation(asset.key, event.target.valueAsNumber)
+                        updateAllocation(
+                          asset.key,
+                          Number(event.target.value.replace(/\D/g, '') || 0),
+                        )
                       }
                       className="min-w-0 flex-1 bg-transparent text-right font-bold text-text-1 outline-none"
                     />
@@ -358,14 +376,22 @@ function SituationForm({
           >
             <div className="mx-auto flex max-w-[75rem] gap-3 lg:flex-col">
               <Link
-                to="/learning/chapters/1/C1-31"
+                to={
+                  previous
+                    ? situationPath(previous.code)
+                    : '/learning/chapters/1/C1-31'
+                }
                 className={buttonClassName({
                   variant: 'secondary',
                   className: 'px-4 lg:w-full',
                 })}
               >
-                <span className="md:hidden">← 이전 학습</span>
-                <span className="hidden md:inline">이전 학습으로</span>
+                <span className="md:hidden">
+                  ← {previous ? '이전 상황' : '이전 학습'}
+                </span>
+                <span className="hidden md:inline">
+                  {previous ? '이전 상황으로' : '이전 학습으로'}
+                </span>
               </Link>
               <Button
                 className="min-w-0 flex-1 lg:w-full lg:flex-none"
@@ -492,8 +518,19 @@ export default function Chapter2AllocationPage() {
   });
   const [retry, setRetry] = useState(0);
 
+  const { situationCode } = useParams();
   const cleared = readClearedSituations(session?.userId);
-  const situation = currentSituation(query.items, cleared);
+  // 주소로 상황을 고르면 그 상황을, 없으면 아직 마치지 않은 첫 상황을 연다.
+  // 마친 상황도 주소로 다시 열 수 있어 같은 문제를 다시 풀 수 있다.
+  const requested =
+    situationCode === undefined
+      ? undefined
+      : query.items.find((item) => item.code === situationCode);
+  const situation = requested ?? currentSituation(query.items, cleared);
+  const unknownCode =
+    situationCode !== undefined &&
+    query.status === 'success' &&
+    requested === undefined;
   const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
   useEffect(() => {
@@ -516,14 +553,16 @@ export default function Chapter2AllocationPage() {
     return () => controller.abort();
   }, [retry]);
 
-  // 가드가 끝나 제목이 그려진 뒤에 포커스를 옮긴다.
+  // 가드가 끝나 제목이 그려진 뒤, 그리고 목록에서 다른 상황을 고른 뒤에 포커스를 옮긴다.
   useEffect(() => {
     if (gate) return;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [gate]);
+  }, [gate, situationCode]);
 
   if (gate) return gate;
+  // 목록에 없는 코드로 들어오면 기본 상황으로 되돌린다.
+  if (unknownCode) return <Navigate to={situationPath()} replace />;
 
   const stageLabel = situation
     ? `상황 ${situation.stage} / ${query.items.length}`
@@ -616,6 +655,8 @@ export default function Chapter2AllocationPage() {
           key={situation.code}
           situation={situation}
           totalStages={query.items.length}
+          previous={previousSituation(query.items, situation.code)}
+          cleared={cleared.includes(situation.code)}
           userId={session?.userId}
           onSubmit={(allocation, reasons) =>
             void navigate('/learning/chapters/2/compare', {

@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
@@ -210,6 +210,17 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+/** 배분 화면 대역. 어느 상황으로 돌아갔는지 주소의 상황 코드로 확인한다. */
+function AllocationScreen() {
+  const { situationCode } = useParams();
+  return (
+    <p>
+      배분 설정 화면
+      {situationCode && <output aria-label="열린 상황">{situationCode}</output>}
+    </p>
+  );
+}
+
 function setup(state?: unknown) {
   return render(
     <MemoryRouter
@@ -223,8 +234,8 @@ function setup(state?: unknown) {
               element={<Chapter2ComparePage />}
             />
             <Route
-              path="/learning/chapters/2"
-              element={<p>배분 설정 화면</p>}
+              path="/learning/chapters/2/:situationCode?"
+              element={<AllocationScreen />}
             />
             <Route
               path="/learning/chapters/3"
@@ -350,7 +361,17 @@ describe('Chapter 2 배분 비교 결과', () => {
     );
     expect(readClearedSituations(7)).toEqual(['RATE_UP']);
     expect(completeChapter).not.toHaveBeenCalled();
-    expect(screen.getByText('배분 설정 화면')).toBeTruthy();
+    // 바로 뒤 상황을 주소로 열어 준다. 마친 상황을 다시 푼 뒤에도 같은 흐름이다.
+    expect(screen.getByLabelText('열린 상황').textContent).toBe('SLOWDOWN');
+  });
+
+  it('배분 다시 설정하기는 지금 본 상황으로 돌아간다', async () => {
+    setup({ situation: 'RATE_UP', allocation, reasons });
+
+    const links = await screen.findAllByRole('link', {
+      name: '배분 다시 설정하기',
+    });
+    expect(links[0].getAttribute('href')).toBe('/learning/chapters/2/RATE_UP');
   });
 
   it('마지막 상황을 마치면 일개미 팝업을 띄우고 Chapter 3을 연다', async () => {
