@@ -1,131 +1,155 @@
 {
+  "contentVersion": "v4",
   "tendencyRules": [
     {
       "questionId": "TQ-01",
       "scores": {
-        "TQ-01-R01": 1,
-        "TQ-01-R02": 2,
-        "TQ-01-R03": 3,
-        "TQ-01-R04": 4
+        "TQ-01-R01": 0,
+        "TQ-01-R02": 1
       }
     },
     {
       "questionId": "TQ-02",
       "scores": {
-        "TQ-02-R01": 1,
-        "TQ-02-R02": 2,
-        "TQ-02-R03": 3,
-        "TQ-02-R04": 4
+        "TQ-02-R01": 0,
+        "TQ-02-R02": 1
+      }
+    },
+    {
+      "questionId": "TQ-03",
+      "scores": {
+        "TQ-03-R01": 1,
+        "TQ-03-R02": 0
       }
     },
     {
       "questionId": "TQ-04",
       "scores": {
-        "TQ-04-R01": 1,
-        "TQ-04-R02": 2,
-        "TQ-04-R03": 3,
-        "TQ-04-R04": 4
+        "TQ-04-R01": 0,
+        "TQ-04-R02": 1
+      }
+    },
+    {
+      "questionId": "TQ-05",
+      "scores": {
+        "TQ-05-R01": 0,
+        "TQ-05-R02": 1
+      }
+    },
+    {
+      "questionId": "TQ-06",
+      "scores": {
+        "TQ-06-R01": 0,
+        "TQ-06-R02": 1
+      }
+    },
+    {
+      "questionId": "TQ-07",
+      "scores": {
+        "TQ-07-R01": 1,
+        "TQ-07-R02": 0
       }
     },
     {
       "questionId": "TQ-08",
       "scores": {
-        "TQ-08-R01": 1,
-        "TQ-08-R02": 2,
-        "TQ-08-R03": 3,
-        "TQ-08-R04": 4
+        "TQ-08-R01": 0,
+        "TQ-08-R02": 1
       }
     }
   ],
   "knowledgeRules": [
     {
-      "questionId": "TQ-03",
-      "correctResponseId": "TQ-03-R02",
-      "conceptTag": "ETF와 한 회사 주식의 차이",
-      "chapter": 1,
-      "bundle": 5,
-      "pageId": "C1-20"
-    },
-    {
-      "questionId": "TQ-05",
-      "correctResponseId": "TQ-05-R02",
-      "conceptTag": "수익률과 최대 낙폭은 다른 얘기",
-      "chapter": 1,
-      "bundle": 7,
-      "pageId": "C1-28"
-    },
-    {
-      "questionId": "TQ-06",
-      "correctResponseId": "TQ-06-R02",
-      "conceptTag": "채권은 예금이 아니라 빌려준 돈",
+      "questionId": "KQ-01",
+      "correctResponseId": "KQ-01-R02",
+      "conceptTag": "새 상품의 이자가 높아지면 기존의 낮은 이자 상품은 값이 내려갈 수 있어요",
       "chapter": 1,
       "bundle": 2,
-      "pageId": "C1-05"
+      "pageId": "C1-07"
     },
     {
-      "questionId": "TQ-07",
-      "correctResponseId": "TQ-07-R02",
-      "conceptTag": "돈의 숫자와 살 수 있는 양은 다르다",
+      "questionId": "KQ-02",
+      "correctResponseId": "KQ-02-R02",
+      "conceptTag": "통장 돈이 늘어난 비율과 물건값이 오른 비율을 함께 봐야 실제 변화를 알 수 있어요",
       "chapter": 1,
       "bundle": 1,
-      "pageId": "C1-01"
+      "pageId": "C1-02"
+    },
+    {
+      "questionId": "KQ-03",
+      "correctResponseId": "KQ-03-R02",
+      "conceptTag": "회사 수가 많아도 같은 업종에 몰려 있으면 업계 소식에 함께 영향을 받을 수 있어요",
+      "chapter": 1,
+      "bundle": 6,
+      "pageId": "C1-25"
+    },
+    {
+      "questionId": "KQ-04",
+      "correctResponseId": "KQ-04-R02",
+      "conceptTag": "정해진 기간을 채우지 못하면 처음 안내된 이자보다 낮은 이자가 적용될 수 있어요",
+      "chapter": 1,
+      "bundle": 4,
+      "pageId": "C1-15"
     }
   ],
   "tendencyResults": [
     {
-      "minScore": 4,
+      "minScore": 0,
+      "maxScore": 2,
+      "type": "CONSERVATIVE",
+      "name": "안정추구형 거북이",
+      "description": "빠르게 멀리 가기보다, 크게 흔들리지 않고 꾸준히 갈 수 있는 선택을 했어요."
+    },
+    {
+      "minScore": 3,
+      "maxScore": 4,
+      "type": "MODERATE",
+      "name": "위험중립형 햄스터",
+      "description": "안정성을 챙기면서도 성장 기회를 놓치지 않는 균형 잡힌 선택을 했어요."
+    },
+    {
+      "minScore": 5,
       "maxScore": 6,
-      "type": "TURTLE",
-      "name": "거북이",
-      "subtitle": "천천히, 잃지 않게",
-      "description": "등껍질 속에서 시장을 관찰하는 분. 남들이 뛸 때 안 뛰고, 남들이 울 때 안 웁니다. 느리지만 뒤로는 안 갑니다"
+      "type": "GROWTH",
+      "name": "적극투자형 유인원",
+      "description": "중간의 흔들림을 감수하고, 시간이 지난 뒤의 성장을 바라보는 선택을 했어요."
     },
     {
       "minScore": 7,
-      "maxScore": 9,
-      "type": "HAMSTER",
-      "name": "햄스터",
-      "subtitle": "골고루 나눠 담기",
-      "description": "볼주머니 양쪽에 균등하게 채우는 분. 한쪽만 채우면 얼굴이 기울어서요"
-    },
-    {
-      "minScore": 10,
-      "maxScore": 12,
-      "type": "APE",
-      "name": "유인원",
-      "subtitle": "더 높이, 떨어질 각오도 함께",
-      "description": "열매가 있는 높은 가지로 올라가는 분. 떨어져 본 적 있지만 또 올라갑니다"
-    },
-    {
-      "minScore": 13,
-      "maxScore": 16,
-      "type": "BULL",
-      "name": "황소",
-      "subtitle": "크게 걸고 크게 감수",
-      "description": "크게 달리고 크게 부딪히는 분. 멈추는 법은 아직 안 배웠습니다"
+      "maxScore": 8,
+      "type": "AGGRESSIVE",
+      "name": "공격투자형 황소",
+      "description": "큰 변동 가능성을 알면서도 더 큰 성장 기회를 향해 가는 선택을 했어요."
     }
   ],
-  "knowledgeResults": [
+  "journeySummaryRules": [
     {
-      "minCorrect": 0,
-      "maxCorrect": 1,
-      "level": "LOW",
-      "text": "아직 낯설어요",
-      "description": "괜찮아요, 다들 여기서 시작해요"
+      "questionId": "TQ-01",
+      "summaries": {
+        "TQ-01-R01": "첫 선택에서는 큰 변화보다 편안함을 골랐고",
+        "TQ-01-R02": "첫 선택에서는 손실 가능성과 더 큰 성장을 함께 받아들였고"
+      }
     },
     {
-      "minCorrect": 2,
-      "maxCorrect": 2,
-      "level": "MIDDLE",
-      "text": "절반쯤 익숙해요",
-      "description": null
+      "questionId": "TQ-04",
+      "summaries": {
+        "TQ-04-R01": "15% 하락에서는 추가 손실을 줄이는 쪽을 골랐고",
+        "TQ-04-R02": "15% 하락에서는 추가 하락과 회복 가능성을 함께 받아들였고"
+      }
     },
     {
-      "minCorrect": 3,
-      "maxCorrect": 4,
-      "level": "HIGH",
-      "text": "꽤 익숙해요",
-      "description": "어디서 좀 배우셨군요"
+      "questionId": "TQ-06",
+      "summaries": {
+        "TQ-06-R01": "추가 여유자금은 다음 기회를 위해 남겼고",
+        "TQ-06-R02": "회복 가능성을 보고 나눠서 더 넣었고"
+      }
+    },
+    {
+      "questionId": "TQ-08",
+      "summaries": {
+        "TQ-08-R01": "마지막에는 예상할 수 있는 길을 골랐어요",
+        "TQ-08-R02": "마지막에는 불확실해도 새로운 기회를 찾는 길을 골랐어요"
+      }
     }
   ]
 }

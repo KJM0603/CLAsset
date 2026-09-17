@@ -75,10 +75,14 @@ class RehearsalControllerTest {
 
     @Test
     void 종목_조회는_명세_예시_형태의_배열을_반환한다() throws Exception {
-        when(assetQueryService.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, LocalDate.of(2018, 1, 1))))
+        when(assetQueryService.findSelectable(new AssetQueryRequest(
+                AssetQueryRequest.Type.ETF, LocalDate.of(2018, 1, 1), LocalDate.of(2020, 12, 31))))
                 .thenReturn(List.of(new AssetResponse("069500", "KODEX 200"), new AssetResponse("102110", "TIGER 200")));
 
-        mvc.perform(get("/api/rehearsal/asset").param("type", "ETF").param("startDate", "2018-01-01"))
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "ETF")
+                        .param("startDate", "2018-01-01")
+                        .param("endDate", "2020-12-31"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [{"code":"069500","name":"KODEX 200"},{"code":"102110","name":"TIGER 200"}]
@@ -89,21 +93,43 @@ class RehearsalControllerTest {
     void 조건에_맞는_종목이_없으면_200과_빈_배열이다() throws Exception {
         when(assetQueryService.findSelectable(any())).thenReturn(List.of());
 
-        mvc.perform(get("/api/rehearsal/asset").param("type", "STOCK").param("startDate", "2015-03-02"))
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "STOCK")
+                        .param("startDate", "2015-03-02")
+                        .param("endDate", "2020-12-31"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
 
     @Test
-    void startDate_누락이나_잘못된_유형은_서비스를_거치지_않고_400_INVALID_REQUEST다() throws Exception {
-        mvc.perform(get("/api/rehearsal/asset").param("type", "ETF"))
+    void 필수_조회값_누락이나_잘못된_유형과_날짜는_서비스_호출_없이_400이다() throws Exception {
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "ETF")
+                        .param("endDate", "2020-12-31"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-        mvc.perform(get("/api/rehearsal/asset").param("type", "BOND").param("startDate", "2018-01-01"))
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "ETF")
+                        .param("startDate", "2018-01-01"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-        mvc.perform(get("/api/rehearsal/asset").param("type", "ETF").param("startDate", "2018/01/01"))
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "BOND")
+                        .param("startDate", "2018-01-01")
+                        .param("endDate", "2020-12-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "ETF")
+                        .param("startDate", "2018/01/01")
+                        .param("endDate", "2020-12-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "ETF")
+                        .param("startDate", "2018-01-01")
+                        .param("endDate", "2020/12/31"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
@@ -115,7 +141,10 @@ class RehearsalControllerTest {
         when(assetQueryService.findSelectable(any()))
                 .thenThrow(new BusinessException(RehearsalErrorCode.START_DATE_OUT_OF_SUPPORT));
 
-        mvc.perform(get("/api/rehearsal/asset").param("type", "ETF").param("startDate", "2010-01-01"))
+        mvc.perform(get("/api/rehearsal/asset")
+                        .param("type", "ETF")
+                        .param("startDate", "2010-01-01")
+                        .param("endDate", "2020-12-31"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().json("""
                         {"status":400,"code":"INVALID_REQUEST","message":"startDate가 지원 기간을 벗어났습니다."}

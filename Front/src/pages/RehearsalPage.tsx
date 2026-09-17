@@ -120,7 +120,7 @@ export default function RehearsalPage() {
   }, [archiveRetry]);
   const navigate = useNavigate();
   const stageCharacter = STAGE_CHARACTERS[stageNumber - 1];
-  const assets = useRehearsalAssets(form.startDate);
+  const assets = useRehearsalAssets(form.startDate, form.endDate);
   const validation = validateForm(form);
   const amountOf = (value: string) => parseAmount(value) ?? 0;
   const etfAmount = form.rows
@@ -170,7 +170,7 @@ export default function RehearsalPage() {
     new Set([
       ...Object.values(validation.errors),
       ...(unavailable
-        ? ['시작일에 투자할 수 없는 종목을 다시 선택해 주세요.']
+        ? ['선택한 기간에 사용할 수 없는 종목을 다시 선택해 주세요.']
         : []),
     ]),
   );
@@ -298,8 +298,8 @@ export default function RehearsalPage() {
     return (
       <fieldset className="min-w-0 space-y-4">
         <legend className="mb-3 text-subtitle text-text-1">{label}</legend>
-        {!isValidDate(form.startDate) ? (
-          <p>시작일을 선택하면 종목을 조회해요.</p>
+        {!isValidDate(form.startDate) || !isValidDate(form.endDate) ? (
+          <p>시작일과 종료일을 선택하면 종목을 조회해요.</p>
         ) : query.status === 'loading' ? (
           <div className="flex items-center gap-2">
             <Spinner label={`${label} 종목 조회 중`} />
@@ -318,7 +318,7 @@ export default function RehearsalPage() {
           />
         ) : query.items.length === 0 ? (
           <p role="status">
-            선택한 시작일에 투자 가능한 {label} 종목이 없습니다. 다른 자산에
+            선택한 기간에 투자 가능한 {label} 종목이 없습니다. 다른 자산에
             배분할 수 있어요.
           </p>
         ) : null}
@@ -330,7 +330,7 @@ export default function RehearsalPage() {
               Boolean(row.code) &&
               !query.items.some((asset) => asset.code === row.code);
             const error = missing
-              ? '변경된 시작일에는 사용할 수 없습니다. 종목을 다시 선택하거나 행을 삭제해 주세요.'
+              ? '변경된 기간에는 사용할 수 없습니다. 종목을 다시 선택하거나 행을 삭제해 주세요.'
               : touched[`${row.id}-code`]
                 ? validation.errors[`${row.id}-code`]
                 : undefined;

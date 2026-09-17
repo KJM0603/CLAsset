@@ -11,12 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.classet.global.config.CorsProperties;
+import com.classet.global.exception.BusinessException;
 import com.classet.global.exception.GlobalExceptionHandler;
 import com.classet.global.security.JwtAuthenticationFilter;
 import com.classet.test.asset.QuestionType;
 import com.classet.test.dto.TestContentResponse;
 import com.classet.test.dto.TestResultRequest;
 import com.classet.test.dto.TestResultResponse;
+import com.classet.test.exception.TestErrorCode;
 import com.classet.test.service.AssessmentDataException;
 import com.classet.test.service.TestService;
 import java.util.List;
@@ -48,30 +50,37 @@ class TestControllerTest {
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test
-    void getContentReturnsPublicQuestionFields() throws Exception {
+    void getContentReturnsV4PublicQuestionFields() throws Exception {
         when(testService.getContent()).thenReturn(contentResponse());
 
         mvc.perform(get("/api/test/content"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"questions":[{"id":"TQ-01","type":"TENDENCY","situation":null,
-                        "question":"질문","responses":[{"id":"TQ-01-R01","text":"선택지"}]}]}
+                        {"contentVersion":"v4","questions":[{"id":"TQ-01",
+                        "type":"TENDENCY","scene":"장면","situation":"상황",
+                        "question":"질문","responses":[{"id":"TQ-01-R01",
+                        "text":"선택지","pinnedLast":false}]}]}
                         """));
     }
 
     @Test
-    void calculateReturnsTendencyKnowledgeAndUnfamiliarConcepts() throws Exception {
+    void calculateReturnsV4ResultContract() throws Exception {
         when(testService.calculateResult(any(TestResultRequest.class))).thenReturn(resultResponse());
 
         mvc.perform(post("/api/test/result")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"answers":[{"questionId":"TQ-01","responseId":"TQ-01-R01"}]}
+                                {"contentVersion":"v4","answers":[
+                                {"questionId":"TQ-01","responseId":"TQ-01-R01"}]}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tendency.type").value("TURTLE"))
+                .andExpect(jsonPath("$.contentVersion").value("v4"))
+                .andExpect(jsonPath("$.tendency.type").value("MODERATE"))
+                .andExpect(jsonPath("$.tendency.subtitle").doesNotExist())
+                .andExpect(jsonPath("$.journeySummaries[0].questionId").value("TQ-01"))
                 .andExpect(jsonPath("$.knowledge.correctCount").value(0))
-                .andExpect(jsonPath("$.knowledge.totalCount").value(1))
+                .andExpect(jsonPath("$.knowledge.totalCount").value(4))
+                .andExpect(jsonPath("$.knowledge.level").doesNotExist())
                 .andExpect(jsonPath("$.unfamiliarConcepts[0].conceptTag").value("분산 투자"))
                 .andExpect(jsonPath("$.unfamiliarConcepts[0].chapter").value(1))
                 .andExpect(jsonPath("$.unfamiliarConcepts[0].bundle").value(1))
@@ -82,12 +91,30 @@ class TestControllerTest {
     void malformedRequestReturnsInvalidRequestWithoutCallingService() throws Exception {
         mvc.perform(post("/api/test/result")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"answers\":null}"))
+                        .content("{\"contentVersion\":\"v4\",\"answers\":null}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
         verify(testService, never()).calculateResult(any());
+    }
+
+    @Test
+    void versionMismatchReturnsConflict() throws Exception {
+        when(testService.calculateResult(any(TestResultRequest.class)))
+                .thenThrow(new BusinessException(TestErrorCode.CONTENT_VERSION_MISMATCH));
+
+        mvc.perform(post("/api/test/result")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"contentVersion":"v3","answers":[
+                                {"questionId":"TQ-01","responseId":"TQ-01-R01"}]}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(content().json("""
+                        {"status":409,"code":"TEST_CONTENT_VERSION_MISMATCH",
+                        "message":"테스트가 업데이트되었습니다. 처음부터 다시 진행해 주세요."}
+                        """));
     }
 
     @Test
@@ -102,14 +129,17 @@ class TestControllerTest {
 
     private TestContentResponse contentResponse() {
         return TestContentResponse.builder()
+                .contentVersion("v4")
                 .questions(List.of(TestContentResponse.Question.builder()
                         .id("TQ-01")
                         .type(QuestionType.TENDENCY)
-                        .situation(null)
+                        .scene("장면")
+                        .situation("상황")
                         .question("질문")
                         .responses(List.of(TestContentResponse.Choice.builder()
                                 .id("TQ-01-R01")
                                 .text("선택지")
+                                .pinnedLast(false)
                                 .build()))
                         .build()))
                 .build();
@@ -117,18 +147,19 @@ class TestControllerTest {
 
     private TestResultResponse resultResponse() {
         return TestResultResponse.builder()
+                .contentVersion("v4")
                 .tendency(TestResultResponse.Tendency.builder()
-                        .type("TURTLE")
-                        .name("거북이")
-                        .subtitle("천천히")
+                        .type("MODERATE")
+                        .name("위험중립형 햄스터")
                         .description("설명")
                         .build())
+                .journeySummaries(List.of(TestResultResponse.JourneySummary.builder()
+                        .questionId("TQ-01")
+                        .text("첫 선택 요약")
+                        .build()))
                 .knowledge(TestResultResponse.Knowledge.builder()
-                        .level("LOW")
-                        .text("아직 낯설어요")
-                        .description(null)
                         .correctCount(0)
-                        .totalCount(1)
+                        .totalCount(4)
                         .build())
                 .unfamiliarConcepts(List.of(TestResultResponse.UnfamiliarConcept.builder()
                         .conceptTag("분산 투자")

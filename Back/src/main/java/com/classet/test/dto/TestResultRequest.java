@@ -13,6 +13,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class TestResultRequest {
 
+    @NotBlank
+    private String contentVersion;
+
     @NotNull
     private List<@NotNull @Valid Answer> answers;
 

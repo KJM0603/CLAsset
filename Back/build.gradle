@@ -9,6 +9,13 @@ group = 'com.classet'
 version = '0.0.1-SNAPSHOT'
 description = 'Classet service backend'
 
+// Trivy(배포 6단계, Infra/docs/05 §18)가 잡은 취약점 수정. Spring Boot 3.5.16 BOM 기본값보다 높게 고정한다.
+// Tomcat 10.1.55 → 10.1.60: CVE-2026-65182·65905·68525 (인증·접근 제어 우회. 수정 버전 10.1.58 은 Maven Central 에 없어 그다음 정식판).
+// PostgreSQL JDBC 42.7.11 → 42.7.12: CVE-2026-54291.
+// Spring Boot 를 올려 BOM 이 이 버전 이상을 가리키게 되면 두 줄을 지운다.
+ext['tomcat.version'] = '10.1.60'
+ext['postgresql.version'] = '42.7.12'
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)

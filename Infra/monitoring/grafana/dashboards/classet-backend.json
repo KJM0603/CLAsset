@@ -24,13 +24,13 @@
           "refId": "p95",
           "legendFormat": "p95",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri=\"/api/rehearsal/backtest\"}[5m])))"
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri=\"/api/rehearsal/backtest\"}[1m])))"
         },
         {
           "refId": "p50",
           "legendFormat": "p50",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(http_server_requests_seconds_bucket{uri=\"/api/rehearsal/backtest\"}[5m])))"
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(http_server_requests_seconds_bucket{uri=\"/api/rehearsal/backtest\"}[1m])))"
         }
       ]
     },
@@ -47,7 +47,7 @@
           "refId": "A",
           "legendFormat": "{{method}} {{uri}}",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_count{uri=~\"/api/.*\"}[5m]))"
+          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_count{uri=~\"/api/.*\"}[1m]))"
         }
       ]
     },
@@ -64,13 +64,13 @@
           "refId": "5xx",
           "legendFormat": "5xx",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))"
+          "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[1m]))"
         },
         {
           "refId": "4xx",
           "legendFormat": "4xx",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(http_server_requests_seconds_count{status=~\"4..\"}[5m]))"
+          "expr": "sum(rate(http_server_requests_seconds_count{status=~\"4..\"}[1m]))"
         }
       ]
     },
@@ -125,7 +125,7 @@
           "refId": "cpu",
           "legendFormat": "CPU {{server}}",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "100 - avg by (server) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100"
+          "expr": "100 - avg by (server) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100"
         },
         {
           "refId": "mem",
