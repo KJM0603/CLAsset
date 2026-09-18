@@ -9,6 +9,7 @@ from pathlib import Path
 import time
 import uuid
 
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
@@ -147,7 +148,13 @@ def main(argv: list[str] | None = None) -> None:
             robust_z=args.burst_robust_z,
             zero_mad_delta=args.burst_zero_mad_delta,
         )
-        lines = read_input_lines(spark, args.input, args.input_format).persist()
+        # ``lines`` holds one raw TSV string per input row and is the largest
+        # cached frame, so in memory it evicts the smaller frames that are read
+        # far more often.  On the 2020-04 run that eviction made Spark re-run the
+        # gzip+JSON parse three times (three ~8 minute stages, no shuffle, no
+        # spill, 72% of a 33 minute job).  Keeping it on disk removes it from
+        # that competition; re-reading it is a deserialize, not a re-parse.
+        lines = read_input_lines(spark, args.input, args.input_format).persist(StorageLevel.DISK_ONLY)
         article_index, quarantine = normalize_gkg(lines)
         if args.policy_diff_report:
             write_policy_diff_report(
@@ -192,6 +199,43 @@ def main(argv: list[str] | None = None) -> None:
         clusters = cluster_candidates(candidates).persist()
         ranked_clusters = rank_clusters_for_gms(clusters).persist()
 
+        # Materialize each cached frame exactly once, in order, and time that
+        # single action.  The counters used to run after export_intake had
+        # already forced the whole DAG, so they measured cache hits: the
+        # 2020-04 run reported 43 seconds of phase timing inside a 33 minute
+        # transform.  One action per frame keeps the timings honest without
+        # doing the work twice.
+        line_counts = timed_action(
+            "parse_input",
+            lambda: lines.agg(
+                *([
+                    F.countDistinct("sourceArchive").alias("archiveCount"),
+                ] if not args.intake_export else []),
+                F.sum(F.when(F.col("rowNumber") > 0, 1).otherwise(0)).alias("rawRowCount"),
+            ).first(),
+        )
+        quarantine_count = timed_action("quarantine_count", quarantine.count)
+        article_count = timed_action("dedup_count", article_index.count)
+
+        archives: list[dict[str, str]] = []
+        archive_count = None
+        if args.intake_export:
+            archive_started = time.perf_counter()
+            archive_rows = lines.select("sourceArchive", "sourceChecksum").distinct().collect()
+            archives = [{"name": item["sourceArchive"], "checksum": item["sourceChecksum"]} for item in archive_rows]
+            phase_timings["archive_metadata"] = round((time.perf_counter() - archive_started) * 1000, 3)
+            archive_count = len({item["name"] for item in archives})
+        if archive_count is None:
+            archive_count = int(line_counts["archiveCount"] or 0)
+        # Everything derived from ``lines`` is now materialized, so the cached
+        # copy can go.  Releasing it before this point would make the next
+        # action re-read and re-parse the gzip input.
+        lines.unpersist()
+
+        burst_count = timed_action("burst_count", bursts.count)
+        candidate_count = timed_action("candidate_count", candidates.count)
+        cluster_count = timed_action("cluster_count", ranked_clusters.count)
+
         root = args.output.rstrip("/") + f"/run_id={run_id}"
         if not args.skip_data_write:
             article_index.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/feature_snapshot")
@@ -205,14 +249,11 @@ def main(argv: list[str] | None = None) -> None:
             clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/clusters")
             ranked_clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/ranked_shortlist")
 
-        archives: list[dict[str, str]] = []
-        archive_count = None
-        if args.intake_export:
-            archive_started = time.perf_counter()
-            archive_rows = lines.select("sourceArchive", "sourceChecksum").distinct().collect()
-            archives = [{"name": item["sourceArchive"], "checksum": item["sourceChecksum"]} for item in archive_rows]
-            phase_timings["archive_metadata"] = round((time.perf_counter() - archive_started) * 1000, 3)
-            archive_count = len({item["name"] for item in archives})
+        # ``observations``/``bursts`` are only needed by build_candidates and the
+        # parquet write above, both of which are done.
+        observations.unpersist()
+        bursts.unpersist()
+
         intake_manifest = None
         if args.intake_export:
             export_population = "ALL_RANKED_CLUSTERS"
@@ -234,25 +275,6 @@ def main(argv: list[str] | None = None) -> None:
             phase_timings["intake_export"] = round((time.perf_counter() - export_started) * 1000, 3)
 
         completed_marker = datetime.now(UTC)
-        line_counts = timed_action(
-            "input_counts",
-            lambda: lines.agg(
-                *([
-                    F.countDistinct("sourceArchive").alias("archiveCount"),
-                ] if not args.intake_export else []),
-                F.sum(F.when(F.col("rowNumber") > 0, 1).otherwise(0)).alias("rawRowCount"),
-            ).first(),
-        )
-        if archive_count is None:
-            archive_count = int(line_counts["archiveCount"] or 0)
-        quarantine_count = timed_action("quarantine_count", quarantine.count)
-        article_count = timed_action("dedup_count", article_index.count)
-        # Materialize this independently so the robust-baseline join is not
-        # hidden inside candidate timing.  It also makes a slow burst stage
-        # visible in the run artifact instead of relying on guesswork.
-        burst_count = timed_action("burst_count", bursts.count)
-        candidate_count = timed_action("candidate_count", candidates.count)
-        cluster_count = timed_action("cluster_count", ranked_clusters.count)
         counters = {
             "runId": run_id,
             "startedAt": started.isoformat(),
