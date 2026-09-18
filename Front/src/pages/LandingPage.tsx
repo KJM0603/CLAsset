@@ -1,5 +1,4 @@
 import {
-  Fragment,
   Suspense,
   lazy,
   memo,
@@ -12,6 +11,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
+import worldMapImage from '@/assets/home/world-map.png';
 import assetBondImage from '@/assets/landing/asset-bond.png';
 import assetCashImage from '@/assets/landing/asset-cash.png';
 import assetGoldImage from '@/assets/landing/asset-gold.png';
@@ -21,16 +21,14 @@ import littleAntImage from '@/assets/landing/char-little-v3.png';
 import queenAntImage from '@/assets/landing/char-queen-v4.png';
 import workerAntImage from '@/assets/landing/char-worker-v3.png';
 import logoImage from '@/assets/landing/logo-classet.png';
-import LogoMorph from '@/components/landing/LogoMorph';
+import FlyingEgg from '@/components/landing/FlyingEgg';
 import {
-  C_CENTER_RATIO,
-  LOGO_RATIO,
   clamp,
   easeInOut,
   lerp,
   phase,
   prefersReducedMotion,
-} from '@/components/landing/morphGeometry';
+} from '@/components/landing/scrollMotion';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { assetChartColors } from '@/components/ui/chart/chartColors';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -176,39 +174,6 @@ const LEARNING_STEPS = [
   },
 ] as const;
 
-/** 스크롤을 따라 한 글자씩 드러나는 선언 문장. 줄 단위로 나눠 둔다. */
-const STATEMENT_LINES = [
-  '오를 때의 숫자는 쉽게 기억되고,',
-  '떨어질 때의 이유는 쉽게 잊힙니다.',
-] as const;
-
-/** 각 줄이 전체 글자 순서에서 몇 번째부터 시작하는지 */
-const STATEMENT_OFFSETS = STATEMENT_LINES.reduce<number[]>(
-  (acc, _, index) =>
-    index === 0
-      ? [0]
-      : [...acc, acc[index - 1] + STATEMENT_LINES[index - 1].length],
-  [],
-);
-
-const STATEMENT_CHARS = STATEMENT_LINES.reduce(
-  (sum, line) => sum + line.length,
-  0,
-);
-
-/**
- * 줄 → 단어 → 글자. 낱글자를 그대로 늘어놓으면 좁은 화면에서 단어 중간이 잘려 줄바꿈된다.
- * 띄어쓰기도 순서를 한 칸 차지해 글자가 드러나는 속도가 고르게 유지된다.
- */
-const STATEMENT_WORDS = STATEMENT_LINES.map((line, lineIndex) => {
-  let index = STATEMENT_OFFSETS[lineIndex];
-  return line.split(' ').map((word) => {
-    const chars = [...word].map((char) => ({ char, index: index++ }));
-    index += 1;
-    return chars;
-  });
-});
-
 const FACTS = [
   { value: '3', unit: '개 챕터', description: '개념 · 배분 · 실제 과거 상황' },
   { value: '4', unit: '종 자산', description: '주식 · 채권 · 금 · 현금' },
@@ -227,205 +192,263 @@ const formatShortDate = (date: string) => date.slice(0, 7).replace('-', '.');
 
 const withDots = (date: string) => date.replaceAll('-', '.');
 
-interface MorphGeometry {
-  /** 히어로 안 출발 지점, 로고를 완성해 보여 주는 지점, 헤더 로고 자리. 모두 C 중심의 뷰포트 좌표. */
+/** 알이 히어로에서 레일 자리로 날아가는 구간과 두 끝점. */
+interface EggFlight {
+  /** 히어로에 붙어 있을 때 알 발밑의 뷰포트 좌표 */
   from: { x: number; y: number };
-  display: { x: number; y: number };
-  to: { x: number; y: number };
-  /** 처음 · 확대했을 때 · 로고를 다 갖췄을 때 · 헤더에 앉았을 때의 C 지름 */
-  baseD: number;
-  peakD: number;
-  displayD: number;
-  logoD: number;
+  /** 레일 알자리 발밑의 문서 좌표. 스크롤해도 변하지 않는다. */
+  to: { x: number; pageY: number };
+  /** 히어로에서의 알 높이와 레일 알자리 높이 */
+  fromH: number;
+  toH: number;
+  /** 알이 떠나는 스크롤 위치와 자리에 앉는 스크롤 위치 */
+  start: number;
+  end: number;
+}
+
+/** 알자리 발밑이 화면의 이 높이에 닿는 순간 앉는다. 네 단계가 한눈에 들어오는 자리다. */
+const EGG_LANDING_RATIO = 0.62;
+
+/**
+ * 알이 발판을 떠나는 지점. 히어로 위에서부터 화면 높이의 이 비율만큼 스크롤하면 출발한다.
+ * 흔한 화면 높이에서 휠 두 번쯤에 해당한다. 히어로가 밀려나기 시작할 때까지 기다리면
+ * 일고여덟 번을 굴려야 해서 알이 한참 뒤에야 따라붙는다.
+ */
+const EGG_START_RATIO = 0.2;
+
+/**
+ * 비행 중간에 알이 가장 커지는 정도. 레일 자리 크기의 배수다.
+ *
+ * 지도 위의 알은 섬과의 원근이 맞아야 해서 작을 수밖에 없는데, 그 크기 그대로 내려오면
+ * 좌우로 뛰는 것도 줄어드는 것도 보이지 않는다. 발판을 떠나는 순간 앞으로 다가오듯 부풀렸다가
+ * 레일 자리로 물러나게 해서, 크게 뛰던 알이 빨려 들어가는 모양을 되살린다.
+ */
+const EGG_SWELL = 3.2;
+
+/**
+ * 비행 한 지점에서의 알 높이(px).
+ *
+ * 출발·도착 크기를 잇는 값에 가운데가 볼록한 종 모양을 얹는다. 양 끝에서 종이 0이 되므로
+ * 발판에서 떨어져 나올 때도, 레일에 앉을 때도 크기가 튀지 않는다. 좌우 점프 폭은 알 높이의
+ * 백분율이라 이 곡선을 따라 저절로 같이 커졌다 작아진다.
+ */
+function eggSize(flight: EggFlight, t: number, eased: number) {
+  const bell = Math.sin(Math.PI * t);
+  return (
+    lerp(flight.fromH, flight.toH, eased) + flight.toH * (EGG_SWELL - 1) * bell
+  );
 }
 
 /**
- * 히어로 스크럽 진행도와 모핑에 필요한 좌표를 한 번에 잰다.
- * 히어로가 sticky로 고정돼 있어 출발·도착 지점은 스크럽 중에 움직이지 않는다.
+ * 히어로의 알이 학습 과정 레일의 STAGE 1 자리로 내려가는 구간과 좌표를 잰다.
+ *
+ * 두 끝점은 서로 다른 좌표계에 산다. 출발 자리는 히어로가 sticky라 뷰포트 기준으로 제자리고,
+ * 도착 자리는 문서 흐름 위에 있어 스크롤하면 뷰포트 좌표가 계속 올라온다. 그래서 도착은
+ * 문서 좌표로 재 두고, 그릴 때 scrollY를 빼서 화면으로 옮긴다. 뷰포트 좌표끼리 바로 섞으면
+ * 알이 중간에 화면 아래로 푹 꺼졌다가 다시 떠오르는 궤적이 나온다.
+ *
+ * 스크롤을 처리하는 동안에는 rect를 읽지 않는다. 아직 떠나기 전일 때만 도착 자리를 다시 재
+ * 뒤늦게 실리는 글꼴이나 이미지로 레이아웃이 밀려도 착지가 어긋나지 않게 한다.
  */
-function useHeroMorph(
+function useEggFlight(
   heroRef: RefObject<HTMLElement | null>,
-  anchorRef: RefObject<HTMLDivElement | null>,
-  slotRef: RefObject<HTMLElement | null>,
+  anchorRef: RefObject<HTMLSpanElement | null>,
+  nestRef: RefObject<HTMLDivElement | null>,
 ) {
   const [reduced] = useState(prefersReducedMotion);
   const [state, setState] = useState<{
     t: number;
-    geom: MorphGeometry | null;
-    locked: boolean;
-  }>({ t: 0, geom: null, locked: false });
+    scroll: number;
+    flight: EggFlight | null;
+    landed: boolean;
+  }>({ t: 0, scroll: 0, flight: null, landed: false });
 
-  const targetRef = useRef(0);
   const shownRef = useRef(0);
   const frameRef = useRef(0);
-  const lockedRef = useRef(false);
+  const landedRef = useRef(false);
+  const flightRef = useRef<EggFlight | null>(null);
 
   useEffect(() => {
     const hero = heroRef.current;
     const anchor = anchorRef.current;
-    const slot = slotRef.current;
-    if (reduced || !hero || !anchor || !slot) return undefined;
+    const nest = nestRef.current;
+    // 연출을 켤 수 없는 자리에서는 알이 히어로에 그대로 서 있고 레일도 제 갈 길을 간다.
+    if (reduced || !hero || !anchor || !nest) return undefined;
 
-    /*
-     * 히어로가 sticky로 고정돼 있어 출발·도착 지점은 스크럽 내내 제자리다.
-     * 그래서 좌표는 처음과 크기가 바뀔 때만 재고, 스크롤에서는 진행도만 갱신한다.
-     */
-    const measure = (): MorphGeometry => {
+    const measure = (): EggFlight | null => {
+      const heroRect = hero.getBoundingClientRect();
       const anchorRect = anchor.getBoundingClientRect();
-      const slotRect = slot.getBoundingClientRect();
-      const logoD = slotRect.height;
-      const centerY = anchorRect.top + anchorRect.height / 2;
-      // 확대해도 위아래로 잘리지 않도록 중심에서 화면 끝까지의 여유로 한 번 더 조인다.
-      const verticalRoom =
-        2 * Math.min(centerY, window.innerHeight - centerY) * 0.92;
-      const peakD = Math.min(
-        anchorRect.width * 1.05,
-        window.innerHeight * 0.5,
-        verticalRoom,
-        400,
-      );
+      const nestRect = nest.getBoundingClientRect();
+      const scroll = window.scrollY;
+      const view = window.innerHeight;
 
       /*
-       * 글자까지 붙은 로고는 C 지름의 4.09배로 넓어진다. 확대한 크기 그대로 글자를 붙이면
-       * 화면 밖으로 나가므로, 로고를 보여 주는 구간에서는 전체 폭 기준으로 크기를 다시 잡고
-       * 상자 가운데가 화면 안에 들어오도록 중심을 민다.
+       * 알이 발판을 떠나는 지점. 히어로는 아직 화면에 고정돼 있으므로, 알만 발판에서
+       * 떨어져 나가고 지도는 제자리에 남는다. 이 값은 궤적에 들어가지 않아서
+       * 출발 시점만 당겨질 뿐 내려오는 모양은 달라지지 않는다.
        */
-      const displayW = Math.min(
-        anchorRect.width * 1.35,
-        window.innerWidth * 0.78,
-        560,
-      );
-      const displayD = displayW / LOGO_RATIO;
-      const anchorCenterX = anchorRect.left + anchorRect.width / 2;
-      const displayBoxCenterX = Math.min(
-        Math.max(anchorCenterX, displayW / 2 + 24),
-        window.innerWidth - displayW / 2 - 24,
-      );
+      const start = heroRect.top + scroll + view * EGG_START_RATIO;
+      const end = nestRect.bottom + scroll - view * EGG_LANDING_RATIO;
+
+      /*
+       * 잴 것이 없거나(jsdom·서버 렌더) 구간이 너무 짧으면 연출을 걸지 않는다.
+       * 미디어쿼리로 화면을 나누는 것보다 실제 레이아웃을 보고 정하는 편이 낫다.
+       */
+      if (end - start < view * 0.3) return null;
+
+      /*
+       * 출발 자리는 히어로가 붙어 있는 동안에만 제 값이다. 히어로가 이미 지나간 뒤에 재면
+       * 화면 위로 밀려난 앵커를 출발점으로 삼아 알이 엉뚱한 데서 날아온다. 그럴 때는
+       * 앞서 잰 값을 쓰고, 그것도 없으면(스크롤을 복원한 채 들어온 경우) 연출을 건너뛴다.
+       */
+      let from = flightRef.current?.from;
+      if (scroll <= start) {
+        // 발판 상자가 알 그림과 같은 크기라 바닥이 곧 알의 발밑이다.
+        const foot = anchorRect.bottom;
+        // 짧은 화면에서 출발 자리가 화면 밖으로 밀리면 그때도 연출을 걸지 않는다.
+        if (foot < view * 0.1 || foot > view * 0.98) return null;
+        from = { x: anchorRect.left + anchorRect.width / 2, y: foot };
+      }
+      if (!from) return null;
 
       return {
-        from: { x: anchorCenterX, y: centerY },
-        display: {
-          x: displayBoxCenterX - displayW / 2 + displayD * C_CENTER_RATIO,
-          y: centerY,
-        },
+        from,
         to: {
-          x: slotRect.left + logoD * C_CENTER_RATIO,
-          y: slotRect.top + logoD / 2,
+          x: nestRect.left + nestRect.width / 2,
+          pageY: nestRect.bottom + scroll,
         },
-        // 확대 배율을 화면 크기와 무관하게 유지한다.
-        baseD: peakD * 0.42,
-        peakD,
-        displayD,
-        logoD,
+        fromH: anchorRect.height,
+        toH: nestRect.height,
+        start,
+        end,
       };
     };
 
-    /*
-     * 휠은 한 번에 100px씩 건너뛴다. 그 값을 그대로 쓰면 마크가 계단처럼 튀므로
-     * 목표치를 향해 매 프레임 조금씩 따라가게 해서 사이를 메운다.
-     */
-    const follow = () => {
-      const gap = targetRef.current - shownRef.current;
-      const settled = Math.abs(gap) < 0.001;
-      shownRef.current = settled
-        ? targetRef.current
-        : shownRef.current + gap * 0.14;
+    const readProgress = () => {
+      const flight = flightRef.current;
+      return flight
+        ? clamp((window.scrollY - flight.start) / (flight.end - flight.start))
+        : 0;
+    };
 
-      // 목표가 아니라 실제로 도착한 다음에 잠가야 마지막에 튀지 않는다.
-      if (settled && shownRef.current >= 0.999) {
-        lockedRef.current = true;
+    /*
+     * 잴 수 없는 순간에는 직전 값을 그대로 둔다. 비워 버리면 진행도가 0에 묶여
+     * 비행이 영영 시작되지 않는다.
+     */
+    const remeasure = () => {
+      const next = measure();
+      if (next) flightRef.current = next;
+      return flightRef.current;
+    };
+
+    const commit = (t: number) => {
+      if (t >= 0.999) {
+        landedRef.current = true;
         frameRef.current = 0;
-        setState((prev) => ({ ...prev, t: 1, locked: true }));
+        setState((prev) => ({
+          ...prev,
+          t: 1,
+          scroll: window.scrollY,
+          landed: true,
+        }));
         return;
       }
+      setState((prev) => ({
+        ...prev,
+        t,
+        scroll: window.scrollY,
+        flight: flightRef.current,
+      }));
+    };
 
-      setState((prev) =>
-        prev.locked ? prev : { ...prev, t: shownRef.current },
-      );
+    /*
+     * 휠은 한 번에 100px씩 건너뛴다. 비행 구간이 한 화면 남짓이라 그 값을 그대로 쓰면
+     * 알이 계단처럼 튄다. 목표치를 향해 매 프레임 조금씩 따라가게 해서 사이를 메운다.
+     * 이 지연이 알을 한 박자 뒤처져 따라오게 만들어 캐릭터에도 맞는다.
+     */
+    const follow = () => {
+      const wanted = readProgress();
+      const gap = wanted - shownRef.current;
+      const settled = Math.abs(gap) < 0.001;
+      shownRef.current = settled ? wanted : shownRef.current + gap * 0.18;
+
+      // 목표가 아니라 실제로 도착한 다음에 앉혀야 마지막에 튀지 않는다.
+      commit(shownRef.current);
+      if (landedRef.current) return;
       frameRef.current = settled ? 0 : requestAnimationFrame(follow);
     };
 
-    const readProgress = () => {
-      const heroRect = hero.getBoundingClientRect();
-      const scrollable = heroRect.height - window.innerHeight;
-      return scrollable > 0 ? clamp(-heroRect.top / scrollable) : 0;
-    };
-
     const onScroll = () => {
-      // 한 번 헤더에 앉은 로고는 되돌리지 않는다. 다시 올라가도 도넛으로 돌아가지 않는다.
-      if (lockedRef.current) return;
-      targetRef.current = readProgress();
+      // 한 번 자리에 앉은 알은 되돌리지 않는다. 다시 올라가도 히어로로 돌아오지 않는다.
+      if (landedRef.current) return;
+
+      /*
+       * 아직 떠나기 전이라면 도착 자리를 다시 잰다. 문서 좌표는 한 번만 재는 값이라
+       * 위쪽 내용이 늦게 자리를 잡으면 어긋나는데, 출발 직전에 다시 재면 그 틈이 사라진다.
+       * 나는 중에 다시 재면 구간이 바뀌어 알이 순간이동하므로 그때는 건드리지 않는다.
+       */
+      const current = flightRef.current;
+      if (!current || window.scrollY <= current.start) remeasure();
 
       // 화면을 그리지 않는 동안에는 rAF가 돌지 않으므로 값을 바로 맞춘다.
       if (document.hidden) {
-        shownRef.current = targetRef.current;
-        if (shownRef.current >= 0.999) {
-          lockedRef.current = true;
-          setState((prev) => ({ ...prev, t: 1, locked: true }));
-          return;
-        }
-        setState((prev) => ({ ...prev, t: shownRef.current }));
+        shownRef.current = readProgress();
+        commit(shownRef.current);
         return;
       }
+
       if (!frameRef.current) frameRef.current = requestAnimationFrame(follow);
     };
 
-    const onResize = () => {
-      if (lockedRef.current) return;
-      setState((prev) => ({ ...prev, geom: measure() }));
+    const refresh = () => {
+      // 나는 중에 구간을 다시 잡으면 알이 순간이동한다. 아직 떠나기 전이거나 앉은 뒤에만 잰다.
+      if (landedRef.current) return;
+      if (shownRef.current > 0 && shownRef.current < 1) return;
+      setState((prev) => ({ ...prev, flight: remeasure() }));
       onScroll();
     };
 
-    shownRef.current = readProgress();
-    targetRef.current = shownRef.current;
-    setState({ t: shownRef.current, geom: measure(), locked: false });
+    let lastWidth = window.innerWidth;
+    const onResize = () => {
+      /*
+       * 모바일에서 주소창이 접히면 높이만 바뀐 resize가 온다. 높이는 svh로 잡아 두어
+       * 그 변화를 따라가지 않으므로 구간도 그대로다. 폭이 같으면 다시 재지 않는다.
+       */
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      refresh();
+    };
 
+    remeasure();
+    shownRef.current = readProgress();
+    setState({
+      t: shownRef.current,
+      scroll: window.scrollY,
+      flight: flightRef.current,
+      landed: shownRef.current >= 0.999,
+    });
+    landedRef.current = shownRef.current >= 0.999;
+
+    /*
+     * 알이 일찍 떠나는 만큼 도착 자리를 다시 잴 수 있는 창도 짧아진다. 글꼴이 늦게 실려
+     * 학습 과정 제목 높이가 바뀌면 착지가 어긋나므로, 문서 로드가 끝나면 한 번 다시 잰다.
+     */
+    if (document.readyState !== 'complete') {
+      window.addEventListener('load', refresh, { once: true });
+    }
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     return () => {
       cancelAnimationFrame(frameRef.current);
+      // 취소한 번호를 남겨 두면 다음 실행이 프레임을 이미 잡은 줄 알고 한 번도 안 돈다.
+      frameRef.current = 0;
+      window.removeEventListener('load', refresh);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };
-  }, [anchorRef, heroRef, reduced, slotRef]);
+  }, [anchorRef, heroRef, nestRef, reduced]);
 
   return { ...state, reduced };
-}
-
-/**
- * 요소가 화면을 지나가는 동안의 0~1 진행도. 한 번 오른 값은 다시 내려가지 않는다.
- * 되감으면 드러났던 글자가 사라져 버리므로 최대값만 들고 간다.
- */
-function useOneWayProgress(ref: RefObject<HTMLElement | null>) {
-  const [progress, setProgress] = useState(() =>
-    prefersReducedMotion() ? 1 : 0,
-  );
-  const maxRef = useRef(0);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || prefersReducedMotion()) return undefined;
-
-    const update = () => {
-      const rect = element.getBoundingClientRect();
-      const height = window.innerHeight;
-      // 글이 화면 아래 95% 지점에 닿으면 시작해 15% 지점에서 끝난다.
-      const raw = clamp((height * 0.95 - rect.top) / (height * 0.8));
-      if (raw <= maxRef.current) return;
-      maxRef.current = raw;
-      setProgress(raw);
-    };
-
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, [ref]);
-
-  return progress;
 }
 
 /**
@@ -486,13 +509,7 @@ function BrandLogo() {
   );
 }
 
-interface LandingHeaderProps {
-  slotRef: RefObject<HTMLSpanElement | null>;
-  /** 모핑이 헤더에 앉은 뒤 넘겨받는 진짜 로고 */
-  logoOpacity: number;
-}
-
-function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
+function LandingHeader() {
   const { session, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
 
@@ -506,20 +523,13 @@ function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
   return (
     <header className="landing-header" data-scrolled={scrolled}>
       <div className="landing-container landing-header__inner">
-        {/*
-          자리는 늘 로고 전체 크기로 잡아 두되 처음에는 비워 둔다. 모핑이 헤더에 앉으면서
-          로고가 채워지므로, 자리를 미리 잡아 둬야 그때 레이아웃이 흔들리지 않는다.
-        */}
         <Link to="/" aria-label="CLAsset 홈" className="landing-header__brand">
-          <span className="landing-header__slot" ref={slotRef}>
-            <img
-              className="landing-header__logo"
-              src={logoImage}
-              alt=""
-              style={{ opacity: logoOpacity }}
-              onError={hideBrokenImage}
-            />
-          </span>
+          <img
+            className="landing-header__logo"
+            src={logoImage}
+            alt=""
+            onError={hideBrokenImage}
+          />
         </Link>
 
         <nav aria-label="랜딩 페이지 주요 메뉴" className="landing-header__nav">
@@ -569,28 +579,27 @@ function LandingHeader({ slotRef, logoOpacity }: LandingHeaderProps) {
 
 interface HeroSectionProps {
   heroRef: RefObject<HTMLElement | null>;
-  anchorRef: RefObject<HTMLDivElement | null>;
-  /** 도넛 설명이 사라지는 정도. 모양이 C로 접히기 시작하면 필요 없어진다. */
-  legendOpacity: number;
+  anchorRef: RefObject<HTMLSpanElement | null>;
+  /**
+   * 비행이 서지 않아 알을 지도 위에 그냥 세워 두는 경우.
+   * 착지 여부로 판단하면 앉은 뒤에 알이 지도로 돌아와 두 마리가 된다.
+   */
+  parked: boolean;
   /** 연출을 끄고 정지 화면으로 보여 주는 경우 */
   reduced: boolean;
-  /** 로고가 헤더에 앉아 연출이 끝난 뒤. 되돌아와도 도넛을 다시 보여 주지 않는다. */
-  locked: boolean;
 }
 
 function HeroSection({
   heroRef,
   anchorRef,
-  legendOpacity,
+  parked,
   reduced,
-  locked,
 }: HeroSectionProps) {
   return (
     <section
       ref={heroRef}
       className="landing-hero"
       data-scrub={!reduced}
-      data-done={locked}
       aria-labelledby="landing-title"
     >
       <div className="landing-hero__sticky">
@@ -635,40 +644,27 @@ function HeroSection({
 
           <div className="landing-hero__visual">
             <span className="landing-hero__glow" aria-hidden="true" />
-            {/*
-             * 날아다니는 마크는 position: fixed라 이 자리는 비워 둔다.
-             * 여기의 크기와 중심이 모핑의 출발점이 된다.
-             */}
-            <div className="landing-hero__anchor" ref={anchorRef}>
-              {reduced && (
-                <LogoMorph
-                  shape={0}
-                  letters={0}
-                  swap={0}
-                  size="10rem"
-                  className="landing-hero__static-mark"
-                />
-              )}
-            </div>
-
-            <div
-              className="landing-hero__legend"
-              style={{ opacity: legendOpacity }}
-            >
-              <strong>내 자산 배분</strong>
-              <ul>
-                {ASSET_LABELS.map((asset, index) => (
-                  <li key={asset.key}>
-                    <span
-                      style={{ background: asset.color }}
-                      aria-hidden="true"
-                    />
-                    {asset.name}
-                    <b>{DEMO_STRATEGIES[1].weights[index]}%</b>
-                  </li>
-                ))}
-              </ul>
-              {!reduced && <em>스크롤하면 배분이 로고가 돼요</em>}
+            <div className="landing-hero__map">
+              <img
+                src={worldMapImage}
+                alt="네 단계 학습 여정을 그린 지도"
+                width="1671"
+                height="941"
+                fetchPriority="high"
+                onError={hideBrokenImage}
+              />
+              {/*
+               * 1번 섬의 발판. 알의 출발 자리이자 비행이 재는 상자다.
+               * 날아가는 알은 position: fixed라 떠난 뒤에는 이 자리가 비워진다.
+               */}
+              <span className="landing-hero__nest" ref={anchorRef}>
+                {parked && (
+                  <FlyingEgg
+                    height="var(--egg-h)"
+                    className="landing-hero__egg"
+                  />
+                )}
+              </span>
             </div>
           </div>
         </div>
@@ -676,64 +672,6 @@ function HeroSection({
     </section>
   );
 }
-
-const StatementSection = memo(function StatementSection() {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const progress = useOneWayProgress(sectionRef);
-
-  // 글자 수보다 조금 더 세어 두면 마지막 글자가 드러난 뒤에 꼬리 문장이 따라온다.
-  const shown = progress * (STATEMENT_CHARS + 8);
-
-  return (
-    <section
-      ref={sectionRef}
-      className="landing-statement"
-      aria-label="클라셋이 보는 문제"
-    >
-      <div className="landing-container">
-        <p className="landing-statement__lines">
-          {/* 글자를 쪼개면 읽어 주는 순서가 망가지므로 온전한 문장을 따로 둔다. */}
-          <span className="sr-only">{STATEMENT_LINES.join(' ')}</span>
-          {STATEMENT_WORDS.map((words, lineIndex) => (
-            <span
-              key={STATEMENT_LINES[lineIndex]}
-              className="landing-statement__line"
-              aria-hidden="true"
-            >
-              {words.map((chars, wordIndex) => (
-                <Fragment key={wordIndex}>
-                  {wordIndex > 0 && ' '}
-                  <span className="landing-statement__word">
-                    {chars.map(({ char, index }) => {
-                      const opacity = clamp(shown - index);
-                      return (
-                        <span
-                          key={index}
-                          style={{
-                            opacity,
-                            transform: `translateY(${(1 - opacity) * 0.4}rem)`,
-                          }}
-                        >
-                          {char}
-                        </span>
-                      );
-                    })}
-                  </span>
-                </Fragment>
-              ))}
-            </span>
-          ))}
-        </p>
-        <span
-          className="landing-statement__tail"
-          style={{ opacity: clamp(shown - STATEMENT_CHARS - 2) }}
-        >
-          클라셋은 그 둘을 같은 화면에 둡니다.
-        </span>
-      </div>
-    </section>
-  );
-});
 
 const FeatureSection = memo(function FeatureSection() {
   return (
@@ -841,7 +779,17 @@ const FeatureSection = memo(function FeatureSection() {
   );
 });
 
-const LearningSection = memo(function LearningSection() {
+interface LearningSectionProps {
+  /** 날아온 알이 앉을 자리. 알 그림이 아니라 상자를 잰다. */
+  nestRef: RefObject<HTMLDivElement | null>;
+  /** 알이 아직 오는 중이면 레일의 알자리를 비워 둔다. */
+  waiting: boolean;
+}
+
+const LearningSection = memo(function LearningSection({
+  nestRef,
+  waiting,
+}: LearningSectionProps) {
   return (
     <section
       id="learning"
@@ -864,13 +812,18 @@ const LearningSection = memo(function LearningSection() {
           네 단계를 가로로 늘어놓아야 알과 여왕개미가 한눈에 비교된다.
           세로로 쌓으면 스크롤하며 하나씩 보게 되어 자란다는 느낌이 약해진다.
         */}
-        <ol className="landing-rail" data-reveal>
+        <ol className="landing-rail" data-reveal data-waiting={waiting}>
+          {/*
+            알 칸은 스태거에서 빼 둔다. 날아온 알이 정확히 이 자리에 앉는데, 칸까지 같이
+            밀려 올라오면 착지 지점이 어긋나 알이 도착하자마자 튀어오른다.
+          */}
           <li
-            className="landing-rail__step"
+            className="landing-rail__step landing-rail__step--egg"
             style={{ '--index': 0 } as CSSProperties}
           >
             <div
               className="landing-rail__art"
+              ref={nestRef}
               style={{ '--art': `${START_STAGE.size}rem` } as CSSProperties}
             >
               <img src={START_STAGE.image} alt="" onError={hideBrokenImage} />
@@ -887,7 +840,7 @@ const LearningSection = memo(function LearningSection() {
             <li
               key={step.chapter}
               className="landing-rail__step"
-              style={{ '--index': index + 1 } as CSSProperties}
+              style={{ '--index': index } as CSSProperties}
             >
               <div
                 className="landing-rail__art"
@@ -1145,52 +1098,59 @@ const LandingFooter = memo(function LandingFooter() {
 export default function LandingPage() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
-  const anchorRef = useRef<HTMLDivElement | null>(null);
-  const slotRef = useRef<HTMLSpanElement | null>(null);
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const nestRef = useRef<HTMLDivElement | null>(null);
   useRevealOnScroll(rootRef);
-  const { t, geom, reduced, locked } = useHeroMorph(
+  const { t, scroll, flight, landed, reduced } = useEggFlight(
     heroRef,
     anchorRef,
-    slotRef,
+    nestRef,
   );
 
   /*
-   * 확대 → C로 접힘 → 로고 완성(제자리) → 0.72~0.88 사이는 그대로 멈춰 로고를 보여 준다
-   * → 헤더로 날아가며 축소 → 진짜 로고에 인계.
-   * 단계끼리 조금씩 겹쳐 둔다. 딱 끊어 이어 붙이면 동작이 토막나 보인다.
+   * 출발 자리는 히어로가 sticky라 뷰포트 기준으로 제자리고, 도착 자리는 문서 흐름 위에 있다.
+   * 그래서 문서 좌표에서 한 번에 보간한 다음 마지막에 scrollY만 빼서 화면 좌표로 옮긴다.
+   * Math.min이 두 구간을 잇는다. 아직 떠나기 전에는 스크롤을 그대로 더해 뺀 값이 상쇄되므로
+   * 알이 화면에 붙어 있고, 떠난 뒤로는 순수한 문서 좌표 보간이 된다. 이음매에서 두 식이 같다.
+   *
+   * 세로만 t를 그대로 쓰고 가로·크기에만 가감속을 건다. 두 끝점 사이의 문서 거리와 비행에
+   * 쓰는 스크롤 거리가 거의 같아서, 세로 화면 좌표의 흔들림이 `ease(t) - t`에 그대로 비례한다.
+   * 여기에 가감속을 걸면 알이 화면 위로 170px쯤 솟았다가 아래로 처지는 물결이 생긴다.
+   * 선형으로 두면 알이 화면에서 같은 높이를 지키고 페이지가 그 밑으로 흐른다.
    */
-  const zoom = easeInOut(phase(t, 0.02, 0.2));
-  const shape = easeInOut(phase(t, 0.18, 0.5));
-  const gather = easeInOut(phase(t, 0.5, 0.66));
-  const letters = phase(t, 0.52, 0.68);
-  const swap = phase(t, 0.58, 0.72);
-  const fly = easeInOut(phase(t, 0.88, 0.98));
-  const handoff = phase(t, 0.96, 1);
+  const eased = easeInOut(t);
+  const eggStyle = flight
+    ? {
+        transform: [
+          `translate3d(${lerp(flight.from.x, flight.to.x, eased)}px,`,
+          `${lerp(flight.from.y + Math.min(scroll, flight.start), flight.to.pageY, t) - scroll}px, 0)`,
+          `scale(${eggSize(flight, t, eased) / flight.fromH})`,
+          // 날아가는 쪽으로 살짝 기울었다가 앉으면서 똑바로 선다. 양 끝에서 0이라 이음매가 없다.
+          `rotate(${Math.sin(eased * Math.PI) * -5}deg)`,
+        ].join(' '),
+      }
+    : undefined;
 
-  // 출발 자리 → 로고를 보여 주는 자리 → 헤더 순으로 두 번 보간한다.
-  const zoomed = geom ? lerp(geom.baseD, geom.peakD, zoom) : 0;
-  const gathered = geom ? lerp(zoomed, geom.displayD, gather) : 0;
-  const diameter = geom ? lerp(gathered, geom.logoD, fly) : 0;
-  const centerX = geom
-    ? lerp(lerp(geom.from.x, geom.display.x, gather), geom.to.x, fly)
-    : 0;
-  const centerY = geom
-    ? lerp(lerp(geom.from.y, geom.display.y, gather), geom.to.y, fly)
-    : 0;
+  /*
+   * 앉기 직전에만 점프를 잦아들게 한다. 뛰던 중에 앉으면 좌우로 벌어진 만큼 자리가 어긋난다.
+   * 0.05 단위로 끊어 두면 매 프레임 키프레임 값을 다시 계산하지 않는다.
+   */
+  const hop = Math.round((1 - easeInOut(phase(t, 0.62, 0.96))) * 20) / 20;
 
   return (
     <div className="landing-page" ref={rootRef}>
-      <LandingHeader slotRef={slotRef} logoOpacity={reduced ? 1 : handoff} />
+      <LandingHeader />
       <main>
         <HeroSection
           heroRef={heroRef}
           anchorRef={anchorRef}
-          legendOpacity={reduced ? 1 : 1 - phase(t, 0.12, 0.3)}
+          parked={flight === null}
           reduced={reduced}
-          locked={locked}
         />
-        <StatementSection />
-        <LearningSection />
+        <LearningSection
+          nestRef={nestRef}
+          waiting={flight !== null && !landed}
+        />
         <LabSection />
         <FeatureSection />
         <FactSection />
@@ -1198,18 +1158,13 @@ export default function LandingPage() {
       </main>
       <LandingFooter />
 
-      {/* 히어로에서 출발해 헤더 로고 자리에 앉는 마크. 레이아웃에 영향을 주지 않도록 fixed. */}
-      {geom && !reduced && !locked && (
-        <LogoMorph
-          shape={shape}
-          letters={letters}
-          swap={swap}
-          size={`${diameter}px`}
-          className="landing-flying-mark"
-          style={{
-            transform: `translate(${centerX - diameter * C_CENTER_RATIO}px, ${centerY - diameter / 2}px)`,
-            opacity: 1 - handoff,
-          }}
+      {/* 히어로에서 출발해 레일 알자리에 앉는 알. 레이아웃에 영향을 주지 않도록 fixed. */}
+      {flight && !landed && (
+        <FlyingEgg
+          height={`${flight.fromH}px`}
+          hop={hop}
+          className="landing-flying-egg"
+          style={eggStyle}
         />
       )}
     </div>
