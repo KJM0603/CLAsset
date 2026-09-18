@@ -115,6 +115,34 @@ groups:
         annotations:
           summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이다"
 
+      # 오프사이트 백업(데이터 서버 backup-pull.sh, 05 §17.7)이 보관한 가장 새 덤프가 30시간 넘게 오래됨.
+      # 서비스 서버 04:30 백업이 빠졌든, 05:00 끌어오기가 실패했든 같은 증상이다. 지표가 아예 없으면(수집기 미설정·스크립트 미실행) 그것도 알린다
+      - uid: classet-backup-offsite-stale
+        title: 오프사이트 백업 오래됨
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: time() - classet_backup_offsite_newest_dump_mtime_seconds{server="data"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [108000] }
+        for: 30m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "데이터 서버의 오프사이트 DB 백업 사본이 30시간 넘게 갱신되지 않았다 (서비스 서버 backup.log 와 데이터 서버 pull.log 확인)"
+
       # 사용 가능 메모리 10% 미만. 컨테이너 OOM kill 직전 신호
       - uid: classet-memory-low
         title: 메모리 여유 부족
