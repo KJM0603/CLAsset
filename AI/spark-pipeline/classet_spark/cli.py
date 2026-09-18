@@ -80,6 +80,10 @@ def parser() -> argparse.ArgumentParser:
         "--gms-per-day-cap", type=int, default=2,
         help="Report에서 실제 GMS 후보 집합을 모사할 날짜별 Spark rank 상한",
     )
+    result.add_argument(
+        "--gms-story-cap", type=int, default=20,
+        help="Report에서 실제 GMS 후보 집합을 모사할 실행 전체 상한",
+    )
     result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v3 artifact")
     result.add_argument(
         "--intake-export-writer", choices=["SPARK_DISTRIBUTED", "DRIVER_LOCAL"], default="SPARK_DISTRIBUTED",
@@ -263,6 +267,7 @@ def main(argv: list[str] | None = None) -> None:
                 ranked_clusters,
                 load_intervals(args.intervals),
                 top_limit=args.top_per_interval, gms_per_day_cap=args.gms_per_day_cap,
+                gms_story_cap=args.gms_story_cap,
             )
             report_completed = datetime.now(UTC)
             counters.update({

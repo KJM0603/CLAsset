@@ -24,6 +24,7 @@ RANKING_POLICY = "candidateReasonsUnion_filter_candidateScore_desc_topK"
 # date-scoped operational queue consumed by Python intake below.
 GMS_SHORTLIST_POLICY = "sparkRank_eventDate_candidateScore_desc_per_day_cap"
 DEFAULT_GMS_PER_DAY_CAP = 2
+DEFAULT_GMS_STORY_CAP = 20
 
 
 def load_intervals(path: Path) -> list[dict[str, Any]]:
@@ -121,7 +122,7 @@ def _ranked(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
     return result
 
 
-def _gms_shortlist(rows: list[dict[str, Any]], per_day_cap: int) -> list[dict[str, Any]]:
+def _gms_shortlist(rows: list[dict[str, Any]], per_day_cap: int, story_cap: int) -> list[dict[str, Any]]:
     """Mirror candidate_intake's Spark-rank ordering for report validation."""
     selected = []
     for row in rows:
@@ -134,7 +135,7 @@ def _gms_shortlist(rows: list[dict[str, Any]], per_day_cap: int) -> list[dict[st
         key=lambda row: (
             int(row["sparkRank"]), str(row.get("eventDate") or ""), str(row.get("storyKey") or ""),
         ),
-    )
+    )[:story_cap]
 
 
 def _select_fields(row: dict[str, Any], fields: list[str]) -> dict[str, Any]:
@@ -162,6 +163,7 @@ def _driver_interval_report(
     *,
     top_limit: int,
     gms_per_day_cap: int,
+    gms_story_cap: int,
 ) -> dict[str, Any]:
     candidate_top_fields = [
         "rank", "eventDate", "observedAt", "title", "domain", "url", "stream", "koreaScope",
@@ -199,7 +201,7 @@ def _driver_interval_report(
         burst_clusters = [row for row in clusters_in if "BURST_THEME" in _reason_union(row)]
         burst_only = [row for row in burst_clusters if len(_reason_union(row)) == 1]
         top_rows = _ranked(publishable_union, top_limit)
-        gms_rows = _gms_shortlist(publishable_union, gms_per_day_cap)
+        gms_rows = _gms_shortlist(publishable_union, gms_per_day_cap, gms_story_cap)
         reason_counts = Counter(reason for row in candidates_in for reason in _values(row, "candidateReasons"))
         scope_counts = Counter(str(row.get("koreaScope") or "") for row in candidates_in)
         publisher_count = len({str(row.get("domain") or "") for row in candidates_in if row.get("domain")})
@@ -237,6 +239,7 @@ def _driver_interval_report(
                 "gmsBestRank": min((int(row["sparkRank"]) for row in gms_matches), default=None),
                 "topLimit": top_limit,
                 "gmsPerDayCap": gms_per_day_cap,
+                "gmsStoryCap": gms_story_cap,
                 "minimumMatches": minimum,
                 "matchCorpus": "REPRESENTATIVE_TITLE_URL_THEMES",
                 "memberMatchCorpus": "REPRESENTATIVE_PLUS_CAPPED_CLUSTER_TITLES",
@@ -300,6 +303,7 @@ def _driver_interval_report(
             "gmsRankingPolicy": GMS_SHORTLIST_POLICY,
             "gmsRankingPolicyVersion": RANKING_POLICY_VERSION,
             "gmsPerDayCap": gms_per_day_cap,
+            "gmsStoryCap": gms_story_cap,
             "topCandidates": [_select_fields(row, candidate_top_fields) for row in top_rows],
             "gmsCandidates": [_select_fields(row, [
                 "sparkRank", "eventDate", "observedAt", "title", "domain", "url", "stream", "koreaScope",
@@ -333,6 +337,7 @@ def build_interval_report(
     *,
     top_limit: int = 20,
     gms_per_day_cap: int = DEFAULT_GMS_PER_DAY_CAP,
+    gms_story_cap: int = DEFAULT_GMS_STORY_CAP,
 ) -> dict[str, Any]:
     """Build a report with a bounded driver path and a Spark fallback.
 
@@ -344,6 +349,15 @@ def build_interval_report(
     """
     if gms_per_day_cap <= 0:
         raise ValueError("gms_per_day_cap must be positive")
+    if gms_story_cap <= 0:
+        raise ValueError("gms_story_cap must be positive")
+    # Callers normally pass ranked clusters. Keep the bounded driver path
+    # deterministic when a pre-ranking cluster frame is supplied instead of
+    # silently turning every GMS check into a false FAIL.
+    if "sparkRank" not in clusters.columns:
+        from classet_spark.jobs.parse_filter import rank_clusters_for_gms
+
+        clusters = rank_clusters_for_gms(clusters)
     article_counts = {
         str(row["eventDate"]): int(row["count"])
         for row in article_index.filter(_interval_predicate(intervals)).groupBy("eventDate").count().collect()
@@ -365,11 +379,11 @@ def build_interval_report(
     if candidate_rows is not None and cluster_rows is not None:
         return _driver_interval_report(
             article_counts, candidate_rows, cluster_rows, intervals,
-            top_limit=top_limit, gms_per_day_cap=gms_per_day_cap,
+            top_limit=top_limit, gms_per_day_cap=gms_per_day_cap, gms_story_cap=gms_story_cap,
         )
     return _build_interval_report_spark(
         article_index, candidates, clusters, intervals,
-        top_limit=top_limit, gms_per_day_cap=gms_per_day_cap,
+        top_limit=top_limit, gms_per_day_cap=gms_per_day_cap, gms_story_cap=gms_story_cap,
     )
 
 
@@ -381,6 +395,7 @@ def _build_interval_report_spark(
     *,
     top_limit: int = 20,
     gms_per_day_cap: int = DEFAULT_GMS_PER_DAY_CAP,
+    gms_story_cap: int = DEFAULT_GMS_STORY_CAP,
 ) -> dict[str, Any]:
     def corpus(frame: DataFrame) -> F.Column:
         # The pass/fail corpus follows the representative article that is
@@ -440,7 +455,7 @@ def _build_interval_report_spark(
         ranked_publishable.count()
         gms_shortlist = ranked_publishable.filter(
             F.col("sparkRank").between(1, gms_per_day_cap)
-        ).cache()
+        ).orderBy("sparkRank", "eventDate", "storyKey").limit(gms_story_cap).cache()
         gms_shortlist.count()
 
         checks = []
@@ -586,6 +601,7 @@ def _build_interval_report_spark(
             "gmsRankingPolicy": GMS_SHORTLIST_POLICY,
             "gmsRankingPolicyVersion": RANKING_POLICY_VERSION,
             "gmsPerDayCap": gms_per_day_cap,
+            "gmsStoryCap": gms_story_cap,
             "topCandidates": top,
             "gmsCandidates": gms_top,
             "contextWatchTopCandidates": context_top,
@@ -597,7 +613,6 @@ def _build_interval_report_spark(
         articles_in.unpersist()
         candidates_in.unpersist()
         clusters_in.unpersist()
-        publishable_clusters_union.unpersist()
         ranked_publishable.unpersist()
         gms_shortlist.unpersist()
         publishable_clusters.unpersist()

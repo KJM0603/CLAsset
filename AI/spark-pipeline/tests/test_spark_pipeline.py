@@ -192,6 +192,43 @@ def test_gms_rank_is_per_date_and_excludes_context_only_rows(spark):
     assert actual["story-context"] == (None, "date-candidate-score-v1")
 
 
+def test_interval_report_ranks_unranked_driver_clusters_and_applies_story_cap(spark):
+    schema = (
+        "eventDate date, observedAt string, title string, domain string, url string, canonicalUrl string, "
+        "themes array<string>, stream string, koreaScope string, candidateReasons array<string>, "
+        "candidateReasonsUnion array<string>, transmissionChannels array<string>, "
+        "transmissionChannelsUnion array<string>, burstThemes array<string>, burstThemesUnion array<string>, "
+        "candidateScore int, representativeScore int, articleCount int, publisherCount int, storyKey string, "
+        "clusterTitles array<string>"
+    )
+    rows = [
+        (date(2024, 12, 3), "2024-12-03T00:00:00Z", "target event", "a.example", "https://a.example/1", "https://a.example/1", [], "ENGLISH", "GLOBAL", ["GLOBAL_TRANSMISSION"], ["GLOBAL_TRANSMISSION"], [], [], [], [], 20, 20, 5, 3, "story-a", ["target event"]),
+        (date(2024, 12, 3), "2024-12-03T00:01:00Z", "other event", "b.example", "https://b.example/1", "https://b.example/1", [], "ENGLISH", "GLOBAL", ["GLOBAL_TRANSMISSION"], ["GLOBAL_TRANSMISSION"], [], [], [], [], 10, 10, 5, 3, "story-b", ["other event"]),
+        (date(2024, 12, 4), "2024-12-04T00:00:00Z", "next day", "c.example", "https://c.example/1", "https://c.example/1", [], "ENGLISH", "GLOBAL", ["GLOBAL_TRANSMISSION"], ["GLOBAL_TRANSMISSION"], [], [], [], [], 30, 30, 5, 3, "story-c", ["next day"]),
+    ]
+    clusters = spark.createDataFrame(rows, schema)
+    article_index = spark.createDataFrame(
+        [(date(2024, 12, 3),), (date(2024, 12, 4),)], "eventDate date"
+    )
+    report = build_interval_report(
+        article_index,
+        clusters,
+        clusters,
+        [{
+            "id": "target",
+            "start": "2024-12-03",
+            "end": "2024-12-04",
+            "expectedEvents": [{"id": "target", "terms": ["target event"], "minMatches": 1}],
+        }],
+        gms_per_day_cap=2,
+        gms_story_cap=1,
+    )
+    interval = report["intervals"][0]
+    assert len(interval["gmsCandidates"]) == 1
+    assert interval["gmsCandidates"][0]["storyKey"] == "story-a"
+    assert interval["expectedEventChecks"][0]["gmsStatus"] == "PASS"
+
+
 def test_domain_boundary_policy_diff_and_trust_scores(spark, tmp_path: Path):
     from classet_spark.candidate_policy import KOREAN_SOURCE_DOMAINS, TRUSTED_DOMAINS, domain_matches
 
