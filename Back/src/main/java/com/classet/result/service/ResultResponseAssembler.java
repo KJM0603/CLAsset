@@ -36,10 +36,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class ResultResponseAssembler {
 
-    private static final List<ComparisonType> COMPARISON_ORDER = List.of(
-            ComparisonType.MAX_RETURN,
-            ComparisonType.MIN_MDD,
-            ComparisonType.MDD_DEFENSE);
+    /** 응답 정렬 순서. 현행 v1.2 3종이 앞, v1.1 이전 저장 데이터 3종이 뒤 (entity enum이 정본). */
+    private static final List<ComparisonType> COMPARISON_ORDER = ComparisonType.systemGeneratedOrder();
 
     /** 실행 또는 단건 재조회 응답을 조립한다. */
     public ExecutionResultResponse assembleExecution(

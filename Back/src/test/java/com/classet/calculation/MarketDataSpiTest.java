@@ -208,8 +208,11 @@ class MarketDataSpiTest {
         long endValueSum = run.user().endAssets().values().stream().mapToLong(a -> a.endValue()).sum();
         assertThat(endValueSum).isEqualTo(run.user().finalValue());
         assertThat(run.user().endAssets().get(AssetClass.CASH).returnRate()).isPositive();
+        // v1.2: 비교는 사용자보다 엄격히 나은 조합이 있을 때만 생기므로 0~3개. 유형은 현행 3종 안에서만 나온다.
+        assertThat(run.comparisons()).hasSizeLessThanOrEqualTo(3);
         assertThat(run.comparisons()).extracting(c -> c.type())
-                .containsExactlyInAnyOrder(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD, ComparisonType.MDD_DEFENSE);
+                .isSubsetOf(ComparisonType.SAME_RISK_MAX_RETURN, ComparisonType.SAME_RETURN_MIN_RISK,
+                        ComparisonType.NEAREST_BETTER);
     }
 
     @Test
