@@ -158,19 +158,14 @@
 }
 
 .landing-header__brand {
+  display: inline-flex;
+  height: 1.75rem;
+  align-items: center;
   width: fit-content;
 }
 
-/* 로고 전체 크기로 자리를 잡아 둔다. 안에서 아이콘과 로고가 자리만 바꾼다. */
-.landing-header__slot {
-  position: relative;
-  display: block;
-  width: 7.156rem;
-  height: 1.75rem;
-}
-
 .landing-header__logo {
-  width: 100%;
+  width: auto;
   height: 100%;
   object-fit: contain;
 }
@@ -205,9 +200,9 @@
 
 /* -------------------------------------------------------------------- hero */
 
-/* 스크럽 구간. 모핑이 끝날 때까지 히어로가 화면에 고정된다. */
+/* 스크럽 구간. 알이 제자리에서 뛰는 동안 히어로가 화면에 고정된다. */
 .landing-hero {
-  height: 420svh;
+  height: 200svh;
   margin-top: -4rem;
 }
 
@@ -228,22 +223,6 @@
 
 .landing-hero[data-scrub='false'] .landing-hero__sticky {
   position: static;
-}
-
-/*
- * 연출이 끝난 뒤. 로고는 헤더에 있고 도넛은 다시 부르지 않으므로 오른쪽 칸을 비운다.
- * 섹션 높이는 그대로 둬야 이 순간 페이지가 짧아지면서 스크롤이 튀지 않는다.
- */
-.landing-hero[data-done='true'] .landing-hero__visual {
-  display: none;
-}
-
-.landing-hero[data-done='true'] .landing-hero__inner {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.landing-hero[data-done='true'] .landing-hero__copy {
-  max-width: 46rem;
 }
 
 /* 앰비언트 메시. 파랑 하나만 쓰고 채도를 낮춰 배경에 녹인다. */
@@ -280,12 +259,17 @@
   pointer-events: none;
 }
 
+/*
+ * 글 칸은 딱 필요한 만큼만 쓰고 남는 폭을 전부 지도에 준다. 30rem은 히어로 카피에서 가장
+ * 넓은 요소인 본문 단락의 max-width와 같은 값이다. 제목의 긴 줄("절반만 본 거예요.")은
+ * 435px라 여기 들어가고, CTA 버튼 두 개도 한 줄에 남는다.
+ */
 .landing-hero__inner {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
   align-items: center;
-  gap: 3rem;
+  gap: 1rem;
   padding-block: 3rem 4rem;
 }
 
@@ -322,8 +306,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1.5rem;
+  /* 지도가 칸 폭을 채운 뒤 음수 마진으로 오른쪽 여백까지 끌어 쓴다. */
+  align-items: stretch;
 }
 
 .landing-hero__glow {
@@ -342,110 +326,88 @@
   transform: translate(-50%, -60%);
 }
 
-/* 날아다니는 마크의 출발 자리. 비어 있지만 크기와 중심이 기준이 된다. */
-.landing-hero__anchor {
-  display: flex;
+/*
+ * 학습 여정 지도. 오른쪽 칸은 컨테이너에 걸려 489px로 고정이라 지도를 통째로 담으면
+ * 알이 31px밖에 안 된다. 칸보다 넓게 키워 1번 섬을 크게 보여 주고 나머지 여정은
+ * 화면 밖으로 이어 붙인다. 오른쪽 넘침은 .landing-page의 overflow-x: clip이 잘라 준다.
+ */
+/*
+ * ── 지도와 알 위치를 손보는 자리 ──────────────────────────────────────
+ * 지도를 옮기려면 --map-shift-x(오른쪽이 +) / --map-shift-y(아래가 +)를 쓴다. 자기 크기
+ * 대비 비율이라 화면 배율이 바뀌어도 같은 비율로 따라간다. 0이면 본문에 딱 맞는다.
+ * 지도 위 알의 자리와 크기는 아래 .landing-hero__nest의 --nest-x / --nest-y / --egg-h다.
+ * ────────────────────────────────────────────────────────────────
+ *
+ * 지도는 오른쪽 칸을 그대로 채운다. 그 칸의 오른쪽 모서리가 곧 본문 오른쪽 끝이라,
+ * 제목이 본문 왼쪽에 맞는 것과 대칭으로 지도의 오른쪽 모서리가 본문에 맞는다.
+ * 컨테이너 바깥까지 끌어 쓰면 잘리지는 않지만 지도만 본문 영역을 벗어나 정렬이 깨진다.
+ */
+.landing-hero__map {
+  /*
+   * 그림 좌우에 투명한 여백이 있어(오른쪽 3.95%) 상자를 맞추면 보이는 지도가 그만큼 안쪽에
+   * 남는다. 그 폭만큼 밀어 눈에 보이는 지도의 오른쪽 끝을 본문 오른쪽 끝에 맞춘다.
+   */
+  --map-shift-x: 3.95%;
+  --map-shift-y: 0%;
+
+  position: relative;
+  /*
+   * 레이아웃을 건드리지 않고 그림만 민다. translate는 transform과 마찬가지로 기준 상자를
+   * 만들지만, 날아가는 알은 이 안이 아니라 페이지 맨 바깥에 fixed로 있어 영향을 받지 않는다.
+   */
+  translate: var(--map-shift-x) var(--map-shift-y);
+  container-type: inline-size;
+}
+
+.landing-hero__map img {
+  display: block;
   width: 100%;
-  height: 20rem;
-  align-items: center;
-  justify-content: center;
+  height: auto;
 }
 
-/* 스크롤 값이 그대로 들어오므로 트랜지션을 걸면 오히려 손가락보다 늦게 따라온다. */
-.landing-hero__legend {
-  text-align: center;
+/*
+ * 1번 섬 발판 위 알이 서는 자리. 그림에서 직접 잰 값이다. 베이스 지도의 발판 고리는
+ * 1671×941 기준 (328, 772)에 있고, 알이 박힌 지도에서 알의 발밑은 고리 중심보다
+ * 조금 위에 있었다. 알이 발판에서 어긋나면 --nest-x(좌우)와 --nest-y(위아래)만 고치면 된다.
+ *
+ * 크기를 cqw로 잡아 지도가 커지든 작아지든 같은 비율을 지킨다. --egg-h를 지도가 아니라
+ * 이 상자에 선언해야 cqw가 지도 폭을 기준으로 풀린다. 컨테이너 단위는 자기 자신이 아니라
+ * 조상 컨테이너를 보기 때문이다. 그 값이 안쪽 알에도 그대로 상속된다.
+ */
+.landing-hero__nest {
+  --nest-x: 19.6%;
+  --nest-y: 19%;
+  --egg-h: 6.4cqw;
+
+  position: absolute;
+  bottom: var(--nest-y);
+  left: var(--nest-x);
+  height: var(--egg-h);
+  transform: translateX(-50%);
+  aspect-ratio: 268 / 355;
 }
 
-.landing-hero__legend strong {
-  display: block;
-  color: var(--color-text-2);
-  font-size: 1.0625rem;
+/*
+ * 비행이 서지 않을 때 지도 위에 그냥 서 있는 알. 날아가는 알과 발밑이 같은 자리라
+ * 바뀌는 순간에 튀지 않는다. 크기는 발판에서 상속받은 --egg-h를 JSX가 인라인으로 넘긴다.
+ */
+.landing-hero__egg {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
 }
 
-.landing-hero__legend ul {
-  display: flex;
-  margin: 0.75rem 0 0;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 0;
-  gap: 0.25rem 1rem;
-  list-style: none;
-}
-
-.landing-hero__legend li {
-  display: flex;
-  align-items: center;
-  color: var(--color-text-3);
-  font-size: 1rem;
-  gap: 0.375rem;
-}
-
-.landing-hero__legend li > span {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-}
-
-.landing-hero__legend b {
-  color: var(--color-text-1);
-  font-variant-numeric: tabular-nums;
-}
-
-.landing-hero__legend em {
-  display: block;
-  margin-top: 1rem;
-  color: var(--color-text-4);
-  font-size: 0.9375rem;
-  font-style: normal;
-}
-
-/* 뷰포트에 고정해 두고 좌표만 옮긴다. 레이아웃에는 영향을 주지 않는다. */
-.landing-flying-mark {
+/*
+ * 뷰포트에 고정해 두고 좌표만 옮긴다. 레이아웃에는 영향을 주지 않는다.
+ * 이 알은 .landing-page 바로 아래에 있다. 조상 어디에도 transform·translate·filter를
+ * 걸면 안 된다. 그 순간 fixed의 기준이 그 요소로 바뀌어 알이 페이지 안에 갇힌다.
+ */
+.landing-flying-egg {
   position: fixed;
   z-index: 45;
   top: 0;
   left: 0;
-}
-
-/* --------------------------------------------------------------- statement */
-
-.landing-statement {
-  padding-block: 7rem;
-  background: var(--landing-ink);
-  color: #fff;
-  text-align: center;
-}
-
-.landing-statement__lines {
-  margin: 0;
-  font-size: clamp(1.6875rem, 4.1vw, 2.8125rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.45;
-}
-
-.landing-statement__line {
-  display: block;
-}
-
-/*
- * 글자마다 투명도를 스크롤에서 직접 받는다. 여기에 트랜지션을 걸면 손가락보다 늦게 따라온다.
- * 빈칸은 nbsp로 넣어 두어 글자 폭이 유지된다.
- */
-.landing-statement__word {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.landing-statement__word > span {
-  display: inline-block;
-}
-
-.landing-statement__tail {
-  display: block;
-  margin-top: 1.5rem;
-  color: var(--landing-ink-text);
-  font-size: 1.1875rem;
+  will-change: transform;
 }
 
 /* ---------------------------------------------------------------- features */
@@ -695,8 +657,14 @@
   transform: scaleX(0);
 }
 
+/*
+ * 화면에 들어온 것만으로는 부족하고 알이 자리에 앉아야 비로소 풀린다. 알이 아직 내려오는
+ * 중인데 개미부터 자라면 여정의 시작이 어디였는지가 지워진다.
+ */
 .landing-page[data-animate='true']
-  .landing-rail[data-reveal][data-revealed='true']::before {
+  .landing-rail[data-reveal][data-revealed='true']:not(
+    [data-waiting='true']
+  )::before {
   transform: scaleX(1);
   transition: transform 2.2s linear;
 }
@@ -709,7 +677,7 @@
 }
 
 .landing-page[data-animate='true']
-  .landing-rail[data-reveal][data-revealed='true']
+  .landing-rail[data-reveal][data-revealed='true']:not([data-waiting='true'])
   .landing-rail__step {
   opacity: 1;
   transform: none;
@@ -717,6 +685,22 @@
     opacity 0.7s var(--landing-ease),
     transform 0.7s var(--landing-ease);
   transition-delay: calc(var(--index) * 0.55s);
+}
+
+/*
+ * 알 칸은 날아온 알이 그 자리에 정확히 앉으므로 같이 밀려 올라오면 안 된다. 자리는 늘
+ * 차지하고 있어야 착지 지점이 움직이지 않으니, 옮기지 않고 그림만 켜고 끈다.
+ */
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal]
+  .landing-rail__step--egg {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.landing-rail[data-waiting='true'] .landing-rail__step--egg img {
+  opacity: 0;
 }
 
 .landing-rail__step {
@@ -1226,11 +1210,7 @@
 
   /* 한 줄로 접히면 스크럽 구간도 짧게 잡아야 손가락이 덜 힘들다. */
   .landing-hero {
-    height: 340svh;
-  }
-
-  .landing-hero__anchor {
-    height: 13rem;
+    height: 160svh;
   }
 
   .landing-hero__glow {
@@ -1244,7 +1224,6 @@
     padding-inline: 1.25rem;
   }
 
-  .landing-statement,
   .landing-features,
   .landing-learning,
   .landing-final {
@@ -1345,6 +1324,8 @@
   .landing-page *::before,
   .landing-page *::after {
     animation-duration: 0.01ms !important;
+    /* 기간만 줄이면 무한 반복이 0.01ms 루프로 계속 돈다. 횟수도 같이 끊는다. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

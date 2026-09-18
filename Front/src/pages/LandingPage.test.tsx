@@ -48,14 +48,22 @@ describe('LandingPage', () => {
     expect(html).toContain('id="learning"');
   });
 
-  it('히어로가 로고 모핑 스크럽 구간과 출발 자리를 갖춘다', () => {
+  it('히어로가 알 비행 스크럽 구간과 출발 자리를 갖춘다', () => {
     const html = markup();
 
     expect(html).toContain('data-scrub="true"');
-    expect(html).toContain('landing-hero__anchor');
-    // 헤더는 로고 자리를 잡아만 두고, 모핑이 앉기 전까지 투명하게 비워 둔다.
-    expect(html).toContain('landing-header__slot');
-    expect(html).toContain('opacity:0');
+    expect(html).toContain('landing-hero__map');
+    // 스크립트가 알을 띄우기 전에도 지도 위 발판에 알이 그대로 서 있어야 한다.
+    expect(html).toContain('landing-hero__nest');
+    expect(html).toContain('landing-hero__egg');
+  });
+
+  it('연출을 켤 수 없으면 레일이 알을 기다리지 않는다', () => {
+    const html = markup();
+
+    // 서버 렌더에는 잴 것이 없어 비행이 서지 않는다. 그때는 네 단계를 그냥 보여 준다.
+    expect(html).toContain('data-waiting="false"');
+    expect(html).not.toContain('landing-flying-egg');
   });
 
   it('모든 이미지에 대체 텍스트 속성을 제공한다', () => {
