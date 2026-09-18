@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
   act,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -504,4 +505,80 @@ it('보관함 목록에 저장 전략의 성과와 자산 비중을 함께 보�
   expect(card.textContent).toContain('+32.0%');
   expect(card.textContent).toContain('−18.6%');
   expect(card.textContent).toContain('주식 40% · 채권 30% · 금 20% · 현금 10%');
+});
+
+/** 저장순(서버 순서)대로 넷을 준다. 기간·이름 정렬은 이 순서와 모두 달라진다. */
+function archiveOf(
+  entries: Array<{ id: number; title: string; startDate: string }>,
+): ArchivePortfolioSummary[] {
+  return entries.map(({ id, title, startDate }) => ({
+    portfolioId: id,
+    title,
+    startDate,
+    endDate: '2025-01-01',
+    totalAmount: 10_000_000,
+    assetRatios: [
+      { type: 'STOCK', ratio: 0.4 },
+      { type: 'BOND', ratio: 0.3 },
+      { type: 'GOLD', ratio: 0.2 },
+      { type: 'CASH', ratio: 0.1 },
+    ],
+    returnRate: 0.1,
+    maxDrawdown: -0.1,
+  }));
+}
+
+const fourStrategies = archiveOf([
+  { id: 1, title: '다 전략', startDate: '2018-01-01' },
+  { id: 2, title: '가 전략', startDate: '2021-01-01' },
+  { id: 3, title: '나 전략', startDate: '2019-01-01' },
+  { id: 4, title: '라 전략', startDate: '2022-01-01' },
+]);
+
+/** 모달에 보이는 전략 카드 제목만 화면 순서대로 읽는다. */
+function shownTitles() {
+  const dialog = screen.getByRole('dialog', { name: '저장한 전략 목록' });
+  return [...dialog.querySelectorAll('strong')]
+    .map((node) => node.textContent)
+    .filter((text) => text?.endsWith('전략'));
+}
+
+async function openArchive(portfolios: ArchivePortfolioSummary[]) {
+  setup(portfolios);
+  await userEvent.click(
+    await screen.findByRole('button', { name: /보관함 전략/ }),
+  );
+  await screen.findByRole('dialog', { name: '저장한 전략 목록' });
+}
+
+it('저장한 전략이 셋을 넘으면 모달에서 쪽을 나눠 보여준다', async () => {
+  await openArchive(fourStrategies);
+
+  expect(shownTitles()).toEqual(['다 전략', '가 전략', '나 전략']);
+  await userEvent.click(
+    within(
+      screen.getByRole('navigation', { name: '저장한 전략 쪽 이동' }),
+    ).getByRole('button', { name: '2' }),
+  );
+  expect(shownTitles()).toEqual(['라 전략']);
+});
+
+it('모달에서 기간순·이름순으로 다시 정렬한다', async () => {
+  await openArchive(fourStrategies);
+
+  // 기간순은 최근 시작한 전략부터.
+  await userEvent.click(screen.getByRole('button', { name: '기간순' }));
+  expect(shownTitles()).toEqual(['라 전략', '가 전략', '나 전략']);
+
+  await userEvent.click(screen.getByRole('button', { name: '이름순' }));
+  expect(shownTitles()).toEqual(['가 전략', '나 전략', '다 전략']);
+});
+
+it('전략이 셋 이하면 쪽 이동 없이 목록만 보여준다', async () => {
+  await openArchive(fourStrategies.slice(0, 3));
+
+  expect(shownTitles()).toHaveLength(3);
+  expect(
+    screen.queryByRole('navigation', { name: '저장한 전략 쪽 이동' }),
+  ).toBeNull();
 });

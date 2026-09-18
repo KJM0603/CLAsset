@@ -397,6 +397,21 @@ describe('Chapter 2 배분 비교 결과', () => {
     expect(screen.getByText('Chapter 3 화면')).toBeTruthy();
   });
 
+  it('이미 수료한 뒤 다시 풀면 팝업 없이 Chapter 3으로만 보낸다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
+    vi.mocked(calculateChapter2Allocation).mockResolvedValue(
+      result(situations[1]),
+    );
+    setup({ situation: 'SLOWDOWN', allocation, reasons });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chapter 3 열기' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(completeChapter).not.toHaveBeenCalled();
+    expect(screen.getByText('Chapter 3 화면')).toBeTruthy();
+  });
+
   it('주식 100%면 플러스 기여를 없음으로 보여주고 0원 자산의 기여는 0이다', async () => {
     const allStock = { stock: 100, bond: 0, gold: 0, cash: 0 };
     const base = result(situations[0]);

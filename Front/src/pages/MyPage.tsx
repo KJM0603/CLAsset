@@ -6,6 +6,10 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import InlineFieldError from '@/components/ui/InlineFieldError';
+import Pager, {
+  CARDS_PER_PAGE,
+  SortToggle,
+} from '@/components/ui/ListControls';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { assetGroups } from '@/features/rehearsal/allocation';
@@ -38,24 +42,6 @@ interface DeleteState {
   target: ArchivePortfolioSummary;
   deleting: boolean;
   error: string | null;
-}
-
-/** 한 페이지에 보여 줄 전략 수. 넷째부터는 다음 페이지로 넘긴다. */
-const CARDS_PER_PAGE = 3;
-
-/** 쪽 번호가 열 개를 넘으면 앞뒤만 남기고 가운데를 줄임표로 접는다. */
-function pageNumbers(pageCount: number, current: number) {
-  if (pageCount <= 10)
-    return Array.from({ length: pageCount }, (_, i) => i + 1);
-  const around = [current - 1, current, current + 1].filter(
-    (number) => number > 1 && number < pageCount,
-  );
-  const numbers = [...new Set([1, ...around, pageCount])].sort((a, b) => a - b);
-  return numbers.flatMap((number, index) =>
-    index > 0 && number - numbers[index - 1]! > 1
-      ? ['ellipsis' as const, number]
-      : [number],
-  );
 }
 
 function ratioOf(item: ArchivePortfolioSummary, type: AssetGroup) {
@@ -335,30 +321,7 @@ export default function MyPage() {
                 저장한 전략 {items.length}개
               </h2>
             </div>
-            <div
-              role="group"
-              aria-label="정렬"
-              className="flex items-center gap-2"
-            >
-              <span className="hidden text-caption text-text-4 sm:inline">
-                정렬
-              </span>
-              {sortOptions.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={sort === option.key}
-                  onClick={() => setSort(option.key)}
-                  className={`min-h-10 rounded-control border px-3.5 text-caption transition-colors ${
-                    sort === option.key
-                      ? 'border-primary bg-tint-weak font-semibold text-primary-hover'
-                      : 'border-border bg-card text-text-3 hover:bg-surface-1'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <SortToggle options={sortOptions} value={sort} onChange={setSort} />
           </div>
           <ul className="mt-4 flex flex-col gap-3 md:gap-4">
             {shown.map((item) => (
@@ -372,38 +335,12 @@ export default function MyPage() {
               </li>
             ))}
           </ul>
-          {pageCount > 1 && (
-            <nav
-              aria-label="보관함 쪽 이동"
-              className="mt-5 flex items-center justify-center gap-1.5"
-            >
-              {pageNumbers(pageCount, current).map((number, index) =>
-                number === 'ellipsis' ? (
-                  <span
-                    key={`ellipsis-${index}`}
-                    aria-hidden="true"
-                    className="px-1 text-caption text-text-4"
-                  >
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={number}
-                    type="button"
-                    aria-current={number === current ? 'page' : undefined}
-                    onClick={() => setPage(number)}
-                    className={`size-9 rounded-control border text-caption transition-colors ${
-                      number === current
-                        ? 'border-primary bg-tint-weak font-bold text-primary-hover'
-                        : 'border-border bg-card text-text-2 hover:bg-surface-1'
-                    }`}
-                  >
-                    {number}
-                  </button>
-                ),
-              )}
-            </nav>
-          )}
+          <Pager
+            pageCount={pageCount}
+            current={current}
+            onChange={setPage}
+            label="보관함 쪽 이동"
+          />
         </div>
       )}
       {deletion && (

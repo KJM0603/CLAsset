@@ -29,7 +29,10 @@ import {
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
-import { isChapterUnlocked } from '@/features/learning/learningStatus';
+import {
+  isChapterCompleted,
+  isChapterUnlocked,
+} from '@/features/learning/learningStatus';
 import type {
   Chapter2AssetType,
   Chapter2ComparisonType,
@@ -326,7 +329,7 @@ export default function Chapter2ComparePage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<ComparisonPlanKey>('CONSERVATIVE');
   const [completionOpen, setCompletionOpen] = useState(false);
-  const { complete } = useLearningStatus();
+  const { status, complete } = useLearningStatus();
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -404,6 +407,7 @@ export default function Chapter2ComparePage() {
   const stageLabel = situation
     ? `상황 ${situation.stage} / ${totalStages}`
     : '';
+  const completed = status ? isChapterCompleted(status, 2) : false;
 
   // 마지막 상황은 서버에 수료가 남아야 다음 장이 열린다. 저장이 끝난 뒤에만 팝업을 띄운다.
   const finishSituation = async () => {
@@ -413,6 +417,11 @@ export default function Chapter2ComparePage() {
       // 마친 상황을 다시 푼 뒤에도 바로 뒤 상황으로 이어진다.
       const next = nextSituation(query.situations, situation.code);
       void navigate(situationPath(next?.code));
+      return;
+    }
+    if (completed) {
+      // 이미 수료한 뒤 다시 풀 때는 축하 팝업 없이 다음 장으로만 보낸다.
+      void navigate('/learning/chapters/3');
       return;
     }
     setCompleting(true);
@@ -563,7 +572,8 @@ export default function Chapter2ComparePage() {
         aria-label="Chapter 2 학습 이동"
         className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
       >
-        <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-end">
+        {/* 넓은 화면에서는 되돌아가기를 왼쪽 끝, 다음 단계를 오른쪽 끝에 둔다. */}
+        <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-between">
           <Link
             to={situationPath(submitted.situation)}
             className={buttonClassName({
@@ -587,7 +597,9 @@ export default function Chapter2ComparePage() {
             {completing
               ? '수료 저장 중…'
               : last
-                ? 'Chapter 2 수료하고 Chapter 3 열기'
+                ? completed
+                  ? 'Chapter 3 열기'
+                  : 'Chapter 2 수료하고 Chapter 3 열기'
                 : '이 상황 마치고 다음 상황으로'}
           </button>
         </div>
@@ -603,25 +615,23 @@ export default function Chapter2ComparePage() {
 
       {completionOpen && (
         <ChapterCompletionDialog
-          badge="CHAPTER 2 수료"
           image={workerAntPop}
           imageAlt="일개미 캐릭터"
           title={
             <>
-              Chapter 2를 다 수료해서
+              👏축하합니다👏 {'\n'}Chapter 2를 수료해
               {'\n'}일개미가 되었습니다!
             </>
           }
-          description="교육용으로 단순화한 네 상황에서 자산 비중 합계를 100%로 만들고, 숫자 옆에 이유를 남겼어요."
+
           rows={[
-            { label: '마친 상황', value: `${totalStages} / ${totalStages}개` },
             {
-              label: '남긴 선택 이유',
-              value: `${submitted.reasons.length}개 · 언제든 고칠 수 있어요`,
+              label: '완료한 상황',
+              value: `${totalStages} / ${totalStages}개`,
             },
             {
               label: '다음 학습',
-              value: 'Chapter 3 · 실제 과거 시점에서 전략 확정',
+              value: '실제 과거 시점에서 전략 확정',
             },
           ]}
           primary={{

@@ -115,6 +115,18 @@ function answerQuestionsOn(page: (typeof pages)[number]) {
   }
 }
 describe('확인 문제', () => {
+  it('"잘 모르겠어요" 보기는 내놓지 않는다', async () => {
+    setup('/learning/chapters/1/C1-04');
+    const quiz = pages[3].elements.find((e) => e.type === 'QUIZ')!;
+    await screen.findByRole('heading', { name: pages[3].title });
+    // 목 데이터에 이 보기가 남아 있어야 필터가 실제로 걸린 것이다.
+    expect(
+      quiz.options.some((option) => option.text.startsWith('잘 모르겠어요')),
+    ).toBe(true);
+
+    expect(screen.queryByRole('radio', { name: /잘 모르겠어요/ })).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(quiz.options.length - 1);
+  });
   it('오답·정답 피드백과 재선택을 지원하고 페이지를 돌아와도 선택을 보존한다', async () => {
     setup('/learning/chapters/1/C1-04');
     const quiz = pages[3].elements.find((e) => e.type === 'QUIZ')!;
@@ -132,6 +144,33 @@ describe('확인 문제', () => {
       (screen.getByRole('radio', { name: correct.text }) as HTMLInputElement)
         .checked,
     ).toBe(true);
+  });
+  it('고른 보기 자체에 정답·오답을 표시한다', async () => {
+    setup('/learning/chapters/1/C1-04');
+    const quiz = pages[3].elements.find((e) => e.type === 'QUIZ')!;
+    await screen.findByRole('heading', { name: pages[3].title });
+    const choiceOf = (text: string) =>
+      screen.getByRole('radio', { name: text }).closest('label')!;
+    const correct = quiz.options.find(
+      (o) => o.optionId === quiz.correctOptionId,
+    )!;
+    const wrong = quiz.options.find(
+      (o) => o.optionId !== quiz.correctOptionId,
+    )!;
+
+    // 고르기 전에는 어느 보기에도 판정이 붙지 않는다.
+    expect(choiceOf(correct.text).textContent).not.toContain('정답');
+
+    fireEvent.click(screen.getByRole('radio', { name: wrong.text }));
+    expect(choiceOf(wrong.text).textContent).toContain('오답');
+    expect(choiceOf(wrong.text).className).toContain('border-error');
+    expect(choiceOf(correct.text).textContent).not.toContain('정답');
+
+    fireEvent.click(screen.getByRole('radio', { name: correct.text }));
+    expect(choiceOf(correct.text).textContent).toContain('정답');
+    expect(choiceOf(correct.text).className).toContain('border-success');
+    // 판정은 고른 보기에만 남는다.
+    expect(choiceOf(wrong.text).textContent).not.toContain('오답');
   });
   it('오답으로는 다음을 막고 정답을 고르면 푼다', async () => {
     setup('/learning/chapters/1/C1-04');
