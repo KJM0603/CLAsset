@@ -7,13 +7,15 @@ import {
 import { mockTestContent } from '@/mocks/data/test';
 
 describe('questionVisuals', () => {
-  it('모든 v4 문항에 제작 예정 설명을 제공한다', () => {
+  it('모든 v4 문항에 이미지와 대체 설명을 제공한다', () => {
     for (const question of mockTestContent.questions) {
       const visual = questionVisuals[question.id];
 
       expect(visual, question.id).toBeDefined();
       expect(visual?.symbol).toBeTruthy();
       expect(visual?.description).toBeTruthy();
+      expect(visual?.image?.src).toBeTruthy();
+      expect(visual?.image?.alt).toBeTruthy();
     }
   });
 

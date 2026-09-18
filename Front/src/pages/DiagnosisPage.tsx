@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
@@ -9,6 +9,10 @@ import Spinner from '@/components/ui/Spinner';
 import DiagnosisCharacterCarousel from '@/features/diagnosis/DiagnosisCharacterCarousel';
 import DiagnosisQuestionVisual from '@/features/diagnosis/DiagnosisQuestionVisual';
 import { getTestContent, submitTestAnswers } from '@/features/diagnosis/api';
+import {
+  clearTestResult,
+  writeTestResult,
+} from '@/features/diagnosis/resultSession';
 import { prepareQuestions } from '@/features/diagnosis/responseOrder';
 import {
   currentQuestion,
@@ -20,6 +24,14 @@ import {
 import type { TestContentResponse } from '@/features/diagnosis/types';
 
 const AUTO_ADVANCE_DELAY_MS = 240;
+
+function DiagnosisTestShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto min-h-svh w-full max-w-[32.5rem] bg-card sm:my-6 sm:min-h-[calc(100svh-3rem)] sm:overflow-clip sm:rounded-[1.5rem] sm:shadow-[0_0_52px_rgb(23_78_166_/_0.16)]">
+      {children}
+    </div>
+  );
+}
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -111,6 +123,7 @@ export default function DiagnosisPage() {
         contentVersion: content.contentVersion,
         answers: toAnswers({ ...state, answers }, questions),
       });
+      writeTestResult(result);
       void navigate('/diagnosis/result', { state: result });
     } catch (error) {
       if (
@@ -167,7 +180,7 @@ export default function DiagnosisPage() {
 
   if (loadError !== null) {
     return (
-      <>
+      <DiagnosisTestShell>
         <DiagnosisHeader />
         <main className="page-container py-10">
           <ErrorState
@@ -186,13 +199,13 @@ export default function DiagnosisPage() {
             }
           />
         </main>
-      </>
+      </DiagnosisTestShell>
     );
   }
 
   if (content === null) {
     return (
-      <>
+      <DiagnosisTestShell>
         <DiagnosisHeader />
         <main className="grid min-h-[calc(100svh-3.75rem)] place-items-center">
           <div className="flex flex-col items-center gap-4">
@@ -200,14 +213,14 @@ export default function DiagnosisPage() {
             <p className="text-body text-text-3">문항을 불러오는 중이에요</p>
           </div>
         </main>
-      </>
+      </DiagnosisTestShell>
     );
   }
 
   const isIntro = question === null;
 
   return (
-    <>
+    <DiagnosisTestShell>
       <DiagnosisHeader
         onBack={isIntro ? undefined : handleBack}
         backDisabled={isSubmitting}
@@ -215,7 +228,7 @@ export default function DiagnosisPage() {
         progress={{ value: state.step, max: questions.length }}
       />
 
-      <main className="mx-auto min-h-[calc(100svh-4rem)] w-full max-w-3xl bg-card sm:my-6 sm:min-h-0 sm:rounded-[2rem] sm:shadow-[0_0_52px_rgb(23_78_166_/_0.12)]">
+      <main className="min-h-[calc(100svh-4rem)] w-full sm:min-h-[calc(100svh-7rem)]">
         {isIntro ? (
           <section
             aria-labelledby="diagnosis-title"
@@ -249,7 +262,10 @@ export default function DiagnosisPage() {
             </div>
             <Button
               className="mx-auto mt-7 w-full max-w-sm"
-              onClick={() => dispatch({ type: 'next', questions })}
+              onClick={() => {
+                clearTestResult();
+                dispatch({ type: 'next', questions });
+              }}
             >
               테스트 시작하기
             </Button>
@@ -260,35 +276,35 @@ export default function DiagnosisPage() {
         ) : (
           <section
             aria-labelledby="diagnosis-title"
-            className="px-5 py-6 sm:px-8 sm:py-8"
+            className="px-5 pt-[1.125rem] pb-[1.625rem]"
           >
             <DiagnosisQuestionVisual
               questionId={question.id}
               scene={question.scene}
             />
 
-            <div className="mt-6">
-              {question.situation && (
-                <p className="text-body leading-6 text-text-3">
-                  {question.situation}
-                </p>
-              )}
+            <div className="mt-[1.125rem] px-1 text-center">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
                 id="diagnosis-title"
-                className="mt-2 text-[1.75rem] leading-tight font-extrabold tracking-[-0.04em] text-text-1 outline-none sm:text-[2.125rem]"
+                className="text-[clamp(1.375rem,6vw,1.75rem)] leading-[1.38] font-extrabold tracking-[-0.025em] text-text-1 outline-none"
               >
                 {question.question}
               </h1>
+              {question.situation && (
+                <p className="mx-auto mt-2 text-[0.875rem] leading-[1.55] text-text-3">
+                  {question.situation}
+                </p>
+              )}
             </div>
 
             <fieldset
-              className="mt-6"
+              className="mt-[1.125rem]"
               disabled={isTransitioning || isSubmitting}
             >
               <legend className="sr-only">응답 선택</legend>
-              <div className="space-y-3">
+              <div className="grid gap-[0.5625rem]">
                 {question.responses.map((response) => {
                   const checked = state.answers[question.id] === response.id;
 
@@ -300,27 +316,16 @@ export default function DiagnosisPage() {
                       aria-checked={checked}
                       onClick={() => handleSelect(response.id)}
                       className={[
-                        'flex min-h-15 w-full items-center gap-3 rounded-[1rem] border px-5 py-4 text-left text-body transition-all motion-reduce:transition-none',
+                        'flex min-h-[3.625rem] w-full items-center justify-center rounded-[0.9375rem] border-0 bg-primary px-[1.125rem] py-[0.8125rem] text-center text-[0.9375rem] leading-[1.5] font-bold text-white transition-[transform,background-color,box-shadow] duration-150 hover:-translate-y-px hover:bg-primary-hover motion-reduce:transform-none motion-reduce:transition-none',
                         checked
-                          ? 'translate-y-[-1px] border-primary bg-tint font-bold text-text-1 shadow-[0_5px_16px_rgb(27_100_218_/_0.12)]'
-                          : 'border-border bg-card text-text-2 hover:border-primary/50 hover:bg-tint-weak',
+                          ? 'scale-[0.985] bg-primary-hover shadow-[0_0_0_4px_rgb(49_130_246_/_0.17)]'
+                          : '',
                         isTransitioning || isSubmitting
                           ? 'cursor-not-allowed'
                           : 'cursor-pointer',
                       ].join(' ')}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={[
-                          'grid size-6 shrink-0 place-items-center rounded-full border',
-                          checked
-                            ? 'border-primary bg-primary text-xs text-white'
-                            : 'border-border bg-card',
-                        ].join(' ')}
-                      >
-                        {checked ? '✓' : ''}
-                      </span>
-                      <span>{response.text}</span>
+                      {response.text}
                     </button>
                   );
                 })}
@@ -352,6 +357,6 @@ export default function DiagnosisPage() {
           </section>
         )}
       </main>
-    </>
+    </DiagnosisTestShell>
   );
 }
