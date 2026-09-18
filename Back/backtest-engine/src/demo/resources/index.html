@@ -338,7 +338,11 @@ function weightCells(portfolio, total) {
 }
 
 const assetKo = t => ({ STOCK: '주식', BOND: '채권', GOLD: '금', CASH: '현금' }[t] || t);
-const cmpKo = t => ({ MAX_RETURN: '누적 수익률이 가장 높았던 배분', MIN_MDD: '최대 낙폭이 가장 작았던 배분',
+const cmpKo = t => ({ SAME_RISK_MAX_RETURN: '내 낙폭 이하에서 가장 많이 오른 배분',
+                      SAME_RETURN_MIN_RISK: '내 수익률 이상에서 가장 덜 떨어진 배분',
+                      NEAREST_BETTER: '가장 적게 바꿔서 나보다 나은 배분',
+                      // v1.1 이전 실행 표시용
+                      MAX_RETURN: '누적 수익률이 가장 높았던 배분', MIN_MDD: '최대 낙폭이 가장 작았던 배분',
                       MDD_DEFENSE: '내 낙폭 구간을 가장 잘 버틴 배분' }[t] || t);
 
 function drawChart() {

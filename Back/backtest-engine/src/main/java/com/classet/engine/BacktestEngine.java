@@ -91,14 +91,14 @@ public final class BacktestEngine {
         return List.copyOf(results);
     }
 
-    /** 사용자 배분 백테스트 + 같은 조건 비교(시스템 계산 3종) */
+    /**
+     * 사용자 배분 백테스트 + 같은 조건 비교(계산 정책 §6 v1.2).
+     * 비교는 사용자 결과(수익률·MDD)를 기준선으로 둔 제약 비교 최대 3종이며, 사용자보다 엄격히 나은 조합이
+     * 없는 유형은 생략된다. 사용자가 격자 안에서 이미 효율적이면 비교가 0개일 수 있다.
+     */
     public BacktestRun runWithComparisons(BacktestSpec spec) {
         Prepared p = prepare(spec);
         BacktestResult user = buildResult(p.axis, p.classValues);
-
-        double[] total = PortfolioSimulator.totalPath(p.classValues);
-        Metrics.Drawdown dd = Metrics.maxDrawdown(total);
-        int[] window = dd.mdd() < 0 ? new int[]{dd.peakIdx(), dd.troughIdx()} : null;
 
         double[] userWeightsPct = {
                 spec.stockTotal() * 100.0 / spec.totalAmount(),
@@ -106,9 +106,12 @@ public final class BacktestEngine {
                 spec.goldAmount() * 100.0 / spec.totalAmount(),
                 spec.cashAmount() * 100.0 / spec.totalAmount()
         };
+        // 기준선은 격자 반올림 없이 사용자 정확한 비중으로 계산한 값이다 (buildResult와 동일 경로)
+        GridComparator.Baseline baseline =
+                new GridComparator.Baseline(user.returnRate(), user.maxDrawdown(), userWeightsPct);
 
         List<ComparisonResult> comparisons = new ArrayList<>(3);
-        for (GridComparator.Winner w : GridComparator.winners(p.unitPaths, window, userWeightsPct, config.gridStepPct())) {
+        for (GridComparator.Winner w : GridComparator.winners(p.unitPaths, baseline, config.gridStepPct())) {
             int[] pct = w.weightsPct();
             BacktestSpec cs = comparisonSpec(spec, pct);
             Map<AssetClass, double[]> cv = PortfolioSimulator.classValues(
