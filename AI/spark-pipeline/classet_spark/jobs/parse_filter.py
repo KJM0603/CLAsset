@@ -746,25 +746,43 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
     ).drop("_burstState").withColumn("clusterVersion", F.lit(CLUSTER_VERSION))
 
 
+def gms_rank_order_columns() -> list:
+    """Ordering of the GMS shortlist, shared with the interval report.
+
+    ``candidateScore`` alone ranked a single-publisher article stacking economy
+    keywords above a story eleven publishers covered, so it decides last here.
+    Korea relevance leads because the product is a Korean-market service, and
+    ``publisherCount`` follows because independent coverage is the strongest
+    available proxy for how large an event actually was.  Every term is a stored
+    cluster column, so the ordering stays reproducible from the artifact alone.
+    """
+    return [
+        F.array_contains("candidateReasonsUnion", "DIRECT_KOREA").desc(),
+        F.col("publisherCount").desc(),
+        (F.col("burstEvidence") == "CONFIRMED").desc(),
+        F.col("articleCount").desc(),
+        F.col("candidateScore").desc(),
+        F.col("observedAt").asc(),
+        F.col("canonicalUrl").asc(),
+        F.col("storyKey").asc(),
+    ]
+
+
 def rank_clusters_for_gms(clusters: DataFrame) -> DataFrame:
     """Assign a deterministic per-KST-date rank to GMS-eligible clusters.
 
     This is intentionally a separate step from story clustering.  The rank is
     an operational shortlist rank, not an economic-importance claim: only
     clusters that have a publishable candidate reason participate, and the
-    score/tie-breakers are frozen in ``RANKING_POLICY_VERSION``.  Context-only
-    clusters remain in the output for auditability but have no GMS rank.
+    ordering and tie-breakers are frozen in ``RANKING_POLICY_VERSION``.
+    Context-only clusters remain in the output for auditability but have no
+    GMS rank.
     """
     publishable = (
         F.array_contains("candidateReasonsUnion", "DIRECT_KOREA")
         | F.array_contains("candidateReasonsUnion", "GLOBAL_TRANSMISSION")
     )
-    order = Window.partitionBy("eventDate", "_publishable").orderBy(
-        F.col("candidateScore").desc(),
-        F.col("observedAt").asc(),
-        F.col("canonicalUrl").asc(),
-        F.col("storyKey").asc(),
-    )
+    order = Window.partitionBy("eventDate", "_publishable").orderBy(*gms_rank_order_columns())
     return (
         clusters
         .withColumn("_publishable", publishable)

@@ -80,7 +80,7 @@ class CandidateIntakeTests(unittest.TestCase):
                 [cluster("story-2", "Second", spark_rank=2), cluster("story-1", "First", spark_rank=1)],
                 root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
                 scope_rule_version="scope", candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
-                ranking_policy_version="date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
+                ranking_policy_version="korea-date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
             )
             result = create_candidates(
                 root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-03",
@@ -104,7 +104,7 @@ class CandidateIntakeTests(unittest.TestCase):
                 ],
                 root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
                 scope_rule_version="scope", candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
-                ranking_policy_version="date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
+                ranking_policy_version="korea-date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
             )
             create_candidates(
                 root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-04",

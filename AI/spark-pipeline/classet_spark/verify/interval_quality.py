@@ -436,10 +436,9 @@ def _build_interval_report_spark(
         )
         publishable_union_count = publishable_clusters_union.count()
         if "sparkRank" not in clusters_in.columns:
-            date_rank_window = Window.partitionBy("eventDate").orderBy(
-                F.col("candidateScore").desc(), F.col("observedAt").asc(),
-                F.col("canonicalUrl").asc(), F.col("storyKey").asc(),
-            )
+            from classet_spark.jobs.parse_filter import gms_rank_order_columns
+
+            date_rank_window = Window.partitionBy("eventDate").orderBy(*gms_rank_order_columns())
             publishable_clusters_union = publishable_clusters_union.withColumn(
                 "sparkRank", F.row_number().over(date_rank_window).cast("int")
             )

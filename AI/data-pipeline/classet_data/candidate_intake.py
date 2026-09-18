@@ -24,6 +24,10 @@ SUPPORTED_SCHEMA_VERSIONS = {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
 INTAKE_POLICY_VERSION = "intake-policy.v4-ranked-cap"
+# Ordering semantics this reader understands, pinned in lockstep with
+# classet_spark.RANKING_RULE_VERSION.  An export ranked by any other ordering
+# is refused rather than silently consumed in the wrong order.
+RANKING_RULE_VERSION = "korea-date"
 FALLBACK_OPTION_CAP = 5
 
 
@@ -316,7 +320,10 @@ def create_candidates(
             if isinstance(spark_rank, bool) or not isinstance(spark_rank, int) or spark_rank <= 0:
                 raise CandidateIntakeError("RANKING_METADATA_INVALID")
     candidate_rule_version = export_manifest.get("candidateRuleVersion")
-    expected_ranking_policy = f"date-{candidate_rule_version}" if isinstance(candidate_rule_version, str) and candidate_rule_version else None
+    expected_ranking_policy = (
+        f"{RANKING_RULE_VERSION}-{candidate_rule_version}"
+        if isinstance(candidate_rule_version, str) and candidate_rule_version else None
+    )
     if any(rank_flags) and export_manifest.get("rankingPolicyVersion") != expected_ranking_policy:
         raise CandidateIntakeError("RANKING_POLICY_UNSUPPORTED")
     rank_source = "SPARK_DATE_RANK" if any(rank_flags) else "PYTHON_FALLBACK"
