@@ -78,7 +78,7 @@ const DEMO_DATES = [
 const DEMO_STRATEGIES = [
   {
     id: 'stable',
-    name: '안정형',
+    name: '안전추구형',
     summary: '채권과 현금을 두텁게 둔 배분',
     weights: [25, 45, 10, 20],
     values: [
@@ -90,7 +90,7 @@ const DEMO_STRATEGIES = [
   },
   {
     id: 'balanced',
-    name: '균형형',
+    name: '위험중립형',
     summary: '네 자산에 고루 나눈 배분',
     weights: [40, 30, 10, 20],
     values: [
@@ -102,7 +102,7 @@ const DEMO_STRATEGIES = [
   },
   {
     id: 'aggressive',
-    name: '공격형',
+    name: '공격투자형',
     summary: '주식 비중을 크게 올린 배분',
     weights: [70, 15, 5, 10],
     values: [
@@ -175,6 +175,9 @@ const LEARNING_STEPS = [
   },
 ] as const;
 
+/** 예시 배분이 저절로 다음으로 넘어가는 간격. */
+const DEMO_ROTATE_MS = 1200;
+
 /** 전략 실험실에서 실제로 밟는 순서. 왼쪽 소개 글이 오른쪽 데모보다 넓은 기능을 가리킨다. */
 const LAB_STEPS = [
   { title: '직접 구성해요', description: '기간·종목·자산별 금액을 정해요.' },
@@ -183,8 +186,8 @@ const LAB_STEPS = [
     description: '수익률과 최대 낙폭, 자산별 기여를 확인해요.',
   },
   {
-    title: '다르게 나눠봐요',
-    description: '다른 배분과 비교하고 내 전략을 다시 실험해요.',
+    title: '그때의 경제 뉴스를 살펴봐요',
+    description: '그래프의 주요 변동 구간과 관련된 경제 뉴스·분석을 확인해요.',
   },
 ] as const;
 
@@ -922,11 +925,54 @@ const LearningSection = memo(function LearningSection({
 
 const LabSection = memo(function LabSection() {
   const [selected, setSelected] = useState(1);
+  /*
+   * 직접 한 번이라도 고르면 자동 전환을 멈춘다. 고른 배분이 1.2초 뒤에 넘어가 버리면
+   * 버튼을 누른 뜻이 사라진다.
+   */
+  const [picked, setPicked] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const strategy = DEMO_STRATEGIES[selected];
   const points = DEMO_DATES.map((date, index) => ({
     date,
     value: strategy.values[index],
   }));
+
+  useEffect(() => {
+    // 연출을 줄이는 환경에서는 화면이 저절로 움직이지 않아야 한다.
+    if (picked || prefersReducedMotion()) return undefined;
+
+    const panel = panelRef.current;
+    let timer = 0;
+    const start = () => {
+      if (timer) return;
+      timer = window.setInterval(() => {
+        setSelected((prev) => (prev + 1) % DEMO_STRATEGIES.length);
+      }, DEMO_ROTATE_MS);
+    };
+    const stop = () => {
+      window.clearInterval(timer);
+      timer = 0;
+    };
+
+    /*
+     * 패널이 화면에 있을 때만 돌린다. 랜딩은 길어서 이 구역이 한참 아래에 있는데,
+     * 안 보이는 동안에도 1.2초마다 차트를 다시 그리면 그만큼을 계속 태운다.
+     */
+    if (!panel || !('IntersectionObserver' in window)) {
+      start();
+      return stop;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) start();
+      else stop();
+    });
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [picked]);
 
   return (
     <section
@@ -965,7 +1011,7 @@ const LabSection = memo(function LabSection() {
           </p>
         </div>
 
-        <div className="landing-lab__panel" data-reveal>
+        <div className="landing-lab__panel" data-reveal ref={panelRef}>
           {/*
            * 왼쪽 글이 실제 기능을, 이 패널이 제한된 미리보기를 맡는다. 둘을 가르는 표시가
            * 없으면 예시 수치가 서비스가 계산해 준 결과처럼 읽힌다.
@@ -980,24 +1026,24 @@ const LabSection = memo(function LabSection() {
           </div>
 
           <div className="landing-lab__head">
-            <div className="landing-lab__tabs">
-              <span className="landing-lab__tabs-label">배분 예시</span>
-              <div
-                className="landing-tabs"
-                role="group"
-                aria-label="배분 예시 선택"
-              >
-                {DEMO_STRATEGIES.map((item, index) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={index === selected}
-                    onClick={() => setSelected(index)}
-                  >
-                    {item.name}
-                  </button>
-                ))}
-              </div>
+            <div
+              className="landing-tabs"
+              role="group"
+              aria-label="배분 예시 선택"
+            >
+              {DEMO_STRATEGIES.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={index === selected}
+                  onClick={() => {
+                    setSelected(index);
+                    setPicked(true);
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
             </div>
             <span className="landing-lab__period">
               2020.01 — 2020.12 · 예시 데이터
@@ -1050,7 +1096,8 @@ const LabSection = memo(function LabSection() {
             />
           </Suspense>
 
-          <dl className="landing-metrics" aria-live="polite">
+          {/* 저절로 넘어가는 동안 읽어 주면 1.2초마다 끼어든다. 직접 고른 뒤에만 알린다. */}
+          <dl className="landing-metrics" aria-live={picked ? 'polite' : 'off'}>
             <div>
               <dt>최종 평가금액</dt>
               <dd>

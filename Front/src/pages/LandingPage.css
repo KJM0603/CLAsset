@@ -1010,24 +1010,9 @@
 .landing-lab__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-}
-
-/* 버튼 묶음이 무엇을 고르는 것인지 눈에도 보이게 둔다. */
-.landing-lab__tabs {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4375rem;
-}
-
-.landing-lab__tabs-label {
-  color: var(--color-text-4);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
 .landing-lab__period {
@@ -1504,10 +1489,6 @@
 
   .landing-rail__art {
     height: calc(var(--art) * 0.7);
-  }
-
-  .landing-lab__head {
-    align-items: flex-start;
   }
 
   /* 두 문장짜리 안내가 좁은 폭에서 한 줄씩 붙어 읽히도록 사이를 벌린다. */

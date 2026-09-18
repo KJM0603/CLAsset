@@ -83,7 +83,7 @@ describe('LandingPage', () => {
     expect(panel.getByText('+10.0%')).toBeTruthy();
     expect(panel.getByText('−20.0%')).toBeTruthy();
 
-    await userEvent.click(screen.getByRole('button', { name: '안정형' }));
+    await userEvent.click(screen.getByRole('button', { name: '안전추구형' }));
 
     expect(panel.getByText('+9.4%')).toBeTruthy();
     expect(panel.getByText('−11.2%')).toBeTruthy();
