@@ -46,6 +46,23 @@ classet:
   interpretation:
     # 결과 해석 개념·흔한 오해 카탈로그. 문장에 숫자를 쓰지 않고, 기동 시 Chapter 1 페이지 참조까지 검증한다
     catalog-path: classpath:data/interpretation/concept-catalog.json
+  tutor:
+    # AI 결과 해석 튜터. 운영은 .env 의 TUTOR_LLM_ENABLED(킬 스위치)로 켜고 끈다. 키가 비어 있으면 켜도 꺼진 것으로 본다
+    llm-enabled: ${TUTOR_LLM_ENABLED:false}
+    # 모델·프롬프트를 바꾸면 스모크 평가를 다시 돌리고 prompt-version 도 함께 올린다
+    model: gpt-5-nano
+    reasoning-effort: minimal
+    prompt-version: tutor-v1
+    max-completion-tokens: 1000
+    gms:
+      base-url: https://gms.ssafy.io/gmsapi/api.openai.com/v1
+      api-key: ${GMS_API_KEY:}
+      connect-timeout: 3s
+      read-timeout: 20s
+    limits:
+      user-daily: 20
+      global-daily: 200
+      max-concurrent: 3
 
 assessment:
   json:
