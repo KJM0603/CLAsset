@@ -6,7 +6,6 @@ import Card from '@/components/ui/Card';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import ErrorState from '@/components/ui/ErrorState';
 import Input from '@/components/ui/Input';
-import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import {
@@ -25,13 +24,11 @@ import {
   writeChapter3Result,
 } from '@/features/learning/chapter3Result';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
-import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type { Chapter3ScenarioResponse } from '@/features/learning/types';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
 import { dottedDate } from '@/features/rehearsal/format';
-import { assetGroupName } from '@/features/rehearsal/issueLabels';
 import domesticCasesImage from '@/assets/learning/chapter3/domestic-cases.png';
 import pandemicDeclarationImage from '@/assets/learning/chapter3/pandemic-declaration.png';
 import supplyChainImage from '@/assets/learning/chapter3/supply-chain.png';
@@ -62,14 +59,6 @@ const issueImages: Record<string, string> = {
   '생산과 물류 차질': supplyChainImage,
   '국내 감염 사례 증가': domesticCasesImage,
 };
-
-/** ETF와 단일종목은 화면에서 모두 주식 몫으로 읽으므로 하나로 합쳐 보여 준다. */
-function allowedAssetLabels(types: string[]) {
-  const names = types.map((type) =>
-    type === 'ETF' || type === 'STOCK' ? '주식' : assetGroupName(type),
-  );
-  return [...new Set(names)].join('·');
-}
 
 const money = new Intl.NumberFormat('ko-KR');
 const manwon = (value: number) => `${money.format(value)}만원`;
@@ -137,7 +126,6 @@ function Chapter3Strategy({
   scenario: Chapter3ScenarioResponse;
 }) {
   const navigate = useNavigate();
-  const { complete } = useLearningStatus();
   const heading = useRef<HTMLHeadingElement>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -177,10 +165,6 @@ function Chapter3Strategy({
     {
       label: '리밸런싱',
       value: investmentPolicy.rebalancing ? '있음' : '없음',
-    },
-    {
-      label: '자산군',
-      value: allowedAssetLabels(investmentPolicy.allowedAssetTypes),
     },
   ];
 
@@ -281,9 +265,7 @@ function Chapter3Strategy({
       // 저장하지 않는 실행이라 이 탭에 남기지 못하면 결과 화면이 빈손이 된다.
       writeChapter3Result(SCENARIO_ID, execution);
       if (!mounted.current) return;
-      // 전략을 확정해 실행한 시점이 Chapter 3 수료다.
-      await complete(3);
-      if (!mounted.current) return;
+      // 수료는 결과 화면의 "수료 완료" 버튼이 남긴다. 실행만으로는 수료가 아니다.
       await navigate(chapter3ResultPath(SCENARIO_ID));
     } catch (error) {
       if (!mounted.current) return;
@@ -442,21 +424,11 @@ function Chapter3Strategy({
             3 Chapter 3
           </li>
         </ol>
-        <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
-          <div className="flex items-center justify-between gap-3 text-caption">
-            <p>
-              <strong className="text-primary-hover">CHAPTER 3</strong>
-              <span className="ml-2 text-text-3">전략 확정</span>
-            </p>
-            <strong className="text-primary-hover">8–11 / 11</strong>
-          </div>
-          <Progress
-            value={11}
-            max={11}
-            label="Chapter 3 학습 화면 8–11 / 11"
-            showLabel={false}
-            showValue={false}
-          />
+        <div className="-mx-[var(--page-gutter)] -mt-6 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
+          <p className="text-caption">
+            <strong className="text-primary-hover">CHAPTER 3</strong>
+            <span className="ml-2 text-text-3">전략 확정</span>
+          </p>
         </div>
         <div className="min-w-0">
           <h1
@@ -468,8 +440,8 @@ function Chapter3Strategy({
             당시 정보 안에서 네 자산 금액을 정해요
           </h1>
           <p className="mt-2 text-body text-text-3">
-            학습 화면 8 – 11 / 11 · 결정 기준 시각 이후의 가격과 발표 자료는
-            전략을 확정할 때까지 보이지 않아요.
+            결정 기준 시각 이후의 가격과 발표 자료는 전략을 확정할 때까지 보이지
+            않아요.
           </p>
         </div>
       </div>
@@ -733,9 +705,6 @@ function Chapter3Strategy({
                       ? `남은 금액 ${manwon(remain)}이 배분되지 않았어요`
                       : `초기 투자금보다 ${manwon(-remain)} 많아요`}
                 </p>
-                <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
-                  확정 차단
-                </span>
               </li>
               <li
                 className={`flex items-start gap-3 rounded-control border p-4 ${pickOk ? 'border-success bg-success-bg' : 'border-error bg-error-bg'}`}
@@ -753,9 +722,6 @@ function Chapter3Strategy({
                       ? '고른 종목마다 금액을 입력했어요'
                       : '금액이 0만원인 종목이 있어요. 금액을 넣거나 종목을 삭제해 주세요'}
                 </p>
-                <span className="shrink-0 rounded-md bg-card px-2 py-1 text-caption font-semibold text-text-3">
-                  확정 차단
-                </span>
               </li>
               {CHECKS.map((label, index) => (
                 <li key={label}>

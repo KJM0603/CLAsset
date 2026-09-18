@@ -37,6 +37,7 @@ import type {
 } from '@/features/learning/types';
 import eggImage from '@/assets/landing/char-egg-v3.png';
 import littleAntImage from '@/assets/landing/char-little-v2.png';
+import queenAntImage from '@/assets/landing/char-queen-v4.png';
 import workerAntImage from '@/assets/landing/char-worker-v2.png';
 
 /** 진도 API가 늦어도 전체 화면 진입을 계속 막지 않는 최대 시간. */
@@ -223,6 +224,7 @@ export default function LearningOverviewPage() {
   const status = serverStatus ?? EMPTY_LEARNING_STATUS;
   const chapter1Completed = isChapterCompleted(status, 1);
   const chapter2Completed = isChapterCompleted(status, 2);
+  const chapter3Completed = isChapterCompleted(status, 3);
   const completedCount = completedChapterCount(status);
   const clearedSituations = readClearedSituations(session?.userId);
   const currentCode = currentSituation(situations, clearedSituations)?.code;
@@ -240,31 +242,40 @@ export default function LearningOverviewPage() {
     progress === null
       ? '/learning/chapters/1'
       : learningPath(currentPage.page.pageId);
-  const stage = chapter2Completed
-    ? { name: '일개미', image: workerAntImage, alt: '일개미 캐릭터' }
-    : chapter1Completed
-      ? { name: '작은 개미', image: littleAntImage, alt: '작은 개미 캐릭터' }
-      : { name: '알', image: eggImage, alt: '알 캐릭터' };
-  const next = chapter2Completed
+  const stage = chapter3Completed
+    ? { name: '여왕개미', image: queenAntImage, alt: '여왕개미 캐릭터' }
+    : chapter2Completed
+      ? { name: '일개미', image: workerAntImage, alt: '일개미 캐릭터' }
+      : chapter1Completed
+        ? { name: '작은 개미', image: littleAntImage, alt: '작은 개미 캐릭터' }
+        : { name: '알', image: eggImage, alt: '알 캐릭터' };
+  const next = chapter3Completed
     ? {
-        label: 'Chapter 3 시작 가능',
-        detail: '과거 상황에서 전략 확정',
-        action: 'Chapter 3 시작하기',
-        path: '/learning/chapters/3',
+        label: '학습 전 과정 수료',
+        detail: '전략 실험실 · 기간과 투자금을 직접 정해요',
+        action: '전략 실험실로 이어가기',
+        path: '/rehearsal',
       }
-    : chapter1Completed
+    : chapter2Completed
       ? {
-          label: 'Chapter 2 시작 가능',
-          detail: '단순화된 시장에서 네 자산 배분',
-          action: 'Chapter 2 시작하기',
-          path: '/learning/chapters/2',
+          label: 'Chapter 3 시작 가능',
+          detail: '과거 상황에서 전략 확정',
+          action: 'Chapter 3 시작하기',
+          path: '/learning/chapters/3',
         }
-      : {
-          label: chapter1Started ? 'Chapter 1 진행 중' : 'Chapter 1 시작 전',
-          detail: `${currentPage.bundle.title} · ${currentPage.page.title}`,
-          action: chapter1Started ? '이어서 학습하기' : '학습 시작하기',
-          path: chapter1Path,
-        };
+      : chapter1Completed
+        ? {
+            label: 'Chapter 2 시작 가능',
+            detail: '단순화된 시장에서 네 자산 배분',
+            action: 'Chapter 2 시작하기',
+            path: '/learning/chapters/2',
+          }
+        : {
+            label: chapter1Started ? 'Chapter 1 진행 중' : 'Chapter 1 시작 전',
+            detail: `${currentPage.bundle.title} · ${currentPage.page.title}`,
+            action: chapter1Started ? '이어서 학습하기' : '학습 시작하기',
+            path: chapter1Path,
+          };
 
   return (
     <section
@@ -463,9 +474,21 @@ export default function LearningOverviewPage() {
             number={3}
             title="과거 상황에서 전략 확정"
             description="당시 확인할 수 있었던 정보만 보고 자산 비중과 종목을 선택한 뒤, 과거 결과를 학습용으로 확인해요."
-            status={chapter2Completed ? '시작 가능' : '잠김'}
-            statusVariant={chapter2Completed ? 'progress' : 'locked'}
-            active={chapter2Completed}
+            status={
+              chapter3Completed
+                ? '수료'
+                : chapter2Completed
+                  ? '시작 가능'
+                  : '잠김'
+            }
+            statusVariant={
+              chapter3Completed
+                ? 'complete'
+                : chapter2Completed
+                  ? 'progress'
+                  : 'locked'
+            }
+            active={chapter2Completed && !chapter3Completed}
             last
             action={
               chapter2Completed ? (
@@ -473,7 +496,7 @@ export default function LearningOverviewPage() {
                   to="/learning/chapters/3"
                   className={buttonClassName({ className: 'w-full' })}
                 >
-                  Chapter 3 시작하기
+                  {chapter3Completed ? '다시 학습하기' : 'Chapter 3 시작하기'}
                 </Link>
               ) : (
                 <span

@@ -182,6 +182,22 @@ describe('LearningOverviewPage', () => {
     ).toHaveLength(2);
   });
 
+  it('Chapter 3까지 수료하면 수료 상태와 여왕개미 단계를 보여준다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2, 3]));
+    setup();
+
+    expect(await screen.findByAltText('여왕개미 캐릭터')).toBeTruthy();
+    expect(screen.getByText('현재 단계 · 여왕개미')).toBeTruthy();
+    expect(screen.getByText('학습 전 과정 수료')).toBeTruthy();
+    expect(screen.getAllByText('수료')).toHaveLength(3);
+    expect(
+      screen.getAllByRole('link', { name: '전략 실험실로 이어가기' }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole('link', { name: 'Chapter 3 시작하기' }),
+    ).toBeNull();
+  });
+
   it('학습 상태 조회에 실패하면 안내와 함께 다시 시도할 수 있다', async () => {
     vi.mocked(getLearningStatus)
       .mockRejectedValueOnce(new Error('상태 서버 오류'))
