@@ -200,7 +200,9 @@ public class TutorService {
     private TutorContext context(TutorStage stage, ResultInterpretationResponse pack,
                                  ResultInterpretationResponse.Scope scope, List<MatchedIssueResponse> events,
                                  ResultInterpretationResponse.Choice choice, String message, TutorTurnRequest request) {
-        String questionText = stage == TutorStage.EXPECTATION ? scope.question().text() : null;
+        String questionText = stage == TutorStage.EXPECTATION
+                ? scope.question().text()
+                : normalize(request.questionText());
         return new TutorContext(stage, scope, pack.concepts(), pack.misconceptions(), pack.eventConceptLinks(),
                 events, questionText, choice == null ? null : choice.label(), choice != null && choice.easier(),
                 message, request.prior() == null ? List.of() : request.prior());

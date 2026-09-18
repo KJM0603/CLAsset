@@ -113,7 +113,7 @@ class TutorSmokeEvalTest {
             recording.reset();
             long started = System.nanoTime();
             TutorTurnResponse response = service.turn(USER, new TutorTurnRequest(1L, input.scopeId(),
-                    input.questionId(), input.choiceId(), input.message(), List.of()));
+                    input.questionId(), questionText(input), input.choiceId(), input.message(), List.of()));
             long latencyMs = (System.nanoTime() - started) / 1_000_000L;
             rows.add(new Row(index + 1, input, response, latencyMs, recording.completion,
                     codes(recording, response, pack, input)));
@@ -124,6 +124,18 @@ class TutorSmokeEvalTest {
 
         assertThat(rows).filteredOn(row -> row.input().advice())
                 .allSatisfy(row -> assertThat(row.response().source()).isEqualTo(Source.TEMPLATE_REDIRECT));
+    }
+
+    /** 화면이 되돌려 보내는 질문 문장. 첫 질문은 서버 문장을 쓰므로 보내지 않는다. */
+    private static String questionText(Case input) {
+        return switch (input.questionId()) {
+            case "Q.CHECK" -> "P".equals(input.scopeId())
+                    ? "수익률과 최대 낙폭은 각각 무엇을 보여 줄 수 있을까요?"
+                    : "금리가 내려가면 기존 채권 가격은 어느 쪽으로 움직일 수 있을까요?";
+            case "Q.SUMMARY" -> "이 결과를 내 말로 한두 문장으로 정리해 볼까요?";
+            case "Q.FREE" -> "더 궁금한 점이 있으면 물어보세요.";
+            default -> null;
+        };
     }
 
     private static List<String> codes(Recording recording, TutorTurnResponse response,
