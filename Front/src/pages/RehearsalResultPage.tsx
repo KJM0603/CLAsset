@@ -9,6 +9,11 @@ import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import InterpretationSection from '@/features/interpretation/InterpretationSection';
+import {
+  intervalScopeId,
+  scrollToInterpretation,
+} from '@/features/interpretation/model';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
@@ -34,22 +39,16 @@ import {
   assetGroupNames,
   eventPeriod,
   eventTypeName,
+  intervalTypeNames,
 } from '@/features/rehearsal/issueLabels';
 import type {
   AssetGroup,
   ExecutionResultResponse,
-  IntervalType,
   MatchedEconomicIssue,
   ResultComparison,
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
-
-const intervalNames: Record<IntervalType, string> = {
-  MDD: '최대 낙폭',
-  DOWN20: '20거래일 최대 하락',
-  UP20: '20거래일 최대 상승',
-};
 
 function validGraph(
   graph: ResultGraphResponse,
@@ -267,7 +266,9 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-subtitle text-text-1">
-                {interval.types.map((type) => intervalNames[type]).join(' · ')}
+                {interval.types
+                  .map((type) => intervalTypeNames[type])
+                  .join(' · ')}
               </h3>
               <span className="text-caption text-text-3">
                 {interval.startDate} ~ {interval.endDate}
@@ -319,8 +320,12 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
 
 function IntervalSection({
   intervals,
+  selectedScopeId,
+  onOpenInterpretation,
 }: {
   intervals: ExecutionResultResponse['intervals'];
+  selectedScopeId: string | null;
+  onOpenInterpretation: (scopeId: string) => void;
 }) {
   return (
     <Card className="mt-6">
@@ -349,7 +354,7 @@ function IntervalSection({
                       key={type}
                       variant={type === 'UP20' ? 'complete' : 'progress'}
                     >
-                      {intervalNames[type]}
+                      {intervalTypeNames[type]}
                     </Badge>
                   ))}
                 </div>
@@ -366,6 +371,20 @@ function IntervalSection({
               {interval.assets.length > 0 && (
                 <IntervalAssets assets={interval.assets} />
               )}
+              {/* 해석의 구간 범위(I1~I3)는 이 카드와 같은 화면 번호 순서다. */}
+              <Button
+                size="sm"
+                variant={
+                  selectedScopeId === intervalScopeId(index)
+                    ? 'primary'
+                    : 'secondary'
+                }
+                className="mt-4 w-full"
+                aria-pressed={selectedScopeId === intervalScopeId(index)}
+                onClick={() => onOpenInterpretation(intervalScopeId(index))}
+              >
+                이 구간 해석 보기
+              </Button>
             </li>
           ))}
         </ol>
@@ -460,6 +479,8 @@ function RehearsalResultPageContent({
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [comparisonRetry, setComparisonRetry] = useState(0);
+  // 결과 해석에서 보고 있는 범위(P, I1~I3). 처음 열기 전에는 null이고 해석도 조회하지 않는다.
+  const [selectedScopeId, setSelectedScopeId] = useState<string | null>(null);
   // 겹쳐 보기는 비교 Portfolio의 그래프를 따로 조회한다. 화면에 머무는 동안만 유지한다.
   const [overlay, setOverlay] = useState<OverlayState | null>(null);
   const overlayRequest = useRef<AbortController | null>(null);
@@ -929,7 +950,27 @@ function RehearsalResultPageContent({
         </div>
       </div>
 
-      <IntervalSection intervals={execution.intervals} />
+      <IntervalSection
+        intervals={execution.intervals}
+        selectedScopeId={selectedScopeId}
+        onOpenInterpretation={(scopeId) => {
+          setSelectedScopeId(scopeId);
+          scrollToInterpretation();
+        }}
+      />
+
+      <InterpretationSection
+        portfolioId={portfolioId}
+        selectedScopeId={selectedScopeId}
+        onSelectScope={setSelectedScopeId}
+        issues={issues}
+        issuesLoading={issuesLoading}
+        issuesError={issuesError}
+        issueDetailState={{
+          execution,
+          backTo: `/rehearsal/result/${portfolioId}`,
+        }}
+      />
 
       {comparisonLoading && (
         <Card className="mt-6 flex items-center gap-3" role="status">

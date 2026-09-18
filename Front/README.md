@@ -125,6 +125,20 @@ await fetch('/api/test/result', {
 
 종목 목록은 현재 소규모 목 데이터 기준 네이티브 select를 사용합니다. 실제 지원 종목 규모 확정 후 검색 UI 필요성을 확인합니다. 금액/최소 기간/지원 기간 정책은 서버가 최종 검증하며, 프론트는 정수·날짜·합계·종목 유효성을 검증합니다. 실행 POST는 자동 재시도하지 않습니다. 응답 유실 시 중복 실행 방지 정책은 백엔드 연동 시 확정해야 합니다.
 
+### 결과 해석·AI 튜터 목
+
+결과 화면의 "결과 해석"은 `GET /api/result/interpretation`, 그 안의 "AI 튜터"는 `POST /api/tutor/turns`를 씁니다. 목 해석은 목 실행 결과(구간 ID 1·2)로 만들고 `capabilities.tutorAvailable`을 켜 둡니다. 목 튜터는 실제 AI를 부르지 않고 `Q.EXPECTATION → Q.CHECK → Q.SUMMARY → Q.FREE` 흐름을 정해진 문장으로 재현하며, "사도 돼요?" 같은 조언 요청에는 `TEMPLATE_REDIRECT`로 답합니다.
+
+| `/rehearsal/result/1?mockScenario=` 값 | 재현 상태                        |
+| -------------------------------------- | -------------------------------- |
+| `result-interpretation-delay`          | 해석 조회 2초 지연               |
+| `result-interpretation-error`          | 해석 조회 `500`                  |
+| `tutor-delay`                          | 튜터 답 2초 지연                 |
+| `tutor-fallback`                       | 준비된 설명(`TEMPLATE_FALLBACK`) |
+| `tutor-disabled`                       | 튜터 `404 TUTOR_DISABLED`        |
+| `tutor-rate-limited`                   | 튜터 `429 TUTOR_RATE_LIMITED`    |
+| `tutor-busy`                           | 튜터 `503 TUTOR_BUSY`            |
+
 ## 공통 UI 데모
 
 개발 서버를 실행한 뒤 http://localhost:5173/dev/ui 에서 공통 UI 컴포넌트의 variant와 상태를 확인할 수 있습니다.

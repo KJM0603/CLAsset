@@ -1,7 +1,9 @@
 import { handleAuthRequest } from '@/mocks/handlers/auth';
+import { handleInterpretationRequest } from '@/mocks/handlers/interpretation';
 import { handleLearningRequest } from '@/mocks/handlers/learning';
 import { handleRehearsalRequest } from '@/mocks/handlers/rehearsal';
 import { handleTestRequest } from '@/mocks/handlers/test';
+import { handleTutorRequest } from '@/mocks/handlers/tutor';
 import { getMockScenario } from '@/mocks/scenario';
 
 /**
@@ -19,6 +21,8 @@ export async function handleMockRequest(
     authResponse ??
     (await handleLearningRequest(request, getMockScenario(pageSearch))) ??
     (await handleRehearsalRequest(request, getMockScenario(pageSearch))) ??
+    (await handleInterpretationRequest(request, getMockScenario(pageSearch))) ??
+    (await handleTutorRequest(request, getMockScenario(pageSearch))) ??
     handleTestRequest(request, getMockScenario(pageSearch))
   );
 }

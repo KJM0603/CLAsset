@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalResultPage from './RehearsalResultPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { getResultInterpretation } from '@/features/interpretation/api';
 import { getLearningStatus } from '@/features/learning/api';
 import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { mockResultInterpretation } from '@/mocks/handlers/interpretation';
 import { learningStatusOf } from '@/mocks/handlers/learning';
 import {
   getResultComparison,
@@ -25,8 +33,13 @@ import {
 
 vi.mock('@/features/rehearsal/api');
 vi.mock('@/features/learning/api');
+vi.mock('@/features/interpretation/api');
+vi.mock('@/features/tutor/api');
 
 beforeEach(() => {
+  vi.mocked(getResultInterpretation).mockResolvedValue(
+    mockResultInterpretation,
+  );
   vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
   vi.mocked(loadRehearsalResult).mockResolvedValue(mockExecutionResult);
   vi.mocked(getResultGraph).mockResolvedValue(mockResultGraph);
@@ -504,4 +517,100 @@ it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를
       .getByRole('figure', { name: /일별 평가금액 그래프/ })
       .querySelectorAll('.recharts-line'),
   ).toHaveLength(1);
+});
+
+it('결과 해석은 열기 전에 조회하지 않고, 구간 카드로 열고 범위를 바꿔도 한 번만 조회한다', async () => {
+  renderPage();
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(await screen.findByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
+  expect(getResultInterpretation).not.toHaveBeenCalled();
+
+  const [first, second] = screen.getAllByRole('button', {
+    name: '이 구간 해석 보기',
+  });
+  expect(first!.getAttribute('aria-pressed')).toBe('false');
+  await userEvent.click(first!);
+
+  expect(first!.getAttribute('aria-pressed')).toBe('true');
+  const section = screen.getByRole('region', { name: '결과 해석' });
+  expect(
+    await within(section).findByRole('region', {
+      name: '계산으로 확인한 사실',
+    }),
+  ).toBeTruthy();
+  expect(
+    within(section)
+      .getByRole('button', { name: '구간 1' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  // 사건 층은 결과 화면이 이미 조회한 경제 이슈 응답을 쓴다.
+  expect(
+    within(
+      within(section).getByRole('region', { name: '출처로 확인한 사건' }),
+    ).getByRole('heading', { name: 'WHO의 코로나19 팬데믹 선언' }),
+  ).toBeTruthy();
+
+  await userEvent.click(
+    within(section).getByRole('button', { name: '전체 기간' }),
+  );
+  expect(first!.getAttribute('aria-pressed')).toBe('false');
+  await userEvent.click(second!);
+  expect(second!.getAttribute('aria-pressed')).toBe('true');
+  expect(
+    within(section)
+      .getByRole('button', { name: '구간 2' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+
+  expect(getResultInterpretation).toHaveBeenCalledTimes(1);
+  expect(getResultInterpretation).toHaveBeenCalledWith(
+    1,
+    expect.any(AbortSignal),
+  );
+  expect(getResultIssues).toHaveBeenCalledTimes(1);
+});
+
+it('결과 해석 조회가 실패해도 결과 화면은 두고 해석만 다시 시도한다', async () => {
+  vi.mocked(getResultInterpretation).mockRejectedValueOnce(
+    new Error('해석 연결 실패'),
+  );
+  renderPage();
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+
+  await userEvent.click(
+    screen.getByRole('button', { name: '전체 기간 해석 보기' }),
+  );
+
+  expect(await screen.findByText('결과 해석을 불러오지 못했어요')).toBeTruthy();
+  expect(screen.getAllByText('1,100만원').length).toBeGreaterThan(0);
+  await userEvent.click(
+    screen.getByRole('button', { name: '해석 다시 불러오기' }),
+  );
+  expect(
+    await screen.findByRole('region', { name: '가능한 설명과 한계' }),
+  ).toBeTruthy();
+  expect(getResultInterpretation).toHaveBeenCalledTimes(2);
+  expect(loadRehearsalResult).toHaveBeenCalledTimes(1);
+});
+
+it('경제 이슈 조회가 실패하면 사건 층은 아래 경제 이슈에서 다시 시도하도록 안내한다', async () => {
+  vi.mocked(getResultIssues).mockRejectedValue(new Error('이슈 연결 실패'));
+  renderPage();
+  expect(await screen.findByText('경제 이슈를 불러오지 못했어요')).toBeTruthy();
+
+  await userEvent.click(
+    screen.getAllByRole('button', { name: '이 구간 해석 보기' })[0]!,
+  );
+
+  const events = await screen.findByRole('region', {
+    name: '출처로 확인한 사건',
+  });
+  expect(
+    within(events).getByText(
+      '경제 이슈를 불러오지 못했어요. 아래 경제 이슈에서 다시 시도해 주세요.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: '경제 이슈 다시 불러오기' }),
+  ).toBeTruthy();
 });
