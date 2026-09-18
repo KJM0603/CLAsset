@@ -149,6 +149,33 @@ describe('전략 실험실 실행 화면', () => {
     ).toBe(true);
     await act(async () => finish(execution));
   });
+  it('±1년 버튼으로 종료일을 한 해씩 옮기고 최소 기간을 지킨다', async () => {
+    setup();
+    selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2021-01-01');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '분석 기간 1년 늘리기' }),
+    );
+    expect(
+      screen.getByRole('button', { name: /종료일.*2022.01.01/ }),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '분석 기간 1년 줄이기' }),
+    );
+    expect(
+      screen.getByRole('button', { name: /종료일.*2021.01.01/ }),
+    ).toBeTruthy();
+    // 여기서 한 해 더 줄이면 최소 분석 기간 1년을 깨뜨리므로 막는다.
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '분석 기간 1년 줄이기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
   it('날짜를 A → B → A로 되돌려도 새 조회를 기다린다', async () => {
     setup();
     await fill();

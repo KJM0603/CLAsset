@@ -23,6 +23,7 @@ import {
   readClearedSituations,
   situationPath,
 } from '@/features/learning/chapter2Stage';
+import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type { Chapter2Situation } from '@/features/learning/types';
@@ -574,18 +575,7 @@ export default function Chapter2AllocationPage() {
       aria-labelledby="chapter2-title"
     >
       <div className="space-y-5">
-        <ol
-          aria-label="학습 단계"
-          className="hidden items-center gap-3 text-caption font-semibold md:flex"
-        >
-          <li className="text-success-text">✓ Chapter 1 기초 언어</li>
-          <li aria-hidden="true" className="h-px flex-1 bg-border" />
-          <li aria-current="step" className="text-primary-hover">
-            2 Chapter 2 자산 배분
-          </li>
-          <li aria-hidden="true" className="h-px flex-1 bg-border" />
-          <li className="text-text-disabled">3 Chapter 3 전략 확정</li>
-        </ol>
+        <ChapterBreadcrumb current={2} />
         {situation && (
           <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
             <div className="flex items-center justify-between gap-3 text-caption">

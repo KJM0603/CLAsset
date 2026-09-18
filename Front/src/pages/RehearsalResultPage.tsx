@@ -786,7 +786,7 @@ function RehearsalResultPageContent({
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card>
+        <Card className="lg:col-start-1 lg:row-start-1">
           {graphLoading && (
             <div
               className="flex min-h-80 items-center justify-center gap-3"
@@ -823,42 +823,44 @@ function RehearsalResultPageContent({
           )}
         </Card>
 
-        <div className="space-y-4">
-          <Card>
-            <h2 className="text-subtitle text-text-1">전략 요약</h2>
-            <dl className="mt-4 space-y-3 text-body">
+        {/* 요약은 그래프 카드와 같은 행에서 같은 높이로 늘어난다. */}
+        <Card className="lg:col-start-2 lg:row-start-1 lg:self-stretch">
+          <h2 className="text-subtitle text-text-1">전략 요약</h2>
+          <dl className="mt-4 space-y-4 text-lg">
+            <div>
+              <dt className="text-body text-text-3">요청 기간</dt>
+              <dd className="mt-0.5 text-text-1">
+                {dottedDate(execution.portfolio.startDate)} ~{' '}
+                {dottedDate(execution.portfolio.endDate)}
+              </dd>
+            </div>
+            {actualPeriodDiffers && (
               <div>
-                <dt className="text-caption text-text-3">요청 기간</dt>
+                <dt className="text-body text-text-3">실제 적용 기간</dt>
                 <dd className="mt-0.5 text-text-1">
-                  {dottedDate(execution.portfolio.startDate)} ~{' '}
-                  {dottedDate(execution.portfolio.endDate)}
+                  {dottedDate(execution.result.actualStartDate)} ~{' '}
+                  {dottedDate(execution.result.actualEndDate)}
                 </dd>
               </div>
-              {actualPeriodDiffers && (
-                <div>
-                  <dt className="text-caption text-text-3">실제 적용 기간</dt>
-                  <dd className="mt-0.5 text-text-1">
-                    {dottedDate(execution.result.actualStartDate)} ~{' '}
-                    {dottedDate(execution.result.actualEndDate)}
-                  </dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-text-3">투자금</dt>
-                <dd className="font-semibold text-text-1">
-                  {manwon(execution.portfolio.totalAmount)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-text-3">운용 방식</dt>
-                <dd className="text-right text-text-1">일시 투자 · 보유</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-text-3">리밸런싱</dt>
-                <dd className="text-text-1">없음</dd>
-              </div>
-            </dl>
-          </Card>
+            )}
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-text-3">투자금</dt>
+              <dd className="font-semibold text-text-1">
+                {manwon(execution.portfolio.totalAmount)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-text-3">운용 방식</dt>
+              <dd className="text-right text-text-1">일시 투자 · 보유</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-text-3">리밸런싱</dt>
+              <dd className="text-text-1">없음</dd>
+            </div>
+          </dl>
+        </Card>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:col-start-1 lg:row-start-2">
           <Card>
             <h2 className="text-subtitle text-text-1">시작 자산 비중</h2>
             <div className="mt-4">

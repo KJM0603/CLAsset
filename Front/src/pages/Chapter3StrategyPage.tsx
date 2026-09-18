@@ -24,6 +24,7 @@ import {
   writeChapter3Result,
 } from '@/features/learning/chapter3Result';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
+import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type { Chapter3ScenarioResponse } from '@/features/learning/types';
@@ -412,18 +413,7 @@ function Chapter3Strategy({
       aria-labelledby="chapter3-title"
     >
       <div className="space-y-5">
-        <ol
-          aria-label="학습 단계"
-          className="hidden items-center gap-3 text-caption font-semibold md:flex"
-        >
-          <li className="text-success-text">✓ Chapter 1</li>
-          <li aria-hidden="true" className="h-px w-5 bg-border" />
-          <li className="text-success-text">✓ Chapter 2</li>
-          <li aria-hidden="true" className="h-px w-5 bg-border" />
-          <li aria-current="step" className="text-primary-hover">
-            3 Chapter 3
-          </li>
-        </ol>
+        <ChapterBreadcrumb current={3} />
         <div className="-mx-[var(--page-gutter)] -mt-6 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
           <p className="text-caption">
             <strong className="text-primary-hover">CHAPTER 3</strong>

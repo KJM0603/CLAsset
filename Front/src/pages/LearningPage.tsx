@@ -5,6 +5,7 @@ import Card from '@/components/ui/Card';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
+import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
 import {
   answersFromContent,
@@ -258,6 +259,7 @@ export default function LearningPage() {
       className="mx-auto max-w-4xl space-y-5 pb-24 lg:pb-0"
       aria-labelledby="learning-title"
     >
+      <ChapterBreadcrumb current={1} />
       <Card className="space-y-4">
         <p className="text-caption font-bold text-primary-hover">
           CHAPTER 1 · {content.title}

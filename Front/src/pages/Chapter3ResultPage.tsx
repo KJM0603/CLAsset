@@ -6,6 +6,7 @@ import Card from '@/components/ui/Card';
 import ValueLineChart from '@/components/ui/chart/ValueLineChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
+import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { readChapter3Result } from '@/features/learning/chapter3Result';
 import {
@@ -85,7 +86,8 @@ export default function Chapter3ResultPage() {
 
   return (
     <section className="pb-28 lg:pb-0">
-      <Badge>Chapter 3 · 학습 결과</Badge>
+      <ChapterBreadcrumb current={3} />
+      <Badge className="md:mt-5">Chapter 3 · 학습 결과</Badge>
       <h1
         ref={heading}
         tabIndex={-1}
