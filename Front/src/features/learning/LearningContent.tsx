@@ -33,10 +33,24 @@ export default function LearningContent({
   page,
   ...answerProps
 }: { page: LearningPage } & AnswerProps) {
+  // 핵심 문장은 페이지에서 가장 먼저 읽히도록 제목 바로 아래로 올린다.
+  const keyMessages = page.elements.filter(
+    (element) => element.type === 'KEY_MESSAGE',
+  );
+  const rest = page.elements.filter(
+    (element) => element.type !== 'KEY_MESSAGE',
+  );
   return (
     <div className="space-y-6">
+      {keyMessages.map((element, index) => (
+        <ContentElement
+          key={`${page.pageId}-key-${index}`}
+          element={element}
+          {...answerProps}
+        />
+      ))}
       {page.image && <LearningImage key={page.image.src} image={page.image} />}
-      {page.elements.map((element, index) => (
+      {rest.map((element, index) => (
         <ContentElement
           key={`${page.pageId}-${index}`}
           element={element}
@@ -111,11 +125,10 @@ function ContentElement({
       );
     case 'KEY_MESSAGE':
       return (
-        <aside className="space-y-2 rounded-control border border-tint-border bg-tint p-5">
-          <h2 className="text-caption font-bold text-primary-hover">
-            핵심 문장
-          </h2>
-          <p className="font-semibold text-on-tint">{element.text}</p>
+        <aside className="rounded-control border border-tint-border bg-tint p-5">
+          <p className="text-lg font-semibold text-primary-hover">
+            {element.text}
+          </p>
         </aside>
       );
     case 'NOTICE':

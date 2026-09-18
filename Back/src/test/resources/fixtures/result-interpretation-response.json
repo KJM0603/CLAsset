@@ -1,0 +1,112 @@
+{
+  "portfolioId": 1,
+  "resultId": 1,
+  "ruleVersion": "interp-rules.v1",
+  "catalogVersion": "concept-catalog.v1",
+  "versions": {
+    "financialDataVersion": "krx-2026-09-09.v1",
+    "calculationPolicyVersion": "calc-policy-v1.1",
+    "issueDataVersion": "issues-2024.12.08-1"
+  },
+  "overview": {
+    "scopeId": "P",
+    "intervalId": null,
+    "types": [],
+    "startDate": "2023-12-01",
+    "endDate": "2024-12-30",
+    "keyFactId": "P.RETURN",
+    "facts": [
+      { "id": "P.RETURN", "kind": "PORTFOLIO_RETURN", "asset": null, "value": 0.108, "unit": "RATE", "text": "전체 기간 수익률은 {{P.RETURN}}예요." },
+      { "id": "P.MDD", "kind": "MAX_DRAWDOWN", "asset": null, "value": -0.15, "unit": "RATE", "text": "기간 중 최대 낙폭은 {{P.MDD}}예요." },
+      { "id": "P.TOP_POS", "kind": "TOP_POSITIVE", "asset": "STOCK", "value": 0.12, "unit": "RATE_POINT", "text": "전체 수익률을 가장 크게 끌어올린 자산은 주식이에요({{P.TOP_POS}})." },
+      { "id": "P.TOP_NEG", "kind": "TOP_NEGATIVE", "asset": "BOND", "value": -0.015, "unit": "RATE_POINT", "text": "전체 수익률을 가장 크게 끌어내린 자산은 채권이에요({{P.TOP_NEG}})." },
+      { "id": "P.ASSET.STOCK.START_WEIGHT", "kind": "ASSET_START_WEIGHT", "asset": "STOCK", "value": 0.6, "unit": "WEIGHT", "text": "주식의 시작 비중은 {{P.ASSET.STOCK.START_WEIGHT}}였어요." },
+      { "id": "P.ASSET.STOCK.END_WEIGHT", "kind": "ASSET_END_WEIGHT", "asset": "STOCK", "value": 0.64981949, "unit": "WEIGHT", "text": "주식의 마지막 비중은 {{P.ASSET.STOCK.END_WEIGHT}}였어요." },
+      { "id": "P.ASSET.STOCK.RETURN", "kind": "ASSET_RETURN", "asset": "STOCK", "value": 0.2, "unit": "RATE", "text": "주식 자체의 수익률은 {{P.ASSET.STOCK.RETURN}}였어요." },
+      { "id": "P.ASSET.STOCK.CONTRIB", "kind": "ASSET_CONTRIBUTION", "asset": "STOCK", "value": 0.12, "unit": "RATE_POINT", "text": "주식의 기여도는 {{P.ASSET.STOCK.CONTRIB}}예요." }
+    ],
+    "explanations": [
+      { "ruleId": "O1", "conceptId": "C.RETURN_VS_MDD", "reasonFactIds": ["P.RETURN", "P.MDD"] },
+      { "ruleId": "O2", "conceptId": "C.PATH_DEPENDENCE", "reasonFactIds": ["P.RETURN", "P.MDD"] },
+      { "ruleId": "O5", "conceptId": "C.CONTRIBUTION", "reasonFactIds": ["P.TOP_POS", "P.TOP_NEG"] }
+    ],
+    "misconceptionIds": [],
+    "question": {
+      "id": "Q.EXPECTATION",
+      "text": "이 전략의 전체 결과는 예상했던 것과 비슷했나요?",
+      "choices": [
+        { "id": "EXPECTED", "label": "예상했던 결과예요", "followUpConceptIds": ["C.RETURN_VS_MDD", "C.PATH_DEPENDENCE", "C.CONTRIBUTION"], "easier": false },
+        { "id": "DONT_KNOW", "label": "잘 모르겠어요", "followUpConceptIds": ["C.RETURN_VS_MDD"], "easier": true }
+      ]
+    },
+    "limits": [
+      "과거 결과는 미래를 예측하거나 보장하지 않아요.",
+      "기여도는 계산으로 확인한 값이에요. 왜 그렇게 움직였는지는 이 결과만으로 알 수 없어요."
+    ]
+  },
+  "intervals": [
+    {
+      "scopeId": "I1",
+      "intervalId": 21,
+      "types": ["MDD", "DOWN20"],
+      "startDate": "2024-11-25",
+      "endDate": "2024-12-09",
+      "keyFactId": "I1.RETURN",
+      "facts": [
+        { "id": "I1.RETURN", "kind": "PORTFOLIO_RETURN", "asset": null, "value": -0.1, "unit": "RATE", "text": "이 구간의 포트폴리오 수익률은 {{I1.RETURN}}예요." },
+        { "id": "I1.TOP_NEG", "kind": "TOP_NEGATIVE", "asset": "STOCK", "value": -0.09, "unit": "RATE_POINT", "text": "이 구간 수익률을 가장 크게 끌어내린 자산은 주식이에요({{I1.TOP_NEG}})." },
+        { "id": "I1.ASSET.BOND.RETURN", "kind": "ASSET_RETURN", "asset": "BOND", "value": -0.04, "unit": "RATE", "text": "이 구간 채권 자체의 수익률은 {{I1.ASSET.BOND.RETURN}}였어요." }
+      ],
+      "explanations": [
+        { "ruleId": "I1", "conceptId": "C.MDD_DEFINITION", "reasonFactIds": ["I1.RETURN"] },
+        { "ruleId": "I2", "conceptId": "C.WEIGHT_AMPLIFIES", "reasonFactIds": ["I1.TOP_NEG", "I1.ASSET.STOCK.START_WEIGHT"] }
+      ],
+      "misconceptionIds": ["M.BOND_SAFE_PRINCIPAL"],
+      "question": {
+        "id": "Q.EXPECTATION",
+        "text": "이 구간의 결과는 예상했던 것과 비슷했나요?",
+        "choices": [
+          { "id": "UNEXPECTED", "label": "예상과 달랐어요", "followUpConceptIds": ["C.MDD_DEFINITION", "C.WEIGHT_AMPLIFIES"], "easier": false }
+        ]
+      },
+      "limits": [
+        "이 구간에서 관측된 결과예요. 다음 하락에서도 같은 자산이 버틴다는 뜻은 아니에요."
+      ]
+    }
+  ],
+  "concepts": [
+    {
+      "id": "C.RATE_BOND_PRICE",
+      "title": "시장금리와 기존 채권 가격은 대체로 반대로 움직여요",
+      "body": "다른 조건이 같다면 시장금리가 오를 때 기존 고정금리 채권의 가격은 내려가는 방향으로 작용할 수 있어요.",
+      "easierBody": "새로 나오는 채권의 이자가 높아지면, 이자가 낮은 예전 채권은 인기가 줄어 값이 내려갈 수 있어요.",
+      "limit": "이 구간에서 채권이 떨어진 이유가 금리 때문이라고 이 결과만으로 확인할 수는 없어요.",
+      "learningRef": { "chapterId": 1, "bundleId": "C1-B02", "pageId": "C1-07", "label": "Chapter 1 · 금리와 채권" },
+      "misconceptionIds": ["M.BOND_SAFE_PRINCIPAL"]
+    },
+    {
+      "id": "C.BUY_AND_HOLD_DRIFT",
+      "title": "비중을 다시 맞추지 않으면 비중이 저절로 바뀌어요",
+      "body": "많이 오른 자산의 비중은 커지고 덜 오른 자산의 비중은 작아져요.",
+      "easierBody": "한쪽이 더 많이 오르면 나중에는 그쪽이 더 큰 몫을 차지하게 돼요.",
+      "limit": "중간에 비중을 다시 맞췄다면 결과가 달라질 수 있어요.",
+      "learningRef": null,
+      "misconceptionIds": []
+    }
+  ],
+  "misconceptions": [
+    {
+      "id": "M.BOND_SAFE_PRINCIPAL",
+      "claim": "채권은 원금이 보장된다",
+      "correction": "채권에도 가격 변동과 원금·이자를 돌려받지 못할 위험이 있어요.",
+      "learningRef": { "chapterId": 1, "bundleId": "C1-B02", "pageId": "C1-08", "label": "Chapter 1 · 채권의 위험" }
+    }
+  ],
+  "eventConceptLinks": {
+    "*": ["C.DATE_OVERLAP_NOT_CAUSE"],
+    "INTEREST_RATE": ["C.RATE_BOND_PRICE", "C.STOCK_ROLE"]
+  },
+  "capabilities": {
+    "tutorAvailable": false
+  }
+}

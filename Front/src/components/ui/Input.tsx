@@ -3,6 +3,8 @@ import InlineFieldError from '@/components/ui/InlineFieldError';
 
 export interface InputProps extends ComponentPropsWithRef<'input'> {
   label: ReactNode;
+  /** 옆 제목이 이미 무엇을 넣는 칸인지 말해 줄 때. 라벨은 읽히기만 하고 보이지 않는다. */
+  labelHidden?: boolean;
   description?: ReactNode;
   errorMessage?: ReactNode;
   suffix?: ReactNode;
@@ -11,6 +13,7 @@ export interface InputProps extends ComponentPropsWithRef<'input'> {
 
 export default function Input({
   label,
+  labelHidden = false,
   description,
   errorMessage,
   suffix,
@@ -45,10 +48,14 @@ export default function Input({
     <div className={containerClassName}>
       <label
         htmlFor={inputId}
-        className={[
-          'mb-2 block text-caption font-semibold',
-          disabled ? 'text-text-4' : 'text-text-1',
-        ].join(' ')}
+        className={
+          labelHidden
+            ? 'sr-only'
+            : [
+                'mb-2 block text-caption font-semibold',
+                disabled ? 'text-text-4' : 'text-text-1',
+              ].join(' ')
+        }
       >
         {label}
         {required && (

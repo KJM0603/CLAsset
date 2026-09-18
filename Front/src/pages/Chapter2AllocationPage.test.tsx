@@ -234,6 +234,65 @@ describe('Chapter 2 자산 배분', () => {
     ).toBe('/learning/chapters/2/RATE_UP');
   });
 
+  it('상황 드롭다운은 마친 상황만 고를 수 있고 그 상황으로 되돌아간다', async () => {
+    window.localStorage.setItem(
+      'classet.learning.chapter2-cleared.1',
+      JSON.stringify(['RATE_UP']),
+    );
+    setup();
+
+    expect(
+      await screen.findByRole('heading', { name: '경기가 식는 시장' }),
+    ).toBeTruthy();
+    const picker = screen.getByLabelText('학습 상황 선택') as HTMLSelectElement;
+    // 마친 첫 상황과 지금 보는 상황만 목록에 있다.
+    expect([...picker.options].map((option) => option.value)).toEqual([
+      'RATE_UP',
+      'SLOWDOWN',
+    ]);
+    expect(picker.value).toBe('SLOWDOWN');
+
+    fireEvent.change(picker, { target: { value: 'RATE_UP' } });
+    expect(
+      await screen.findByRole('heading', { name: '금리가 오른 시장' }),
+    ).toBeTruthy();
+  });
+
+  it('마친 상황을 보는 중에도 지금 풀고 있는 상황으로 돌아갈 수 있다', async () => {
+    window.localStorage.setItem(
+      'classet.learning.chapter2-cleared.1',
+      JSON.stringify(['RATE_UP']),
+    );
+    setup('/learning/chapters/2/RATE_UP');
+
+    expect(
+      await screen.findByRole('heading', { name: '금리가 오른 시장' }),
+    ).toBeTruthy();
+    const picker = screen.getByLabelText('학습 상황 선택') as HTMLSelectElement;
+    // 보고 있는 마친 상황과 원래 풀던 상황이 함께 있다.
+    expect([...picker.options].map((option) => option.value)).toEqual([
+      'RATE_UP',
+      'SLOWDOWN',
+    ]);
+
+    fireEvent.change(picker, { target: { value: 'SLOWDOWN' } });
+    expect(
+      await screen.findByRole('heading', { name: '경기가 식는 시장' }),
+    ).toBeTruthy();
+  });
+
+  it('한 번도 풀지 않은 상황은 드롭다운에 보이지 않는다', async () => {
+    setup();
+
+    expect(
+      await screen.findByRole('heading', { name: '금리가 오른 시장' }),
+    ).toBeTruthy();
+    const picker = screen.getByLabelText('학습 상황 선택') as HTMLSelectElement;
+    expect([...picker.options].map((option) => option.value)).toEqual([
+      'RATE_UP',
+    ]);
+  });
+
   it('목록에 없는 상황 코드는 기본 상황으로 되돌린다', async () => {
     setup('/learning/chapters/2/UNKNOWN');
 

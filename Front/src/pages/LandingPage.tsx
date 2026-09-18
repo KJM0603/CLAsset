@@ -503,20 +503,6 @@ function useRevealOnScroll(rootRef: RefObject<HTMLDivElement | null>) {
   }, [rootRef]);
 }
 
-function BrandLogo() {
-  return (
-    <span className="landing-logo">
-      <img
-        src={logoImage}
-        alt="CLAsset"
-        width="2576"
-        height="630"
-        onError={hideBrokenImage}
-      />
-    </span>
-  );
-}
-
 function LandingHeader() {
   const { session, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
@@ -1088,7 +1074,6 @@ const LandingFooter = memo(function LandingFooter() {
     <footer className="landing-footer">
       <div className="landing-container landing-footer__inner">
         <div>
-          <BrandLogo />
           <p>
             투자 개념을 배우고 나만의 자산 배분을 과거 시장에서 연습하는 투자
             학습 서비스

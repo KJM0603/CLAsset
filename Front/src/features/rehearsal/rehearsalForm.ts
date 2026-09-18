@@ -38,7 +38,10 @@ export const initialForm: RehearsalForm = {
   rows: [],
 };
 
-export function formFromArchive(portfolio: ArchiveLoadResponse): RehearsalForm {
+/** 보관함 응답과 실행 결과의 설정은 필요한 필드가 같아 둘 다 받는다. */
+export function formFromArchive(
+  portfolio: Pick<ArchiveLoadResponse, 'startDate' | 'endDate' | 'assets'>,
+): RehearsalForm {
   const toManwon = (amount: number) => {
     const value = amount / REHEARSAL_POLICY.wonPerManwon;
     if (!Number.isSafeInteger(value) || value < 0)

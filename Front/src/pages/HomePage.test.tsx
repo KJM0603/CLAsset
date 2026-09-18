@@ -94,7 +94,7 @@ describe('HomePage', () => {
     expect(markup.match(/<h1\b/g)).toHaveLength(1);
   });
 
-  it('학습 이력이 있으면 이어서 학습할 묶음을 안내한다', async () => {
+  it('학습 이력이 있으면 이어서 학습할 지점을 안내한다', async () => {
     vi.mocked(getLearningProgress).mockResolvedValue({
       chapterId: 1,
       bundleId: 'C1-B03',
@@ -108,7 +108,7 @@ describe('HomePage', () => {
       }),
     ).toBeTruthy();
     // 데스크톱 지도와 모바일 카드가 같은 내용을 보여준다.
-    expect(screen.getAllByText('묶음 3 / 7')).toHaveLength(2);
+    expect(screen.getAllByText('3 / 7 진행')).toHaveLength(2);
     expect(
       screen.getAllByRole('link', { name: '이어서 학습하기' }),
     ).toHaveLength(2);
@@ -156,7 +156,7 @@ describe('HomePage', () => {
         name: /투자 공부를 이어가볼까요\?/,
       }),
     ).toBeTruthy();
-    expect(screen.getAllByText('묶음 4 / 7')).toHaveLength(2);
+    expect(screen.getAllByText('4 / 7 진행')).toHaveLength(2);
   });
 
   it('다른 사용자의 캐시는 사용하지 않는다', () => {
@@ -189,7 +189,7 @@ describe('HomePage', () => {
       }),
     ).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
-    expect(screen.queryByText('묶음 1 / 7')).toBeNull();
+    expect(screen.queryByText('1 / 7 진행')).toBeNull();
   });
 
   it('Chapter 1 수료 사용자는 Chapter 2를 시작할 수 있다', async () => {

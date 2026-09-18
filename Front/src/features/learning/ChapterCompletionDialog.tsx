@@ -14,7 +14,7 @@ interface CompletionAction {
 }
 
 interface ChapterCompletionDialogProps {
-  badge: string;
+  badge?: string;
   image: string;
   imageAlt: string;
   title: ReactNode;
@@ -134,9 +134,11 @@ export default function ChapterCompletionDialog({
           >
             ✕
           </button>
-          <span className="rounded-full border border-tint-border bg-card px-3 py-1.5 text-caption font-bold text-primary-hover">
-            {badge}
-          </span>
+          {badge && (
+            <span className="rounded-full border border-tint-border bg-card px-3 py-1.5 text-caption font-bold text-primary-hover">
+              {badge}
+            </span>
+          )}
           <img
             src={image}
             alt={imageAlt}

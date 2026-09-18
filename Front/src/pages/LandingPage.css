@@ -170,18 +170,6 @@
   object-fit: contain;
 }
 
-.landing-logo {
-  display: inline-flex;
-  height: 1.75rem;
-  align-items: center;
-}
-
-.landing-logo img {
-  width: auto;
-  height: 100%;
-  object-fit: contain;
-}
-
 .landing-header__nav {
   display: flex;
   align-self: stretch;
@@ -1173,12 +1161,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 1.5rem;
-}
-
-.landing-footer .landing-logo {
-  height: 1.5rem;
-  filter: brightness(0) invert(1);
-  opacity: 0.85;
 }
 
 .landing-footer__inner p {

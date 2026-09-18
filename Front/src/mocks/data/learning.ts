@@ -792,7 +792,7 @@ export const mockLearningContent: ChapterContentResponse = {
     },
     {
       bundleId: 'C1-B05',
-      title: 'ETF와 자산군, 그리고 종목',
+      title: 'ETF와 자산군, 종목',
       subTitle: 'ETF는 자산일까, 자산을 담는 상품일까?',
       pages: [
         {

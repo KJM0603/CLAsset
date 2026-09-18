@@ -85,7 +85,8 @@
   display: block;
 }
 
-.marker[data-spot='1'] .tipWrap {
+.marker[data-spot='1'] .tipWrap,
+.marker[data-spot='2'] .tipWrap {
   top: auto;
   bottom: 100%;
   padding-top: 0;
@@ -96,6 +97,17 @@
   left: auto;
   right: 0;
   transform: none;
+}
+
+/* 지도 오른쪽 빈 여백이 카드(300px)를 담을 만큼 넓어지면 그림 대신 그 여백을 쓴다. */
+@media (min-width: 1500px) {
+  .marker[data-spot='0'] .tipWrap {
+    top: 0;
+    left: 100%;
+    right: auto;
+    padding-top: 0;
+    padding-left: 12px;
+  }
 }
 
 .tip,
