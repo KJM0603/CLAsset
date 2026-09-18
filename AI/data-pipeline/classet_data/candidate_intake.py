@@ -24,6 +24,8 @@ SUPPORTED_SCHEMA_VERSIONS = {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
 INTAKE_POLICY_VERSION = "intake-policy.v4-ranked-cap"
+MAX_INTAKE_RECORDS = 50_000
+MAX_INTAKE_CANONICAL_BYTES = 128 * 1024 * 1024
 # Ordering semantics this reader understands, pinned in lockstep with
 # classet_spark.RANKING_RULE_VERSION.  An export ranked by any other ordering
 # is refused rather than silently consumed in the wrong order.
@@ -86,8 +88,13 @@ def _artifact_hash(partitions: list[dict[str, Any]]) -> str:
     return canonical_sha256({"partitions": descriptors})
 
 
-def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def load_export(
+    directory: str | Path, *, max_records: int = MAX_INTAKE_RECORDS,
+    max_canonical_bytes: int = MAX_INTAKE_CANONICAL_BYTES,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fail closed on missing completion markers, malformed JSONL, or hash drift."""
+    _require(isinstance(max_records, int) and max_records > 0, "INTAKE_EXPORT_INVALID")
+    _require(isinstance(max_canonical_bytes, int) and max_canonical_bytes > 0, "INTAKE_EXPORT_INVALID")
     root = Path(directory)
     _require(root.is_dir() and not root.is_symlink(), "INTAKE_EXPORT_INVALID")
     manifest = _read_json(root / "completion-manifest.json", "INTAKE_EXPORT_INVALID")
@@ -98,12 +105,21 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
         and manifest.get("canonicalizationVersion") == CANONICALIZATION_VERSION,
         "INTAKE_EXPORT_INVALID",
     )
+    export_population = manifest.get("exportPopulation", "ALL_RANKED_CLUSTERS")
+    _require(isinstance(export_population, str) and export_population, "INTAKE_EXPORT_INVALID")
     listed = manifest.get("partitions")
     _require(isinstance(listed, list) and isinstance(manifest.get("recordCount"), int), "INTAKE_EXPORT_INVALID")
+    _require(manifest["recordCount"] >= 0, "INTAKE_EXPORT_INVALID")
+    _require(manifest["recordCount"] <= max_records, "INTAKE_EXPORT_LIMIT_EXCEEDED")
+    declared_bytes = manifest.get("canonicalByteCount")
+    if declared_bytes is not None:
+        _require(isinstance(declared_bytes, int) and declared_bytes >= 0, "INTAKE_EXPORT_INVALID")
+        _require(declared_bytes <= max_canonical_bytes, "INTAKE_EXPORT_LIMIT_EXCEEDED")
     expected = {item.get("eventDate"): item for item in listed if isinstance(item, dict)}
     _require(len(expected) == len(listed), "INTAKE_EXPORT_INVALID")
     records: list[dict[str, Any]] = []
     hash_groups: dict[str, list[str]] = defaultdict(list)
+    canonical_bytes = 0
     for file in sorted(root.rglob("*.jsonl")):
         _require(file.parent.parent == root and file.parent.name.startswith("eventDate="), "INTAKE_EXPORT_INVALID")
         partition = file.parent.name.partition("=")[2]
@@ -118,6 +134,8 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
                     _require(isinstance(value, dict), "INTAKE_EXPORT_INVALID")
                     encoded = canonical_record_bytes(value)
                     _require(encoded == line, "INTAKE_EXPORT_INVALID")
+                    canonical_bytes += len(line) + 1
+                    _require(len(records) < max_records and canonical_bytes <= max_canonical_bytes, "INTAKE_EXPORT_LIMIT_EXCEEDED")
                     _require(value.get("schemaVersion") == schema_version and value.get("eventDate") == partition, "INTAKE_EXPORT_INVALID")
                     manifest_ranking_policy = manifest.get("rankingPolicyVersion")
                     # v2 exports predate ranking metadata. Only enforce the

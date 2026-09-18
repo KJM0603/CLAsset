@@ -387,6 +387,22 @@ def is_empty_length_response(exc: BaseException) -> bool:
             and exc.code == "GMS_OUTPUT_TRUNCATED" and not exc.content_preview)
 
 
+def _completion_cap_exhausted(client, completion_cap: int | None) -> bool:
+    """Return whether reasoning consumed the whole completion budget.
+
+    An empty ``length`` response is normally worth one retry, but retrying a
+    request whose reasoning tokens already reached the configured cap only
+    buys another guaranteed truncation.  The provider usage is preserved on
+    ``GMSClient.last_usage`` even when JSON parsing fails.
+    """
+    if not isinstance(completion_cap, int) or completion_cap <= 0:
+        return False
+    usage = getattr(client, "last_usage", None)
+    details = usage.get("completion_tokens_details") if isinstance(usage, dict) else None
+    reasoning_tokens = details.get("reasoning_tokens") if isinstance(details, dict) else None
+    return isinstance(reasoning_tokens, int) and reasoning_tokens >= completion_cap
+
+
 def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, schema, completion_cap, ledger, source_id, story_key, output):
     """One extraction plus at most one retry (see :func:`is_empty_length_response`).
 
@@ -399,7 +415,7 @@ def _extract_with_retry(client, retry_client, budget, *, prompt, model_payload, 
         return prediction, _client_effort(client), False
     except GMSResponseError as exc:
         _record_provider_failure(output, source_id, "EXTRACT", exc)
-        if not is_empty_length_response(exc):
+        if not is_empty_length_response(exc) or _completion_cap_exhausted(client, completion_cap):
             raise
         retry_client = retry_client or client
         prediction = _gms_call(retry_client, budget, purpose="EXTRACT_RETRY", developer_prompt=prompt, user_payload=model_payload,

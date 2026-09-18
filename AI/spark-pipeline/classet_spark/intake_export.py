@@ -19,8 +19,13 @@ from typing import Any, Iterable
 
 SCHEMA_VERSION = "spark-intake-export.v3"
 CANONICALIZATION_VERSION = "canonical-json.v1"
-DRIVER_LOCAL_MAX_RECORDS = 20_000
-DRIVER_LOCAL_MAX_CANONICAL_BYTES = 128 * 1024 * 1024
+# The exporter is currently a bounded driver writer. Keep the guard active
+# regardless of the selected mode so a misleading mode cannot disable it.
+INTAKE_EXPORT_MAX_RECORDS = 50_000
+INTAKE_EXPORT_MAX_CANONICAL_BYTES = 128 * 1024 * 1024
+# Compatibility aliases for callers that imported the previous names.
+DRIVER_LOCAL_MAX_RECORDS = INTAKE_EXPORT_MAX_RECORDS
+DRIVER_LOCAL_MAX_CANONICAL_BYTES = INTAKE_EXPORT_MAX_CANONICAL_BYTES
 
 
 class IntakeExportError(ValueError):
@@ -155,8 +160,10 @@ def _artifact_hash(partitions: list[dict[str, Any]]) -> str:
 
 
 def _iter_rows(clusters: Any) -> Iterable[Any]:
-    if hasattr(clusters, "toLocalIterator"):
-        return clusters.toLocalIterator()
+    # The caller bounds the export before this function. One collect is faster
+    # than toLocalIterator here because the latter schedules work per partition.
+    if hasattr(clusters, "collect"):
+        return clusters.collect()
     return iter(clusters)
 
 
@@ -171,20 +178,24 @@ def export_intake(
     candidate_rule_version: str,
     burst_threshold_version: str,
     ranking_policy_version: str | None = None,
-    writer_mode: str = "SPARK_DISTRIBUTED",
+    writer_mode: str = "DRIVER_LOCAL",
     source_option_export_cap: int = 50,
-    driver_local_max_records: int = DRIVER_LOCAL_MAX_RECORDS,
-    driver_local_max_canonical_bytes: int = DRIVER_LOCAL_MAX_CANONICAL_BYTES,
+    driver_local_max_records: int = INTAKE_EXPORT_MAX_RECORDS,
+    driver_local_max_canonical_bytes: int = INTAKE_EXPORT_MAX_CANONICAL_BYTES,
+    export_population: str = "ALL_RANKED_CLUSTERS",
     archives: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Write a complete export or no completion marker at all.
-
-    SPARK_DISTRIBUTED deliberately uses the same canonical Python bytes as the
-    bounded local writer.  The logical record hashes are independent of the
-    physical file layout, so a promoted distributed export and a Windows
-    verification export have the same integrity identity.
-    """
-    if writer_mode not in {"SPARK_DISTRIBUTED", "DRIVER_LOCAL"} or not 1 <= source_option_export_cap <= 50:
+    """Write a bounded driver export or no completion marker at all."""
+    if writer_mode != "DRIVER_LOCAL" or not 1 <= source_option_export_cap <= 50:
+        raise IntakeExportError("INTAKE_EXPORT_WRITER_UNSUPPORTED")
+    if (
+        not isinstance(export_population, str)
+        or not export_population
+        or not isinstance(driver_local_max_records, int)
+        or driver_local_max_records <= 0
+        or not isinstance(driver_local_max_canonical_bytes, int)
+        or driver_local_max_canonical_bytes <= 0
+    ):
         raise IntakeExportError("INTAKE_EXPORT_INVALID")
     target = Path(destination)
     if target.exists():
@@ -215,10 +226,8 @@ def export_intake(
             encoded = canonical_record_bytes(record)
             count += 1
             bytes_written += len(encoded) + 1
-            if writer_mode == "DRIVER_LOCAL" and (
-                count > driver_local_max_records or bytes_written > driver_local_max_canonical_bytes
-            ):
-                raise IntakeExportError("DRIVER_LOCAL_LIMIT_EXCEEDED")
+            if count > driver_local_max_records or bytes_written > driver_local_max_canonical_bytes:
+                raise IntakeExportError("INTAKE_EXPORT_LIMIT_EXCEEDED")
             event_date = record["eventDate"]
             if not isinstance(event_date, str) or len(event_date) != 10:
                 raise IntakeExportError("INTAKE_EXPORT_INVALID")
@@ -247,6 +256,7 @@ def export_intake(
             "rankingPolicyVersion": ranking_policy_version or "UNSPECIFIED",
             "clusterVersion": cluster_version,
             "writerMode": writer_mode,
+            "exportPopulation": export_population,
             "canonicalizationVersion": CANONICALIZATION_VERSION,
             "sourceOptionExportCap": source_option_export_cap,
             "recordCount": count,

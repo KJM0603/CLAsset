@@ -4,8 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from classet_data.candidate_intake import CandidateIntakeError, create_candidates, load_candidate_bundle
-from classet_spark.intake_export import export_intake
+from classet_data.candidate_intake import CandidateIntakeError, create_candidates, load_candidate_bundle, load_export
+from classet_spark.intake_export import IntakeExportError, export_intake
 from classet_spark.intake_export import canonical_record_bytes as spark_canonical_record_bytes
 from classet_data.candidate_intake import canonical_record_bytes as intake_canonical_record_bytes
 
@@ -44,6 +44,42 @@ class CandidateIntakeTests(unittest.TestCase):
             self.assertEqual(1, result["selectedCount"])
             self.assertEqual("story-1", envelope["candidates"][0]["storyKey"])
             self.assertEqual(envelope["candidates"][0]["candidateEntrySha256"], manifest["selected"][0]["candidateEntrySha256"])
+
+    def test_export_is_bounded_driver_mode_and_records_population(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = self.export(root)
+            self.assertEqual("DRIVER_LOCAL", manifest["writerMode"])
+            self.assertEqual("ALL_RANKED_CLUSTERS", manifest["exportPopulation"])
+            with self.assertRaisesRegex(IntakeExportError, "INTAKE_EXPORT_WRITER_UNSUPPORTED"):
+                export_intake(
+                    [cluster()], root / "unsupported", run_id="fixture", filter_rule_version="policy",
+                    cluster_version="cluster", scope_rule_version="scope", candidate_rule_version="candidate-score-v1",
+                    burst_threshold_version="burst", writer_mode="SPARK_DISTRIBUTED",
+                )
+
+    def test_export_limit_fails_without_completing_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IntakeExportError, "INTAKE_EXPORT_LIMIT_EXCEEDED"):
+                export_intake(
+                    [cluster("story-1"), cluster("story-2")], root / "limited", run_id="fixture",
+                    filter_rule_version="policy", cluster_version="cluster", scope_rule_version="scope",
+                    candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
+                    writer_mode="DRIVER_LOCAL", driver_local_max_records=1,
+                )
+            self.assertFalse((root / "limited").exists())
+
+    def test_reader_rejects_manifest_over_limit_before_loading_jsonl(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.export(root)
+            manifest_path = root / "export" / "completion-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["recordCount"] = 50_001
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(CandidateIntakeError, "INTAKE_EXPORT_LIMIT_EXCEEDED"):
+                load_export(root / "export")
 
     def test_tampered_title_is_rejected_before_collection(self):
         with tempfile.TemporaryDirectory() as directory:

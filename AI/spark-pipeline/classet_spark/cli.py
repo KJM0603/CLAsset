@@ -84,10 +84,19 @@ def parser() -> argparse.ArgumentParser:
         "--gms-story-cap", type=int, default=20,
         help="Report에서 실제 GMS 후보 집합을 모사할 실행 전체 상한",
     )
-    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v3 artifact")
+    result.add_argument("--intake-export", help="Local directory for a bounded spark-intake-export.v3 artifact")
+    export_group = result.add_mutually_exclusive_group()
+    export_group.add_argument(
+        "--intake-export-top-n-per-day", type=int, default=100,
+        help="Export only the ranked GMS shortlist per day; default 100. Full Parquet remains available.",
+    )
+    export_group.add_argument(
+        "--intake-export-all", action="store_true",
+        help="Export every ranked cluster; subject to the hard export safety limit.",
+    )
     result.add_argument(
-        "--intake-export-writer", choices=["SPARK_DISTRIBUTED", "DRIVER_LOCAL"], default="SPARK_DISTRIBUTED",
-        help="DRIVER_LOCAL is a bounded Windows verification writer",
+        "--intake-export-writer", choices=["DRIVER_LOCAL"], default="DRIVER_LOCAL",
+        help="The current exporter is a bounded driver writer; executor-side writing is not implemented.",
     )
     result.add_argument(
         "--policy-diff-report",
@@ -104,11 +113,23 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
+    if args.intake_export_top_n_per_day <= 0:
+        raise ValueError("--intake-export-top-n-per-day must be positive")
     run_id = args.run_id or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
     builder = SparkSession.builder.appName(f"classet-gdelt-{run_id}")
     if args.master:
         builder = builder.master(args.master)
-    spark = builder.config("spark.sql.shuffle.partitions", str(args.shuffle_partitions)).getOrCreate()
+    spark = (
+        builder
+        .config("spark.sql.shuffle.partitions", str(args.shuffle_partitions))
+        # Coalesce small shuffle partitions at runtime. This keeps the
+        # day-sized run from paying for dozens of tiny tasks while retaining
+        # the caller's larger partition budget for month-sized runs.
+        .config("spark.sql.adaptive.enabled", "true")
+        .config("spark.sql.adaptive.coalescePartitions.enabled", "true")
+        .config("spark.sql.adaptive.advisoryPartitionSizeInBytes", str(64 * 1024 * 1024))
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("WARN")
     started = datetime.now(UTC)
     phase_timings: dict[str, float] = {}
@@ -184,28 +205,46 @@ def main(argv: list[str] | None = None) -> None:
             clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/clusters")
             ranked_clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/ranked_shortlist")
 
+        archives: list[dict[str, str]] = []
+        archive_count = None
+        if args.intake_export:
+            archive_started = time.perf_counter()
+            archive_rows = lines.select("sourceArchive", "sourceChecksum").distinct().collect()
+            archives = [{"name": item["sourceArchive"], "checksum": item["sourceChecksum"]} for item in archive_rows]
+            phase_timings["archive_metadata"] = round((time.perf_counter() - archive_started) * 1000, 3)
+            archive_count = len({item["name"] for item in archives})
         intake_manifest = None
         if args.intake_export:
-            archives = [
-                {"name": item["sourceArchive"], "checksum": item["sourceChecksum"]}
-                for item in lines.select("sourceArchive", "sourceChecksum").distinct().collect()
-            ]
+            export_population = "ALL_RANKED_CLUSTERS"
+            export_clusters = ranked_clusters
+            if not args.intake_export_all:
+                export_population = f"TOP_{args.intake_export_top_n_per_day}_PER_DAY"
+                export_clusters = ranked_clusters.filter(
+                    F.col("sparkRank").isNotNull() & (F.col("sparkRank") <= args.intake_export_top_n_per_day)
+                )
+            export_started = time.perf_counter()
             intake_manifest = export_intake(
-                ranked_clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
+                export_clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
                 scope_rule_version=SCOPE_RULE_VERSION, candidate_rule_version=CANDIDATE_RULE_VERSION,
                 burst_threshold_version=burst_thresholds.threshold_version,
                 ranking_policy_version=RANKING_POLICY_VERSION,
                 cluster_version=CLUSTER_VERSION, writer_mode=args.intake_export_writer, archives=archives,
+                export_population=export_population,
             )
+            phase_timings["intake_export"] = round((time.perf_counter() - export_started) * 1000, 3)
 
         completed_marker = datetime.now(UTC)
         line_counts = timed_action(
             "input_counts",
             lambda: lines.agg(
-                F.countDistinct("sourceArchive").alias("archiveCount"),
+                *([
+                    F.countDistinct("sourceArchive").alias("archiveCount"),
+                ] if not args.intake_export else []),
                 F.sum(F.when(F.col("rowNumber") > 0, 1).otherwise(0)).alias("rawRowCount"),
             ).first(),
         )
+        if archive_count is None:
+            archive_count = int(line_counts["archiveCount"] or 0)
         quarantine_count = timed_action("quarantine_count", quarantine.count)
         article_count = timed_action("dedup_count", article_index.count)
         # Materialize this independently so the robust-baseline join is not
@@ -235,7 +274,7 @@ def main(argv: list[str] | None = None) -> None:
             "themeCountPopulation": population,
             "burstEvaluation": burst_mode,
             "populationThemeCounts": list(args.population_theme_counts or []),
-            "archiveCount": int(line_counts["archiveCount"] or 0),
+            "archiveCount": archive_count,
             "rawRowCount": int(line_counts["rawRowCount"] or 0),
             "quarantineCount": quarantine_count,
             "articleCountAfterDedup": article_count,
@@ -257,7 +296,18 @@ def main(argv: list[str] | None = None) -> None:
             "counterDurationMs": round((transform_completed - completed_marker).total_seconds() * 1000, 3),
         })
         if intake_manifest is not None:
-            counters["intakeExport"] = {"path": args.intake_export, "artifactHash": intake_manifest["artifactHash"], "recordCount": intake_manifest["recordCount"]}
+            counters["intakeExport"] = {
+                "path": args.intake_export, "artifactHash": intake_manifest["artifactHash"],
+                "recordCount": intake_manifest["recordCount"],
+                "exportPopulation": intake_manifest["exportPopulation"],
+                "canonicalByteCount": intake_manifest["canonicalByteCount"],
+            }
+        # The report only needs the normalized articles, candidates, and
+        # ranked clusters. Release the large upstream caches after their
+        # writes/counters have completed so month-sized runs do not retain
+        # raw lines, observations, bursts, and pre-ranked clusters together.
+        for frame in (lines, observations, bursts, clusters):
+            frame.unpersist(blocking=False)
         if args.intervals:
             report_started = datetime.now(UTC)
             report_timer = time.perf_counter()

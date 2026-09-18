@@ -624,15 +624,16 @@ sequenceDiagram
 
 > `cluster.candidateReasons`에는 **합집합**(`candidateReasonsUnion`)이 들어간다. 사건 단위 판단이기 때문이다.
 
-현재 `spark-intake-export.v3`를 기본 계약으로 사용한다. 과거 `spark-intake-export.v2`는 순위 메타데이터가 없으므로 호환 독자로 읽을 수 있지만, 새 v3 산출물은 `rankingPolicyVersion`, `sparkRank`, `scopeRuleVersion`을 반드시 검증한다. 순위 정책이 맞지 않으면 Python intake가 조용히 섞지 않고 중단한다.
+현재 `spark-intake-export.v3`를 기본 계약으로 사용한다. 과거 `spark-intake-export.v2`는 순위 메타데이터가 없으므로 호환 독자로 읽을 수 있지만, 새 v3 산출물은 `rankingPolicyVersion`, `sparkRank`, `scopeRuleVersion`을 반드시 검증한다. 순위 정책이 맞지 않으면 Python intake가 조용히 섞지 않고 중단한다. 기본 export는 날짜별 GMS shortlist 상위 100건만 내보내며, 전체 ranked cluster Parquet는 별도로 보존한다. 이 범위는 `exportPopulation`에 기록된다.
 
 ```json
 // completion-manifest.json
 {"schemaVersion":"spark-intake-export.v3","complete":true,"runId":"kst-20241203",
  "recordCount":1247,"artifactHash":"f0af193e...",
  "canonicalizationVersion":"canonical-json.v1",
- "rankingPolicyVersion":"date-candidate-score-v1","writerMode":"SPARK_DISTRIBUTED",
- "partitions":[{"eventDate":"2024-12-03","recordCount":1247,"partitionHash":"..."}],
+ "rankingPolicyVersion":"date-candidate-score-v1","writerMode":"DRIVER_LOCAL",
+ "exportPopulation":"TOP_100_PER_DAY","canonicalByteCount":987654,
+ "partitions":[{"eventDate":"2024-12-03","count":100,"partitionHash":"..."}],
  "archives":[{"sourceArchive":"...","sourceChecksum":"..."}]}
 ```
 
@@ -644,7 +645,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["export 레코드 1,247건"] --> B{"요청 기간<br/>안에 있나?"}
+    A["export 레코드<br/>기본 날짜별 Top 100"] --> B{"요청 기간<br/>안에 있나?"}
     B -->|"아니오"| B1["조용히 제외"]
     B -->|"예"| C{"DIRECT_KOREA 또는<br/>GLOBAL_TRANSMISSION?"}
     C -->|"아니오"| C1["skip: CANDIDATE_REASON_INELIGIBLE"]

@@ -25,9 +25,16 @@ GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하
 따라서 두 목록이 다를 수 있으며, GMS 후보 수를 바꿔 검증할 때는 `--gms-per-day-cap`을
 명시한다.
 
-실행 결과 JSON의 `phaseTimingMs`에는 counter, dedup, burst, candidate, cluster 각
-materialization action의 시간이 기록된다. 전체 시간이 느릴 때 이 값을 먼저 확인하고,
+실행 결과 JSON의 `phaseTimingMs`에는 archive metadata, counter, dedup, burst, candidate, cluster,
+intake export 각 materialization/action의 시간이 기록된다. 전체 시간이 느릴 때 이 값을 먼저 확인하고,
 `transformDurationMs`와 `reportDurationMs`를 분리해 Spark 처리와 리포트 비용을 구분한다.
+
+GMS에 넘길 intake export는 기본적으로 날짜별 `sparkRank` 상위 100건만 JSONL로 내보낸다.
+전체 ranked cluster는 `ranked_shortlist` Parquet에 남고, export manifest에는
+`exportPopulation: TOP_100_PER_DAY`가 기록된다. 전체 export가 필요한 비교 실험은
+`--intake-export-all`을 사용할 수 있지만, driver writer의 50,000건/128MiB 안전 상한을 넘으면
+완료 marker 없이 즉시 실패한다. 현재 executor 분산 writer는 구현하지 않았으므로
+`--intake-export-writer`는 `DRIVER_LOCAL`만 허용한다.
 
 GDELT 원본의 `DATE`는 UTC지만, Spark의 `eventDate`와 그 파티션·intake export는 모두 **Asia/Seoul(KST) 달력일**이다. 예를 들어 `2024-12-02T15:00:00Z`부터 `2024-12-03T14:59:59Z`까지의 행은 `eventDate=2024-12-03`으로 처리한다. 원본 시각 자체는 `observedAt`에 UTC 기준으로 보존한다.
 
