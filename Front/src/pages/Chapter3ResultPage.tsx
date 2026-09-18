@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import ValueLineChart from '@/components/ui/chart/ValueLineChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { readChapter3Result } from '@/features/learning/chapter3Result';
-import { isChapterCompleted } from '@/features/learning/learningStatus';
+import {
+  isChapterCompleted,
+  isChapterUnlocked,
+} from '@/features/learning/learningStatus';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import AllocationList from '@/features/rehearsal/AllocationList';
 import { assetGroups } from '@/features/rehearsal/allocation';
@@ -37,9 +41,14 @@ function mix(
 
 export default function Chapter3ResultPage() {
   const { scenarioId = '' } = useParams();
-  const gate = useChapterGate((status) => isChapterCompleted(status, 3));
+  // 수료는 이 화면의 버튼으로 남기므로 진입 조건은 해금까지만 본다.
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 3));
+  const { status, complete } = useLearningStatus();
   // 저장하지 않는 결과라 이 탭의 sessionStorage가 유일한 출처다.
   const [execution] = useState(() => readChapter3Result(scenarioId));
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const [completionOpen, setCompletionOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -55,6 +64,24 @@ export default function Chapter3ResultPage() {
   const startRatios = allocation.assetClassAllocations.map(
     ({ type, ratio }) => ({ type, ratio }),
   );
+  const completed = status ? isChapterCompleted(status, 3) : false;
+
+  // 서버에 수료가 남은 뒤에만 팝업을 띄운다. 이미 수료한 뒤 다시 와도 열지 않는다.
+  const finishChapter = async () => {
+    if (completing || completed) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      await complete(3);
+      setCompletionOpen(true);
+    } catch (error) {
+      setCompleteError(
+        error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
+      );
+    } finally {
+      setCompleting(false);
+    }
+  };
 
   return (
     <section className="pb-28 lg:pb-0">
@@ -231,41 +258,63 @@ export default function Chapter3ResultPage() {
         aria-label="Chapter 3 학습 결과 이동"
         className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:mt-6 lg:rounded-card lg:border"
       >
-        <div className="mx-auto flex max-w-[75rem] gap-3 lg:justify-end">
+        <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-end">
           <Link
             to="/home"
             className={buttonClassName({
               variant: 'secondary',
-              className: 'px-4',
+              className: 'order-2 px-4 sm:order-1',
             })}
           >
             홈으로 이동
           </Link>
-          <Link
-            to="/rehearsal"
-            className={buttonClassName({
-              className: 'min-w-0 flex-1 lg:flex-none',
-            })}
-          >
-            전략 실험실로 이어가기
-          </Link>
+          {/* 수료 전에는 수료가, 수료 뒤에는 다음 단계가 이 자리의 주 행동이다. */}
+          {completed ? (
+            <Link
+              to="/rehearsal"
+              className={buttonClassName({ className: 'order-1 sm:order-2' })}
+            >
+              전략 실험실로 이동하기
+            </Link>
+          ) : (
+            <Button
+              className="order-1 sm:order-2"
+              loading={completing}
+              loadingLabel="수료 저장 중"
+              onClick={() => void finishChapter()}
+            >
+              Chapter 3 수료하기
+            </Button>
+          )}
         </div>
+        {completeError && (
+          <p
+            role="alert"
+            className="mx-auto mt-2 max-w-[75rem] text-caption text-error-text lg:text-right"
+          >
+            {completeError} 다시 시도해 주세요.
+          </p>
+        )}
       </nav>
 
-      <CompletionDialog startRatios={startRatios} />
+      {completionOpen && (
+        <CompletionDialog
+          startRatios={startRatios}
+          onClose={() => setCompletionOpen(false)}
+        />
+      )}
     </section>
   );
 }
 
-/** 수료 팝업은 이 화면에 처음 도착했을 때 한 번만 연다. */
+/** 수료 팝업은 "수료 완료"를 처음 누른 뒤 한 번만 연다. */
 function CompletionDialog({
   startRatios,
+  onClose,
 }: {
   startRatios: { type: (typeof assetGroups)[number]['type']; ratio: number }[];
+  onClose: () => void;
 }) {
-  const { status } = useLearningStatus();
-  const [open, setOpen] = useState(true);
-  if (!open || !status || !isChapterCompleted(status, 3)) return null;
   return (
     <ChapterCompletionDialog
       badge="학습 전 과정 수료"
@@ -279,7 +328,7 @@ function CompletionDialog({
       }
       description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 전략 실험실에서 기간과 투자금을 직접 정해 볼 수 있어요."
       rows={[
-        { label: '마친 학습 화면', value: '11 / 11 화면' },
+        { label: '마친 Chapter', value: '3 / 3장' },
         {
           label: '확정한 전략',
           value: startRatios
@@ -296,7 +345,7 @@ function CompletionDialog({
       ]}
       primary={{ label: '전략 실험실로 넘어가기', to: '/rehearsal' }}
       secondary={{ label: '홈으로 이동', to: '/home' }}
-      onClose={() => setOpen(false)}
+      onClose={onClose}
     />
   );
 }

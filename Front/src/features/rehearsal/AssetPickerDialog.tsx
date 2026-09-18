@@ -25,6 +25,12 @@ export default function AssetPickerDialog({
   const [sort, setSort] = useState<'code' | 'name'>('code');
   const [selected, setSelected] = useState(selectedCodes);
   const label = type === 'ETF' ? 'ETF' : '단일종목';
+  const toggle = (code: string) =>
+    setSelected((current) =>
+      current.includes(code)
+        ? current.filter((value) => value !== code)
+        : [...current, code],
+    );
   const visibleItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('ko-KR');
     return items
@@ -53,7 +59,7 @@ export default function AssetPickerDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="asset-picker-title"
-        className="flex h-svh max-h-none w-full max-w-2xl flex-col bg-card shadow-lg sm:h-auto sm:max-h-[85svh] sm:rounded-card"
+        className="flex h-svh max-h-none w-full max-w-4xl flex-col bg-card shadow-lg sm:h-auto sm:max-h-[85svh] sm:rounded-card"
       >
         <div className="border-b border-border p-5">
           <div className="flex items-center justify-between gap-4">
@@ -100,42 +106,88 @@ export default function AssetPickerDialog({
             </div>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          {visibleItems.length === 0 ? (
-            <p className="rounded-control bg-surface-1 p-5 text-center text-text-3">
-              검색 결과가 없어요. 종목명이나 코드를 다시 확인해 주세요.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {visibleItems.map((item) => {
-                const checked = selected.includes(item.code);
-                return (
-                  <label
-                    key={item.code}
-                    className={`flex cursor-pointer items-center gap-3 rounded-control border p-4 ${checked ? 'border-primary bg-tint' : 'border-border'}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setSelected((current) =>
-                          checked
-                            ? current.filter((code) => code !== item.code)
-                            : [...current, item.code],
-                        )
-                      }
-                    />
-                    <span className="min-w-0 flex-1">
-                      <strong className="block truncate">{item.name}</strong>
-                      <span className="text-caption text-text-3">
-                        {item.code}
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+            {visibleItems.length === 0 ? (
+              <p className="rounded-control bg-surface-1 p-5 text-center text-text-3">
+                검색 결과가 없어요. 종목명이나 코드를 다시 확인해 주세요.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {visibleItems.map((item) => {
+                  const checked = selected.includes(item.code);
+                  return (
+                    <label
+                      key={item.code}
+                      className={`flex cursor-pointer items-center gap-3 rounded-control border p-4 ${checked ? 'border-primary bg-tint' : 'border-border'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggle(item.code)}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate">{item.name}</strong>
+                        <span className="text-caption text-text-3">
+                          {item.code}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          {/* 목록이 길어 선택한 종목을 다시 찾기 어렵다. 여기서 바로 해제한다. */}
+          <section
+            aria-labelledby="asset-picker-selected"
+            className="order-first max-h-44 shrink-0 overflow-y-auto border-b border-border bg-surface-1 p-5 sm:order-none sm:max-h-none sm:w-72 sm:border-b-0 sm:border-l"
+          >
+            <h3
+              id="asset-picker-selected"
+              className="text-caption font-bold text-text-3"
+            >
+              고른 {label} {selected.length}개
+            </h3>
+            {selected.length === 0 ? (
+              <p className="mt-3 text-caption text-text-3">
+                아직 고른 종목이 없어요. 목록에서 골라 주세요.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {selected.map((code) => {
+                  const name = items.find((item) => item.code === code)?.name;
+                  return (
+                    <li key={code}>
+                      <button
+                        type="button"
+                        aria-label={`${name ?? code} 선택 해제`}
+                        onClick={() => toggle(code)}
+                        className="flex min-h-touch w-full items-center gap-2 rounded-control border border-primary bg-tint p-3 text-left hover:bg-card"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <strong className="block truncate text-caption text-text-1">
+                            {name ?? code}
+                          </strong>
+                          {name && (
+                            <span className="text-caption text-text-3">
+                              {code}
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="text-caption font-bold text-primary-hover"
+                        >
+                          ✕
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
         <div className="flex justify-end gap-2 border-t border-border p-5">
           <Button type="button" variant="secondary" onClick={onClose}>
