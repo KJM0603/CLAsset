@@ -110,6 +110,7 @@ it('칩을 고르면 Q.EXPECTATION과 choiceId로 묻고, 답을 이미 가진 �
       portfolioId: 1,
       scopeId: 'I1',
       questionId: 'Q.EXPECTATION',
+      questionText: scope.question.text,
       choiceId: 'UNEXPECTED',
       prior: [],
     },
@@ -207,6 +208,8 @@ it('직접 쓴 답은 글자 수를 세고 다음 질문 ID와 message로 보낸
     portfolioId: 1,
     scopeId: 'I1',
     questionId: 'Q.CHECK',
+    // 서버는 대화를 저장하지 않으므로 지금 답하는 질문 문장도 화면이 보낸다.
+    questionText: CHECK_QUESTION,
     message: answer,
     prior: [
       { tutorQuestion: scope.question.text, userAnswer: '예상과 달랐어요' },
@@ -265,8 +268,15 @@ it.each([
     '튜터의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
     false,
   ],
+  // 같은 404여도 튜터가 꺼진 것이 아니면 입력을 잠그지 않는다.
+  [
+    404,
+    'RESULT_NOT_FOUND',
+    '튜터의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    false,
+  ],
 ])(
-  '튜터 오류 %s는 패널 안에서만 알린다',
+  '튜터 오류 %s(%s)는 패널 안에서만 알린다',
   async (status, code, message, locked) => {
     vi.mocked(postTutorTurn).mockRejectedValue(
       new ApiError({ status, code, message: '서버 문구' }),
@@ -335,6 +345,7 @@ it('직전 문답은 응답을 받은 것 가운데 마지막 두 개만 보낸�
     portfolioId: 1,
     scopeId: 'I1',
     questionId: 'Q.FREE',
+    questionText: '더 궁금한 점이 있나요?',
     message: '금은 왜 버텼나요?',
     prior: [
       { tutorQuestion: CHECK_QUESTION, userAnswer: '잘 모르겠어요' },

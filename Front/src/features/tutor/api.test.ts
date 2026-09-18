@@ -24,6 +24,7 @@ it('튜터 턴 API 계약을 사용한다', async () => {
     portfolioId: 1,
     scopeId: 'P',
     questionId: 'Q.EXPECTATION',
+    questionText: '이 전략의 전체 결과는 예상했던 것과 비슷했나요?',
     choiceId: 'DONT_KNOW',
     prior: [],
   };
@@ -48,6 +49,7 @@ it('튜터 오류 코드를 ApiError로 전달한다', async () => {
       portfolioId: 1,
       scopeId: 'P',
       questionId: 'Q.FREE',
+      questionText: '더 궁금한 점이 있으면 물어보세요.',
       message: '기여도는 어떻게 읽어요?',
       prior: [],
     }),

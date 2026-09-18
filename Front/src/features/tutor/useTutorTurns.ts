@@ -5,7 +5,7 @@ import { postTutorTurn } from './api';
 import {
   TUTOR_MESSAGE_MAX_LENGTH,
   TUTOR_PRIOR_LIMIT,
-  TUTOR_PRIOR_QUESTION_MAX_LENGTH,
+  TUTOR_QUESTION_MAX_LENGTH,
   type TutorPrior,
   type TutorTurnRequest,
   type TutorTurnResponse,
@@ -43,23 +43,26 @@ const FREE_QUESTION: TutorQuestionView = {
   chips: [],
 };
 
-/** 튜터 오류는 패널 안에서만 알린다. 결과 해석 섹션은 그대로 둔다. */
+/**
+ * 튜터 오류는 패널 안에서만 알린다. 결과 해석 섹션은 그대로 둔다.
+ * 상태 코드가 아니라 오류 코드로 가른다. 결과가 없을 때도 404가 오므로, 튜터가 꺼진 경우만 입력을 잠근다.
+ */
 export function tutorErrorOf(cause: unknown): TutorError {
-  const status = cause instanceof ApiError ? cause.status : 0;
-  if (status === 404) {
+  const code = cause instanceof ApiError ? cause.code : null;
+  if (code === 'TUTOR_DISABLED') {
     return {
       kind: 'disabled',
       message:
         'AI 튜터를 지금은 사용할 수 없어요. 위의 결과 해석은 그대로 볼 수 있어요.',
     };
   }
-  if (status === 429) {
+  if (code === 'TUTOR_RATE_LIMITED') {
     return {
       kind: 'rate-limited',
       message: 'AI 튜터 사용 한도에 닿았어요. 잠시 뒤 다시 시도해 주세요.',
     };
   }
-  if (status === 503) {
+  if (code === 'TUTOR_BUSY') {
     return {
       kind: 'busy',
       message:
@@ -82,10 +85,7 @@ export function priorOf(exchanges: TutorExchange[]): TutorPrior[] {
     .filter((exchange) => exchange.response !== null)
     .slice(-TUTOR_PRIOR_LIMIT)
     .map((exchange) => ({
-      tutorQuestion: clip(
-        exchange.questionText,
-        TUTOR_PRIOR_QUESTION_MAX_LENGTH,
-      ),
+      tutorQuestion: clip(exchange.questionText, TUTOR_QUESTION_MAX_LENGTH),
       userAnswer: clip(exchange.answer, TUTOR_MESSAGE_MAX_LENGTH),
     }));
 }
@@ -140,6 +140,7 @@ export function useTutorTurns(portfolioId: number, scope: InterpretationScope) {
       portfolioId,
       scopeId: scope.scopeId,
       questionId: current.id,
+      questionText: clip(current.text, TUTOR_QUESTION_MAX_LENGTH),
       prior: priorOf(exchanges),
       ...(chip.choiceId
         ? { choiceId: chip.choiceId }

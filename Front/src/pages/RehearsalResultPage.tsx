@@ -12,7 +12,7 @@ import { buttonClassName } from '@/components/ui/buttonStyles';
 import InterpretationSection from '@/features/interpretation/InterpretationSection';
 import {
   intervalScopeId,
-  scrollToInterpretation,
+  moveToInterpretation,
 } from '@/features/interpretation/model';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
@@ -955,7 +955,7 @@ function RehearsalResultPageContent({
         selectedScopeId={selectedScopeId}
         onOpenInterpretation={(scopeId) => {
           setSelectedScopeId(scopeId);
-          scrollToInterpretation();
+          moveToInterpretation();
         }}
       />
 

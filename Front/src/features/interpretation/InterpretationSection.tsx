@@ -234,7 +234,8 @@ export default function InterpretationSection(
       aria-labelledby={headingId}
       className="mt-6 scroll-mt-24"
     >
-      <h2 id={headingId} className="text-title text-text-1">
+      {/* 구간 카드에서 해석을 열면 이 제목으로 포커스를 옮긴다(Tab 순서에는 넣지 않는다). */}
+      <h2 id={headingId} tabIndex={-1} className="text-title text-text-1">
         결과 해석
       </h2>
       <p className="mt-2 text-body text-text-3">

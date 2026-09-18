@@ -533,6 +533,10 @@ it('결과 해석은 열기 전에 조회하지 않고, 구간 카드로 열고 
 
   expect(first!.getAttribute('aria-pressed')).toBe('true');
   const section = screen.getByRole('region', { name: '결과 해석' });
+  // 키보드·스크린리더 사용자가 새로 열린 해석부터 읽도록 섹션 제목으로 포커스를 옮긴다.
+  expect(document.activeElement).toBe(
+    within(section).getByRole('heading', { name: '결과 해석', level: 2 }),
+  );
   expect(
     await within(section).findByRole('region', {
       name: '계산으로 확인한 사실',

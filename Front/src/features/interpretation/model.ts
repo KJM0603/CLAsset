@@ -92,15 +92,21 @@ export function isDefined<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined;
 }
 
-/** 구간 카드에서 해석을 열면 섹션으로 옮겨 준다. 움직임 줄이기 설정이면 바로 옮긴다. */
-export function scrollToInterpretation() {
+/**
+ * 구간 카드에서 해석을 열면 섹션으로 옮기고 섹션 제목에 포커스를 둔다. 키보드·스크린리더 사용자가
+ * 새로 열린 해석부터 읽게 하려는 것이다. 움직임 줄이기 설정이면 바로 옮긴다.
+ */
+export function moveToInterpretation() {
   const section = document.getElementById(INTERPRETATION_SECTION_ID);
-  if (!section || typeof section.scrollIntoView !== 'function') return;
-  const reduceMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  section.scrollIntoView({
-    behavior: reduceMotion ? 'auto' : 'smooth',
-    block: 'start',
-  });
+  if (!section) return;
+  if (typeof section.scrollIntoView === 'function') {
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }
+  section.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
 }

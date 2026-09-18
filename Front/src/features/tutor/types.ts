@@ -2,12 +2,13 @@
 export const TUTOR_MESSAGE_MAX_LENGTH = 500;
 /** 서버는 직전 문답을 두 개까지만 받는다. */
 export const TUTOR_PRIOR_LIMIT = 2;
-/** 서버 `Prior.tutorQuestion`의 길이 상한 */
-export const TUTOR_PRIOR_QUESTION_MAX_LENGTH = 300;
+/** 서버 `TutorTurnRequest.MAX_QUESTION_LENGTH`와 같다. `questionText`와 `Prior.tutorQuestion`에 쓴다. */
+export const TUTOR_QUESTION_MAX_LENGTH = 300;
 
 /**
- * `POST /api/tutor/turns` 요청. 서버는 대화를 저장하지 않으므로 직전 문답은 화면이 `prior`로 보낸다.
- * `choiceId`는 성찰 질문(`Q.EXPECTATION`)에서만 쓰고, 그 밖의 답은 `message`로 보낸다.
+ * `POST /api/tutor/turns` 요청. 서버는 대화를 저장하지 않으므로 지금 답하는 질문 문장(`questionText`)과
+ * 직전 문답(`prior`)은 화면이 보낸다. `choiceId`는 성찰 질문(`Q.EXPECTATION`)에서만 쓰고,
+ * 그 밖의 답은 `message`로 보낸다.
  */
 export interface TutorTurnRequest {
   portfolioId: number;
@@ -15,6 +16,8 @@ export interface TutorTurnRequest {
   scopeId: string;
   /** 답하는 질문 ID (`Q.EXPECTATION`, `Q.CHECK`, `Q.SUMMARY`, `Q.FREE`) */
   questionId: string;
+  /** 화면에 보인 질문 문장. 서버는 `Q.EXPECTATION`에서는 자기 문장을 쓰고, 그 밖에는 믿지 않는 데이터로만 쓴다. */
+  questionText: string;
   choiceId?: string;
   message?: string;
   prior: TutorPrior[];
