@@ -132,21 +132,31 @@ function AllocationSummary({
  */
 function SituationForm({
   situation,
+  situations,
+  clearedCodes,
   totalStages,
   previous,
   cleared,
   userId,
+  onMove,
   onSubmit,
 }: {
   situation: Chapter2Situation;
+  /** 전체 상황 목록. 드롭다운에서 마친 상황으로 되돌아갈 때 쓴다. */
+  situations: Chapter2Situation[];
+  /** 이미 마친 상황들의 코드. */
+  clearedCodes: string[];
   totalStages: number;
   /** 목록에서 바로 앞 상황. 첫 상황이면 null이고 이전 버튼은 Chapter 1 마지막 화면으로 간다. */
   previous: Chapter2Situation | null;
   /** 이미 마친 상황을 다시 푸는 중인지. */
   cleared: boolean;
   userId: number | undefined;
+  onMove: (code: string) => void;
   onSubmit: (allocation: Allocation, reasons: string[]) => void;
 }) {
+  // 마친 상황을 다시 보는 중이면 원래 풀던 자리로 돌아갈 길도 열어 둔다.
+  const inProgress = currentSituation(situations, clearedCodes);
   const [saved] = useState(() => readChapter2Draft(userId, situation.code));
   const [allocation, setAllocation] = useState<Allocation>(
     saved?.allocation ?? initialChapter2Allocation,
@@ -206,21 +216,39 @@ function SituationForm({
           <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
             학습 상황 {situation.stage} / {totalStages}
           </span>
-          {cleared ? (
+          {/* 마친 상황과 지금 풀고 있는 상황만 담는다. 그 뒤 상황은 아직 열지 않는다. */}
+          <label>
+            <span className="sr-only">학습 상황 선택</span>
+            <select
+              value={situation.code}
+              onChange={(event) => onMove(event.target.value)}
+              className="min-h-touch rounded-control border border-border bg-card px-2 font-semibold text-text-1"
+            >
+              {situations
+                .filter(
+                  (item) =>
+                    item.code === situation.code ||
+                    clearedCodes.includes(item.code) ||
+                    item.code === inProgress?.code,
+                )
+                .map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {cleared && (
             <span className="rounded-md bg-tint px-2 py-1 font-bold text-primary-hover">
               마친 상황 · 다시 풀기
             </span>
-          ) : (
-            <span className="text-text-4">
-              상황을 하나씩 마치며 Chapter 2를 진행해요
-            </span>
           )}
         </div>
-        <h2 className="text-subtitle text-text-1">{situation.title}</h2>
+        <h2 className="text-title text-text-1">{situation.title}</h2>
         <section aria-labelledby="known-conditions" className="space-y-2">
           <h3
             id="known-conditions"
-            className="text-caption font-bold text-primary-hover"
+            className="text-body font-bold text-primary-hover"
           >
             확인된 현재 조건
           </h3>
@@ -228,7 +256,7 @@ function SituationForm({
             {situation.conditions.map((condition) => (
               <p
                 key={condition}
-                className="rounded-control border border-tint-border bg-tint-weak p-4"
+                className="rounded-control border border-tint-border bg-tint-weak p-4 text-center text-lg"
               >
                 {condition}
               </p>
@@ -239,15 +267,12 @@ function SituationForm({
           aria-labelledby="influence-title"
           className="space-y-3 border-t border-border pt-5"
         >
-          <h3
-            id="influence-title"
-            className="text-caption font-bold text-text-3"
-          >
+          <h3 id="influence-title" className="text-body font-bold text-text-2">
             조건은 경로를 만들지만 결과를 확정하지 않아요
           </h3>
           <div className="hidden overflow-hidden rounded-control border border-border md:block">
-            <table className="w-full border-collapse text-left text-caption">
-              <thead className="bg-surface-1 text-text-2">
+            <table className="w-full border-collapse text-left text-lg">
+              <thead className="bg-surface-1 text-text-1">
                 <tr>
                   <th className="w-1/4 p-3 font-semibold">조건</th>
                   <th className="p-3 font-semibold">가능한 영향 경로</th>
@@ -274,12 +299,12 @@ function SituationForm({
                 <h4 className="bg-surface-1 px-4 py-3 font-semibold text-text-1">
                   {item.condition}
                 </h4>
-                <p className="p-4 text-caption">{item.path}</p>
+                <p className="p-4 text-lg">{item.path}</p>
               </article>
             ))}
           </div>
         </section>
-        <p className="border-t border-border pt-4 font-semibold text-text-1">
+        <p className="border-t border-border pt-4 text-lg font-semibold text-text-1">
           확인된 조건과 가능한 영향 경로를 읽은 뒤, 전체 돈 100%를 네 자산에
           나눠보세요.
         </p>
@@ -295,10 +320,10 @@ function SituationForm({
               <span className="text-text-4">완료 조건 · 합계 정확히 100%</span>
             </div>
             <h2 className="text-subtitle text-text-1">자산 비중 설정</h2>
-            <p className="text-caption text-text-3">
+            <p className="text-body text-text-2">
               막대나 숫자로 조절해요 · 각 자산 0~100% · 1% 단위
             </p>
-            <p className="text-caption text-text-3">
+            <p className="text-body text-text-2">
               25%는 전체 100원 중 25원을 이 자산에 두는 것과 같아요. 비중이
               클수록 그 자산의 움직임이 전체 결과에 미치는 영향도 커질 수
               있어요.
@@ -411,7 +436,7 @@ function SituationForm({
             )}
           </nav>
 
-          <Card className="text-caption text-text-3">
+          <Card className="text-body text-text-2">
             이 상황과 결과는 자산배분의 원리를 연습하기 위해 단순화한 교육용
             예시입니다. 실제 시장 데이터가 아니라 상황에서 일반적으로 기대되는
             방향을 숫자로 옮긴 값이며, 개인에게 적합한 비중이나 정답 비중을
@@ -425,15 +450,14 @@ function SituationForm({
               <span className="rounded-md bg-surface-2 px-2 py-1 font-bold text-text-2">
                 선택 이유
               </span>
-              <span className="text-text-4">완료 조건 · 이유 한 개 이상</span>
             </div>
             <h2 className="text-subtitle text-text-1">
               숫자 옆에 이유를 남겨요{' '}
               <span className="text-caption text-error">필수</span>
             </h2>
-            <p className="text-caption text-text-3">
-              여러 개를 골라도 되고 직접 입력해도 돼요. 이유는 정답 판정이나
-              투자성향 분류에 사용하지 않아요.
+            <p className="text-body text-text-2">
+              이유는 정답 판정이나 투자성향 분류에 사용하지 않아요. 자유롭게
+              여러 개를 골라도 되고 직접 입력해도 돼요.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -445,7 +469,7 @@ function SituationForm({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleReason(reason)}
-                  className={`min-h-touch rounded-control border px-4 text-left text-caption transition-colors sm:rounded-full ${selected ? 'border-primary bg-tint text-primary-hover' : 'border-border bg-card text-text-2 hover:bg-surface-1'}`}
+                  className={`min-h-touch rounded-control border px-4 text-left text-body transition-colors sm:rounded-full ${selected ? 'border-primary bg-tint text-primary-hover' : 'border-border bg-card text-text-1 hover:bg-surface-1'}`}
                 >
                   <span aria-hidden="true" className="mr-2 sm:hidden">
                     {selected ? '✓' : '○'}
@@ -458,7 +482,7 @@ function SituationForm({
               <button
                 type="button"
                 onClick={() => setCustomOpen(true)}
-                className="min-h-touch rounded-control border border-dashed border-border-strong px-4 text-left text-caption text-text-3 sm:rounded-full"
+                className="min-h-touch rounded-control border border-dashed border-border-strong px-4 text-left text-body text-text-2 sm:rounded-full"
               >
                 + 직접 입력
               </button>
@@ -497,7 +521,7 @@ function SituationForm({
           )}
           <p
             aria-live="polite"
-            className={`text-caption ${selectedReasons.length ? 'text-text-3' : 'text-error-text'}`}
+            className={`text-body ${selectedReasons.length ? 'text-text-2' : 'text-error-text'}`}
           >
             {selectedReasons.length
               ? `선택한 이유 ${selectedReasons.length}개 · 다시 누르면 해제할 수 있어요`
@@ -571,7 +595,7 @@ export default function Chapter2AllocationPage() {
 
   return (
     <section
-      className="mx-auto max-w-[75rem] space-y-6 pb-28 lg:pb-0"
+      className="mx-auto max-w-[75rem] space-y-6 pb-28 text-text-1 lg:pb-0"
       aria-labelledby="chapter2-title"
     >
       <div className="space-y-5">
@@ -644,6 +668,9 @@ export default function Chapter2AllocationPage() {
         <SituationForm
           key={situation.code}
           situation={situation}
+          situations={query.items}
+          clearedCodes={cleared}
+          onMove={(code) => void navigate(situationPath(code))}
           totalStages={query.items.length}
           previous={previousSituation(query.items, situation.code)}
           cleared={cleared.includes(situation.code)}

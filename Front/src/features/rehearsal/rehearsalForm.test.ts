@@ -115,9 +115,6 @@ describe('전략 실험실 입력 계약', () => {
   it('보관함의 원 단위 설정을 만원 단위 폼으로 변환한다', () => {
     expect(
       formFromArchive({
-        portfolioId: 1,
-        title: '보관 전략',
-        totalAmount: 10_000_000,
         startDate: '2020-01-01',
         endDate: '2025-01-01',
         assets: [
@@ -138,9 +135,6 @@ describe('전략 실험실 입력 계약', () => {
 
   it('보관함을 불러오면 자산 합계가 그대로 초기 투자금이 된다', () => {
     const loaded = formFromArchive({
-      portfolioId: 1,
-      title: '보관 전략',
-      totalAmount: 10_000_000,
       startDate: '2020-01-01',
       endDate: '2025-01-01',
       assets: [

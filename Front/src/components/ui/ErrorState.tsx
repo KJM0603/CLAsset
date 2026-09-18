@@ -1,5 +1,4 @@
 import { useId, type ComponentPropsWithRef, type ReactNode } from 'react';
-import Card from '@/components/ui/Card';
 
 export interface ErrorStateProps extends Omit<
   ComponentPropsWithRef<'section'>,
@@ -9,6 +8,8 @@ export interface ErrorStateProps extends Omit<
   description?: ReactNode;
   action?: ReactNode;
   headingLevel?: 1 | 2 | 3;
+  /** 입력 폼 사이처럼 좁은 자리에 쓰는 한 줄 높이 알림. */
+  compact?: boolean;
 }
 
 export default function ErrorState({
@@ -16,6 +17,7 @@ export default function ErrorState({
   description,
   action,
   headingLevel = 2,
+  compact = false,
   role = 'alert',
   className,
   'aria-labelledby': ariaLabelledBy,
@@ -42,28 +44,37 @@ export default function ErrorState({
       aria-describedby={describedBy || undefined}
       className={className}
     >
-      <Card
-        variant="error"
-        className="flex flex-col items-start gap-5 md:flex-row md:items-center"
+      <div
+        className={`rounded-card border-[1.5px] border-error bg-card ${
+          compact
+            ? 'flex items-center gap-2.5 p-3'
+            : 'flex flex-col items-start gap-5 p-6 md:flex-row md:items-center'
+        }`}
       >
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-error text-caption font-bold text-white"
+          className={`flex shrink-0 items-center justify-center rounded-full bg-error font-bold text-white ${compact ? 'size-5 text-xs' : 'size-9 text-caption'}`}
         >
           !
         </span>
         <div className="min-w-0 flex-1">
-          <Heading id={titleId} className="text-subtitle text-text-1">
+          <Heading
+            id={titleId}
+            className={`text-text-1 ${compact ? 'text-caption font-bold' : 'text-subtitle'}`}
+          >
             {title}
           </Heading>
           {hasDescription && (
-            <div id={descriptionId} className="mt-1.5 text-body text-text-2">
+            <div
+              id={descriptionId}
+              className={`text-text-2 ${compact ? 'text-caption' : 'mt-1.5 text-body'}`}
+            >
               {description}
             </div>
           )}
         </div>
         {action && <div className="shrink-0">{action}</div>}
-      </Card>
+      </div>
     </section>
   );
 }

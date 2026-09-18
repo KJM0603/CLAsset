@@ -200,13 +200,22 @@ describe('Chapter 3 전략 확정', () => {
     const previous = () =>
       user.click(screen.getByRole('button', { name: '이전 상황 보기' }));
 
+    const track = () =>
+      screen.getByRole('article', { name: /번째/ }).firstElementChild!
+        .firstElementChild as HTMLElement;
+
     await screen.findByText('2020년 2월 18일 장 마감');
-    // 한 번에 한 장만 보인다.
-    expect(screen.queryByText(titles[1]!)).toBeNull();
+    // 세 장이 한 줄에 있지만 읽히는 건 지금 장 하나뿐이다.
+    expect(
+      screen.queryByRole('heading', { level: 3, name: titles[1]! }),
+    ).toBeNull();
     expect(shown()).toBe(titles[0]);
+    expect(track().style.transform).toBe('translateX(-0%)');
 
     await next();
     expect(shown()).toBe(titles[1]);
+    // 장이 바뀌면 줄 전체가 한 칸 밀린다.
+    expect(track().style.transform).toBe('translateX(-100%)');
     await next();
     expect(shown()).toBe(titles[2]);
     await next();

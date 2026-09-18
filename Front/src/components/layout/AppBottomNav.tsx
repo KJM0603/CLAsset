@@ -9,7 +9,7 @@ export default function AppBottomNav() {
       {[
         { to: '/learning', label: '학습' },
         { to: '/rehearsal', label: '전략 실험실' },
-        { to: '/mypage', label: '마이페이지' },
+        { to: '/mypage', label: '마이 포트폴리오' },
       ].map((item) => (
         <NavLink
           key={item.to}

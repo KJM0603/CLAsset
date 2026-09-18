@@ -312,11 +312,17 @@ function Chapter3Strategy({
         )}
         {query.status === 'error' && (
           <ErrorState
+            compact
             headingLevel={3}
             title={`${label} 조회 실패`}
             description={query.error}
             action={
-              <Button type="button" variant="secondary" onClick={assets.retry}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={assets.retry}
+              >
                 다시 조회
               </Button>
             }
@@ -409,7 +415,7 @@ function Chapter3Strategy({
 
   return (
     <section
-      className="mx-auto max-w-[75rem] space-y-6 pb-32 lg:pb-0"
+      className="mx-auto max-w-[75rem] space-y-6 pb-32 text-text-1 lg:pb-0"
       aria-labelledby="chapter3-title"
     >
       <div className="space-y-5">
@@ -437,30 +443,29 @@ function Chapter3Strategy({
       </div>
 
       <Card className="space-y-5 p-5 sm:p-8">
-        <div className="rounded-control border-[1.5px] border-primary p-5 md:flex md:items-center md:justify-between md:gap-6">
-          <div className="min-w-0">
-            <p className="text-caption font-bold text-primary-hover">
-              결정 기준 시각 · 잠금
-            </p>
-            <p className="mt-1 text-title text-text-1">
-              {scenario.decisionPointLabel}
-            </p>
+        <div className="space-y-4 rounded-control border-[1.5px] border-primary p-5">
+          <div className="md:flex md:items-center md:justify-between md:gap-6">
+            <div className="min-w-0">
+              <p className="text-caption font-bold text-primary-hover">
+                결정 기준 시각 · 잠금
+              </p>
+              <p className="mt-1 text-title text-text-1">
+                {scenario.decisionPointLabel}
+              </p>
+            </div>
+            <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption md:mt-0 md:w-80 md:shrink-0 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-4">판단 기준일</dt>
+                <dd className="font-semibold text-text-2">
+                  {dottedDate(scenario.decisionDate)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-4">학습용 평가 기간</dt>
+                <dd className="font-semibold text-text-2">{period}</dd>
+              </div>
+            </dl>
           </div>
-          <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption md:mt-0 md:w-80 md:shrink-0 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-            <div className="flex justify-between gap-4">
-              <dt className="text-text-4">판단 기준일</dt>
-              <dd className="font-semibold text-text-2">
-                {dottedDate(scenario.decisionDate)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-text-4">학습용 평가 기간</dt>
-              <dd className="font-semibold text-text-2">{period}</dd>
-            </div>
-          </dl>
-        </div>
-        <div className="space-y-3">
-          <p className="text-body text-text-2">{scenario.introduction}</p>
           <ul className="flex flex-wrap gap-2">
             {scenario.concepts.map((concept) => (
               <li
@@ -471,6 +476,7 @@ function Chapter3Strategy({
               </li>
             ))}
           </ul>
+          <p className="text-body">{scenario.introduction}</p>
         </div>
         {issue && (
           <div
@@ -491,24 +497,38 @@ function Chapter3Strategy({
             >
               <span aria-hidden="true">‹</span>
             </Button>
+            {/* 사례를 한 줄에 늘어놓고 통째로 밀어 넘긴다. 바로 바뀌면 다른 사례로 옮겨간 느낌이 없다. */}
             <article
               aria-label={`${issueCount}개 중 ${issueIndex + 1}번째`}
               className="order-1 w-full min-w-0 rounded-control border border-tint-border bg-tint-weak p-4 sm:order-2 sm:w-auto sm:flex-1 sm:p-5"
             >
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] sm:items-start sm:gap-6">
-                {issueImages[issue.title] && (
-                  <img
-                    // 제목과 설명이 같은 내용을 전하므로 삽화는 장식으로 둔다.
-                    alt=""
-                    src={issueImages[issue.title]}
-                    className="aspect-square w-full rounded-control object-cover"
-                  />
-                )}
-                <div className="min-w-0">
-                  <h3 className="text-subtitle text-text-1">{issue.title}</h3>
-                  <p className="mt-2 text-body text-text-2">
-                    {issue.description}
-                  </p>
+              <div className="overflow-hidden">
+                <div
+                  className="flex transition-transform duration-300 ease-out motion-reduce:transition-none"
+                  style={{ transform: `translateX(-${issueIndex * 100}%)` }}
+                >
+                  {scenario.economicIssues.map((item, index) => (
+                    <div
+                      key={item.title}
+                      aria-hidden={index !== issueIndex}
+                      className="grid w-full shrink-0 gap-4 sm:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] sm:items-start sm:gap-6"
+                    >
+                      {issueImages[item.title] && (
+                        <img
+                          // 제목과 설명이 같은 내용을 전하므로 삽화는 장식으로 둔다.
+                          alt=""
+                          src={issueImages[item.title]}
+                          className="aspect-square w-full rounded-control object-cover"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="text-title text-text-1">{item.title}</h3>
+                        <p className="mt-3 text-xl leading-relaxed">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </article>
@@ -541,10 +561,10 @@ function Chapter3Strategy({
           aria-labelledby="market-conditions"
           className="rounded-control border border-border p-4"
         >
-          <h3 id="market-conditions" className="font-bold text-text-1">
+          <h3 id="market-conditions" className="text-subtitle text-text-1">
             당시 확인된 시장 조건
           </h3>
-          <ul className="mt-3 grid gap-2 text-caption text-text-2 sm:grid-cols-2">
+          <ul className="mt-3 grid gap-2 text-lg sm:grid-cols-2">
             {scenario.marketConditions.map((condition) => (
               <li key={condition} className="flex gap-2">
                 <span aria-hidden="true" className="text-text-4">
@@ -556,8 +576,8 @@ function Chapter3Strategy({
           </ul>
         </section>
         <div className="rounded-control border border-dashed border-border-strong bg-surface-1 p-4">
-          <p className="font-bold text-text-1">사용할 수 없는 자료</p>
-          <p className="mt-1 text-caption text-text-3">
+          <p className="text-subtitle text-text-1">사용할 수 없는 자료</p>
+          <p className="mt-2 text-lg text-text-2">
             {scenario.decisionPointLabel} 뒤에 공개된 자료는 공식 기관의
             자료여도 당시 판단 근거가 될 수 없습니다. 기준 시각 이후의 가격,
             최종 수익률, 최대 낙폭도 전략 확정 전까지 보이지 않습니다.
@@ -636,12 +656,13 @@ function Chapter3Strategy({
                       />
                       {asset.label}
                     </h3>
-                    <p className="mt-1 text-caption text-text-3">
+                    <p className="mt-1 text-body text-text-2">
                       {asset.description}
                     </p>
                   </div>
                   <Input
                     label={`${asset.label} 투자금`}
+                    labelHidden
                     type="text"
                     inputMode="numeric"
                     suffix="만원"

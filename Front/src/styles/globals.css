@@ -17,7 +17,7 @@
     scrollbar-gutter: stable;
   }
   body {
-    @apply bg-surface-1 text-body text-text-2 font-sans;
+    @apply bg-surface-1 text-body text-text-1 font-sans;
     min-width: min(20rem, 100%);
   }
   #root {
