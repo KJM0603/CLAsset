@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import LearningText from './LearningText';
 import type { LearningElement, LearningPage } from './types';
 import LearningQuestion, { type LearningAnswers } from './LearningQuestion';
 
@@ -80,7 +81,7 @@ function ContentElement({
                 <tr key={i} className="border-t border-border">
                   {row.map((cell, j) => (
                     <td key={j} className="p-3 align-top">
-                      {cell}
+                      <LearningText text={cell} />
                     </td>
                   ))}
                 </tr>
@@ -95,7 +96,9 @@ function ContentElement({
           {element.title && <h2 className="text-subtitle">{element.title}</h2>}
           <ul className="list-disc space-y-2 pl-5">
             {element.items.map((item, i) => (
-              <li key={i}>{item}</li>
+              <li key={i}>
+                <LearningText text={item} />
+              </li>
             ))}
           </ul>
         </section>
@@ -128,7 +131,9 @@ function ContentElement({
       return (
         <section className="space-y-2">
           {element.title && <h2 className="text-subtitle">{element.title}</h2>}
-          <p className="whitespace-pre-line leading-relaxed">{element.text}</p>
+          <p className="whitespace-pre-line leading-relaxed">
+            <LearningText text={element.text} />
+          </p>
         </section>
       );
     default:
