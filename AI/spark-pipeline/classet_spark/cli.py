@@ -76,7 +76,11 @@ def parser() -> argparse.ArgumentParser:
         help="Accept daily_theme_counts written before provenance columns existed; the run records UNVERSIONED_ALLOWED",
     )
     result.add_argument("--top-per-interval", type=int, default=20)
-    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v2 artifact")
+    result.add_argument(
+        "--gms-per-day-cap", type=int, default=2,
+        help="Report에서 실제 GMS 후보 집합을 모사할 날짜별 Spark rank 상한",
+    )
+    result.add_argument("--intake-export", help="Local directory for a complete spark-intake-export.v3 artifact")
     result.add_argument(
         "--intake-export-writer", choices=["SPARK_DISTRIBUTED", "DRIVER_LOCAL"], default="SPARK_DISTRIBUTED",
         help="DRIVER_LOCAL is a bounded Windows verification writer",
@@ -258,7 +262,7 @@ def main(argv: list[str] | None = None) -> None:
                 candidates,
                 ranked_clusters,
                 load_intervals(args.intervals),
-                top_limit=args.top_per_interval,
+                top_limit=args.top_per_interval, gms_per_day_cap=args.gms_per_day_cap,
             )
             report_completed = datetime.now(UTC)
             counters.update({

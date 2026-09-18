@@ -10,9 +10,9 @@ from classet_spark.intake_export import canonical_record_bytes as spark_canonica
 from classet_data.candidate_intake import canonical_record_bytes as intake_canonical_record_bytes
 
 
-def cluster(story_key="story-1", title="Trade shock", spark_rank=None):
+def cluster(story_key="story-1", title="Trade shock", spark_rank=None, event_date="2024-12-03"):
     row = {
-        "storyKey": story_key, "eventDate": "2024-12-03", "streams": ["ENGLISH"], "koreaScopes": ["GLOBAL"],
+        "storyKey": story_key, "eventDate": event_date, "streams": ["ENGLISH"], "koreaScopes": ["GLOBAL"],
         "candidateReasons": ["GLOBAL_TRANSMISSION"], "transmissionChannels": ["TRADE_EXPORT"], "burstThemes": [],
         "burstEvidence": "NOT_CONFIRMED", "baselineDaysMax": 7, "articleCount": 5, "publisherCount": 3,
         "maxCandidateScore": 38,
@@ -31,7 +31,7 @@ class CandidateIntakeTests(unittest.TestCase):
     def export(self, root: Path):
         return export_intake(
             [cluster()], root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
-            scope_rule_version="scope", candidate_rule_version="candidate", burst_threshold_version="burst",
+            scope_rule_version="scope", candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
             writer_mode="DRIVER_LOCAL",
         )
 
@@ -63,7 +63,7 @@ class CandidateIntakeTests(unittest.TestCase):
             row = cluster()
             row.update(publisherCount=1, articleCount=100)
             export_intake([row], root / "export", run_id="fixture", filter_rule_version="policy",
-                          cluster_version="cluster", scope_rule_version="scope", candidate_rule_version="candidate",
+                          cluster_version="cluster", scope_rule_version="scope", candidate_rule_version="candidate-score-v1",
                           burst_threshold_version="burst", writer_mode="DRIVER_LOCAL")
             result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG",
                                        start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5,
@@ -79,7 +79,7 @@ class CandidateIntakeTests(unittest.TestCase):
             export_intake(
                 [cluster("story-2", "Second", spark_rank=2), cluster("story-1", "First", spark_rank=1)],
                 root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
-                scope_rule_version="scope", candidate_rule_version="candidate", burst_threshold_version="burst",
+                scope_rule_version="scope", candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
                 ranking_policy_version="date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
             )
             result = create_candidates(
@@ -91,6 +91,28 @@ class CandidateIntakeTests(unittest.TestCase):
             self.assertEqual(["story-1", "story-2"], [item["storyKey"] for item in envelope["candidates"]])
             self.assertEqual([1, 2], [item["scoreRank"] for item in manifest["selected"]])
             self.assertEqual("SPARK_DATE_RANK", manifest["arguments"]["rankSource"])
+
+    def test_spark_date_rank_round_robins_across_dates_before_next_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            export_intake(
+                [
+                    cluster("d1-r2", "D1 second", spark_rank=2, event_date="2024-12-03"),
+                    cluster("d2-r1", "D2 first", spark_rank=1, event_date="2024-12-04"),
+                    cluster("d1-r1", "D1 first", spark_rank=1, event_date="2024-12-03"),
+                    cluster("d2-r2", "D2 second", spark_rank=2, event_date="2024-12-04"),
+                ],
+                root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
+                scope_rule_version="scope", candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
+                ranking_policy_version="date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
+            )
+            create_candidates(
+                root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-04",
+                market_context=None, limit=3, per_day_cap=2,
+            )
+            envelope, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
+            self.assertEqual(["d1-r1", "d2-r1", "d1-r2"], [item["storyKey"] for item in envelope["candidates"]])
+            self.assertEqual([1, 1, 2], [item["scoreRank"] for item in manifest["selected"]])
 
     def test_writer_and_reader_share_the_golden_canonical_vector(self):
         fixture = Path(__file__).resolve().parents[2] / "fixtures" / "canonical-json-vectors.json"

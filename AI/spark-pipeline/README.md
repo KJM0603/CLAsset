@@ -19,6 +19,12 @@ GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하
 군집은 감사용으로 남기되 GMS rank를 부여하지 않는다. Python intake는 이 rank를 우선해
 구간 날짜와 일별 cap을 적용하므로, GMS는 Spark가 미리 정한 상위 기사만 확인한다.
 
+구간 리포트에는 기존 진단용 `topCandidates`(구간 전체 Top-K)와 실제 GMS 입력을 모사하는
+`gmsCandidates`(날짜별 `sparkRank <= --gms-per-day-cap`)를 함께 기록한다. 기대 사건의
+`status`는 후자를 기준으로 판정하고, `topStatus`는 구간 전체 Top-K 회귀 비교용으로만 남긴다.
+따라서 두 목록이 다를 수 있으며, GMS 후보 수를 바꿔 검증할 때는 `--gms-per-day-cap`을
+명시한다.
+
 실행 결과 JSON의 `phaseTimingMs`에는 counter, dedup, burst, candidate, cluster 각
 materialization action의 시간이 기록된다. 전체 시간이 느릴 때 이 값을 먼저 확인하고,
 `transformDurationMs`와 `reportDurationMs`를 분리해 Spark 처리와 리포트 비용을 구분한다.

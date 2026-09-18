@@ -18,11 +18,12 @@ from .major_news_gate import (DEFAULT_MIN_ARTICLES, DEFAULT_MIN_PUBLISHERS,
                               validate_limits, volume_rejection)
 
 
-SCHEMA_VERSION = "spark-intake-export.v2"
+SCHEMA_VERSION = "spark-intake-export.v3"
+LEGACY_SCHEMA_VERSION = "spark-intake-export.v2"
+SUPPORTED_SCHEMA_VERSIONS = {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
-INTAKE_POLICY_VERSION = "intake-policy.v3-ranked-cap"
-SPARK_RANKING_POLICY_VERSION = "date-candidate-score-v1"
+INTAKE_POLICY_VERSION = "intake-policy.v4-ranked-cap"
 FALLBACK_OPTION_CAP = 5
 
 
@@ -86,8 +87,9 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
     root = Path(directory)
     _require(root.is_dir() and not root.is_symlink(), "INTAKE_EXPORT_INVALID")
     manifest = _read_json(root / "completion-manifest.json", "INTAKE_EXPORT_INVALID")
+    schema_version = manifest.get("schemaVersion")
     _require(
-        manifest.get("schemaVersion") == SCHEMA_VERSION
+        schema_version in SUPPORTED_SCHEMA_VERSIONS
         and manifest.get("complete") is True
         and manifest.get("canonicalizationVersion") == CANONICALIZATION_VERSION,
         "INTAKE_EXPORT_INVALID",
@@ -112,7 +114,13 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
                     _require(isinstance(value, dict), "INTAKE_EXPORT_INVALID")
                     encoded = canonical_record_bytes(value)
                     _require(encoded == line, "INTAKE_EXPORT_INVALID")
-                    _require(value.get("schemaVersion") == SCHEMA_VERSION and value.get("eventDate") == partition, "INTAKE_EXPORT_INVALID")
+                    _require(value.get("schemaVersion") == schema_version and value.get("eventDate") == partition, "INTAKE_EXPORT_INVALID")
+                    manifest_ranking_policy = manifest.get("rankingPolicyVersion")
+                    # v2 exports predate ranking metadata. Only enforce the
+                    # per-record stamp when the manifest actually declares
+                    # one; v3 exports remain fail-closed.
+                    if manifest_ranking_policy and manifest_ranking_policy != "UNSPECIFIED":
+                        _require(value.get("rankingPolicyVersion") == manifest_ranking_policy, "INTAKE_EXPORT_INVALID")
                     records.append(value)
                     hash_groups[partition].append(sha256(encoded).hexdigest())
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -124,6 +132,17 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
     _require(len(records) == manifest["recordCount"] and _artifact_hash(actual_parts) == manifest.get("artifactHash"), "INTAKE_EXPORT_INVALID")
     story_keys = [row.get("storyKey") for row in records]
     _require(all(isinstance(item, str) and item for item in story_keys) and len(set(story_keys)) == len(story_keys), "INTAKE_EXPORT_INVALID")
+    ranked_by_date: dict[str, list[int]] = defaultdict(list)
+    for record in records:
+        spark_rank = record.get("sparkRank")
+        if spark_rank is None:
+            continue
+        if isinstance(spark_rank, bool) or not isinstance(spark_rank, int) or spark_rank <= 0:
+            raise CandidateIntakeError("RANKING_METADATA_INVALID")
+        ranked_by_date[record["eventDate"]].append(spark_rank)
+    for ranks in ranked_by_date.values():
+        if sorted(ranks) != list(range(1, len(ranks) + 1)):
+            raise CandidateIntakeError("RANKING_METADATA_INVALID")
     return records, manifest
 
 
@@ -291,7 +310,14 @@ def create_candidates(
     rank_flags = [record.get("sparkRank") is not None for record, _ in eligible]
     if any(rank_flags) and not all(rank_flags):
         raise CandidateIntakeError("RANKING_METADATA_INCOMPLETE")
-    if any(rank_flags) and export_manifest.get("rankingPolicyVersion") != SPARK_RANKING_POLICY_VERSION:
+    if any(rank_flags):
+        for record, _ in eligible:
+            spark_rank = record.get("sparkRank")
+            if isinstance(spark_rank, bool) or not isinstance(spark_rank, int) or spark_rank <= 0:
+                raise CandidateIntakeError("RANKING_METADATA_INVALID")
+    candidate_rule_version = export_manifest.get("candidateRuleVersion")
+    expected_ranking_policy = f"date-{candidate_rule_version}" if isinstance(candidate_rule_version, str) and candidate_rule_version else None
+    if any(rank_flags) and export_manifest.get("rankingPolicyVersion") != expected_ranking_policy:
         raise CandidateIntakeError("RANKING_POLICY_UNSUPPORTED")
     rank_source = "SPARK_DATE_RANK" if any(rank_flags) else "PYTHON_FALLBACK"
     eligible.sort(key=lambda item: _rank_key(*item))

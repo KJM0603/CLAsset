@@ -17,7 +17,7 @@ import uuid
 from typing import Any, Iterable
 
 
-SCHEMA_VERSION = "spark-intake-export.v2"
+SCHEMA_VERSION = "spark-intake-export.v3"
 CANONICALIZATION_VERSION = "canonical-json.v1"
 DRIVER_LOCAL_MAX_RECORDS = 20_000
 DRIVER_LOCAL_MAX_CANONICAL_BYTES = 128 * 1024 * 1024

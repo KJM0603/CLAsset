@@ -759,14 +759,19 @@ def rank_clusters_for_gms(clusters: DataFrame) -> DataFrame:
         F.array_contains("candidateReasonsUnion", "DIRECT_KOREA")
         | F.array_contains("candidateReasonsUnion", "GLOBAL_TRANSMISSION")
     )
-    order = Window.partitionBy("eventDate").orderBy(
+    order = Window.partitionBy("eventDate", "_publishable").orderBy(
         F.col("candidateScore").desc(),
         F.col("observedAt").asc(),
         F.col("canonicalUrl").asc(),
         F.col("storyKey").asc(),
     )
-    ranked = clusters.filter(publishable).withColumn("sparkRank", F.row_number().over(order).cast("int"))
-    unranked = clusters.filter(~publishable).withColumn("sparkRank", F.lit(None).cast("int"))
-    return ranked.unionByName(unranked).withColumn(
-        "rankingPolicyVersion", F.lit(RANKING_POLICY_VERSION)
+    return (
+        clusters
+        .withColumn("_publishable", publishable)
+        .withColumn(
+            "sparkRank",
+            F.when(F.col("_publishable"), F.row_number().over(order)).cast("int"),
+        )
+        .drop("_publishable")
+        .withColumn("rankingPolicyVersion", F.lit(RANKING_POLICY_VERSION))
     )

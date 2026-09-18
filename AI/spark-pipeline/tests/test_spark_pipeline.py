@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -21,6 +22,7 @@ from classet_spark.jobs.parse_filter import (
     select_burst_current_counts,
     merge_theme_count_baseline,
     normalize_gkg,
+    rank_clusters_for_gms,
     read_archive_lines,
     restrict_to_current_dates,
     summarize_theme_count_history,
@@ -135,7 +137,7 @@ def test_end_to_end_fixture_and_interval_checks(spark, tmp_path: Path):
     _, daily_themes, _ = build_daily_tables(article_index)
     bursts = detect_theme_bursts(daily_themes)
     candidates = build_candidates(article_index, bursts)
-    clusters = cluster_candidates(candidates)
+    clusters = rank_clusters_for_gms(cluster_candidates(candidates))
 
     assert lines.filter("rowNumber > 0").count() == 4
     assert quarantine.count() == 1
@@ -163,6 +165,31 @@ def test_end_to_end_fixture_and_interval_checks(spark, tmp_path: Path):
     assert interval["status"] == "PASS"
     assert interval["candidateCount"] == 2
     assert interval["expectedEventChecks"][0]["matches"] == 1
+    assert interval["expectedEventChecks"][0]["gmsMatches"] == 1
+    assert interval["gmsCandidates"]
+
+
+def test_gms_rank_is_per_date_and_excludes_context_only_rows(spark):
+    rows = [
+        (date(2024, 12, 3), ["GLOBAL_TRANSMISSION"], 20, "2024-12-03T00:00:00Z", "https://example.com/b", "story-b"),
+        (date(2024, 12, 3), ["GLOBAL_TRANSMISSION"], 20, "2024-12-03T00:00:00Z", "https://example.com/a", "story-a"),
+        (date(2024, 12, 3), ["CONTEXT_WATCH"], 99, "2024-12-03T00:00:00Z", "https://example.com/context", "story-context"),
+        (date(2024, 12, 4), ["DIRECT_KOREA"], 5, "2024-12-04T00:00:00Z", "https://example.com/c", "story-c"),
+    ]
+    frame = spark.createDataFrame(
+        rows,
+        "eventDate date, candidateReasonsUnion array<string>, candidateScore int, observedAt string, canonicalUrl string, storyKey string",
+    )
+
+    ranked = rank_clusters_for_gms(frame)
+    actual = {
+        row.storyKey: (row.sparkRank, row.rankingPolicyVersion)
+        for row in ranked.select("storyKey", "sparkRank", "rankingPolicyVersion").collect()
+    }
+    assert actual["story-a"] == (1, "date-candidate-score-v1")
+    assert actual["story-b"] == (2, "date-candidate-score-v1")
+    assert actual["story-c"] == (1, "date-candidate-score-v1")
+    assert actual["story-context"] == (None, "date-candidate-score-v1")
 
 
 def test_domain_boundary_policy_diff_and_trust_scores(spark, tmp_path: Path):
