@@ -5,6 +5,10 @@ import Button from '@/components/ui/Button';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import {
+  consumeTestResult,
+  readTestResult,
+} from '@/features/diagnosis/resultSession';
 import { readDiagnosisSignupIntent } from '@/features/diagnosis/signupIntent';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 
@@ -23,6 +27,8 @@ function ChapterOneCompletion() {
 
     complete(1).then(
       () => {
+        // 이 결과로는 다시 건너뛸 수 없게 한다. 뒤로 가서 다른 계정을 만들어도 마찬가지다.
+        consumeTestResult();
         if (!cancelled) void navigate('/home', { replace: true });
       },
       (reason: unknown) => {
@@ -85,6 +91,19 @@ export default function AuthContinuePage() {
   if (intent === null) return <Navigate to="/home" replace />;
   if (intent.action === 'START_LEARNING') {
     return <Navigate to="/learning" replace />;
+  }
+  /*
+   * 건너뛰기는 주소의 state가 아니라 이 세션에 남은 만점 결과를 근거로 내준다.
+   * state만 믿으면 history를 손으로 밀어 넣어 Chapter 1을 건너뛸 수 있다.
+   * 프론트가 막을 수 있는 건 여기까지다. 수료 API 자체는 로그인만 하면 부를 수 있어,
+   * 실제 강제는 서버가 진단을 채점하고 일회용 토큰을 내주는 쪽에서 이뤄져야 한다.
+   */
+  const earned = readTestResult();
+  if (
+    earned === null ||
+    earned.knowledge.correctCount !== earned.knowledge.totalCount
+  ) {
+    return <Navigate to="/home" replace />;
   }
 
   return (

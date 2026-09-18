@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 
 import apeFamiliar from '@/assets/diagnosis/results/ape-familiar.png';
 import apeUnfamiliar from '@/assets/diagnosis/results/ape-unfamiliar.png';
@@ -17,8 +17,8 @@ import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   clearTestResult,
+  isTestResultConsumed,
   isTestResultResponse,
-  readTestResult,
   writeTestResult,
 } from '@/features/diagnosis/resultSession';
 import {
@@ -64,15 +64,14 @@ export default function DiagnosisResultPage() {
   const { state } = useLocation();
   const { session } = useAuth();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const routeResult = resolveRouteResult(state);
-  const [storedResult] = useState(() =>
-    state === null ? readTestResult() : null,
-  );
-  const result = routeResult ?? storedResult;
+  // 다 쓴 결과는 history state에 남아 있어도 다시 보여 주지 않는다. 다시 풀어야 한다.
+  const [consumed] = useState(isTestResultConsumed);
+  const result = consumed ? null : resolveRouteResult(state);
 
+  // 가입 뒤 /auth/continue가 만점 여부를 저장값에서 확인하므로 이동으로 받은 결과를 남겨 둔다.
   useEffect(() => {
-    if (routeResult) writeTestResult(routeResult);
-  }, [routeResult]);
+    if (result) writeTestResult(result);
+  }, [result]);
 
   useEffect(() => {
     if (!result) return;
@@ -80,7 +79,14 @@ export default function DiagnosisResultPage() {
     titleRef.current?.focus({ preventScroll: true });
   }, [result]);
 
-  if (state !== null && routeResult === null) {
+  /*
+   * 결과는 테스트를 끝낸 이동으로만 열린다. 주소만 치고 들어오면 테스트로 돌려보낸다.
+   * 새로고침은 history state가 그대로 남아 이 검사를 지나간다.
+   */
+  if (state === null) return <Navigate to="/diagnosis" replace />;
+
+  // 다 쓴 결과는 잘못된 결과가 아니라 "없는" 결과로 다룬다.
+  if (result === null && !consumed) {
     return (
       <ResultPageFrame>
         <ErrorState

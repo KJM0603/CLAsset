@@ -123,6 +123,8 @@ export default function DiagnosisPage() {
         contentVersion: content.contentVersion,
         answers: toAnswers({ ...state, answers }, questions),
       });
+      // 새로 풀었으니 지난 회차의 사용 표시를 비우고 이 결과를 쓴다.
+      clearTestResult();
       writeTestResult(result);
       void navigate('/diagnosis/result', { state: result });
     } catch (error) {

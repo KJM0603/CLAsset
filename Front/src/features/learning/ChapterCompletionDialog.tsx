@@ -18,7 +18,7 @@ interface ChapterCompletionDialogProps {
   image: string;
   imageAlt: string;
   title: ReactNode;
-  description: string;
+  description?: string;
   rows: { label: string; value: string }[];
   primary: CompletionAction;
   secondary: CompletionAction;
@@ -152,9 +152,11 @@ export default function ChapterCompletionDialog({
           >
             {title}
           </h2>
-          <p className="mt-2 text-center text-sm leading-7 text-text-2">
-            {description}
-          </p>
+          {description && (
+            <p className="mt-2 text-center text-sm leading-7 text-text-2">
+              {description}
+            </p>
+          )}
           <dl className="mt-5 overflow-hidden rounded-panel border border-border text-caption sm:text-sm">
             {rows.map((row) => (
               <div

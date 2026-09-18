@@ -1,4 +1,12 @@
-import type { MatchingElement, QuizElement } from './types';
+import type { LearningOption, MatchingElement, QuizElement } from './types';
+
+/**
+ * 답이 아닌 "잘 모르겠어요" 보기는 화면에서 뺀다.
+ * 보기 아이디는 콘텐츠마다 규칙이 달라(서버는 O04, 목은 OUNKNOWN) 문구로 가른다.
+ */
+function isUnknownOption(option: LearningOption) {
+  return option.text.replace(/[.\s]+$/, '') === '잘 모르겠어요';
+}
 
 export interface LearningAnswers {
   choices: Record<string, string>;
@@ -57,7 +65,15 @@ export default function LearningQuestion({
   onMatch: (matchingId: string, itemId: string, optionId: string) => void;
 }) {
   if (element.type === 'QUIZ') {
-    const selected = answers.choices[element.questionId];
+    const options = element.options.filter(
+      (option) =>
+        option.optionId === element.correctOptionId || !isUnknownOption(option),
+    );
+    // 서버에 남은 선택이 화면에서 뺀 보기면 아직 풀지 않은 것으로 둔다.
+    const stored = answers.choices[element.questionId];
+    const selected = options.some((option) => option.optionId === stored)
+      ? stored
+      : undefined;
     const correct = selected === element.correctOptionId;
     return (
       <fieldset className="space-y-3">
@@ -67,22 +83,48 @@ export default function LearningQuestion({
         <p className="text-caption text-text-3">
           선택하면 바로 해설을 볼 수 있어요. 다른 답으로 다시 풀어도 괜찮아요.
         </p>
-        {element.options.map((option) => (
-          <label
-            key={option.optionId}
-            className={`flex min-h-touch cursor-pointer items-start gap-3 rounded-control border p-4 ${selected === option.optionId ? 'border-primary bg-tint' : 'border-border'}`}
-          >
-            <input
-              type="radio"
-              name={element.questionId}
-              value={option.optionId}
-              checked={selected === option.optionId}
-              onChange={() => onChoice(element.questionId, option.optionId)}
-              className="mt-1 size-5 shrink-0 accent-primary"
-            />
-            <span>{option.text}</span>
-          </label>
-        ))}
+        {options.map((option) => {
+          // 고른 보기에서 맞았는지가 바로 보여야 한다. 아래 해설까지 내려가지 않아도 알 수 있게.
+          const picked = selected === option.optionId;
+          const state = !picked ? 'idle' : correct ? 'correct' : 'wrong';
+          return (
+            <label
+              key={option.optionId}
+              className={`flex min-h-touch cursor-pointer items-start gap-3 rounded-control border p-4 ${
+                state === 'correct'
+                  ? 'border-success bg-success-bg'
+                  : state === 'wrong'
+                    ? 'border-error bg-error-bg'
+                    : 'border-border'
+              }`}
+            >
+              <input
+                type="radio"
+                name={element.questionId}
+                value={option.optionId}
+                checked={picked}
+                onChange={() => onChoice(element.questionId, option.optionId)}
+                className={`mt-1 size-5 shrink-0 ${
+                  state === 'correct'
+                    ? 'accent-success'
+                    : state === 'wrong'
+                      ? 'accent-error'
+                      : 'accent-primary'
+                }`}
+              />
+              <span className="flex-1">{option.text}</span>
+              {/* 맞았는지는 아래 해설 박스가 읽어 주므로 이 표시는 장식이다. */}
+              {state !== 'idle' && (
+                <strong
+                  aria-hidden="true"
+                  className={`shrink-0 text-caption ${state === 'correct' ? 'text-success-text' : 'text-error-text'}`}
+                >
+                  {state === 'correct' ? '✓ 정답' : '✕ 오답'}
+                </strong>
+              )}
+            </label>
+          );
+        })}
         <div aria-live="polite" aria-atomic="true">
           {selected && (
             <div

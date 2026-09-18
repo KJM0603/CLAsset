@@ -6,6 +6,10 @@ import Card from '@/components/ui/Card';
 import DatePicker from '@/components/ui/DatePicker';
 import InlineFieldError from '@/components/ui/InlineFieldError';
 import Input from '@/components/ui/Input';
+import Pager, {
+  CARDS_PER_PAGE,
+  SortToggle,
+} from '@/components/ui/ListControls';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
@@ -55,6 +59,27 @@ import type {
 } from '@/features/rehearsal/types';
 
 const money = new Intl.NumberFormat('ko-KR');
+
+/** 서버 목록은 저장 일시 역순이다. 기간·이름순만 화면에서 다시 정렬한다. */
+type ArchiveSortKey = 'saved' | 'period' | 'title';
+
+const archiveSortOptions: Array<{ key: ArchiveSortKey; label: string }> = [
+  { key: 'saved', label: '저장순' },
+  { key: 'period', label: '기간순' },
+  { key: 'title', label: '이름순' },
+];
+
+/** 기간순은 최근 시작한 전략부터, 이름순은 한글 사전 순이다. */
+function sortArchive(
+  items: ArchivePortfolioSummary[],
+  sort: ArchiveSortKey,
+): ArchivePortfolioSummary[] {
+  if (sort === 'period')
+    return [...items].sort((a, b) => b.startDate.localeCompare(a.startDate));
+  if (sort === 'title')
+    return [...items].sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+  return items;
+}
 const STAGE_CHARACTERS = [
   { name: '알', manual: stage1Manual, vault: stage1Vault },
   { name: '작은 개미', manual: stage2Manual, vault: stage2Vault },
@@ -109,6 +134,8 @@ export default function RehearsalPage() {
   const [archiveError, setArchiveError] = useState('');
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
+  const [archiveSort, setArchiveSort] = useState<ArchiveSortKey>('saved');
+  const [archivePage, setArchivePage] = useState(1);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
   // 성장 단계는 홈 지도와 같은 기준(수료한 Chapter 수)이다.
   const { status: learningStatus } = useLearningStatus();
@@ -153,6 +180,17 @@ export default function RehearsalPage() {
     .filter((row) => row.type === 'STOCK')
     .reduce((sum, row) => sum + amountOf(row.amountInput), 0);
   const totalAmount = validation.total;
+  const sortedArchive = sortArchive(archiveItems, archiveSort);
+  const archivePageCount = Math.max(
+    1,
+    Math.ceil(sortedArchive.length / CARDS_PER_PAGE),
+  );
+  // 정렬을 바꿔 쪽 수가 줄면 마지막 쪽을 본다.
+  const archiveCurrentPage = Math.min(archivePage, archivePageCount);
+  const shownArchive = sortedArchive.slice(
+    (archiveCurrentPage - 1) * CARDS_PER_PAGE,
+    archiveCurrentPage * CARDS_PER_PAGE,
+  );
   const ratio = (amount: number) =>
     totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
   // 도넛과 범례가 같은 순서로 쓰는 자산 구성. ETF·단일종목·채권·금·현금
@@ -905,8 +943,17 @@ export default function RehearsalPage() {
             <p className="mt-2 text-caption text-text-3">
               고른 전략의 설정은 모두 다시 수정할 수 있어요.
             </p>
+            {archiveItems.length > 1 && (
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+                <SortToggle
+                  options={archiveSortOptions}
+                  value={archiveSort}
+                  onChange={setArchiveSort}
+                />
+              </div>
+            )}
             <div className="mt-5 space-y-3">
-              {archiveItems.map((item) => (
+              {shownArchive.map((item) => (
                 <button
                   key={item.portfolioId}
                   type="button"
@@ -961,6 +1008,12 @@ export default function RehearsalPage() {
                 </button>
               ))}
             </div>
+            <Pager
+              pageCount={archivePageCount}
+              current={archiveCurrentPage}
+              onChange={setArchivePage}
+              label="저장한 전략 쪽 이동"
+            />
             {archiveError && (
               <p className="mt-4 text-caption text-error-text" role="alert">
                 {archiveError}

@@ -5,6 +5,13 @@ import type {
 
 export const DIAGNOSIS_RESULT_STORAGE_KEY = 'diagnosis:v4:test-result';
 
+/**
+ * 4/4 결과로 Chapter 1을 건너뛰는 것은 한 번만 쓸 수 있다. 이 표시가 남아 있으면 지난 결과를
+ * 다시 쓰지 못한다. 결과는 뒤로 가기로 되살아나는 history state에도 남아 있어, 저장값을 지우는
+ * 것만으로는 막히지 않기 때문이다. 다시 풀면(clearTestResult) 표시도 같이 사라진다.
+ */
+const DIAGNOSIS_RESULT_CONSUMED_KEY = 'diagnosis:v4:result-consumed';
+
 const tendencyTypes: readonly TendencyType[] = [
   'CONSERVATIVE',
   'MODERATE',
@@ -86,7 +93,32 @@ export function writeTestResult(result: TestResultResponse): boolean {
   }
 }
 
+export function isTestResultConsumed(): boolean {
+  try {
+    return (
+      window.sessionStorage.getItem(DIAGNOSIS_RESULT_CONSUMED_KEY) !== null
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** 결과를 다 썼다고 표시하고 저장값을 비운다. Chapter 1 수료가 남은 뒤에 부른다. */
+export function consumeTestResult() {
+  try {
+    window.sessionStorage.setItem(DIAGNOSIS_RESULT_CONSUMED_KEY, 'true');
+  } catch {
+    // 저장이 막혀도 수료 처리는 이미 끝났으므로 흐름을 멈추지 않는다.
+  }
+  try {
+    window.sessionStorage.removeItem(DIAGNOSIS_RESULT_STORAGE_KEY);
+  } catch {
+    // 위와 같다.
+  }
+}
+
 export function readTestResult(): TestResultResponse | null {
+  if (isTestResultConsumed()) return null;
   try {
     const raw = window.sessionStorage.getItem(DIAGNOSIS_RESULT_STORAGE_KEY);
     if (raw === null) return null;
@@ -106,10 +138,16 @@ export function readTestResult(): TestResultResponse | null {
   }
 }
 
+/** 다시 풀기 전에 지난 회차를 비운다. 사용 표시도 지워 새 결과를 다시 쓸 수 있게 한다. */
 export function clearTestResult() {
-  try {
-    window.sessionStorage.removeItem(DIAGNOSIS_RESULT_STORAGE_KEY);
-  } catch {
-    // 저장소 접근 실패가 다시 시작 동작을 막지 않게 한다.
+  for (const key of [
+    DIAGNOSIS_RESULT_STORAGE_KEY,
+    DIAGNOSIS_RESULT_CONSUMED_KEY,
+  ]) {
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {
+      // 저장소 접근 실패가 다시 시작 동작을 막지 않게 한다.
+    }
   }
 }

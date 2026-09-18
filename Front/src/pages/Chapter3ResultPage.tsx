@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import ValueLineChart from '@/components/ui/chart/ValueLineChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
@@ -23,21 +24,17 @@ import {
   valueTone,
 } from '@/features/rehearsal/format';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
-import queenAnt from '@/assets/landing/char-queen-v4.png';
 import queenAntPop from '@/assets/learning/char-queen-pop.png';
+import type { AssetGroup } from '@/features/rehearsal/types';
 import type { Chapter3BacktestResponse } from '@/features/learning/types';
 
 const shortDate = (date: string) => dottedDate(date).slice(5);
 
-function mix(
+function ratioOf(
   allocations: Chapter3BacktestResponse['comparisons'][number]['assetClassAllocations'],
+  type: AssetGroup,
 ) {
-  return assetGroups
-    .map(({ type }) => {
-      const ratio = allocations.find((item) => item.type === type)?.ratio ?? 0;
-      return `${assetGroupNames[type]} ${Math.round(ratio * 100)}%`;
-    })
-    .join(' · ');
+  return allocations.find((item) => item.type === type)?.ratio ?? 0;
 }
 
 export default function Chapter3ResultPage() {
@@ -127,7 +124,7 @@ export default function Chapter3ResultPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+      <div className="mt-6 space-y-4">
         <Card>
           <h2 className="text-subtitle text-text-1">일별 평가금액</h2>
           <p className="mt-1 text-caption text-text-3">
@@ -144,7 +141,8 @@ export default function Chapter3ResultPage() {
           </div>
         </Card>
 
-        <div className="space-y-4">
+        {/* 그래프 아래 세 카드는 같은 폭으로 나란히 읽는다. */}
+        <div className="grid items-start gap-4 md:grid-cols-3">
           <Card>
             <h2 className="text-subtitle text-text-1">전략 요약</h2>
             <dl className="mt-4 space-y-3 text-body">
@@ -195,16 +193,46 @@ export default function Chapter3ResultPage() {
           알 수 없었습니다. 더 나은 배분을 알려주는 것이 아니라 내 결과가 왜
           이렇게 나왔는지를 읽는 도구예요.
         </p>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {comparisons.map((comparison) => (
             <li
               key={comparison.comparisonType}
               className="rounded-panel border border-border bg-surface-1 p-4"
             >
               <h3 className="text-subtitle text-text-1">{comparison.name}</h3>
-              <p className="mt-1 text-caption text-text-3">
-                {mix(comparison.assetClassAllocations)}
-              </p>
+              <div className="mt-3 flex justify-center">
+                <DonutChart
+                  segments={assetGroups.map(({ type, color }) => ({
+                    label: assetGroupNames[type],
+                    value:
+                      ratioOf(comparison.assetClassAllocations, type) * 100,
+                    color,
+                  }))}
+                  size={128}
+                  thickness={22}
+                  label={`${comparison.name} 자산 배분`}
+                />
+              </div>
+              <dl className="mt-3 space-y-1.5 text-caption">
+                {assetGroups.map(({ type, color }) => (
+                  <div key={type} className="flex justify-between gap-3">
+                    <dt className="flex items-center gap-2 text-text-4">
+                      <span
+                        className="size-2.5 rounded-full"
+                        style={{ background: color }}
+                        aria-hidden="true"
+                      />
+                      {assetGroupNames[type]}
+                    </dt>
+                    <dd className="font-semibold text-text-2">
+                      {Math.round(
+                        ratioOf(comparison.assetClassAllocations, type) * 100,
+                      )}
+                      %
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption">
                 <div className="flex justify-between gap-3">
                   <dt className="text-text-4">최종 평가금액</dt>
@@ -237,23 +265,6 @@ export default function Chapter3ResultPage() {
           과거 성과는 미래 수익을 보장하지 않으며, 세금·수수료·시장 충격에 따라
           실제 결과와 달라질 수 있습니다.
         </p>
-      </Card>
-
-      <Card className="mt-6 flex items-center gap-4">
-        <img
-          src={queenAnt}
-          alt="여왕개미 캐릭터"
-          className="h-14 w-auto shrink-0 md:hidden"
-        />
-        <div>
-          <h2 className="hidden text-subtitle text-text-1 md:block">
-            학습 완료
-          </h2>
-          <p className="text-body md:mt-2">
-            이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 전략 실험실에서
-            기간과 투자금을 직접 정해 같은 방식으로 해 볼 수 있어요.
-          </p>
-        </div>
       </Card>
 
       <nav
@@ -319,16 +330,15 @@ function CompletionDialog({
 }) {
   return (
     <ChapterCompletionDialog
-      badge="학습 전 과정 수료"
       image={queenAntPop}
       imageAlt="여왕개미 캐릭터"
       title={
         <>
-          Chapter 3까지 다 수료해서
+          짝짝짝 👏👏 모든 챕터를 수료해서
           {'\n'}여왕개미가 되었습니다!
         </>
       }
-      description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 전략 실험실에서 기간과 투자금을 직접 정해 볼 수 있어요."
+
       rows={[
         { label: '마친 Chapter', value: '3 / 3장' },
         {
@@ -342,7 +352,7 @@ function CompletionDialog({
         },
         {
           label: '다음 단계',
-          value: '전략 실험실 · 기간과 투자금을 직접 정해요',
+          value: '이제부턴 자유롭게 기간과 투자금을 정해요',
         },
       ]}
       primary={{ label: '전략 실험실로 넘어가기', to: '/rehearsal' }}

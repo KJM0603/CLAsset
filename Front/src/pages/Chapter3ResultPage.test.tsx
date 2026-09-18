@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Chapter3ResultPage from './Chapter3ResultPage';
@@ -86,9 +86,14 @@ it('탭에 남은 실행 응답으로 결과와 비교 4개를 보여준다', as
   for (const name of ['안정추구형', '위험중립형', '적극투자형', '공격투자형']) {
     expect(screen.getByRole('heading', { name })).toBeTruthy();
   }
+  // 비교 배분은 도넛과 자산별 비중 목록으로 읽는다.
+  const conservative = screen
+    .getByRole('heading', { name: '안정추구형' })
+    .closest('li')!;
   expect(
-    screen.getByText('주식 10% · 채권 50% · 금 10% · 현금 30%'),
+    within(conservative).getByRole('img', { name: '안정추구형 자산 배분' }),
   ).toBeTruthy();
+  expect(within(conservative).getByText('50%')).toBeTruthy();
 });
 
 it('저장하지 않는 결과라 구간·이슈·보관함은 보여주지 않는다', async () => {
@@ -97,7 +102,6 @@ it('저장하지 않는 결과라 구간·이슈·보관함은 보여주지 않�
 
   expect(screen.queryByText('주요 변동 구간')).toBeNull();
   expect(screen.queryByRole('button', { name: /저장/ })).toBeNull();
-  expect(screen.getByText(/보관함에 저장되지 않아요/)).toBeTruthy();
 });
 
 it('새로고침으로 결과를 잃으면 전략 확정 화면으로 되돌린다', async () => {

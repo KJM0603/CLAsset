@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { clearAuthSession, saveAuthSession } from '@/features/auth/session';
 import {
+  consumeTestResult,
   readTestResult,
   writeTestResult,
 } from '@/features/diagnosis/resultSession';
@@ -148,17 +149,24 @@ describe('DiagnosisResultPage', () => {
     expect(screen.getByText('회원가입 작업:COMPLETE_CHAPTER_1')).toBeTruthy();
   });
 
-  it('같은 탭에서 새로고침해 라우터 state가 사라져도 결과를 복원한다', () => {
+  /*
+   * 결과는 테스트를 끝낸 이동으로만 열린다. 저장값이 남아 있어도 주소만으로는 열리지 않는다.
+   * 새로고침은 history state가 살아남아 state 있는 진입이 되므로 위 케이스들이 덮는다.
+   */
+  it('주소로 바로 들어오면 저장값이 있어도 테스트 시작 화면으로 보낸다', () => {
     writeTestResult(mockTestResult);
     setup();
 
-    expect(
-      screen.getByRole('heading', { name: mockTestResult.tendency.name }),
-    ).toBeTruthy();
+    expect(screen.getByText('테스트 시작 화면')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   });
 
-  it('결과가 없으면 테스트 시작 경로를 제공한다', () => {
-    setup();
+  it('다 쓴 결과는 뒤로 가기로 되살아나도 보여 주지 않는다', () => {
+    // 뒤로 가기로 돌아온 history state에는 결과가 그대로 남아 있다.
+    const fullScore = resultFor('MODERATE', 4);
+    writeTestResult(fullScore);
+    consumeTestResult();
+    setup(fullScore);
 
     expect(
       screen.getByRole('heading', {
@@ -166,6 +174,8 @@ describe('DiagnosisResultPage', () => {
         name: '확인할 테스트 결과가 없어요',
       }),
     ).toBeTruthy();
+    // 되살려 저장하지도 않는다.
+    expect(readTestResult()).toBeNull();
   });
 
   it('다시 하기를 선택하면 저장 결과를 삭제한다', () => {
