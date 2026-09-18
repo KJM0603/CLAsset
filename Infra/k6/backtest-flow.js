@@ -3,6 +3,8 @@
 // 가짜 사용자(VU) 한 명이 반복하는 것:
 //   무작위 1년 구간 고르기 → ETF 목록 조회 → ETF 1~3개 고르고 금액 나누기 → 백테스트 실행(201)
 //   → 결과 이슈 조회 → 결과 그래프 조회 → 1~2초 쉬기
+//   COMPARISON_GRAPHS=1 이면 그래프 다음에 비교 전략 목록을 받아 비교 그래프까지 조회한다
+//   (화면에서 비교선 겹쳐 보기를 모두 누른 경우. 기본 0 은 2026-09-17 첫 측정과 같은 흐름)
 // setup() 이 VU 수만큼 가입한다. 이메일이 k6-<RUN_ID>-<n>@classet.invalid 라 끝난 뒤 cleanup.sql 로 지운다.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
@@ -18,8 +20,14 @@ const TOTAL_AMOUNT = 10000000; // 1,000만 원. 엔진 허용 범위 10만~10억
 const SUPPORT_START = new Date('2015-03-01');
 const LAST_START = new Date('2025-06-30'); // +1년이 2026-07-31 안에 들어오는 마지막 시작일
 // 시작일 기준 목록에 있어도 구간 끝까지 데이터가 없는 ETF 가 있다(상장폐지 등).
-// 이 날짜에도 살아 있는 ETF 와 교집합을 취해 400(INCOMPLETE_PRICE_DATA)을 피한다
+// 이 날짜에도 살아 있는 ETF 와 교집합을 취해 400(INCOMPLETE_PRICE_DATA)을 피한다.
+// 2026-09-17 오후부터 목록 API 는 endDate 가 필수이고 구간 전체에 데이터가 있는 종목만 준다.
+// 교집합은 첫 측정(2026-09-17 오전)과 종목을 고르는 범위를 맞추려고 그대로 둔다
 const ACTIVE_CHECK_DATE = '2026-07-01';
+const SUPPORT_END = '2026-07-31';
+// 비교 포트폴리오의 일별 값은 저장하지 않고 그래프를 조회할 때 다시 계산한다
+// (Back/docs/comparison-graph-recalculation.md). 그 조회 비용을 따로 잴 때만 켠다
+const COMPARISON_GRAPHS = __ENV.COMPARISON_GRAPHS === '1';
 
 export const options = {
   scenarios: {
@@ -39,6 +47,7 @@ export const options = {
     http_req_failed: ['rate<0.01'],
     'http_req_duration{name:backtest}': ['p(95)<3000'],
     'http_req_duration{name:graph}': ['p(95)<1000'],
+    ...(COMPARISON_GRAPHS ? { 'http_req_duration{name:graph_comparison}': ['p(95)<1000'] } : {}),
   },
 };
 
@@ -85,7 +94,7 @@ export function setup() {
   }
 
   const active = http.get(
-    `${BASE}/api/rehearsal/asset?type=ETF&startDate=${ACTIVE_CHECK_DATE}`,
+    `${BASE}/api/rehearsal/asset?type=ETF&startDate=${ACTIVE_CHECK_DATE}&endDate=${SUPPORT_END}`,
     { ...auth(tokens[0]), tags: { name: 'asset' } },
   );
   if (active.status !== 200) throw new Error(`setup: ETF 목록 실패 ${active.status} ${active.body}`);
@@ -100,7 +109,7 @@ export default function (data) {
   const { startDate, endDate } = randomWindow();
 
   const assetRes = http.get(
-    `${BASE}/api/rehearsal/asset?type=ETF&startDate=${startDate}`,
+    `${BASE}/api/rehearsal/asset?type=ETF&startDate=${startDate}&endDate=${endDate}`,
     { ...auth(token), tags: { name: 'asset' } },
   );
   check(assetRes, { 'asset 200': (r) => r.status === 200 });
@@ -137,6 +146,36 @@ export default function (data) {
   check(issues, { 'issues 200': (r) => r.status === 200 });
   const graph = http.get(`${BASE}/api/result/graph?portfolioId=${portfolioId}`, { ...auth(token), tags: { name: 'graph' } });
   check(graph, { 'graph 200': (r) => r.status === 200 });
+  if (COMPARISON_GRAPHS) viewComparisonGraphs(token, portfolioId);
 
   sleep(1 + Math.random());
+}
+
+/**
+ * 결과 화면의 비교 전략 목록을 받고, 비교선 겹쳐 보기를 전부 누른 것처럼 비교 그래프를 차례로 조회한다.
+ * 다시 계산한 그래프가 저장된 요약(실제 기간·마지막 평가금액)과 같은지도 함께 본다.
+ */
+function viewComparisonGraphs(token, portfolioId) {
+  const res = http.get(`${BASE}/api/result/comparison?portfolioId=${portfolioId}`, { ...auth(token), tags: { name: 'comparison' } });
+  if (!check(res, { 'comparison 200': (r) => r.status === 200 })) return;
+
+  for (const c of res.json('comparisons') || []) {
+    const id = c.portfolio.portfolioId;
+    const graph = http.get(`${BASE}/api/result/graph?portfolioId=${id}`, { ...auth(token), tags: { name: 'graph_comparison' } });
+    check(graph, {
+      'graph_comparison 200': (r) => r.status === 200,
+      'graph_comparison = summary': (r) => {
+        if (r.status !== 200) return false;
+        const body = r.json();
+        const last = body.points[body.points.length - 1];
+        return (
+          body.portfolioId === id &&
+          body.actualStartDate === c.result.actualStartDate &&
+          body.actualEndDate === c.result.actualEndDate &&
+          last !== undefined &&
+          last.value === c.result.finalValue
+        );
+      },
+    });
+  }
 }
