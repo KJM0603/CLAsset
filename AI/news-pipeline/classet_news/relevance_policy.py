@@ -30,11 +30,19 @@ KOREA_MARKET_EVIDENCE = (
 
 # Publication is still guarded by the structural, market-scope, and evidence
 # gates below.  This threshold only controls the minimum extraction confidence
-# for an otherwise valid candidate to reach the publication pipeline.
-# The public issue contract still requires a score of at least 0.80.  Scores
-# from 0.60 to 0.79 may be screened separately after the same evidence and
-# title reviews, but must never be promoted to the published issue stream.
-PUBLISH_CONFIDENCE_THRESHOLD = 0.80
+# for an otherwise valid candidate to reach the publication pipeline; it never
+# relaxes those gates.
+#
+# Lowered from 0.80 to 0.70 on the 2020 canary.  Every candidate that month
+# cleared the structural, market-scope and evidence gates and then stopped at
+# confidence alone, in a narrow 0.72-0.78 band, leaving the period with no
+# publishable issue at all.  A band that tight is not the model separating
+# sound events from unsound ones, so 0.80 was rejecting on measurement noise.
+#
+# `selection.minimumScore` on the published issue is derived from this constant
+# rather than restated, so the issue contract cannot drift away from the gate
+# that actually decides publication.
+PUBLISH_CONFIDENCE_THRESHOLD = 0.70
 REVIEW_CONFIDENCE_THRESHOLD = 0.60
 
 

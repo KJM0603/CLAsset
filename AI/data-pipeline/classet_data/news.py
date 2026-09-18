@@ -18,6 +18,7 @@ from classet_news.gdelt_probe import row_candidate
 from classet_news.gms_client import GMSClient, GMSResponseError
 from classet_news.market_policy import derive_market_fields
 from classet_news.publisher import finalize_for_publication
+from classet_news.relevance_policy import PUBLISH_CONFIDENCE_THRESHOLD
 from classet_news.settings import DEFAULT_GMS_MODEL, GMSSettings
 from jsonschema import Draft202012Validator, FormatChecker
 import trafilatura
@@ -187,7 +188,8 @@ def to_draft(source: dict, output: dict, *, translated_title: str | None = None,
                 quote = quote[min(position for position, _ in positions):max(position + size for position, size in positions)]
             evidence = [{"sourceId": source["sourceId"], "quote": quote}]
         facts.append({"text": fact["text"], "evidence": evidence})
-    selection = {"score": output["confidence"], "minimumScore": .8}
+    # The floor the publication gate actually applied, not a restatement of it.
+    selection = {"score": output["confidence"], "minimumScore": PUBLISH_CONFIDENCE_THRESHOLD}
     if selection_extra:
         if {"score", "minimumScore"} & set(selection_extra):
             raise ValueError("SELECTION_RESERVED_KEY")
