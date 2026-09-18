@@ -31,6 +31,7 @@ import {
   formFromArchive,
   initialForm,
   isValidDate,
+  minimumEndDate,
   normalizeAmountInput,
   parseAmount,
   REHEARSAL_POLICY,
@@ -337,8 +338,9 @@ export default function RehearsalPage() {
             return (
               <div
                 key={row.id}
-                className="space-y-3 rounded-control border border-border p-4"
+                className="rounded-control border border-border p-4"
               >
+                {/* 삭제까지 한 줄에 둬야 행 높이가 다른 자산과 같아진다. */}
                 <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
                   <div className="min-w-0 py-1">
                     <div className="flex items-center gap-2">
@@ -384,21 +386,24 @@ export default function RehearsalPage() {
                         : undefined
                     }
                   />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-label={`${row.name || label} 배분 삭제`}
+                    size="sm"
+                    className="sm:mt-[30.5px]"
+                    onClick={() =>
+                      setForm((previous) => ({
+                        ...previous,
+                        rows: previous.rows.filter(
+                          (item) => item.id !== row.id,
+                        ),
+                      }))
+                    }
+                  >
+                    삭제
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-label={`${row.name || label} 배분 삭제`}
-                  size="sm"
-                  onClick={() =>
-                    setForm((previous) => ({
-                      ...previous,
-                      rows: previous.rows.filter((item) => item.id !== row.id),
-                    }))
-                  }
-                >
-                  삭제
-                </Button>
               </div>
             );
           })}
@@ -604,6 +609,38 @@ export default function RehearsalPage() {
                       className="h-9 rounded-full border border-border bg-card px-4 text-caption font-semibold text-text-2 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:bg-surface-1 disabled:text-text-disabled aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-hover"
                     >
                       {years}년
+                    </button>
+                  );
+                })}
+                {/* 1·5·10년 사이 값은 이 두 버튼으로 한 해씩 맞춘다. */}
+                {[-1, 1].map((step) => {
+                  const endDate = addCalendarYears(form.endDate, step);
+                  const disabled =
+                    !endDate ||
+                    !isValidDate(form.startDate) ||
+                    endDate > REHEARSAL_POLICY.supportEnd ||
+                    endDate < minimumEndDate(form.startDate);
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={disabled}
+                      aria-label={
+                        step > 0
+                          ? '분석 기간 1년 늘리기'
+                          : '분석 기간 1년 줄이기'
+                      }
+                      onClick={() => {
+                        if (!endDate) return;
+                        setForm((previous) => ({ ...previous, endDate }));
+                        setTouched((previous) => ({
+                          ...previous,
+                          endDate: true,
+                        }));
+                      }}
+                      className="h-9 rounded-full border border-border bg-card px-4 text-caption font-semibold text-text-2 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:bg-surface-1 disabled:text-text-disabled"
+                    >
+                      {step > 0 ? '+1년' : '−1년'}
                     </button>
                   );
                 })}

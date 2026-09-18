@@ -136,18 +136,22 @@ export default function ComparisonSection({
         알 수 없었습니다. 더 나은 배분을 알려주는 것이 아니라 내 결과가 왜
         이렇게 나왔는지를 읽는 도구예요.
       </p>
-      <div className="mt-5 flex snap-x gap-4 overflow-x-auto pb-2">
-        {comparisons.map((comparison) => (
-          <ComparisonCard
-            key={comparison.portfolio.portfolioId}
-            comparison={comparison}
-            mine={mine}
-            overlaid={overlaidPortfolioId === comparison.portfolio.portfolioId}
-            onToggleOverlay={() =>
-              onToggleOverlay(comparison.portfolio.portfolioId)
-            }
-          />
-        ))}
+      <div className="mt-5 overflow-x-auto pb-2">
+        <div className="mx-auto flex w-fit snap-x gap-4">
+          {comparisons.map((comparison) => (
+            <ComparisonCard
+              key={comparison.portfolio.portfolioId}
+              comparison={comparison}
+              mine={mine}
+              overlaid={
+                overlaidPortfolioId === comparison.portfolio.portfolioId
+              }
+              onToggleOverlay={() =>
+                onToggleOverlay(comparison.portfolio.portfolioId)
+              }
+            />
+          ))}
+        </div>
       </div>
     </Card>
   );

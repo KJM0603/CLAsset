@@ -100,7 +100,8 @@ export function isValidDate(input: string) {
   );
 }
 
-function minimumEndDate(startDate: string) {
+/** 최소 분석 기간 1년을 채우는 가장 이른 종료일. */
+export function minimumEndDate(startDate: string) {
   const [year, month, day] = startDate.split('-').map(Number);
   const anniversary = new Date(Date.UTC(year + 1, month - 1, day));
   anniversary.setUTCDate(anniversary.getUTCDate() - 1);
