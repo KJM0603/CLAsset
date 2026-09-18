@@ -17,6 +17,7 @@ from classet_spark import (
     CLUSTER_VERSION,
     FILTER_RULE_VERSION,
     PARSER_VERSION,
+    RANKING_POLICY_VERSION,
     SCOPE_RULE_VERSION,
 )
 from classet_spark.bigquery_input import INPUT_FORMATS, read_input_lines
@@ -35,6 +36,7 @@ from classet_spark.jobs.parse_filter import (
     load_theme_counts,
     merge_theme_count_baseline,
     normalize_gkg,
+    rank_clusters_for_gms,
     select_burst_current_counts,
     summarize_theme_count_history,
 )
@@ -159,6 +161,7 @@ def main(argv: list[str] | None = None) -> None:
         bursts = observations.filter("isBurst").persist()
         candidates = build_candidates(article_index, bursts, observations).persist()
         clusters = cluster_candidates(candidates).persist()
+        ranked_clusters = rank_clusters_for_gms(clusters).persist()
 
         root = args.output.rstrip("/") + f"/run_id={run_id}"
         if not args.skip_data_write:
@@ -171,6 +174,7 @@ def main(argv: list[str] | None = None) -> None:
             observations.write.mode("overwrite").parquet(root + "/theme_burst_observations")
             candidates.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/candidates")
             clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/clusters")
+            ranked_clusters.write.mode("overwrite").partitionBy("eventDate", "stream").parquet(root + "/ranked_shortlist")
 
         intake_manifest = None
         if args.intake_export:
@@ -179,9 +183,10 @@ def main(argv: list[str] | None = None) -> None:
                 for item in lines.select("sourceArchive", "sourceChecksum").distinct().collect()
             ]
             intake_manifest = export_intake(
-                clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
+                ranked_clusters, args.intake_export, run_id=run_id, filter_rule_version=FILTER_RULE_VERSION,
                 scope_rule_version=SCOPE_RULE_VERSION, candidate_rule_version=CANDIDATE_RULE_VERSION,
                 burst_threshold_version=burst_thresholds.threshold_version,
+                ranking_policy_version=RANKING_POLICY_VERSION,
                 cluster_version=CLUSTER_VERSION, writer_mode=args.intake_export_writer, archives=archives,
             )
 
@@ -200,7 +205,7 @@ def main(argv: list[str] | None = None) -> None:
         # visible in the run artifact instead of relying on guesswork.
         burst_count = timed_action("burst_count", bursts.count)
         candidate_count = timed_action("candidate_count", candidates.count)
-        cluster_count = timed_action("cluster_count", clusters.count)
+        cluster_count = timed_action("cluster_count", ranked_clusters.count)
         counters = {
             "runId": run_id,
             "startedAt": started.isoformat(),
@@ -210,6 +215,7 @@ def main(argv: list[str] | None = None) -> None:
             "parserVersion": PARSER_VERSION,
             "filterRuleVersion": FILTER_RULE_VERSION,
             "clusterVersion": CLUSTER_VERSION,
+            "rankingPolicyVersion": RANKING_POLICY_VERSION,
             "burstThresholdVersion": burst_thresholds.threshold_version,
             "burstThresholds": {
                 "minimumPublishers": burst_thresholds.minimum_publishers,
@@ -250,7 +256,7 @@ def main(argv: list[str] | None = None) -> None:
             report = build_interval_report(
                 article_index,
                 candidates,
-                clusters,
+                ranked_clusters,
                 load_intervals(args.intervals),
                 top_limit=args.top_per_interval,
             )

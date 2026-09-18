@@ -10,8 +10,8 @@ from classet_spark.intake_export import canonical_record_bytes as spark_canonica
 from classet_data.candidate_intake import canonical_record_bytes as intake_canonical_record_bytes
 
 
-def cluster(story_key="story-1", title="Trade shock"):
-    return {
+def cluster(story_key="story-1", title="Trade shock", spark_rank=None):
+    row = {
         "storyKey": story_key, "eventDate": "2024-12-03", "streams": ["ENGLISH"], "koreaScopes": ["GLOBAL"],
         "candidateReasons": ["GLOBAL_TRANSMISSION"], "transmissionChannels": ["TRADE_EXPORT"], "burstThemes": [],
         "burstEvidence": "NOT_CONFIRMED", "baselineDaysMax": 7, "articleCount": 5, "publisherCount": 3,
@@ -22,6 +22,9 @@ def cluster(story_key="story-1", title="Trade shock"):
             "isTrustedDomain": True, "sourceArchive": "fixture.zip", "sourceChecksum": "fixture",
         }],
     }
+    if spark_rank is not None:
+        row["sparkRank"] = spark_rank
+    return row
 
 
 class CandidateIntakeTests(unittest.TestCase):
@@ -69,6 +72,25 @@ class CandidateIntakeTests(unittest.TestCase):
             _, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
             self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", manifest["skipped"][0]["code"])
             self.assertEqual(3, manifest["arguments"]["minPublishers"])
+
+    def test_spark_date_rank_controls_gms_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            export_intake(
+                [cluster("story-2", "Second", spark_rank=2), cluster("story-1", "First", spark_rank=1)],
+                root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
+                scope_rule_version="scope", candidate_rule_version="candidate", burst_threshold_version="burst",
+                ranking_policy_version="date-candidate-score-v1", writer_mode="DRIVER_LOCAL",
+            )
+            result = create_candidates(
+                root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-03",
+                market_context=None, limit=5, per_day_cap=5,
+            )
+            envelope, manifest = load_candidate_bundle(root / "intake" / "candidates.json")
+            self.assertEqual(2, result["selectedCount"])
+            self.assertEqual(["story-1", "story-2"], [item["storyKey"] for item in envelope["candidates"]])
+            self.assertEqual([1, 2], [item["scoreRank"] for item in manifest["selected"]])
+            self.assertEqual("SPARK_DATE_RANK", manifest["arguments"]["rankSource"])
 
     def test_writer_and_reader_share_the_golden_canonical_vector(self):
         fixture = Path(__file__).resolve().parents[2] / "fixtures" / "canonical-json-vectors.json"

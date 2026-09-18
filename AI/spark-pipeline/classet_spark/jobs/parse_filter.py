@@ -16,6 +16,7 @@ from classet_spark import (
     CLUSTER_VERSION,
     FILTER_RULE_VERSION,
     PARSER_VERSION,
+    RANKING_POLICY_VERSION,
     SCOPE_RULE_VERSION,
 )
 from classet_spark.archive_reader import unzip_partition
@@ -743,3 +744,29 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
         "burstEvidence",
         F.when(F.col("_burstState") == 3, "CONFIRMED").when(F.col("_burstState") == 2, "INSUFFICIENT_BASELINE").when(F.col("_burstState") == 1, "NOT_CONFIRMED").otherwise("NOT_EVALUATED"),
     ).drop("_burstState").withColumn("clusterVersion", F.lit(CLUSTER_VERSION))
+
+
+def rank_clusters_for_gms(clusters: DataFrame) -> DataFrame:
+    """Assign a deterministic per-KST-date rank to GMS-eligible clusters.
+
+    This is intentionally a separate step from story clustering.  The rank is
+    an operational shortlist rank, not an economic-importance claim: only
+    clusters that have a publishable candidate reason participate, and the
+    score/tie-breakers are frozen in ``RANKING_POLICY_VERSION``.  Context-only
+    clusters remain in the output for auditability but have no GMS rank.
+    """
+    publishable = (
+        F.array_contains("candidateReasonsUnion", "DIRECT_KOREA")
+        | F.array_contains("candidateReasonsUnion", "GLOBAL_TRANSMISSION")
+    )
+    order = Window.partitionBy("eventDate").orderBy(
+        F.col("candidateScore").desc(),
+        F.col("observedAt").asc(),
+        F.col("canonicalUrl").asc(),
+        F.col("storyKey").asc(),
+    )
+    ranked = clusters.filter(publishable).withColumn("sparkRank", F.row_number().over(order).cast("int"))
+    unranked = clusters.filter(~publishable).withColumn("sparkRank", F.lit(None).cast("int"))
+    return ranked.unionByName(unranked).withColumn(
+        "rankingPolicyVersion", F.lit(RANKING_POLICY_VERSION)
+    )

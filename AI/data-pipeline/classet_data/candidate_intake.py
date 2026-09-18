@@ -22,6 +22,7 @@ SCHEMA_VERSION = "spark-intake-export.v2"
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
 INTAKE_POLICY_VERSION = "intake-policy.v3-ranked-cap"
+SPARK_RANKING_POLICY_VERSION = "date-candidate-score-v1"
 FALLBACK_OPTION_CAP = 5
 
 
@@ -202,6 +203,8 @@ def _entry_from_record(record: dict[str, Any], options: list[dict[str, Any]], ra
         "sourceOptions": options,
         "selection": {
             "rank": rank, "intakePolicyVersion": INTAKE_POLICY_VERSION,
+            "scoreRank": record.get("sparkRank"),
+            "rankSource": "SPARK_DATE_RANK" if record.get("sparkRank") is not None else "PYTHON_FALLBACK",
             "features": {
                 "publisherCount": cluster.get("publisherCount", 0), "articleCount": cluster.get("articleCount", 0),
                 "burstEvidence": cluster.get("burstEvidence", "NOT_EVALUATED"),
@@ -214,7 +217,11 @@ def _entry_from_record(record: dict[str, Any], options: list[dict[str, Any]], ra
 
 def _rank_key(record: dict[str, Any], options: list[dict[str, Any]]) -> tuple[Any, ...]:
     cluster = record["cluster"]
+    spark_rank = record.get("sparkRank")
+    if isinstance(spark_rank, int) and not isinstance(spark_rank, bool) and spark_rank > 0:
+        return (0, spark_rank, str(record["eventDate"]), str(record["storyKey"]))
     return (
+        1,
         -int(cluster.get("publisherCount") or 0),
         0 if cluster.get("burstEvidence") == "CONFIRMED" else 1,
         -int(cluster.get("articleCount") or 0),
@@ -281,6 +288,12 @@ def create_candidates(
             skipped.append({"storyKey": record["storyKey"], "code": code})
             continue
         eligible.append((record, options))
+    rank_flags = [record.get("sparkRank") is not None for record, _ in eligible]
+    if any(rank_flags) and not all(rank_flags):
+        raise CandidateIntakeError("RANKING_METADATA_INCOMPLETE")
+    if any(rank_flags) and export_manifest.get("rankingPolicyVersion") != SPARK_RANKING_POLICY_VERSION:
+        raise CandidateIntakeError("RANKING_POLICY_UNSUPPORTED")
+    rank_source = "SPARK_DATE_RANK" if any(rank_flags) else "PYTHON_FALLBACK"
     eligible.sort(key=lambda item: _rank_key(*item))
     selected, per_day = [], Counter()
     for record, options in eligible:
@@ -293,7 +306,7 @@ def create_candidates(
         per_day[record["eventDate"]] += 1
         selected.append(_entry_from_record(record, options, len(selected) + 1))
     selected_manifest = [
-        {"storyKey": entry["storyKey"], "rank": entry["selection"]["rank"], "candidateEntrySha256": entry["candidateEntrySha256"],
+        {"storyKey": entry["storyKey"], "rank": entry["selection"]["rank"], "scoreRank": entry["selection"].get("scoreRank"), "candidateEntrySha256": entry["candidateEntrySha256"],
          "canonicalUrls": [item["canonicalUrl"] for item in entry["sourceOptions"]]}
         for entry in selected
     ]
@@ -303,7 +316,8 @@ def create_candidates(
         "marketContextSha256": context_hash, "analysisMode": analysis_mode, "requestedRange": requested_range,
         "intakePolicyVersion": INTAKE_POLICY_VERSION, "fallbackOptionCap": FALLBACK_OPTION_CAP,
         "arguments": {"limit": limit, "perDayCap": per_day_cap, "minPublishers": min_publishers,
-                      "minArticles": min_articles}, "selected": selected_manifest,
+                      "minArticles": min_articles, "rankSource": rank_source,
+                      "rankingPolicyVersion": export_manifest.get("rankingPolicyVersion", "UNSPECIFIED")}, "selected": selected_manifest,
         "counts": {"preDomainEligible": len(eligible), "selected": len(selected), "skipped": len(skipped)}, "skipped": skipped,
     }
     manifest_hash = canonical_sha256(manifest)
@@ -340,7 +354,11 @@ def load_candidate_bundle(candidates_path: str | Path, *, market_context: str | 
     for entry in entries:
         _require(isinstance(entry, dict) and entry.get("candidateSource") == "SPARK_INTAKE", "CANDIDATES_MANIFEST_MISMATCH")
         _require(entry.get("candidateEntrySha256") == canonical_sha256(_entry_without_hash(entry)), "CANDIDATES_MANIFEST_MISMATCH")
-        rebuilt.append({"storyKey": entry.get("storyKey"), "rank": entry.get("selection", {}).get("rank"), "candidateEntrySha256": entry.get("candidateEntrySha256"), "canonicalUrls": [item.get("canonicalUrl") for item in entry.get("sourceOptions", [])]})
+        selection = entry.get("selection", {})
+        rebuilt_item = {"storyKey": entry.get("storyKey"), "rank": selection.get("rank"), "candidateEntrySha256": entry.get("candidateEntrySha256"), "canonicalUrls": [item.get("canonicalUrl") for item in entry.get("sourceOptions", [])]}
+        if "scoreRank" in selection:
+            rebuilt_item["scoreRank"] = selection.get("scoreRank")
+        rebuilt.append(rebuilt_item)
     _require(rebuilt == selected, "CANDIDATES_MANIFEST_MISMATCH")
     if envelope.get("analysisMode") == "RETROSPECTIVE_BACKTEST":
         _require(market_context is not None, "MARKET_CONTEXT_REQUIRED")

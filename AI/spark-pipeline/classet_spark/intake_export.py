@@ -114,7 +114,7 @@ def record_from_cluster(row: Any, *, source_option_export_cap: int = 50) -> dict
         "publisherCount": int(raw.get("publisherCount") or 0),
         "maxCandidateScore": int(raw.get("maxCandidateScore") or raw.get("candidateScore") or 0),
     }
-    return {
+    record = {
         "schemaVersion": SCHEMA_VERSION,
         "runId": str(raw["runId"]),
         "filterRuleVersion": str(raw["filterRuleVersion"]),
@@ -131,6 +131,15 @@ def record_from_cluster(row: Any, *, source_option_export_cap: int = 50) -> dict
         "cluster": cluster,
         "sourceOptions": options,
     }
+    spark_rank = raw.get("sparkRank")
+    if spark_rank is not None:
+        if isinstance(spark_rank, bool) or not isinstance(spark_rank, int) or spark_rank <= 0:
+            raise IntakeExportError("INTAKE_EXPORT_INVALID")
+        record["sparkRank"] = spark_rank
+    ranking_policy_version = raw.get("rankingPolicyVersion")
+    if ranking_policy_version:
+        record["rankingPolicyVersion"] = str(ranking_policy_version)
+    return record
 
 
 def _partition_hash(record_hashes: Iterable[str]) -> str:
@@ -161,6 +170,7 @@ def export_intake(
     scope_rule_version: str,
     candidate_rule_version: str,
     burst_threshold_version: str,
+    ranking_policy_version: str | None = None,
     writer_mode: str = "SPARK_DISTRIBUTED",
     source_option_export_cap: int = 50,
     driver_local_max_records: int = DRIVER_LOCAL_MAX_RECORDS,
@@ -195,6 +205,8 @@ def export_intake(
                 "burstThresholdVersion": burst_threshold_version,
                 "clusterVersion": cluster_version,
             })
+            if ranking_policy_version:
+                raw["rankingPolicyVersion"] = ranking_policy_version
             record = record_from_cluster(raw, source_option_export_cap=source_option_export_cap)
             story_key = record["storyKey"]
             if story_key in seen_story_keys:
@@ -232,6 +244,7 @@ def export_intake(
             "scopeRuleVersion": scope_rule_version,
             "candidateRuleVersion": candidate_rule_version,
             "burstThresholdVersion": burst_threshold_version,
+            "rankingPolicyVersion": ranking_policy_version or "UNSPECIFIED",
             "clusterVersion": cluster_version,
             "writerMode": writer_mode,
             "canonicalizationVersion": CANONICALIZATION_VERSION,

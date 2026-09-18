@@ -12,6 +12,12 @@ GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하
 - `theme_bursts`: 짧은 기준선용 `PILOT_ROBUST_BASELINE` 결과
 - `candidates`: 세 그물 통과 기사와 선택 이유
 - `clusters`: 날짜+정규화 제목 기준의 보수적 군집
+- `ranked_shortlist`: GMS 대상 군집에 날짜별 결정적 `sparkRank`를 붙인 조회용 shortlist
+
+`ranked_shortlist`는 `DIRECT_KOREA` 또는 `GLOBAL_TRANSMISSION` 군집만 날짜별로
+`candidateScore` 내림차순 및 고정 tie-breaker로 순위를 매긴다. `CONTEXT_WATCH` 전용
+군집은 감사용으로 남기되 GMS rank를 부여하지 않는다. Python intake는 이 rank를 우선해
+구간 날짜와 일별 cap을 적용하므로, GMS는 Spark가 미리 정한 상위 기사만 확인한다.
 
 실행 결과 JSON의 `phaseTimingMs`에는 counter, dedup, burst, candidate, cluster 각
 materialization action의 시간이 기록된다. 전체 시간이 느릴 때 이 값을 먼저 확인하고,
