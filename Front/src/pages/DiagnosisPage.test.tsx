@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/api/client';
 import { getTestContent, submitTestAnswers } from '@/features/diagnosis/api';
+import { readTestResult } from '@/features/diagnosis/resultSession';
 import { mockTestContent, mockTestResult } from '@/mocks/data/test';
 import DiagnosisPage from '@/pages/DiagnosisPage';
 
@@ -34,6 +35,7 @@ function setup() {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.stubGlobal('scrollTo', vi.fn());
   getTestContentMock.mockResolvedValue(mockTestContent);
   submitTestAnswersMock.mockResolvedValue(mockTestResult);
@@ -44,6 +46,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  window.sessionStorage.clear();
 });
 
 describe('DiagnosisPage', () => {
@@ -116,6 +119,7 @@ describe('DiagnosisPage', () => {
         },
       ],
     });
+    expect(readTestResult()).toEqual(mockTestResult);
     expect(screen.getByText('결과 화면')).toBeTruthy();
   });
 

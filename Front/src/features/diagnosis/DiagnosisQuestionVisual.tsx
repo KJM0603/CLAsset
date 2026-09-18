@@ -12,15 +12,15 @@ export default function DiagnosisQuestionVisual({
   const visual = visualForQuestion(questionId);
 
   return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-linear-to-b from-tint to-tint-weak">
+    <div className="relative mx-auto aspect-square w-full max-w-[24rem] overflow-hidden rounded-[1.5rem]">
       {visual.image ? (
         <img
           src={visual.image.src}
           alt={visual.image.alt}
-          className="size-full object-cover"
+          className="size-full object-contain"
         />
       ) : (
-        <div className="flex size-full flex-col items-center justify-center px-7 text-center">
+        <div className="flex size-full flex-col items-center justify-center bg-linear-to-b from-tint to-tint-weak px-7 text-center">
           <span
             aria-hidden="true"
             className="grid size-16 place-items-center rounded-full bg-card text-3xl shadow-sm"
@@ -36,7 +36,7 @@ export default function DiagnosisQuestionVisual({
         </div>
       )}
 
-      <span className="absolute right-4 bottom-4 left-4 rounded-full bg-card/90 px-4 py-2 text-center text-caption font-bold text-text-1 shadow-sm backdrop-blur">
+      <span className="absolute top-3.5 left-3.5 max-w-[calc(100%-1.75rem)] rounded-[0.625rem] bg-text-1/90 px-3 py-2 text-left text-xs font-bold text-white shadow-sm backdrop-blur">
         {scene}
       </span>
     </div>

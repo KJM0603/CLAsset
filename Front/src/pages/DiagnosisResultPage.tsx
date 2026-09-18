@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import apeFamiliar from '@/assets/diagnosis/results/ape-familiar.png';
@@ -13,14 +13,22 @@ import DiagnosisHeader from '@/components/layout/DiagnosisHeader';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
-import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
+import {
+  clearTestResult,
+  isTestResultResponse,
+  readTestResult,
+  writeTestResult,
+} from '@/features/diagnosis/resultSession';
+import {
+  diagnosisSignupState,
+  type DiagnosisSignupIntent,
+} from '@/features/diagnosis/signupIntent';
 import type {
   TendencyType,
   TestResultResponse,
 } from '@/features/diagnosis/types';
-import { learningPath } from '@/features/learning/learningFlow';
 
 type KnowledgeVisual = 'unfamiliar' | 'familiar';
 
@@ -40,45 +48,60 @@ function ResultPageFrame({ children }: { children: ReactNode }) {
   );
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isTestResult(value: unknown): value is TestResultResponse {
-  if (
-    !isRecord(value) ||
-    !isRecord(value.tendency) ||
-    !isRecord(value.knowledge)
-  ) {
-    return false;
-  }
-
-  const { tendency, knowledge, unfamiliarConcepts } = value;
-  return (
-    typeof value.contentVersion === 'string' &&
-    typeof tendency.type === 'string' &&
-    typeof tendency.name === 'string' &&
-    typeof tendency.description === 'string' &&
-    typeof knowledge.correctCount === 'number' &&
-    typeof knowledge.totalCount === 'number' &&
-    Array.isArray(value.journeySummaries) &&
-    Array.isArray(unfamiliarConcepts)
-  );
-}
-
 function visualFor(correctCount: number): KnowledgeVisual {
   return correctCount >= 3 ? 'familiar' : 'unfamiliar';
 }
 
 function knowledgeText(correctCount: number, totalCount: number) {
-  return `${totalCount}개 중 ${correctCount}개 내용이 익숙해요`;
+  return `${correctCount} / ${totalCount}개 익숙해요`;
+}
+
+function resolveRouteResult(state: unknown): TestResultResponse | null {
+  return isTestResultResponse(state) ? state : null;
 }
 
 export default function DiagnosisResultPage() {
   const { state } = useLocation();
   const { session } = useAuth();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const routeResult = resolveRouteResult(state);
+  const [storedResult] = useState(() =>
+    state === null ? readTestResult() : null,
+  );
+  const result = routeResult ?? storedResult;
 
-  if (state === null) {
+  useEffect(() => {
+    if (routeResult) writeTestResult(routeResult);
+  }, [routeResult]);
+
+  useEffect(() => {
+    if (!result) return;
+    window.scrollTo({ top: 0 });
+    titleRef.current?.focus({ preventScroll: true });
+  }, [result]);
+
+  if (state !== null && routeResult === null) {
+    return (
+      <ResultPageFrame>
+        <ErrorState
+          headingLevel={1}
+          title="테스트 결과를 표시하지 못했어요"
+          description="결과 정보가 올바르지 않아요. 테스트를 다시 진행해 주세요."
+          action={
+            <Link
+              to="/diagnosis"
+              onClick={clearTestResult}
+              className={buttonClassName()}
+            >
+              다시 테스트하기
+            </Link>
+          }
+        />
+      </ResultPageFrame>
+    );
+  }
+
+  if (result === null) {
     return (
       <ResultPageFrame>
         <EmptyState
@@ -95,47 +118,25 @@ export default function DiagnosisResultPage() {
     );
   }
 
-  if (!isTestResult(state)) {
-    return (
-      <ResultPageFrame>
-        <ErrorState
-          headingLevel={1}
-          title="테스트 결과를 표시하지 못했어요"
-          description="결과 정보가 올바르지 않아요. 테스트를 다시 진행해 주세요."
-          action={
-            <Link to="/diagnosis" className={buttonClassName()}>
-              다시 테스트하기
-            </Link>
-          }
-        />
-      </ResultPageFrame>
-    );
-  }
-
-  const result = state;
   const visual = visualFor(result.knowledge.correctCount);
-  const imagePair = resultImages[result.tendency.type as TendencyType];
-
-  if (!imagePair) {
-    return (
-      <ResultPageFrame>
-        <ErrorState
-          headingLevel={1}
-          title="테스트 결과를 표시하지 못했어요"
-          description="지원하지 않는 결과 유형이에요. 테스트를 다시 진행해 주세요."
-          action={
-            <Link to="/diagnosis" className={buttonClassName()}>
-              다시 테스트하기
-            </Link>
-          }
-        />
-      </ResultPageFrame>
-    );
-  }
-
-  const isFamiliar = visual === 'familiar';
-  const primaryPath = session ? learningPath('C1-01') : '/signup';
-  const primaryLabel = session ? '학습 시작하기' : '회원가입하고 시작하기';
+  const imagePair = resultImages[result.tendency.type];
+  const allCorrect =
+    result.knowledge.correctCount === result.knowledge.totalCount;
+  const activeMeterCount = Math.min(
+    5,
+    Math.max(1, result.knowledge.correctCount + 1),
+  );
+  const intent: DiagnosisSignupIntent = allCorrect
+    ? { action: 'COMPLETE_CHAPTER_1' }
+    : { action: 'START_LEARNING' };
+  const actionPath = session ? '/auth/continue' : '/signup';
+  const actionLabel = session
+    ? allCorrect
+      ? 'Chapter 2 시작하기'
+      : '학습 시작하기'
+    : allCorrect
+      ? '회원가입하고 시작하기'
+      : '가입 후 학습하기';
 
   return (
     <ResultPageFrame>
@@ -146,40 +147,55 @@ export default function DiagnosisResultPage() {
         <Card className="overflow-hidden p-0">
           <div className="bg-linear-to-b from-tint to-tint-weak px-5 pt-6 sm:px-11 sm:pt-9">
             <p className="mx-auto w-fit rounded-md bg-card px-3 py-1 text-body font-bold text-primary-hover">
-              이 1년 동안 당신은…
+              100만 원과 함께한 선택 결과
             </p>
             <div className="mx-auto mt-4 flex max-w-xl flex-col items-center">
-              <div className="text-center">
-                <h1
-                  id="result-title"
-                  className="text-[2.125rem] leading-tight font-extrabold tracking-[-0.05rem] text-text-1 sm:text-[2.75rem]"
-                >
-                  {result.tendency.name}
-                </h1>
-              </div>
+              <h1
+                ref={titleRef}
+                tabIndex={-1}
+                id="result-title"
+                className="text-center text-[2.125rem] leading-tight font-extrabold tracking-[-0.05rem] text-text-1 outline-none sm:text-[2.75rem]"
+              >
+                {result.tendency.name}
+              </h1>
               <img
                 src={imagePair[visual]}
-                alt={`${result.tendency.name} 캐릭터가 투자 개념을 ${isFamiliar ? '익숙하게 설명하는' : '고민하는'} 모습`}
+                alt={`${result.tendency.name} 캐릭터`}
                 className="mt-4 h-44 w-full object-contain object-bottom sm:h-56"
               />
             </div>
           </div>
-          <div className="px-5 py-6 text-center sm:px-11 sm:py-7">
-            <p className="text-caption font-bold tracking-wide text-primary-hover">
-              주요 특징
-            </p>
-            <p className="mx-auto mt-2 max-w-2xl text-body text-text-1 sm:text-base sm:leading-7">
-              {result.tendency.description}
-            </p>
-          </div>
+          <p className="px-5 py-6 text-center text-body text-text-1 sm:px-11 sm:py-7 sm:text-base sm:leading-7">
+            {result.tendency.description}
+          </p>
+        </Card>
+
+        <Card className="p-5 sm:p-8">
+          <h2 className="text-subtitle text-text-1 sm:text-title">
+            여정에서 나는
+          </h2>
+          <ul className="mt-4 space-y-3">
+            {result.journeySummaries.map((summary) => (
+              <li
+                key={summary.questionId}
+                className="flex gap-3 text-body leading-6 text-text-2"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-2 size-2 shrink-0 rounded-full bg-primary"
+                />
+                <span>{summary.text}</span>
+              </li>
+            ))}
+          </ul>
         </Card>
 
         <Card className="space-y-5 p-5 sm:p-8">
-          <div>
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="text-subtitle text-text-1 sm:text-title">
-              투자 기본 개념, 얼마나 익숙한가요?
+              돈을 굴리는 기초 상식
             </h2>
-            <p className="mt-1 text-body font-bold text-primary-hover">
+            <p className="text-body font-bold text-primary-hover">
               {knowledgeText(
                 result.knowledge.correctCount,
                 result.knowledge.totalCount,
@@ -187,83 +203,71 @@ export default function DiagnosisResultPage() {
             </p>
           </div>
 
-          <Progress
-            value={result.knowledge.correctCount}
-            max={result.knowledge.totalCount}
-            label="투자 기본 개념 정답"
-            aria-valuetext={`${result.knowledge.totalCount}문항 중 ${result.knowledge.correctCount}문항 정답`}
-          />
+          <div
+            role="progressbar"
+            aria-label="기초 상식 이해도"
+            aria-valuemin={0}
+            aria-valuemax={5}
+            aria-valuenow={activeMeterCount}
+            aria-valuetext={`5칸 중 ${activeMeterCount}칸`}
+            className="grid grid-cols-5 gap-2"
+          >
+            {Array.from({ length: 5 }, (_, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={`h-3 rounded-full ${
+                  index < activeMeterCount ? 'bg-primary' : 'bg-surface-2'
+                }`}
+              />
+            ))}
+          </div>
 
           <div className="border-t border-surface-2 pt-5">
-            <h2 className="text-caption font-bold text-text-2">낯선 개념</h2>
+            <h3 className="text-caption font-bold text-text-2">헷갈린 내용</h3>
             {result.unfamiliarConcepts.length === 0 ? (
               <p className="mt-3 rounded-control bg-success-bg p-4 text-body text-success-text">
-                이번 테스트에서는 낯선 개념이 없었어요.
+                이번에 다룬 네 가지 내용이 모두 익숙해요.
               </p>
             ) : (
-              <ul className="mt-3 space-y-2.5">
-                {result.unfamiliarConcepts.map((concept) => {
-                  const pageId = concept.pageId;
-                  const content = (
-                    <>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-body font-semibold text-text-1">
-                          {concept.conceptTag}
-                        </span>
-                        <span className="mt-1 block text-caption text-text-3">
-                          Chapter {concept.chapter} · {concept.bundle}번째 묶음
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-caption font-semibold text-primary-hover">
-                        {session
-                          ? pageId
-                            ? '학습하기 →'
-                            : '학습 경로 준비 중'
-                          : '가입 후 학습하기 →'}
-                      </span>
-                    </>
-                  );
-
-                  return (
-                    <li key={`${concept.conceptTag}-${pageId ?? 'pending'}`}>
-                      {session && !pageId ? (
-                        <div className="flex items-center gap-4 rounded-control bg-surface-1 p-4">
-                          {content}
-                        </div>
-                      ) : (
-                        <Link
-                          to={
-                            session && pageId ? learningPath(pageId) : '/signup'
-                          }
-                          className="flex items-center gap-4 rounded-control bg-surface-1 p-4 transition-colors hover:bg-surface-2"
-                        >
-                          {content}
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {result.unfamiliarConcepts.map((concept) => (
+                  <li
+                    key={`${concept.conceptTag}-${concept.pageId ?? 'pending'}`}
+                    className="rounded-full bg-tint px-3.5 py-2 text-caption font-semibold text-primary-hover"
+                  >
+                    {concept.conceptTag}
+                  </li>
+                ))}
               </ul>
             )}
           </div>
         </Card>
 
+        <p className="text-center text-caption leading-6 text-text-3">
+          가상 상황에서의 선택을 정리한 학습용 결과예요.
+          <br />
+          실제 투자 적합성 진단이나 상품 추천이 아닙니다.
+        </p>
+
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:static md:border-0 md:bg-transparent md:pb-0 md:backdrop-blur-none">
           <div className="mx-auto flex max-w-5xl gap-3 px-5 py-3 md:px-0 md:py-0">
             <Link
               to="/diagnosis"
+              onClick={clearTestResult}
               className={buttonClassName({
                 variant: 'secondary',
                 className: 'px-4 sm:px-6',
               })}
             >
-              다시 테스트하기
+              다시 하기
             </Link>
             <Link
-              to={primaryPath}
+              to={actionPath}
+              state={diagnosisSignupState(intent)}
               className={buttonClassName({ className: 'min-w-0 flex-1' })}
             >
-              {primaryLabel}
+              {actionLabel}
             </Link>
           </div>
         </div>

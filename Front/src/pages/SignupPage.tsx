@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -7,6 +7,10 @@ import InlineFieldError from '@/components/ui/InlineFieldError';
 import AuthCard from '@/features/auth/AuthCard';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { signup } from '@/features/auth/api';
+import {
+  diagnosisSignupState,
+  readDiagnosisSignupIntent,
+} from '@/features/diagnosis/signupIntent';
 
 export interface SignupValues {
   email: string;
@@ -62,7 +66,11 @@ function signupValuesFrom(form: HTMLFormElement): SignupValues {
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { authenticate } = useAuth();
+  const [diagnosisIntent] = useState(() =>
+    readDiagnosisSignupIntent(location.state),
+  );
   const [errors, setErrors] = useState<SignupErrors>({});
   const [formError, setFormError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,14 +99,18 @@ export default function SignupPage() {
 
     setIsSubmitting(true);
     try {
-      authenticate(
-        await signup({
-          email: values.email,
-          nickname: values.nickname,
-          password: values.password,
-        }),
-      );
-      void navigate('/home', { replace: true });
+      const session = await signup({
+        email: values.email,
+        nickname: values.nickname,
+        password: values.password,
+      });
+      authenticate(session);
+      void navigate(diagnosisIntent ? '/auth/continue' : '/home', {
+        replace: true,
+        state: diagnosisIntent
+          ? diagnosisSignupState(diagnosisIntent)
+          : undefined,
+      });
     } catch (error) {
       if (
         error instanceof ApiError &&

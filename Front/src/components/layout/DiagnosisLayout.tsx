@@ -6,7 +6,7 @@ import '@/components/layout/DiagnosisLayout.css';
 
 export default function DiagnosisLayout() {
   return (
-    <div className="min-h-svh bg-surface-1">
+    <div className="min-h-svh bg-tint-weak">
       <Suspense
         fallback={
           <div className="grid min-h-svh place-items-center">

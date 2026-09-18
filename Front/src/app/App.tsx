@@ -29,6 +29,7 @@ const IssueDetailPage = lazy(() => import('@/pages/IssueDetailPage'));
 const MyPage = lazy(() => import('@/pages/MyPage'));
 const DiagnosisPage = lazy(() => import('@/pages/DiagnosisPage'));
 const DiagnosisResultPage = lazy(() => import('@/pages/DiagnosisResultPage'));
+const AuthContinuePage = lazy(() => import('@/pages/AuthContinuePage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 export default function App() {
@@ -73,6 +74,7 @@ export default function App() {
             element={<IssueDetailPage />}
           />
           <Route path="mypage" element={<MyPage />} />
+          <Route path="auth/continue" element={<AuthContinuePage />} />
         </Route>
         <Route element={<GuestOnlyRoute />}>
           <Route path="login" element={<LoginPage />} />
