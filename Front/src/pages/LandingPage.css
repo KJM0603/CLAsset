@@ -108,6 +108,21 @@
   line-height: 1.3;
 }
 
+/*
+ * 한 문단 안의 두 문장을 각자 한 덩이로 읽히게 한다. <br>과 달리 문장 안쪽 줄바꿈은
+ * 폭에 맡기므로, 좁은 화면에서도 글자 수에 맞춰 자연스럽게 접힌다.
+ */
+.landing-sentences > span,
+.landing-section-heading p > span,
+.landing-hero__lead > span,
+.landing-hero__note > span,
+.landing-lab__copy > p > span,
+.landing-lab__demo-note > span,
+.landing-final__inner > p > span,
+.landing-figure-note > span {
+  display: block;
+}
+
 .landing-section-heading p {
   max-width: 34rem;
   margin: 0.875rem 0 0;
@@ -129,6 +144,39 @@
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 자산을 나열한 토막. 가운뎃점에서 줄이 끊기면 다음 줄이 '·현금'처럼 점으로 시작한다.
+ * 네 자산은 한 덩이로 읽혀야 하고, 360px에서도 한 줄에 들어가 넘침을 만들지 않는다.
+ */
+.landing-nowrap {
+  white-space: nowrap;
+}
+
+/*
+ * 예시 그림에 붙는 표시. 작게 두되 본문과 대비가 무너지지 않도록 text-4까지만 내린다.
+ * 그림 위에 오면 제목처럼, 아래에 오면 각주처럼 읽히게 여백만 뒤집는다.
+ */
+.landing-figure-note {
+  margin: 1.75rem 0 0.625rem;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.landing-figure-note--after {
+  margin: 0.75rem 0 0;
+  font-weight: 400;
+}
+
+/* 표시가 그림을 이미 띄워 놨으므로 그림 자신의 윗여백은 거둔다. */
+.landing-figure-note + .landing-assets,
+.landing-figure-note + .landing-issue-mini,
+.landing-figure-note + .landing-vault,
+.landing-figure-note + .landing-lab__issue {
+  margin-top: 0;
 }
 
 /* ------------------------------------------------------------------ header */
@@ -288,12 +336,17 @@
   line-height: 1.16;
 }
 
+/* 두 문장으로 늘어난 만큼 폭을 조금 넓혀 각 문장이 서너 줄로 흩어지지 않게 한다. */
 .landing-hero__lead {
-  max-width: 30rem;
+  max-width: 33rem;
   margin: 1.5rem 0 0;
   color: var(--color-text-2);
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   line-height: 1.7;
+}
+
+.landing-hero__lead > span + span {
+  margin-top: 0.5rem;
 }
 
 .landing-hero__actions {
@@ -305,8 +358,9 @@
 
 .landing-hero__note {
   margin: 1rem 0 0;
-  color: var(--color-text-4);
-  font-size: 1rem;
+  color: var(--color-text-3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
 .landing-hero__visual {
@@ -511,7 +565,10 @@
   font-size: 0.875rem;
 }
 
-/* 자산 아이콘 넉 장. 비중은 자산 색으로 써서 도넛과 같은 약속을 유지한다. */
+/*
+ * 자산 아이콘 넉 장. 비교의 대상이 무엇인지만 보여 준다. 고정된 비중을 함께 적으면
+ * 특정 배분이 기준인 것처럼 읽혀, 숫자는 바꿔 볼 수 있는 실험실 데모에만 둔다.
+ */
 .landing-assets {
   display: grid;
   margin: 1.75rem 0 0;
@@ -539,15 +596,9 @@
 
 .landing-assets span {
   margin-top: 0.5rem;
-  color: var(--color-text-3);
-  font-size: 0.9375rem;
-}
-
-.landing-assets strong {
-  font-size: 1.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  color: var(--color-text-2);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 /* 보관함에 쌓인 전략. 뒤로 갈수록 조금씩 밀려 카드가 겹쳐 보인다. */
@@ -772,6 +823,28 @@
   line-height: 1.55;
 }
 
+/*
+ * 캐릭터 안내. 레일을 다 본 뒤에 읽는 보조 문구라 크기와 대비를 본문 아래에 둔다.
+ * 다만 각주로 묻히지 않게 text-3까지만 내리고, 두 줄 사이에 위계를 한 번 더 준다.
+ */
+.landing-rail-note {
+  margin-top: 3rem;
+  text-align: center;
+}
+
+.landing-rail-note p {
+  margin: 0;
+  color: var(--color-text-3);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.landing-rail-note .landing-rail-note__sub {
+  margin-top: 0.25rem;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+}
+
 /* --------------------------------------------------------------------- lab */
 
 .landing-lab {
@@ -817,8 +890,72 @@
 .landing-lab__copy p {
   margin: 1.25rem 0 0;
   color: var(--landing-ink-text);
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   line-height: 1.75;
+}
+
+.landing-lab__copy > p > span + span {
+  margin-top: 0.5rem;
+}
+
+/*
+ * 실험실에서 실제로 밟는 세 단계. 카드로 키우면 오른쪽 데모 패널과 무게가 맞부딪히므로
+ * 번호와 한 줄 설명만 남긴다.
+ */
+.landing-lab__steps {
+  display: grid;
+  margin: 2rem 0 0;
+  padding: 0;
+  gap: 1.125rem;
+  counter-reset: lab-step;
+  list-style: none;
+}
+
+.landing-lab__steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.75rem;
+  counter-increment: lab-step;
+}
+
+.landing-lab__steps li::before {
+  display: flex;
+  width: 1.625rem;
+  height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  color: #9cc4fb;
+  content: counter(lab-step);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* baseline 정렬에서 원이 글자 기준선에 매달리지 않도록 자기 상자 안에서 센터를 잡는다. */
+  grid-row: span 2;
+  transform: translateY(0.1875rem);
+}
+
+.landing-lab__steps strong {
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.landing-lab__steps span {
+  grid-column: 2;
+  color: var(--landing-ink-text);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* .landing-lab__copy p 보다 앞서야 해서 부모까지 함께 적는다. */
+.landing-lab__copy .landing-lab__access {
+  margin: 1.5rem 0 0;
+  color: rgb(203 214 230 / 78%);
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
 /* 어두운 배경 위에 흰 카드를 띄운다. 차트 컴포넌트가 밝은 표면을 전제로 한다. */
@@ -830,12 +967,49 @@
   color: var(--color-text-1);
 }
 
+/*
+ * 패널이 무엇인지 먼저 밝힌다. 왼쪽 글은 서비스가 실제로 하는 일을 말하고,
+ * 이 패널은 손으로 만져 보는 미리보기라는 것을 여기서 갈라 준다.
+ */
+.landing-lab__panel-intro {
+  margin-bottom: 1.25rem;
+}
+
+.landing-lab__panel-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.landing-lab__panel-desc {
+  margin: 0.375rem 0 0;
+  color: var(--color-text-3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
 .landing-lab__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+/* 버튼 묶음이 무엇을 고르는 것인지 눈에도 보이게 둔다. */
+.landing-lab__tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4375rem;
+}
+
+.landing-lab__tabs-label {
+  color: var(--color-text-4);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .landing-lab__period {
@@ -973,6 +1147,14 @@
   color: var(--color-error-text);
 }
 
+/* 지표 바로 아래에서 예시임을 밝힌다. 수치를 읽은 그 자리에서 읽혀야 의미가 있다. */
+.landing-lab__demo-note {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
 .landing-lab__issue {
   margin-top: 1rem;
   padding: 1.25rem;
@@ -1045,10 +1227,11 @@
   background: var(--color-card);
 }
 
+/* 항목이 셋이라 3열로 나눈다. 4열로 두면 마지막 칸이 비어 균형이 깨진다. */
 .landing-facts__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem 2rem;
 }
 
 .landing-facts__grid > div {
@@ -1125,13 +1308,26 @@
 .landing-final p {
   margin: 1rem 0 0;
   color: var(--landing-ink-text);
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+.landing-final__inner > p > span + span {
+  margin-top: 0.25rem;
 }
 
 .landing-final__button {
   margin-top: 2.25rem;
   padding-inline: 2.5rem;
   font-size: 1.1875rem;
+}
+
+/* 버튼 바로 아래 안내. 어두운 배경이라 흰색 투명도로 대비를 맞춘다. */
+.landing-final .landing-final__note {
+  margin-top: 0.875rem;
+  color: rgb(203 214 230 / 80%);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ----------------------------------------------------------------- footer */
@@ -1298,8 +1494,19 @@
     height: calc(var(--art) * 0.7);
   }
 
-  .landing-facts__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .landing-lab__head {
+    align-items: flex-start;
+  }
+
+  /* 두 문장짜리 안내가 좁은 폭에서 한 줄씩 붙어 읽히도록 사이를 벌린다. */
+  .landing-lab__demo-note > span + span,
+  .landing-figure-note > span + span,
+  .landing-hero__note > span + span {
+    margin-top: 0.125rem;
+  }
+
+  .landing-rail-note {
+    margin-top: 2.25rem;
   }
 
   .landing-lab__issue-meta > div {
@@ -1309,6 +1516,16 @@
 
   .landing-lab__issue-meta dt {
     width: auto;
+  }
+}
+
+/*
+ * 구성 요약은 항목이 셋이라 2열로 접으면 마지막 칸이 빈다. 3열을 태블릿까지 끌고 가다가
+ * 한 칸이 좁아 읽기 어려워지는 폭에서 곧장 1열로 떨어뜨린다.
+ */
+@media (max-width: 34rem) {
+  .landing-facts__grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

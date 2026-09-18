@@ -131,11 +131,15 @@ const DEMO_ISSUE = {
   uncertainty: '봉쇄 조치의 범위와 기간은 확정되지 않았다.',
 } as const;
 
-/** 학습을 시작하기 전의 단계. 챕터에 속하지 않아 여정의 출발점으로만 놓는다. */
+/**
+ * 학습을 시작하기 전의 단계. 챕터에 속하지 않아 여정의 출발점으로만 놓는다.
+ * 레일이 이 값을 그대로 그리므로 화면에 보이는 문구는 여기 한 곳에만 둔다.
+ */
 const START_STAGE = {
   stage: 'STAGE 1',
   name: '알',
-  description: '아직 아무것도 배우지 않은 상태예요.',
+  title: '나의 투자 공부, 여기서 시작',
+  description: '기초부터 한 단계씩 배워요.',
   image: eggImage,
   size: 4.5,
 } as const;
@@ -147,8 +151,8 @@ const START_STAGE = {
 const LEARNING_STEPS = [
   {
     chapter: 'CHAPTER 1',
-    title: '투자 기초 개념',
-    short: '결과를 읽는 데 필요한 말부터',
+    title: '투자 개념 익히기',
+    short: '금리·자산·분산·위험을 예시와 문제로 이해해요.',
     stage: 'STAGE 2',
     stageName: '작은 개미',
     image: littleAntImage,
@@ -156,8 +160,8 @@ const LEARNING_STEPS = [
   },
   {
     chapter: 'CHAPTER 2',
-    title: '단순화된 시장에서 자산 배분',
-    short: '비중을 바꿔 가며 결과를 비교',
+    title: '네 자산으로 배분 연습하기',
+    short: '시장 상황을 읽고 비중을 정해 결과를 비교해요.',
     stage: 'STAGE 3',
     stageName: '일개미',
     image: workerAntImage,
@@ -165,8 +169,9 @@ const LEARNING_STEPS = [
   },
   {
     chapter: 'CHAPTER 3',
-    title: '실제 과거 상황에서 전략 확정',
-    short: '진짜 있었던 기간을 골라 해석',
+    title: '과거 상황에서 직접 판단하기',
+    // Chapter 3의 기간은 고정이라 '기간을 고른다'고 쓰지 않는다. 고르는 것은 전략 쪽이다.
+    short: '당시 정보로 전략을 세우고 실제 과거 결과를 확인해요.',
     stage: 'STAGE 4',
     stageName: '여왕개미',
     image: queenAntImage,
@@ -174,11 +179,34 @@ const LEARNING_STEPS = [
   },
 ] as const;
 
+/** 전략 실험실에서 실제로 밟는 순서. 왼쪽 소개 글이 오른쪽 데모보다 넓은 기능을 가리킨다. */
+const LAB_STEPS = [
+  { title: '직접 구성해요', description: '기간·종목·자산별 금액을 정해요.' },
+  {
+    title: '결과를 살펴봐요',
+    description: '수익률과 최대 낙폭, 자산별 기여를 확인해요.',
+  },
+  {
+    title: '다르게 나눠봐요',
+    description: '다른 배분과 비교하고 내 전략을 다시 실험해요.',
+  },
+] as const;
+
+/*
+ * 구성 요약. '정답 0개'는 기초 개념 확인 문제에 정답이 있는 것과 어긋나 빼 두었다.
+ */
 const FACTS = [
-  { value: '3', unit: '개 챕터', description: '개념 · 배분 · 실제 과거 상황' },
+  {
+    value: '3',
+    unit: '개 챕터',
+    description: '개념 이해부터 과거 상황에서의 판단까지',
+  },
   { value: '4', unit: '종 자산', description: '주식 · 채권 · 금 · 현금' },
-  { value: '1', unit: '번의 테스트', description: '성향과 지식을 함께 확인' },
-  { value: '0', unit: '개의 정답', description: '최적 전략을 제시하지 않아요' },
+  {
+    value: '1',
+    unit: '번의 테스트',
+    description: '성향과 기초 지식을 함께 확인',
+  },
 ] as const;
 
 const hideBrokenImage = (event: SyntheticEvent<HTMLImageElement>) => {
@@ -605,15 +633,29 @@ function HeroSection({
       <div className="landing-hero__sticky">
         <div className="landing-container landing-hero__inner">
           <div className="landing-hero__copy">
-            <span className="landing-eyebrow">투자 학습 서비스</span>
+            <span className="landing-eyebrow">
+              배우고 실험하는 투자 학습 서비스
+            </span>
+            {/*
+             * 의미 단위로만 끊는다. 이 <br>는 넓은 화면에서 두 줄을 만들고, 좁은 화면에서는
+             * 각 줄이 그 안에서 한 번 더 접힌다. nowrap을 걸지 않아 가로로 넘치지 않는다.
+             */}
             <h1 id="landing-title">
-              수익률만 보면
+              투자를 배우고,
               <br />
-              절반만 본 거예요.
+              나만의 기준을 세우다.
             </h1>
+            {/* 두 문장이 각자 한 덩이로 읽히도록 줄만 나눈다. 안쪽 줄바꿈은 폭에 맡긴다. */}
             <p className="landing-hero__lead">
-              클라셋은 과거 시장에 내 자산 배분을 직접 올려 보고, 크게 떨어진
-              구간에 무슨 일이 있었는지까지 같이 읽는 투자 학습 서비스예요.
+              <span>
+                기초 개념을 익히고,{' '}
+                <span className="landing-nowrap">주식·채권·금·현금</span>으로
+                나만의 포트폴리오를 만들어 보세요.
+              </span>
+              <span>
+                과거 시장에서 수익과 위험을 비교하며, 내 선택의 근거를 쌓아가는
+                곳. 클라셋입니다.
+              </span>
             </p>
             <div className="landing-hero__actions">
               <Link
@@ -634,11 +676,13 @@ function HeroSection({
                   className: 'landing-cta',
                 })}
               >
-                전략 실험실 먼저 보기
+                전략 실험실 미리보기
               </a>
             </div>
+            {/* '회원가입 없이'는 테스트에만 걸리는 말이라 그 문장 안에 가둬 둔다. */}
             <p className="landing-hero__note">
-              회원가입 없이 바로 시작할 수 있어요.
+              <span>성향과 기초 지식을 함께 확인해요.</span>
+              <span>테스트는 회원가입 없이 시작할 수 있어요.</span>
             </p>
           </div>
 
@@ -684,8 +728,14 @@ const FeatureSection = memo(function FeatureSection() {
         <div className="landing-section-heading" data-reveal>
           <span className="landing-eyebrow">클라셋의 특징</span>
           <h2 id="landing-features-title">
-            결과를 보여 주는 데서 멈추지 않아요
+            한 번의 결과를,
+            <br />
+            다음 선택의 근거로.
           </h2>
+          <p>
+            배분의 차이를 비교하고, 결과에 영향을 준 자산을 살펴보세요. 내
+            전략을 다시 검토할 때 필요한 근거를 모아갈 수 있어요.
+          </p>
         </div>
 
         {/* 한 장씩 좌우에서 들어온다. 한 화면에 몰아 보여 주지 않고 스크롤을 따라 하나씩 읽게 한다. */}
@@ -695,15 +745,79 @@ const FeatureSection = memo(function FeatureSection() {
             data-side="left"
             data-reveal-center
           >
-            <span className="landing-zigzag__label">포트폴리오 리허설</span>
-            <h3>과거 데이터로 돌려 보고, 보관함에 담아 비교해요</h3>
+            <span className="landing-zigzag__label">같은 조건 비교</span>
+            <h3>같은 시장, 다르게 나눴을 때의 차이</h3>
             <p>
-              기간과 자산별 금액을 정하면 그 시절 데이터로 결과와 최대 낙폭을
-              계산해요. 설정과 결과를 한 세트로 저장해 두면 나중에 만든 전략과
-              나란히 놓고 볼 수 있어요.
+              같은 기간과 투자금, 같은 주식 구성에서 자산 비중이 달랐다면 결과는
+              어땠을까요? 다른 배분의 수익률과 최대 낙폭을 나란히 보고, 그래프를
+              겹쳐 차이를 확인해요.
+            </p>
+
+            {/*
+             * 비교의 대상이 되는 네 자산. 여기에 비중 숫자를 박아 두면 특정 배분이
+             * 기준인 것처럼 읽혀, 이름만 남기고 값은 실험실 데모에만 둔다.
+             */}
+            <p className="landing-figure-note">비중을 비교하는 네 자산</p>
+            <ul className="landing-assets">
+              {ASSET_IMAGES.map((asset) => (
+                <li key={asset.name}>
+                  <img src={asset.image} alt="" onError={hideBrokenImage} />
+                  <span>{asset.name}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          <article
+            className="landing-zigzag__card"
+            data-side="right"
+            data-reveal-center
+          >
+            <span className="landing-zigzag__label">결과와 시장 맥락</span>
+            <h3>어떤 자산이 결과를 바꿨는지 한눈에</h3>
+            <p>
+              주요 상승·하락 구간에서 각 자산이 얼마나 움직였고, 내 결과에
+              얼마나 기여했는지 살펴봐요. 제공 범위 안에서는 같은 시기의 경제
+              이슈도 함께 확인할 수 있어요.
+            </p>
+
+            {/*
+             * 경제 이슈 제공 범위가 아직 좁아, 2020년 카드가 조회 결과처럼 읽히지 않도록
+             * 예시임을 카드 위아래에서 밝힌다.
+             */}
+            <p className="landing-figure-note">경제 이슈 카드 예시</p>
+            <div className="landing-issue-mini">
+              <div className="landing-issue-mini__head">
+                <span className="landing-marker">1</span>
+                <div>
+                  <strong>{DEMO_ISSUE.title}</strong>
+                  <span>{withDots(DEMO_ISSUE.eventDate)}</span>
+                </div>
+              </div>
+              <p>{DEMO_ISSUE.fact}</p>
+              <span className="landing-issue-mini__source">
+                출처 · {DEMO_ISSUE.source}
+              </span>
+            </div>
+            <p className="landing-figure-note landing-figure-note--after">
+              실제 경제 이슈는 제공 범위에 따라 표시돼요.
+            </p>
+          </article>
+
+          <article
+            className="landing-zigzag__card"
+            data-side="left"
+            data-reveal-center
+          >
+            <span className="landing-zigzag__label">보관함과 반복 실험</span>
+            <h3>내 전략을 남기고, 다음 실험으로</h3>
+            <p>
+              전략에 이름을 붙여 설정과 결과를 함께 보관해요. 저장한 전략을 다시
+              꺼내 살펴보고, 구성을 바꿔 새로운 실험을 이어가세요.
             </p>
 
             {/* 보관함에 쌓인 전략들. 실험실 데모와 같은 이름과 지표를 쓴다. */}
+            <p className="landing-figure-note">보관함 화면 예시</p>
             <div className="landing-vault" aria-hidden="true">
               {DEMO_STRATEGIES.map((item, index) => (
                 <div
@@ -720,57 +834,6 @@ const FeatureSection = memo(function FeatureSection() {
                   </span>
                 </div>
               ))}
-            </div>
-          </article>
-
-          <article
-            className="landing-zigzag__card"
-            data-side="right"
-            data-reveal-center
-          >
-            <span className="landing-zigzag__label">네 자산</span>
-            <h3>종목을 고르는 대신 비중을 정해요</h3>
-            <p>
-              고를 수 있는 자산은 주식, 채권, 금, 현금 네 가지예요. 어떤 종목이
-              오를지 맞히는 대신, 네 자산을 어떻게 나눌지에 집중해요.
-            </p>
-            <ul className="landing-assets">
-              {ASSET_IMAGES.map((asset, index) => (
-                <li key={asset.name}>
-                  <img src={asset.image} alt="" onError={hideBrokenImage} />
-                  <span>{asset.name}</span>
-                  <strong style={{ color: asset.color }}>
-                    {DEMO_STRATEGIES[1].weights[index]}%
-                  </strong>
-                </li>
-              ))}
-            </ul>
-          </article>
-
-          <article
-            className="landing-zigzag__card"
-            data-side="left"
-            data-reveal-center
-          >
-            <span className="landing-zigzag__label">경제 이슈 해석</span>
-            <h3>떨어진 구간에 무슨 일이 있었는지 같이 봐요</h3>
-            <p>
-              크게 떨어진 구간을 찾아 표시하고, 그 기간과 겹치는 경제 이슈를
-              붙여 줘요. 확인된 사실과 출처, 영향을 받을 수 있는 자산까지 함께
-              보여 줘서 숫자만 덩그러니 남지 않아요.
-            </p>
-            <div className="landing-issue-mini">
-              <div className="landing-issue-mini__head">
-                <span className="landing-marker">1</span>
-                <div>
-                  <strong>{DEMO_ISSUE.title}</strong>
-                  <span>{withDots(DEMO_ISSUE.eventDate)}</span>
-                </div>
-              </div>
-              <p>{DEMO_ISSUE.fact}</p>
-              <span className="landing-issue-mini__source">
-                출처 · {DEMO_ISSUE.source}
-              </span>
             </div>
           </article>
         </div>
@@ -799,12 +862,15 @@ const LearningSection = memo(function LearningSection({
       <div className="landing-container">
         <div className="landing-section-heading" data-reveal>
           <span className="landing-eyebrow">학습 과정</span>
+          {/* 구역에서 가장 큰 글씨는 학습의 가치가 가져간다. 캐릭터 안내는 레일 아래로 내렸다. */}
           <h2 id="landing-learning-title">
-            챕터를 하나 마칠 때마다 개미가 한 단계 자라요
+            개념을 익히고,
+            <br />
+            직접 판단하는 연습까지.
           </h2>
           <p>
-            단계는 학습이 어디까지 왔는지 보여 주는 표시예요. 투자 실력이나
-            수익을 뜻하지 않아요.
+            <span>투자 기초부터 자산 배분, 실제 과거 상황에서의 선택까지.</span>
+            <span>세 단계의 학습으로 배운 내용을 직접 적용해 보세요.</span>
           </p>
         </div>
 
@@ -832,8 +898,9 @@ const LearningSection = memo(function LearningSection({
             <span className="landing-rail__stage">
               {START_STAGE.stage} · {START_STAGE.name}
             </span>
-            <strong className="landing-rail__chapter">시작</strong>
-            <p>아직 아무것도 배우지 않은 상태</p>
+            {/* 알은 챕터가 아니라 출발점이라 챕터 라벨 없이 제목만 둔다. */}
+            <h3>{START_STAGE.title}</h3>
+            <p>{START_STAGE.description}</p>
           </li>
 
           {LEARNING_STEPS.map((step, index) => (
@@ -860,6 +927,17 @@ const LearningSection = memo(function LearningSection({
             </li>
           ))}
         </ol>
+
+        {/*
+         * 캐릭터 설명은 학습 가치보다 뒤에 온다. 레일을 본 다음에야 '자란다'는 말이 와닿고,
+         * 구역의 첫 문장을 캐릭터가 가져가면 무엇을 배우는지가 밀려난다.
+         */}
+        <div className="landing-rail-note" data-reveal>
+          <p>챕터를 마칠 때마다 개미도 한 단계씩 자라요.</p>
+          <p className="landing-rail-note__sub">
+            캐릭터는 완료한 학습 단계를 나타내요.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -885,34 +963,70 @@ const LabSection = memo(function LabSection() {
             전략 실험실
           </span>
           <h2 id="landing-lab-title">
-            같은 기간, 다른 배분.
+            그때, 내 전략으로
             <br />
-            수익률과 낙폭이 같이 움직여요.
+            투자했다면 어땠을까요?
           </h2>
           <p>
-            배분을 바꾸면 최종 금액만 달라지는 게 아니라 버텨야 했던 낙폭도 같이
-            달라져요. 표시된 구간을 보면 그때 무슨 일이 있었는지까지 이어서 읽을
-            수 있어요.
+            <span>
+              궁금한 과거 기간을 고르고,{' '}
+              <span className="landing-nowrap">주식·채권·금·현금</span>에 투자할
+              금액을 직접 정해 보세요.
+            </span>
+            <span>
+              주식에 담을 ETF와 개별 종목도 선택하고, 내 배분의 수익률과 가장
+              크게 하락했던 폭을 함께 확인해요.
+            </span>
+          </p>
+
+          {/* 카드 세트가 아니라 번호 목록이다. 오른쪽 데모 패널이 화면의 무게를 가져가야 한다. */}
+          <ol className="landing-lab__steps">
+            {LAB_STEPS.map((step) => (
+              <li key={step.title}>
+                <strong>{step.title}</strong>
+                <span>{step.description}</span>
+              </li>
+            ))}
+          </ol>
+
+          <p className="landing-lab__access">
+            로그인하면 학습 진도와 관계없이 이용할 수 있어요.
           </p>
         </div>
 
         <div className="landing-lab__panel" data-reveal>
+          {/*
+           * 왼쪽 글이 실제 기능을, 이 패널이 제한된 미리보기를 맡는다. 둘을 가르는 표시가
+           * 없으면 예시 수치가 서비스가 계산해 준 결과처럼 읽힌다.
+           */}
+          <div className="landing-lab__panel-intro">
+            <h3 className="landing-lab__panel-title">
+              배분을 바꾸면 결과는 어떻게 달라질까요?
+            </h3>
+            <p className="landing-lab__panel-desc">
+              아래는 배분 예시를 바꿔보는 미리보기예요.
+            </p>
+          </div>
+
           <div className="landing-lab__head">
-            <div
-              className="landing-tabs"
-              role="group"
-              aria-label="배분 예시 선택"
-            >
-              {DEMO_STRATEGIES.map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={index === selected}
-                  onClick={() => setSelected(index)}
-                >
-                  {item.name}
-                </button>
-              ))}
+            <div className="landing-lab__tabs">
+              <span className="landing-lab__tabs-label">배분 예시</span>
+              <div
+                className="landing-tabs"
+                role="group"
+                aria-label="배분 예시 선택"
+              >
+                {DEMO_STRATEGIES.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={index === selected}
+                    onClick={() => setSelected(index)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
             </div>
             <span className="landing-lab__period">
               2020.01 — 2020.12 · 예시 데이터
@@ -986,6 +1100,12 @@ const LabSection = memo(function LabSection() {
             </div>
           </dl>
 
+          <p className="landing-lab__demo-note">
+            <span>배분에 따른 차이를 보여주는 예시예요.</span>
+            <span>실제 백테스트 결과가 아니에요.</span>
+          </p>
+
+          <p className="landing-figure-note">경제 이슈 카드 예시</p>
           <div className="landing-lab__issue">
             <div className="landing-lab__issue-head">
               <span className="landing-marker">1</span>
@@ -1016,6 +1136,10 @@ const LabSection = memo(function LabSection() {
               출처 · {DEMO_ISSUE.source}
             </span>
           </div>
+          <p className="landing-figure-note landing-figure-note--after">
+            <span>서비스에서 조회된 결과가 아닌 화면 구성 예시예요.</span>
+            <span>실제 경제 이슈는 제공 범위에 따라 표시돼요.</span>
+          </p>
         </div>
       </div>
     </section>
@@ -1055,11 +1179,16 @@ const FinalCtaSection = memo(function FinalCtaSection() {
           onError={hideBrokenImage}
         />
         <h2 id="landing-final-title">
-          지금 내 투자 성향부터
+          나만의 투자 기준,
           <br />
-          확인해 볼까요?
+          지금의 나를 알아보는 것부터.
         </h2>
-        <p>상황 하나를 고르는 것으로 시작해요. 회원가입은 나중에 해도 돼요.</p>
+        <p>
+          <span>돈이 생긴 순간부터 시장이 흔들리는 날까지.</span>
+          <span>
+            상황 속 선택으로 내 투자 성향과 기초 지식을 확인해 보세요.
+          </span>
+        </p>
         <Link
           to="/diagnosis"
           className={buttonClassName({
@@ -1068,8 +1197,12 @@ const FinalCtaSection = memo(function FinalCtaSection() {
             className: 'landing-cta landing-final__button',
           })}
         >
-          테스트 시작하기
+          내 투자 성향 알아보기
         </Link>
+        {/* 테스트 소개 화면(DiagnosisPage)이 같은 문항 수와 소요 시간을 안내한다. */}
+        <p className="landing-final__note">
+          12문항 · 약 3분 · 회원가입 없이 시작
+        </p>
       </div>
     </section>
   );
@@ -1082,13 +1215,13 @@ const LandingFooter = memo(function LandingFooter() {
         <div>
           <BrandLogo />
           <p>
-            투자 개념을 배우고 나만의 자산 배분을 과거 시장에서 연습하는 투자
-            학습 서비스
+            개념을 배우고, 배분을 실험하며, 나만의 투자 기준을 만드는 클라셋.
           </p>
         </div>
+        {/* Chapter 2와 랜딩 데모는 교육용 예시라 '모두 과거 데이터'라고 적지 않는다. */}
         <p className="landing-footer__disclaimer">
-          클라셋이 보여 주는 결과는 모두 과거 데이터를 바탕으로 한 학습용
-          자료예요. 특정 종목이나 전략을 권유하지 않아요.
+          학습에는 교육용 예시와 과거 데이터가 사용됩니다. 과거 결과는 미래
+          수익을 보장하지 않으며, 특정 상품이나 전략을 추천하지 않습니다.
         </p>
       </div>
     </footer>
