@@ -3,6 +3,8 @@
 #
 # 사용:  VUS=10 DURATION=90s /home/ubuntu/S15P21A607/Infra/scripts/k6-run.sh
 #        (스모크: VUS=1 DURATION=20s)
+#        COMPARISON_GRAPHS=1 을 붙이면 비교 그래프 조회까지 넣는다 (05 §20.1)
+#        K6_DIR 은 병합 전 커밋본을 시험할 때만 바꾼다 (서버 사본 sha256 을 커밋본과 대조, 05 §0)
 #
 # k6 컨테이너를 classet-net 에 붙여 backend:8080 에 직접 보낸다 (nginx·TLS 제외. 서버 측 p95 가 근거 지표라서).
 # 실행 전후의 부하·자원·DB 크기를 env.txt 에, k6 출력을 k6.log 와 summary.json 에 남긴다.
@@ -10,10 +12,12 @@
 set -uo pipefail
 
 INFRA=/home/ubuntu/S15P21A607/Infra
+K6_DIR=${K6_DIR:-$INFRA/k6}
 DEST=/home/ubuntu/classet-k6
 K6_IMAGE=${K6_IMAGE:-grafana/k6:2.2.0}      # 2026-09-17 pull 한 버전으로 고정. 바꾸면 05 §20.1 도 같이
 VUS=${VUS:-10}
 DURATION=${DURATION:-90s}
+COMPARISON_GRAPHS=${COMPARISON_GRAPHS:-0}
 BASE_URL=${BASE_URL:-http://backend:8080}
 COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
 
@@ -37,12 +41,16 @@ snapshot() {
 OTHERS=$(docker ps --format '{{.Names}}' | grep -vE '^(infra-|classet-e2e-)' || true)
 [ -n "$OTHERS" ] && echo "주의: 운영 외 컨테이너 실행 중 (Jenkins 빌드?): $OTHERS"
 
-echo "출력: $OUT  (VUS=$VUS DURATION=$DURATION BASE_URL=$BASE_URL)"
+echo "출력: $OUT  (VUS=$VUS DURATION=$DURATION COMPARISON_GRAPHS=$COMPARISON_GRAPHS BASE_URL=$BASE_URL)"
+{
+  echo "== params VUS=$VUS DURATION=$DURATION COMPARISON_GRAPHS=$COMPARISON_GRAPHS K6_IMAGE=$K6_IMAGE"
+  sha256sum "$K6_DIR/backtest-flow.js"
+} >> "$OUT/env.txt"
 snapshot before
 
 docker run --rm --network classet-net --user "$(id -u):$(id -g)" \
-  -v "$INFRA/k6:/scripts:ro" -v "$OUT:/out" \
-  -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATION="$DURATION" -e RUN_ID="$STAMP" \
+  -v "$K6_DIR:/scripts:ro" -v "$OUT:/out" \
+  -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATION="$DURATION" -e RUN_ID="$STAMP" -e COMPARISON_GRAPHS="$COMPARISON_GRAPHS" \
   "$K6_IMAGE" run --summary-trend-stats "avg,min,med,max,p(90),p(95),p(99)" --summary-export /out/summary.json /scripts/backtest-flow.js 2>&1 | tee "$OUT/k6.log"
 RC=${PIPESTATUS[0]}
 
@@ -58,6 +66,10 @@ def q(name, key):
     return m.get(name, {}).get(key)
 bt = m.get("http_req_duration{name:backtest}", {})
 print("backtest p50=%.0fms p95=%.0fms p99=%.0fms max=%.0fms" % (bt.get("med", 0), bt.get("p(95)", 0), bt.get("p(99)", 0), bt.get("max", 0)))
+for name in ("graph", "graph_comparison"):
+    t = m.get("http_req_duration{name:%s}" % name)
+    if t:
+        print("%s p50=%.0fms p95=%.0fms p99=%.0fms max=%.0fms" % (name, t.get("med", 0), t.get("p(95)", 0), t.get("p(99)", 0), t.get("max", 0)))
 print("전체 요청 %d건, 실패율 %.2f%%, 반복 %d회" % (q("http_reqs", "count") or 0, 100 * (q("http_req_failed", "value") or 0), q("iterations", "count") or 0))
 PY
 fi
