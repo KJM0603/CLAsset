@@ -45,6 +45,14 @@ class RelevanceV28Tests(unittest.TestCase):
         self.assertEqual("TRANSMISSION", output["connectionType"])
         self.assertEqual("PERIOD_CORE_CANDIDATE", output["marketSelection"])
 
+    def test_eight_tenths_confidence_is_publishable_when_other_gates_pass(self):
+        output = finalize_relevance_output(raw_event("TRADE_POLICY", "TRADE", confidence=0.80))
+        self.assertEqual("PUBLISH_CANDIDATE", output["decision"])
+
+    def test_below_eight_tenths_confidence_still_requires_review(self):
+        output = finalize_relevance_output(raw_event("TRADE_POLICY", "TRADE", confidence=0.79))
+        self.assertEqual("NEEDS_REVIEW", output["decision"])
+
     def test_corporate_governance_is_direct_and_equity_only(self):
         output = finalize_relevance_output(raw_event("CORPORATE_GOVERNANCE", "CORPORATE_GOVERNANCE"))
         self.assertEqual("DIRECT", output["connectionType"])

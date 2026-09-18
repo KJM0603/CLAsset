@@ -23,7 +23,7 @@ class DownloadDayResultTests(unittest.TestCase):
         pages = {None: self.page(1, 2, "second"), "second": self.page(1, 2)}
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "result.gz"
-            report = download_result(pages.__getitem__, output, expected_rows=2)
+            report = download_result(pages.__getitem__, output)
             with gzip.open(output, "rt", encoding="utf-8") as saved:
                 rows = [json.loads(line) for line in saved]
             self.assertEqual(report["rows"], 2)

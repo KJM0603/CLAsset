@@ -28,6 +28,15 @@ KOREA_MARKET_EVIDENCE = (
     re.compile(r"\b(?:south\s+)?korea(?:n|'s)?\b", re.IGNORECASE),
 )
 
+# Publication is still guarded by the structural, market-scope, and evidence
+# gates below.  This threshold only controls the minimum extraction confidence
+# for an otherwise valid candidate to reach the publication pipeline.
+# The public issue contract still requires a score of at least 0.80.  Scores
+# from 0.60 to 0.79 may be screened separately after the same evidence and
+# title reviews, but must never be promoted to the published issue stream.
+PUBLISH_CONFIDENCE_THRESHOLD = 0.80
+REVIEW_CONFIDENCE_THRESHOLD = 0.60
+
 
 def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
     dates: list[str] = []
@@ -112,9 +121,9 @@ def finalize_relevance_output(
         and output.get("reportedFactDrafts")
     )
 
-    if event_status == "EXPECTED" or not has_core or confidence < 0.6:
+    if event_status == "EXPECTED" or not has_core or confidence < REVIEW_CONFIDENCE_THRESHOLD:
         decision = "REJECT"
-    elif confidence < 0.8:
+    elif confidence < PUBLISH_CONFIDENCE_THRESHOLD:
         decision = "NEEDS_REVIEW"
     else:
         decision = "PUBLISH_CANDIDATE"

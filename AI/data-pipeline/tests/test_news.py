@@ -7,13 +7,23 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from classet_data.news import publication_time, to_draft, collect, collect_historical
+from classet_data.news import failure_code_counts, publication_time, to_draft, collect, collect_historical
 from classet_data.network import public_url, FetchError
 from classet_data.source_classification import classify_source_type
 from classet_news.validation import validate_issue
 
 
 class NewsTests(unittest.TestCase):
+    def test_failure_code_counts_preserve_each_terminal_gate(self):
+        self.assertEqual(
+            {"NEEDS_REVIEW": 2, "SEMANTIC_REVIEW_FAILED": 1},
+            failure_code_counts([
+                {"code": "NEEDS_REVIEW"},
+                {"code": "SEMANTIC_REVIEW_FAILED"},
+                {"code": "NEEDS_REVIEW", "details": ["title"]},
+            ]),
+        )
+
     def test_source_type_is_a_conservative_domain_classification(self):
         self.assertEqual("OFFICIAL", classify_source_type("https://www.bok.or.kr/portal/main/main.do"))
         self.assertEqual("OFFICIAL", classify_source_type("https://www.federalreserve.gov/monetarypolicy.htm"))

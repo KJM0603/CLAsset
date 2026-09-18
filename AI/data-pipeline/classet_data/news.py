@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from collections import Counter
 from hashlib import md5
 from html.parser import HTMLParser
 from importlib.resources import files
@@ -204,6 +205,43 @@ def to_draft(source: dict, output: dict, *, translated_title: str | None = None,
             "deduplication": {"storyKey": story_key, "sourceVariants": []}}
 
 
+def to_screen_candidate(source: dict, output: dict, *, translated_title: str,
+                        selection_extra: dict | None = None, requested_range: dict | None = None) -> dict:
+    """Build a non-published candidate for an explicitly labelled screen stream.
+
+    This shape is intentionally not an issue payload: it has no public
+    ``verification`` object and must not be handed to the issue importer.
+    Semantic and title review have already passed before this helper is called.
+    """
+    story_key = digest((output["eventStartDate"] + "|" + output["eventType"] + "|" + normalize_title(source["title"])).encode())
+    selection = {"score": output["confidence"], "minimumScore": 0.60}
+    if selection_extra:
+        if {"score", "minimumScore"} & set(selection_extra):
+            raise ValueError("SELECTION_RESERVED_KEY")
+        selection.update(selection_extra)
+    facts = [{"text": fact["text"], "evidence": fact["evidence"]} for fact in output["reportedFactDrafts"]]
+    return {
+        "candidateId": story_key,
+        "storyKey": story_key,
+        "title": translated_title,
+        "originalTitle": source["title"],
+        "eventType": output["eventType"],
+        "eventStartDate": output["eventStartDate"],
+        "eventEndDate": output["eventEndDate"],
+        "eventScope": output["eventScope"],
+        "decision": output["decision"],
+        "marketSelection": output.get("marketSelection"),
+        "selection": selection,
+        "source": {key: source[key] for key in ("sourceId", "sourceType", "publisher", "title", "url", "publishedAt")},
+        "evidenceBoundFacts": facts,
+        "uncertainties": output["uncertainties"],
+        "decisionReasons": output.get("decisionReasons", []),
+        "review": {"semanticReviewPassed": True, "titleReviewPassed": True, "method": "AUTOMATED_EVIDENCE_CHECK"},
+        "screenStatus": "REVIEW_REQUIRED",
+        **({"requestedRange": requested_range} if requested_range else {}),
+    }
+
+
 def _bounded_code(exc: BaseException) -> str:
     # GMS/provider exception bodies can include input or credentials; record bounded codes only.
     if isinstance(exc, GMSResponseError):
@@ -267,6 +305,22 @@ def purpose_totals(ledger: list[dict]) -> dict:
         if entry.get("usageUnknown"):
             bucket["usageUnknown"] += 1
     return totals
+
+
+def failure_code_counts(failures: list[dict]) -> dict[str, int]:
+    """Count every terminal failure code without collapsing model decisions."""
+    counts = Counter(
+        failure.get("code", "UNKNOWN")
+        for failure in failures
+        if isinstance(failure, dict)
+    )
+    return dict(sorted(counts.items()))
+
+
+def _refresh_result_metrics(result: dict) -> dict:
+    result["failureCodeCounts"] = failure_code_counts(result.get("failures", []))
+    result["decisionCounts"] = dict(sorted(result.get("decisionCounts", {}).items()))
+    return result
 
 
 def _gms_call(
@@ -401,11 +455,12 @@ def collect(
     ledger: list[dict] = []
     collected = collect_candidates(output, timestamp) if candidates is None else {"candidates": candidates, "coverage": "EXPLICIT_CANDIDATE_SAMPLE", "completeHistoricalCoverage": False}
     result = {**collected, "status": "COLLECTED", "candidateCount": len(collected["candidates"]),
-              "publishedCount": 0, "rejectedCount": 0, "issues": [], "failures": [], "issueDataVersion": None,
+              "publishedCount": 0, "rejectedCount": 0, "issues": [], "screenCandidates": [],
+              "failures": [], "failureCodeCounts": {}, "decisionCounts": {}, "issueDataVersion": None,
               "gmsCalls": ledger, "gmsBudget": budget.snapshot() if budget else None}
     if not extract:
         result["status"] = "EXTRACTION_PENDING"
-        return result
+        return _refresh_result_metrics(result)
     if result["candidateCount"] == 0:
         finalized_draft, snapshot, report = finalize_for_publication({"issueDataVersion": version, "generatedAt": utc_now(), "issues": []})
         write_json(output / "issue-snapshot.json", snapshot)
@@ -414,13 +469,13 @@ def collect(
         result.update({"status": "PROCESSED", "snapshot": snapshot, "issueDataVersion": version,
                        "processedCount": 0, "attemptedCount": 0, "publicationScope": "LOCAL_PREVIEW_ONLY",
                        "semanticDeduplicationComplete": True})
-        return result
+        return _refresh_result_metrics(result)
     try:
         settings = guarded_settings if guarded_settings is not None else GMSSettings()
     except Exception:
         result["status"] = "EXTRACTION_UNAVAILABLE"
         result["failures"].append({"code": "GMS_SETTINGS_UNAVAILABLE"})
-        return result
+        return _refresh_result_metrics(result)
     if expected_model is not None and settings.model != expected_model:
         raise GMSModelMismatch("GMS_MODEL_MISMATCH")
     result["gmsModel"] = settings.model
@@ -434,7 +489,7 @@ def collect(
     result['semanticReview'] = 'REQUIRED_MODEL_REVIEW_NOT_ACCURACY_GUARANTEE'
     result['promptSha256'] = digest(prompt.encode())
     result['reviewPromptSha256'] = digest(REVIEW_PROMPT.encode())
-    drafts, completed, titles, budget_stopped = [], 0, set(), False
+    drafts, screen_candidates, completed, titles, budget_stopped = [], [], 0, set(), False
     for candidate in collected["candidates"]:
         title_key = canonicalize_url(candidate["url"])
         if title_key in titles:
@@ -511,7 +566,9 @@ def collect(
                 result['failures'].append({'sourceId': source_id, 'code': 'MODEL_CONTRACT_INVALID', 'details': errors})
                 continue
             completed += 1
-            if finalized["decision"] != "PUBLISH_CANDIDATE":
+            decision = finalized["decision"]
+            result["decisionCounts"][decision] = result["decisionCounts"].get(decision, 0) + 1
+            if decision not in {"PUBLISH_CANDIDATE", "NEEDS_REVIEW"}:
                 result["failures"].append({"sourceId": source_id, "code": finalized["decision"]})
                 continue
             if extract_only:
@@ -567,7 +624,13 @@ def collect(
             if not review_valid(title_review, 1):
                 result['failures'].append({'sourceId':source_id, 'code':'TITLE_REVIEW_FAILED', 'details':title_review.get('findings',[])})
                 continue
-            drafts.append(to_draft(source, finalized, translated_title=translated['titleKo'], selection_extra=selection_extra, requested_range=requested_range))
+            if decision == "NEEDS_REVIEW":
+                screen_candidates.append(to_screen_candidate(
+                    source, finalized, translated_title=translated["titleKo"],
+                    selection_extra=selection_extra, requested_range=requested_range,
+                ))
+            else:
+                drafts.append(to_draft(source, finalized, translated_title=translated['titleKo'], selection_extra=selection_extra, requested_range=requested_range))
         except GmsBudgetExceeded as exc:
             # The guard refused before any request was sent; stop trying further candidates.
             result["failures"].append({"sourceId": source_id, "code": "GMS_BUDGET_EXCEEDED", "limit": exc.limit})
@@ -584,10 +647,16 @@ def collect(
     write_json(output / "validation-report.json", report)
     write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
     write_json(output / "issue-snapshot.json", snapshot)
+    write_json(output / "screen-candidates.json", {
+        "schemaVersion": "screen-candidates.v1", "issueDataVersion": version,
+        "generatedAt": utc_now(), "candidates": screen_candidates,
+        "notice": "참고 후보 전용 산출물이며 PUBLISHED 이슈 번들로 가져오면 안 됩니다.",
+    })
     processed = completed > 0 or result["candidateCount"] == 0
     result.update({"status": "PROCESSED" if processed else "EXTRACTION_UNAVAILABLE",
                    "processedCount": completed, "attemptedCount": len(titles), "publishedCount": len(snapshot["issues"]),
                    "rejectedCount": len(result["failures"]) + report["rejectedCount"], "issues": snapshot["issues"],
+                   "screenCandidates": screen_candidates,
                    "publicationRejections": report["rejected"],
                    "snapshot": snapshot if processed else None, "issueDataVersion": version if processed else None,
                    "publicationScope": "LOCAL_PREVIEW_ONLY", "semanticDeduplicationComplete": True,
@@ -595,7 +664,7 @@ def collect(
     if budget_stopped:
         result["status"] = "BUDGET_STOPPED"
     result["gmsPurposeTotals"] = purpose_totals(ledger)
-    return result
+    return _refresh_result_metrics(result)
 
 
 def _historical_period_context(source: dict, market_context: dict, context_hash: str) -> tuple[dict | None, str | None]:
@@ -659,7 +728,7 @@ def collect_historical(
         if context_hash != envelope["marketContextSha256"]:
             raise ValueError("MARKET_CONTEXT_HASH_MISMATCH")
     output.mkdir(parents=True, exist_ok=True)
-    drafts, failures, source_attempts, collection_entries, gms_calls = [], [], [], [], []
+    drafts, screen_candidates, failures, source_attempts, collection_entries, gms_calls = [], [], [], [], [], []
     failures.extend(volume_skips)
     budget_stopped = False
     allowed_fallback = {"FetchError", "ARTICLE_BODY_UNAVAILABLE", "PUBLICATION_TIMESTAMP_UNVERIFIED", "SOURCE_AFTER_ANALYSIS_AS_OF"}
@@ -720,6 +789,9 @@ def collect_historical(
         draft_path = story_output / "drafts.json"
         if draft_path.exists():
             drafts.extend(json.loads(draft_path.read_text(encoding="utf-8")).get("issues", []))
+        screen_path = story_output / "screen-candidates.json"
+        if screen_path.exists():
+            screen_candidates.extend(json.loads(screen_path.read_text(encoding="utf-8")).get("candidates", []))
         collection_entries.append({"storyKey": story_key, "sourceId": selected_source["sourceId"], "sourceUrl": selected_source["url"], "cacheHit": False})
     draft = {"issueDataVersion": version, "generatedAt": utc_now(), "issues": drafts, "requestedRange": requested_range}
     finalized_draft, snapshot, report = finalize_for_publication(draft)
@@ -727,7 +799,8 @@ def collect_historical(
     result = {
         "schemaVersion": "historical-news-collection-result.v1", "status": "BUDGET_STOPPED" if budget_stopped else "PROCESSED",
         "analysisMode": analysis_mode, "candidateCount": len(envelope["candidates"]), "publishedCount": len(snapshot["issues"]),
-        "failures": failures, "sourceAttempts": source_attempts, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
+        "failures": failures, "failureCodeCounts": failure_code_counts(failures),
+        "screenCandidates": screen_candidates, "sourceAttempts": source_attempts, "temporalContentStatus": "PUBLISHED_AT_ONLY_UNVERIFIED_CONTENT",
         "gmsCalls": gms_calls, "gmsBudget": budget_snapshot,
         "costGate": cost_gate,
         "expectedGmsModel": expected_model,
@@ -746,6 +819,11 @@ def collect_historical(
     write_json(output / "issue-snapshot.json", snapshot)
     write_json(output / "validation-report.json", report)
     write_json(output / "semantic-dedup-report.json", report["semanticDeduplication"])
+    write_json(output / "screen-candidates.json", {
+        "schemaVersion": "screen-candidates.v1", "issueDataVersion": version,
+        "generatedAt": utc_now(), "candidates": screen_candidates,
+        "notice": "참고 후보 전용 산출물이며 PUBLISHED 이슈 번들로 가져오면 안 됩니다.",
+    })
     write_json(output / "collection-result.json", result)
     write_json(output / "collection-manifest.json", manifest)
     write_json(output / "gms-usage-ledger.json", {"schemaVersion": "gms-usage-ledger.v1", "generatedAt": utc_now(),
