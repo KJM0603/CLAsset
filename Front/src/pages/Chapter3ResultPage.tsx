@@ -85,7 +85,7 @@ export default function Chapter3ResultPage() {
   };
 
   return (
-    <section className="pb-28 lg:pb-0">
+    <section className="pb-28 text-text-1 lg:pb-0">
       <ChapterBreadcrumb current={3} />
       <Badge className="md:mt-5">Chapter 3 · 학습 결과</Badge>
       <h1
@@ -249,7 +249,7 @@ export default function Chapter3ResultPage() {
           <h2 className="hidden text-subtitle text-text-1 md:block">
             학습 완료
           </h2>
-          <p className="text-body text-text-2 md:mt-2">
+          <p className="text-body md:mt-2">
             이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 전략 실험실에서
             기간과 투자금을 직접 정해 같은 방식으로 해 볼 수 있어요.
           </p>

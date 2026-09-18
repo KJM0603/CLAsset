@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/api/client';
@@ -94,9 +100,19 @@ describe('MyPage', () => {
         '분석 기간 2020.01.01 – 2025.01.01 · 초기 투자금 1,000만원',
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText('주식 40 · 채권 30 · 금 20 · 현금 10'),
-    ).toBeTruthy();
+    // 자산별 비중은 색 점과 함께 자산 이름·숫자로 나뉘어 있다.
+    const firstCard = screen
+      .getAllByRole('heading', { level: 3 })[0]!
+      .closest('div[class*="rounded-card"]') as HTMLElement;
+    for (const [asset, ratio] of [
+      ['주식', '40'],
+      ['채권', '30'],
+      ['금', '20'],
+      ['현금', '10'],
+    ]) {
+      const term = within(firstCard).getByText(asset!);
+      expect(term.nextElementSibling?.textContent).toBe(ratio);
+    }
     expect(screen.getByText('+32.0%')).toBeTruthy();
     expect(screen.getByText('−18.6%')).toBeTruthy();
     expect(
@@ -104,6 +120,56 @@ describe('MyPage', () => {
         .getAllByRole('link', { name: '열어 보기' })[0]
         ?.getAttribute('href'),
     ).toBe('/rehearsal/result/11');
+  });
+
+  it('전략이 세 개를 넘으면 쪽으로 나눠 보여준다', async () => {
+    const many = Array.from({ length: 7 }, (_, index) => ({
+      ...portfolios[0]!,
+      portfolioId: 100 + index,
+      title: `전략 ${index + 1}`,
+    }));
+    vi.mocked(getArchiveList).mockResolvedValue({ portfolios: many });
+    setup();
+
+    await screen.findByRole('heading', { name: '저장한 전략 7개' });
+    expect(titles()).toEqual(['전략 1', '전략 2', '전략 3']);
+    const pages = screen.getByRole('navigation', { name: '보관함 쪽 이동' });
+    expect(
+      within(pages)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['1', '2', '3']);
+
+    await userEvent.click(within(pages).getByRole('button', { name: '3' }));
+    expect(titles()).toEqual(['전략 7']);
+  });
+
+  it('쪽이 열 개를 넘으면 가운데를 줄임표로 접는다', async () => {
+    const many = Array.from({ length: 40 }, (_, index) => ({
+      ...portfolios[0]!,
+      portfolioId: 200 + index,
+      title: `전략 ${index + 1}`,
+    }));
+    vi.mocked(getArchiveList).mockResolvedValue({ portfolios: many });
+    setup();
+
+    // 40개 → 14쪽. 첫 쪽에서는 1·2와 마지막 쪽만 남는다.
+    await screen.findByRole('heading', { name: '저장한 전략 40개' });
+    const pages = screen.getByRole('navigation', { name: '보관함 쪽 이동' });
+    expect(
+      within(pages)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['1', '2', '14']);
+    expect(pages.textContent).toContain('…');
+
+    await userEvent.click(within(pages).getByRole('button', { name: '14' }));
+    expect(titles()).toEqual(['전략 40']);
+    expect(
+      within(screen.getByRole('navigation', { name: '보관함 쪽 이동' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['1', '13', '14']);
   });
 
   it('누적 수익률순 정렬을 켜면 순서가 바뀐다', async () => {

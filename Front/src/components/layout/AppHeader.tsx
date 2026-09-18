@@ -84,7 +84,7 @@ export default function AppHeader() {
                 전략 실험실
               </NavLink>
               <NavLink to="/mypage" className={serviceNavLinkClassName}>
-                마이페이지
+                마이 포트폴리오
               </NavLink>
             </nav>
             <div className="flex min-w-0 items-center justify-self-end gap-2.5 lg:gap-3.5">

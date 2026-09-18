@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -17,6 +17,7 @@ import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
 import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
 import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
 import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
+import { chapter2Assets } from '@/features/learning/chapter2Draft';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
   EMPTY_LEARNING_STATUS,
@@ -71,12 +72,33 @@ function StepTitle({ number, children }: { number: number; children: string }) {
     </div>
   );
 }
+/** 주식은 종목으로 따로 고르므로 금액 칸은 채권·금·현금만 둔다. */
+const [, ...fixedAssets] = chapter2Assets;
+
+/**
+ * 결과 화면의 "다시 설정하기"가 실어 보낸 직전 설정.
+ * 만원 단위로 되돌릴 수 없는 값이면 빈 화면으로 시작한다(실행은 다시 하면 된다).
+ */
+function restoredForm(state: unknown) {
+  const portfolio = (state as { portfolio?: unknown } | null)?.portfolio;
+  if (typeof portfolio !== 'object' || portfolio === null) return null;
+  try {
+    return formFromArchive(portfolio as Parameters<typeof formFromArchive>[0]);
+  } catch {
+    return null;
+  }
+}
+
 export default function RehearsalPage() {
-  const [form, setForm] = useState(initialForm);
+  const { state: entryState } = useLocation();
+  const [restored] = useState(() => restoredForm(entryState));
+  const [form, setForm] = useState(() => restored ?? initialForm);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [source, setSource] = useState<'manual' | 'archive'>('manual');
+  const [source, setSource] = useState<'manual' | 'archive'>(
+    restored ? 'archive' : 'manual',
+  );
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveItems, setArchiveItems] = useState<ArchivePortfolioSummary[]>(
     [],
@@ -236,27 +258,48 @@ export default function RehearsalPage() {
       if (mounted.current) setArchiveLoadingId(null);
     }
   }
-  const field = (
-    key: 'bondAmount' | 'goldAmount' | 'cashAmount',
-    label: string,
-  ) => (
-    <Input
-      label={label}
-      type="text"
-      inputMode="numeric"
-      suffix="만원"
-      required
-      value={form[key]}
-      errorMessage={touched[key] ? validation.errors[key] : undefined}
-      onBlur={() => setTouched((previous) => ({ ...previous, [key]: true }))}
-      onChange={(event) =>
-        setForm((previous) => ({
-          ...previous,
-          [key]: normalizeAmountInput(event.target.value, previous[key]),
-        }))
-      }
-    />
-  );
+  // 자산 이름이 행 왼쪽에 있으니 입력칸 라벨은 읽히기만 하고 감춘다.
+  const field = (asset: (typeof fixedAssets)[number]) => {
+    const key = `${asset.key}Amount` as
+      'bondAmount' | 'goldAmount' | 'cashAmount';
+    return (
+      <div
+        key={asset.key}
+        className="grid items-start gap-3 rounded-control border border-border p-4 sm:grid-cols-[minmax(0,1fr)_12rem]"
+      >
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 font-bold text-text-1">
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-sm"
+              style={{ backgroundColor: asset.color }}
+            />
+            {asset.label}
+          </h3>
+          <p className="mt-1 text-body text-text-2">{asset.description}</p>
+        </div>
+        <Input
+          label={`${asset.label} 투자금`}
+          labelHidden
+          type="text"
+          inputMode="numeric"
+          suffix="만원"
+          required
+          value={form[key]}
+          errorMessage={touched[key] ? validation.errors[key] : undefined}
+          onBlur={() =>
+            setTouched((previous) => ({ ...previous, [key]: true }))
+          }
+          onChange={(event) =>
+            setForm((previous) => ({
+              ...previous,
+              [key]: normalizeAmountInput(event.target.value, previous[key]),
+            }))
+          }
+        />
+      </div>
+    );
+  };
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!canSubmit || lock.current) return;
@@ -308,11 +351,17 @@ export default function RehearsalPage() {
           </div>
         ) : query.status === 'error' ? (
           <ErrorState
+            compact
             headingLevel={3}
             title={`${label} 조회 실패`}
             description={query.error}
             action={
-              <Button type="button" variant="secondary" onClick={assets.retry}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={assets.retry}
+              >
                 다시 조회
               </Button>
             }
@@ -666,9 +715,7 @@ export default function RehearsalPage() {
                 <legend className="mb-3 text-subtitle text-text-1">
                   채권·금·현금
                 </legend>
-                {field('bondAmount', '채권 투자금')}
-                {field('goldAmount', '금 투자금')}
-                {field('cashAmount', '현금 투자금')}
+                {fixedAssets.map(field)}
               </fieldset>
             </Card>
             <Card className="space-y-5 p-5 sm:p-6">

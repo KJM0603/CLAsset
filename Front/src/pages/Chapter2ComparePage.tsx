@@ -85,6 +85,13 @@ function percentPoint(rate: number, digits = 2) {
   return `${percent(rate, digits)}p`;
 }
 
+/** 오르면 빨강, 내리면 파랑. 0이면 물려받은 색을 그대로 둔다. */
+function valueColor(value: number) {
+  if (value > 0) return 'text-error-text';
+  if (value < 0) return 'text-primary-hover';
+  return '';
+}
+
 function tone(value: number) {
   if (value > 0) return 'rise' as const;
   if (value < 0) return 'fall' as const;
@@ -180,12 +187,14 @@ function planStats(plan: Chapter2Plan, baseValue: number) {
       value: top
         ? `${assetOf(top.type).label} ${percentPoint(top.contribution)}`
         : '없음',
+      tone: top ? tone(top.contribution) : undefined,
     },
     {
       label: '가장 큰 하락 기여',
       value: worst
         ? `${assetOf(worst.type).label} ${percentPoint(worst.contribution)}`
         : '없음',
+      tone: worst ? tone(worst.contribution) : undefined,
     },
   ];
 }
@@ -283,10 +292,14 @@ function PlanCard({
                 <td className="p-2.5 text-right">
                   {ratioPercent(asset.ratio)}%
                 </td>
-                <td className="p-2.5 text-right">
+                <td
+                  className={`p-2.5 text-right ${valueColor(asset.returnRate)}`}
+                >
                   {percent(asset.returnRate)}
                 </td>
-                <td className="p-2.5 text-right font-bold">
+                <td
+                  className={`p-2.5 text-right font-bold ${valueColor(asset.contribution)}`}
+                >
                   {percentPoint(asset.contribution)}
                 </td>
               </tr>
@@ -418,7 +431,7 @@ export default function Chapter2ComparePage() {
 
   return (
     <section
-      className="mx-auto max-w-[75rem] space-y-6 pb-32 lg:pb-0"
+      className="mx-auto max-w-[75rem] space-y-6 pb-32 text-text-1 lg:pb-0"
       aria-labelledby="chapter2-compare-title"
     >
       <ChapterBreadcrumb current={2} />

@@ -288,7 +288,7 @@ export default function LearningOverviewPage() {
             나의 투자 학습
           </h1>
           <p className="mt-2 text-body text-text-3">
-            개념을 배우고, 직접 배분하고, 과거 상황에서 전략을 만들어보세요.
+            개념을 배우고, 직접 배분하고, 과거 상황에서 전략을 만들어요.
           </p>
         </div>
         <div className="col-start-2 row-start-1 flex size-22 shrink-0 items-end justify-center overflow-hidden rounded-full bg-tint md:row-span-2 md:size-38">
@@ -307,7 +307,7 @@ export default function LearningOverviewPage() {
             <Progress
               value={completedCount}
               max={3}
-              label="전체 학습 진행률 · 완료한 챕터"
+              label="전체 학습 진행률"
               aria-valuetext={`3개 챕터 중 ${completedCount}개 완료`}
             />
             <p className="mt-2.5 text-caption text-text-3">
@@ -329,15 +329,12 @@ export default function LearningOverviewPage() {
       <div>
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
           <h2 className="text-title text-text-1">학습 과정</h2>
-          <p className="text-caption text-text-3">
-            Chapter 1 → 2 → 3 순서로 이어져요
-          </p>
         </div>
         <ol>
           <ChapterCard
             number={1}
             title={content.title}
-            description="돈의 가치에서 시작해 금리·채권, 네 자산, 투자 전 질문, ETF, 분산, 최대 낙폭까지 일곱 묶음으로 이어져요."
+            description="돈의 가치부터 시작해 금리·채권, 네 가지 자산, 투자 전 질문, ETF, 분산, 최대 낙폭까지 학습해요."
             status={
               chapter1Completed
                 ? '수료'
@@ -399,8 +396,8 @@ export default function LearningOverviewPage() {
 
           <ChapterCard
             number={2}
-            title="단순화된 시장에서 네 자산 배분"
-            description="교육용으로 단순화한 상황을 읽고, 주식·채권·금·현금 비중 합계를 100%로 만들고 선택 이유를 남겨요."
+            title="단순화된 시장에서 네 가지 자산 배분"
+            description="간단한 상황을 읽고, 주식·채권·금·현금 비중 합계를 100%로 만들어요."
             status={
               chapter2Completed
                 ? '수료'
@@ -438,8 +435,7 @@ export default function LearningOverviewPage() {
           >
             {!chapter1Completed && (
               <p className="rounded-control bg-surface-1 p-3 text-caption text-text-2">
-                Chapter 1의 일곱 확인 문제를 모두 맞히고 수료하면 열려요. 틀려도
-                다시 선택할 수 있어요.
+                Chapter 1의 일곱 확인 문제를 모두 맞히면 열려요.
               </p>
             )}
             {chapter1Completed && situations.length > 0 && (
@@ -472,8 +468,8 @@ export default function LearningOverviewPage() {
 
           <ChapterCard
             number={3}
-            title="과거 상황에서 전략 확정"
-            description="당시 확인할 수 있었던 정보만 보고 자산 비중과 종목을 선택한 뒤, 과거 결과를 학습용으로 확인해요."
+            title="과거 상황에서 전략 설정"
+            description="당시 확인할 수 있었던 정보만 보고 자산 비중과 종목을 선택한 뒤, 과거 결과를 확인해요."
             status={
               chapter3Completed
                 ? '수료'
@@ -512,16 +508,12 @@ export default function LearningOverviewPage() {
           >
             {!chapter2Completed && (
               <p className="rounded-control bg-surface-1 p-3 text-caption text-text-2">
-                Chapter 2의 배분 결과까지 확인하면 열려요.
+                Chapter 2의 배분 결과를 확인하면 열려요.
               </p>
             )}
           </ChapterCard>
         </ol>
       </div>
-
-      <p className="text-center text-caption text-text-3">
-        캐릭터 단계와 학습 진행은 투자 성과나 금융지식 수준을 평가하지 않아요.
-      </p>
     </section>
   );
 }

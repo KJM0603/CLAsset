@@ -7,8 +7,8 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import AllocationList from '@/features/rehearsal/AllocationList';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
@@ -36,6 +36,7 @@ import {
   eventTypeName,
 } from '@/features/rehearsal/issueLabels';
 import type {
+  AssetGroup,
   ExecutionResultResponse,
   IntervalType,
   MatchedEconomicIssue,
@@ -370,6 +371,52 @@ function IntervalSection({
         </ol>
       )}
     </Card>
+  );
+}
+
+/** 비중을 도넛과 값으로 함께 보여 준다. 도넛만 두면 작은 비중을 읽을 수 없다. */
+function AllocationDonut({
+  ratios,
+  label,
+}: {
+  ratios: Array<{ type: AssetGroup; ratio: number }>;
+  label: string;
+}) {
+  const rows = assetGroups.map(({ type, color }) => ({
+    type,
+    color,
+    ratio: ratios.find((item) => item.type === type)?.ratio ?? 0,
+  }));
+  return (
+    <div className="flex items-center gap-4">
+      <DonutChart
+        segments={rows.map(({ type, color, ratio }) => ({
+          label: assetGroupNames[type],
+          value: ratio * 100,
+          color,
+        }))}
+        size={104}
+        thickness={18}
+        label={label}
+      />
+      <dl className="min-w-0 flex-1 space-y-1.5 text-caption">
+        {rows.map(({ type, color, ratio }) => (
+          <div key={type} className="flex items-center justify-between gap-2">
+            <dt className="flex items-center gap-1.5 text-text-2">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full"
+                style={{ background: color }}
+              />
+              {assetGroupNames[type]}
+            </dt>
+            <dd className="font-semibold text-text-1">
+              {(ratio * 100).toFixed(1)}%
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -753,8 +800,10 @@ function RehearsalResultPageContent({
               이 전략 저장하기
             </Button>
           )}
+          {/* 방금 실행한 설정을 실어 보내 전략 실험실이 그대로 채워진 채 열린다. */}
           <Link
             to="/rehearsal"
+            state={{ portfolio: execution.portfolio }}
             className={buttonClassName({ variant: 'secondary' })}
           >
             다시 설정하기
@@ -785,8 +834,8 @@ function RehearsalResultPageContent({
         </Card>
       </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card className="lg:col-start-1 lg:row-start-1">
+      <div className="mt-6 space-y-6">
+        <Card>
           {graphLoading && (
             <div
               className="flex min-h-80 items-center justify-center gap-3"
@@ -823,54 +872,57 @@ function RehearsalResultPageContent({
           )}
         </Card>
 
-        {/* 요약은 그래프 카드와 같은 행에서 같은 높이로 늘어난다. */}
-        <Card className="lg:col-start-2 lg:row-start-1 lg:self-stretch">
-          <h2 className="text-subtitle text-text-1">전략 요약</h2>
-          <dl className="mt-4 space-y-4 text-lg">
-            <div>
-              <dt className="text-body text-text-3">요청 기간</dt>
-              <dd className="mt-0.5 text-text-1">
-                {dottedDate(execution.portfolio.startDate)} ~{' '}
-                {dottedDate(execution.portfolio.endDate)}
-              </dd>
-            </div>
-            {actualPeriodDiffers && (
+        {/* 요약과 비중 둘을 한 줄에 나란히 둔다. */}
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <Card>
+            <h2 className="text-subtitle text-text-1">전략 요약</h2>
+            <dl className="mt-4 space-y-4 text-lg">
               <div>
-                <dt className="text-body text-text-3">실제 적용 기간</dt>
+                <dt className="text-body text-text-3">요청 기간</dt>
                 <dd className="mt-0.5 text-text-1">
-                  {dottedDate(execution.result.actualStartDate)} ~{' '}
-                  {dottedDate(execution.result.actualEndDate)}
+                  {dottedDate(execution.portfolio.startDate)} ~{' '}
+                  {dottedDate(execution.portfolio.endDate)}
                 </dd>
               </div>
-            )}
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-3">투자금</dt>
-              <dd className="font-semibold text-text-1">
-                {manwon(execution.portfolio.totalAmount)}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-3">운용 방식</dt>
-              <dd className="text-right text-text-1">일시 투자 · 보유</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-text-3">리밸런싱</dt>
-              <dd className="text-text-1">없음</dd>
-            </div>
-          </dl>
-        </Card>
+              {actualPeriodDiffers && (
+                <div>
+                  <dt className="text-body text-text-3">실제 적용 기간</dt>
+                  <dd className="mt-0.5 text-text-1">
+                    {dottedDate(execution.result.actualStartDate)} ~{' '}
+                    {dottedDate(execution.result.actualEndDate)}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-3">투자금</dt>
+                <dd className="font-semibold text-text-1">
+                  {manwon(execution.portfolio.totalAmount)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-3">운용 방식</dt>
+                <dd className="text-right text-text-1">일시 투자 · 보유</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-3">리밸런싱</dt>
+                <dd className="text-text-1">없음</dd>
+              </div>
+            </dl>
+          </Card>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:col-start-1 lg:row-start-2">
           <Card>
             <h2 className="text-subtitle text-text-1">시작 자산 비중</h2>
             <div className="mt-4">
-              <AllocationList ratios={startRatios} />
+              <AllocationDonut ratios={startRatios} label="시작 자산 비중" />
             </div>
           </Card>
           <Card>
             <h2 className="text-subtitle text-text-1">최종 자산 비중</h2>
             <div className="mt-4">
-              <AllocationList ratios={execution.result.endAssetRatios} />
+              <AllocationDonut
+                ratios={execution.result.endAssetRatios}
+                label="최종 자산 비중"
+              />
             </div>
           </Card>
         </div>

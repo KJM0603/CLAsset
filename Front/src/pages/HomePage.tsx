@@ -88,7 +88,7 @@ const chapters = [
     name: '기초 언어',
     title: '투자 판단에 필요한 기초 언어',
     description:
-      '돈의 가치·금리·채권과 네 자산, ETF, 분산, 최대 낙폭을 일곱 묶음으로 이해해요.',
+      '돈의 가치·금리·채권과 네 자산, ETF, 분산, 최대 낙폭을 차례로 이해해요.',
     left: '20%',
     top: '51%',
     note: '',
@@ -182,7 +182,7 @@ function ChapterContent({
         <Progress
           value={resumeBundle}
           max={CHAPTER1_BUNDLES}
-          label={`묶음 ${resumeBundle} / ${CHAPTER1_BUNDLES}`}
+          label={`${resumeBundle} / ${CHAPTER1_BUNDLES} 진행`}
           showValue={false}
         />
       )}

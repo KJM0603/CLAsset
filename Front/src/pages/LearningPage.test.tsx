@@ -73,9 +73,9 @@ function Location() {
     </>
   );
 }
-function setup(url = '/learning') {
+function setup(url = '/learning', state?: unknown) {
   return render(
-    <MemoryRouter initialEntries={[url]}>
+    <MemoryRouter initialEntries={[state ? { pathname: url, state } : url]}>
       <AuthProvider>
         <LearningStatusProvider>
           <Location />
@@ -183,13 +183,16 @@ describe('확인 문제', () => {
     ).toHaveLength(2);
     expect(screen.getAllByText('정답이에요')).toHaveLength(2);
   });
-  it('연결형의 모름·오답·정답과 모든 항목 응답 후 피드백을 표시한다', async () => {
+  it('연결형의 오답·정답과 모든 항목 응답 후 피드백을 표시한다', async () => {
     setup('/learning/chapters/1/C1-14');
     await screen.findByRole('heading', { name: pages[13].title });
     const matching = pages[13].elements.find((e) => e.type === 'MATCHING')!;
-    const unknown = matching.options.find((o) => o.text === '잘 모르겠어요')!;
+    // 첫 문항의 답이 아닌 다른 자산을 골라 오답 상태를 만든다.
+    const wrong = matching.answers.find(
+      (answer) => answer.itemId !== matching.items[0].itemId,
+    )!;
     fireEvent.change(screen.getByLabelText(matching.items[0].text), {
-      target: { value: unknown.optionId },
+      target: { value: wrong.optionId },
     });
     expect(screen.getByText('다시 생각해 볼까요?')).toBeTruthy();
     expect(screen.queryByText(matching.feedback)).toBeNull();
@@ -226,9 +229,9 @@ describe('확인 문제 저장', () => {
       type: 'QUIZ',
       selectedOptionId: quiz.options[0].optionId,
     });
-    fireEvent.change(screen.getByLabelText('학습 페이지 선택'), {
-      target: { value: 'C1-14' },
-    });
+    // 연결형은 다른 묶음의 페이지라 그 주소로 다시 들어가 확인한다.
+    cleanup();
+    setup('/learning/chapters/1/C1-14');
     await screen.findByRole('heading', { name: pages[13].title });
     const [first, second] = matching.items;
     fireEvent.change(screen.getByLabelText(first.text), {
@@ -320,7 +323,7 @@ describe('Chapter 1 탐색', () => {
       answerQuestionsOn(pages[i]);
       fireEvent.click(
         screen.getByRole('button', {
-          name: i === 30 ? 'Chapter 1 수료하고 Chapter 2 열기' : '다음',
+          name: i === 30 ? 'Chapter 1 수료하기' : '다음',
         }),
       );
     }
@@ -338,6 +341,15 @@ describe('Chapter 1 탐색', () => {
         .getAttribute('href'),
     ).toBe('/learning/chapters/2');
   });
+  it('이미 수료한 뒤 수료 주소로 들어오면 팝업 없이 마지막 페이지로 돌려보낸다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+    setup('/learning/chapters/1/complete');
+
+    await screen.findByRole('heading', { name: pages[30].title });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('주소').textContent).toContain('C1-31');
+  });
+
   it('미응답 상태로 수료 주소에 직접 진입하면 첫 확인 문제로 돌려보낸다', async () => {
     setup('/learning/chapters/1/complete');
     await screen.findByRole('heading', { name: pages[3].title });
@@ -371,17 +383,39 @@ describe('Chapter 1 탐색', () => {
       }),
     );
   });
-  it('목록 이동과 뒤로·앞으로 이동이 화면과 일치한다', async () => {
+  it('아직 보지 않은 묶음은 목차에서 누를 수 없다', async () => {
     setup('/learning/chapters/1/C1-04');
     await screen.findByRole('heading', { name: pages[3].title });
-    fireEvent.change(screen.getByLabelText('학습 페이지 선택'), {
-      target: { value: 'C1-14' },
-    });
-    await screen.findByRole('heading', { name: pages[13].title });
+
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '1. 돈의 가치·물가·금리',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '4. 투자 전에 정할 질문',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+  it('묶음 이동과 뒤로·앞으로 이동이 화면과 일치한다', async () => {
+    // 4번 묶음까지 본 사용자라 목차에서 바로 갈 수 있다.
+    localStorage.setItem('classet.learning.chapter1-reached.1', '4');
+    setup('/learning/chapters/1/C1-04');
+    await screen.findByRole('heading', { name: pages[3].title });
+    // 묶음을 누르면 그 묶음의 첫 페이지(C1-15)로 간다.
+    fireEvent.click(
+      screen.getByRole('button', { name: '4. 투자 전에 정할 질문' }),
+    );
+    await screen.findByRole('heading', { name: pages[14].title });
     fireEvent.click(screen.getByText('브라우저 뒤로'));
     await screen.findByRole('heading', { name: pages[3].title });
     fireEvent.click(screen.getByText('브라우저 앞으로'));
-    await screen.findByRole('heading', { name: pages[13].title });
+    await screen.findByRole('heading', { name: pages[14].title });
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { level: 1 }),
     );
@@ -446,7 +480,7 @@ describe('학습 진도', () => {
     );
     view.unmount();
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
-    setup('/learning/chapters/1/complete');
+    setup('/learning/chapters/1/complete', { justCompleted: true });
     await screen.findByRole('dialog');
     expect(saveLearningProgress).toHaveBeenCalledTimes(1);
     expect(getLearningProgress).not.toHaveBeenCalled();
@@ -513,7 +547,7 @@ describe('학습 진도', () => {
 describe('Chapter 1 정리', () => {
   it('정리 화면은 마지막 학습 페이지가 아니라 서버가 준 정리 내용을 보여준다', async () => {
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
-    setup('/learning/chapters/1/complete');
+    setup('/learning/chapters/1/complete', { justCompleted: true });
 
     await screen.findByRole('heading', { name: 'Chapter 1 핵심 내용 정리' });
     expect(
@@ -526,14 +560,14 @@ describe('Chapter 1 정리', () => {
     expect(screen.queryByRole('heading', { name: pages[30].title })).toBeNull();
   });
 
-  it('수료 팝업의 묶음·화면 수를 학습 콘텐츠에서 계산한다', async () => {
+  it('수료 팝업의 단원·페이지 수를 학습 콘텐츠에서 계산한다', async () => {
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
-    setup('/learning/chapters/1/complete');
+    setup('/learning/chapters/1/complete', { justCompleted: true });
 
     await screen.findByRole('dialog');
     expect(
       screen.getByText(
-        `${mockLearningContent.bundles.length} / ${mockLearningContent.bundles.length} 묶음 · ${pages.length}화면`,
+        `${mockLearningContent.bundles.length} / ${mockLearningContent.bundles.length} 단원 · ${pages.length} 페이지`,
       ),
     ).toBeTruthy();
   });

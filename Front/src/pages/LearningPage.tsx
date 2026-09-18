@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import ErrorState from '@/components/ui/ErrorState';
 import Progress from '@/components/ui/Progress';
 import Spinner from '@/components/ui/Spinner';
+import { useAuth } from '@/features/auth/AuthProvider';
 import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
 import {
@@ -37,18 +38,64 @@ import littleAntPop from '@/assets/learning/char-little-pop.png';
 /** 진도 조회를 기다리는 한계. 넘기면 첫 페이지로 열고 기존 진도는 건드리지 않는다. */
 const PROGRESS_WAIT_MS = 5000;
 
+const REACHED_KEY = 'classet.learning.chapter1-reached';
+
+/**
+ * Chapter 1에서 가장 멀리 본 묶음 번호(1부터).
+ * 서버 진도는 "지금 있는 위치"만 알려 주므로, 앞 묶음으로 돌아가도 열어 둘 범위는 따로 남긴다.
+ */
+function readReachedBundle(userId: number | undefined) {
+  if (typeof window === 'undefined' || userId === undefined) return 1;
+  try {
+    const parsed = Number(
+      window.localStorage.getItem(`${REACHED_KEY}.${userId}`),
+    );
+    return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function writeReachedBundle(userId: number | undefined, bundleNumber: number) {
+  if (typeof window === 'undefined' || userId === undefined) return;
+  try {
+    window.localStorage.setItem(
+      `${REACHED_KEY}.${userId}`,
+      String(bundleNumber),
+    );
+  } catch {
+    // 저장이 막혀도 이번 세션의 이동은 그대로 된다.
+  }
+}
+
+/** 묶음 일곱 개가 한 줄에 들어가면 글자가 잘게 눌려 4개씩 끊어 가운데 놓는다. */
+const BUNDLES_PER_ROW = 4;
+
+function bundleRows(bundles: ChapterContentResponse['bundles']) {
+  const rows = [];
+  for (let start = 0; start < bundles.length; start += BUNDLES_PER_ROW) {
+    rows.push(bundles.slice(start, start + BUNDLES_PER_ROW));
+  }
+  return rows;
+}
+
 export default function LearningPage() {
   const {
     status: learningStatus,
     loading: statusLoading,
     complete: completeOnServer,
   } = useLearningStatus();
+  const { session } = useAuth();
+  const userId = session?.userId;
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const { pageId } = useParams();
   const { search, key: entryKey, state: entryState } = useLocation();
   const navigate = useNavigate();
   // 자동으로 교정된 화면인지. 이때는 서버의 기존 위치를 덮어쓰지 않는다.
+  // 수료 팝업은 수료를 막 저장한 이동에서만 연다. 주소로 다시 들어오면 열지 않는다.
+  const justCompleted =
+    (entryState as { justCompleted?: boolean } | null)?.justCompleted === true;
   const skipProgressSave =
     (entryState as { skipProgressSave?: boolean } | null)?.skipProgressSave ===
     true;
@@ -114,6 +161,9 @@ export default function LearningPage() {
       b.pages.some((p) => p.pageId === pageId),
     );
     if (!bundle) return;
+    const bundleNumber = content.bundles.indexOf(bundle) + 1;
+    if (bundleNumber > readReachedBundle(userId))
+      writeReachedBundle(userId, bundleNumber);
     pendingProgress.current = {
       chapterId: 1,
       bundleId: bundle.bundleId,
@@ -136,7 +186,7 @@ export default function LearningPage() {
         savingProgress.current = false;
       }
     })();
-  }, [content, pageId, skipProgressSave]);
+  }, [content, pageId, skipProgressSave, userId]);
   useEffect(() => {
     const controller = new AbortController();
     getChapter1Content(controller.signal)
@@ -224,7 +274,14 @@ export default function LearningPage() {
         replace
       />
     );
+  if (complete && chapterCompleted && !justCompleted)
+    return <Navigate to={target(pages.at(-1)!.page.pageId)} replace />;
   const current = pages[complete ? pages.length - 1 : index];
+  // 지금까지 본 묶음까지만 눌러서 갈 수 있다. 아직 안 본 묶음은 색과 잠금으로 구분한다.
+  const reachedBundle = Math.max(
+    readReachedBundle(userId),
+    current.bundleIndex + 1,
+  );
   // 확인 문제가 있는 페이지는 정답을 맞혀야 다음으로 넘어간다. 마지막 페이지의 버튼은
   // 다음 이동이 아니라 수료나 미응답 페이지로의 복귀라서 막지 않는다.
   const blockedByQuestion =
@@ -239,13 +296,18 @@ export default function LearningPage() {
       void navigate(target(answered.firstUnanswered ?? pages[0].page.pageId));
       return;
     }
+    // 이미 수료한 뒤에 다시 누르면 수료 팝업이 아니라 다음 장으로 이어 준다.
+    if (chapterCompleted) {
+      void navigate('/learning/chapters/2');
+      return;
+    }
     // 서버에 수료가 남아야 Chapter 2가 열린다. 저장이 끝난 뒤에만 정리 화면으로 간다.
     if (completing) return;
     setCompleting(true);
     setCompleteError(null);
     try {
       await completeOnServer(1);
-      void navigate(target('complete'));
+      void navigate(target('complete'), { state: { justCompleted: true } });
     } catch (error) {
       setCompleteError(
         error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
@@ -256,47 +318,66 @@ export default function LearningPage() {
   };
   return (
     <section
-      className="mx-auto max-w-4xl space-y-5 pb-24 lg:pb-0"
+      className="mx-auto max-w-4xl space-y-5 pb-24 text-text-1 lg:pb-0"
       aria-labelledby="learning-title"
     >
       <ChapterBreadcrumb current={1} />
-      <Card className="space-y-4">
+      <Card className="space-y-4 min-[1400px]:fixed min-[1400px]:left-[calc(50vw-42rem)] min-[1400px]:top-28 min-[1400px]:w-52 min-[1400px]:space-y-3">
         <p className="text-caption font-bold text-primary-hover">
           CHAPTER 1 · {content.title}
         </p>
-        <label className="block space-y-2">
-          <span className="text-caption">묶음·페이지 목록</span>
-          <select
-            aria-label="학습 페이지 선택"
-            value={complete ? 'complete' : current.page.pageId}
-            onChange={(e) => void navigate(target(e.target.value))}
-            className="min-h-touch w-full min-w-0 rounded-control border border-border bg-card px-3 text-body"
-          >
-            {content.bundles.map((bundle) => (
-              <optgroup key={bundle.bundleId} label={bundle.title}>
-                {bundle.pages.map((page) => (
-                  <option key={page.pageId} value={page.pageId}>
-                    {page.pageId} · {page.title}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            {complete && <option value="complete">Chapter 1 정리</option>}
-          </select>
-        </label>
-        <p className="text-caption">
-          묶음 {current.bundleIndex + 1} / {content.bundles.length} ·{' '}
-          {current.bundle.title}
-        </p>
+        {/* 항목을 누르면 그 항목의 첫 개념으로 간다. 페이지 단위 이동은 아래 이전·다음이 맡는다. */}
+        <nav aria-label="학습 목차" className="space-y-1 text-caption">
+          {bundleRows(content.bundles).map((row, rowIndex) => (
+            <div
+              key={row[0]!.bundleId}
+              className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 min-[1400px]:flex-col min-[1400px]:items-start"
+            >
+              {row.map((bundle, columnIndex) => {
+                const bundleIndex = rowIndex * BUNDLES_PER_ROW + columnIndex;
+                const first = bundle.pages[0];
+                const here = !complete && bundleIndex === current.bundleIndex;
+                const seen = bundleIndex + 1 <= reachedBundle;
+                return (
+                  <Fragment key={bundle.bundleId}>
+                    {columnIndex > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="text-border-strong min-[1400px]:hidden"
+                      >
+                        |
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!first || !seen}
+                      aria-current={here ? 'step' : undefined}
+                      onClick={() =>
+                        first && void navigate(target(first.pageId))
+                      }
+                      className={`min-h-touch rounded-md px-1 font-semibold transition-colors ${
+                        seen
+                          ? `text-primary-hover hover:underline ${here ? 'underline' : ''}`
+                          : 'cursor-not-allowed text-text-1'
+                      }`}
+                    >
+                      {bundleIndex + 1}. {bundle.title}
+                    </button>
+                  </Fragment>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </Card>
+      <Card className="space-y-3">
+        <p className="text-caption">{current.bundle.title}</p>
         <Progress
           value={complete ? pages.length : index + 1}
           max={pages.length}
-          label="Chapter 1 현재 위치"
+          label={`${complete ? pages.length : index + 1} / ${pages.length} 페이지`}
           aria-valuetext={`${pages.length}페이지 중 ${complete ? pages.length : index + 1}페이지`}
         />
-        <p className="text-caption text-text-3">
-          {complete ? pages.length : index + 1} / {pages.length} 페이지
-        </p>
       </Card>
       <Card className="space-y-6 p-5 sm:p-8">
         <h1
@@ -371,9 +452,11 @@ export default function LearningPage() {
             >
               {index !== pages.length - 1
                 ? '다음'
-                : answered.complete
-                  ? 'Chapter 1 수료하고 Chapter 2 열기'
-                  : '미응답 확인 문제 보기'}
+                : !answered.complete
+                  ? '미응답 확인 문제 보기'
+                  : chapterCompleted
+                    ? 'Chapter 2 시작하기'
+                    : 'Chapter 1 수료하기'}
             </Button>
           </div>
           {blockedByQuestion && (
@@ -396,7 +479,6 @@ export default function LearningPage() {
       )}
       {complete && (
         <ChapterCompletionDialog
-          badge="CHAPTER 1 수료"
           image={littleAntPop}
           imageAlt="작은 개미 캐릭터"
           title={
@@ -409,7 +491,7 @@ export default function LearningPage() {
           rows={[
             {
               label: '마친 학습 묶음',
-              value: `${content.bundles.length} / ${content.bundles.length} 묶음 · ${pages.length}화면`,
+              value: `${content.bundles.length} / ${content.bundles.length} 단원 · ${pages.length} 페이지`,
             },
             {
               label: '응답한 확인 문제',
@@ -417,7 +499,7 @@ export default function LearningPage() {
             },
             {
               label: '다음 학습',
-              value: 'Chapter 2 · 단순화된 시장에서 나누어 보기',
+              value: '단순화된 시장에서 나누어 보기',
             },
           ]}
           primary={{
