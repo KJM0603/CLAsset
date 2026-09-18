@@ -19,6 +19,11 @@ def _public_issue(issue: dict[str, Any]) -> dict[str, Any]:
             "url": source["url"],
             "publishedAt": source["publishedAt"],
             "sourceType": source["sourceType"],
+            # Carried into the public issue on purpose.  A body recovered from
+            # an archive is not the same evidence as one fetched from the
+            # publisher, and a reader who cannot see the difference cannot
+            # judge it.  Absent for an ordinary live fetch.
+            **({"retrieval": source["retrieval"]} if source.get("retrieval") else {}),
         }
         for source in issue["sources"]
     ]

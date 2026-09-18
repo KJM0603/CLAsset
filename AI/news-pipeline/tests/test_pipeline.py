@@ -33,6 +33,26 @@ class PublishingTests(unittest.TestCase):
         self.assertNotIn("evidence", first["confirmedFacts"][0])
         self.assertEqual("PUBLISHED", first["verification"]["status"])
 
+    def test_archive_disclosure_reaches_the_public_issue(self):
+        # A body recovered from an archive is weaker evidence than a live
+        # fetch.  The public issue strips internal fields aggressively, so the
+        # disclosure has to be asserted or it silently disappears and a reader
+        # cannot tell the two apart.
+        draft = load_fixture("draft-issues.json")
+        retrieval = {
+            "method": "ARCHIVE_SNAPSHOT", "archive": "WEB_ARCHIVE",
+            "snapshotUrl": "https://web.archive.org/web/20200518103007id_/https://example.com/a",
+            "capturedAt": "2020-05-18T11:00:00Z",
+        }
+        draft["issues"][0]["sources"][0]["retrieval"] = retrieval
+        snapshot, _ = publish_snapshot(draft)
+        published = next(i for i in snapshot["issues"] if i["issueId"] == draft["issues"][0]["issueId"])
+        self.assertEqual(retrieval, published["sources"][0]["retrieval"])
+
+    def test_a_live_source_carries_no_retrieval_key_at_all(self):
+        snapshot, _ = publish_snapshot(load_fixture("draft-issues.json"))
+        self.assertNotIn("retrieval", snapshot["issues"][0]["sources"][0])
+
     def test_duplicate_story_key_is_rejected(self):
         draft = load_fixture("draft-issues.json")
         duplicate = copy.deepcopy(draft["issues"][0])

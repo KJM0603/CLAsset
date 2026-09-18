@@ -87,6 +87,21 @@ def validate_issue(issue: dict[str, Any], generated_at: datetime) -> list[str]:
                 errors.append(f"sources[{index}].publishedAt: later than generatedAt")
             if source.get("sourceType") not in SOURCE_TYPES:
                 errors.append(f"sources[{index}].sourceType: invalid value")
+            if "retrieval" in source:
+                # An archived body is disclosed, never inferred from the URL.
+                # The capture must not postdate the snapshot's own article, and
+                # a reader has to be able to see which copy was actually read.
+                retrieval = require_object(source["retrieval"], f"sources[{index}].retrieval")
+                if retrieval.get("method") != "ARCHIVE_SNAPSHOT":
+                    errors.append(f"sources[{index}].retrieval.method: ARCHIVE_SNAPSHOT required")
+                if retrieval.get("archive") != "WEB_ARCHIVE":
+                    errors.append(f"sources[{index}].retrieval.archive: unknown archive")
+                require_http_url(retrieval.get("snapshotUrl"), f"sources[{index}].retrieval.snapshotUrl")
+                captured_at = parse_utc(retrieval.get("capturedAt"), f"sources[{index}].retrieval.capturedAt")
+                if captured_at > generated_at:
+                    errors.append(f"sources[{index}].retrieval.capturedAt: later than generatedAt")
+                if captured_at < published_at:
+                    errors.append(f"sources[{index}].retrieval.capturedAt: earlier than publishedAt")
             require_string(source.get("content"), f"sources[{index}].content")
 
         facts = require_list(issue.get("confirmedFacts"), "confirmedFacts")

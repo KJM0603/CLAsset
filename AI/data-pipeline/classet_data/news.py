@@ -24,6 +24,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 import trafilatura
 
 from .news_contract import VERSION, REPAIR_INSTRUCTION, contract, finalize_and_validate, prepare_model_payload, validate_relevance_input, REVIEW_SCHEMA, REVIEW_PROMPT, review_valid
+from .archive_fallback import ArchiveUnavailable, find_snapshot, retrieval_record
 from .gms_budget import GmsBudget, GmsBudgetExceeded, estimate_credits
 from .network import FetchError, fetch
 from .resources import news_resource
@@ -150,16 +151,25 @@ def collect_candidates(output: Path, timestamp: str | None = None) -> dict:
     return result
 
 
-def source_from_candidate(candidate: dict, output: Path) -> dict:
-    source_id = "SRC-" + digest(candidate["url"].encode())[:20]
-    path = output / "raw" / "articles" / (source_id + ".html")
+def _cached_fetch(url: str, path: Path) -> bytes:
     path.parent.mkdir(parents=True, exist_ok=True)
     checksum_path = path.with_suffix(".sha256")
     data = path.read_bytes() if path.exists() else b""
     if not data or not checksum_path.exists() or digest(data) != checksum_path.read_text().strip():
-        data = fetch(candidate["url"])
+        data = fetch(url)
         path.write_bytes(data)
         checksum_path.write_text(digest(data), encoding="ascii")
+    return data
+
+
+def _source_from_bytes(candidate: dict, data: bytes, *, retrieval: dict | None = None) -> dict:
+    """Build the source record from fetched bytes, whatever supplied them.
+
+    ``url`` stays the publisher's URL even for an archived copy, so the source
+    identity and the link shown to a reader both keep pointing at the original
+    article; ``retrieval`` is what discloses that the bytes came from an archive.
+    """
+    source_id = "SRC-" + digest(candidate["url"].encode())[:20]
     html = trafilatura.utils.decode_file(data)
     content = trafilatura.extract(html, include_comments=False, include_tables=False, favor_precision=True)
     if not content or len(content.strip()) < 250:
@@ -170,7 +180,26 @@ def source_from_candidate(candidate: dict, output: Path) -> dict:
     return {"sourceId": source_id, "sourceType": classify_source_type(candidate["url"]), "publisher": candidate["domain"],
             "title": candidate["title"], "url": candidate["url"], "publishedAt": published_at,
             "language": selected_language if len(selected_language) >= 2 and selected_language != "unknown" else "und", "contentStatus": "TRUNCATED" if len(content) > 24_000 else "AVAILABLE",
-            "content": content[:24_000]}
+            "content": content[:24_000],
+            **({"retrieval": retrieval} if retrieval else {})}
+
+
+def source_from_candidate(candidate: dict, output: Path) -> dict:
+    source_id = "SRC-" + digest(candidate["url"].encode())[:20]
+    data = _cached_fetch(candidate["url"], output / "raw" / "articles" / (source_id + ".html"))
+    return _source_from_bytes(candidate, data)
+
+
+def source_from_archive(candidate: dict, output: Path, *, not_after: datetime) -> dict:
+    """Rebuild a source from the newest archive snapshot taken by ``not_after``.
+
+    Raises ``ArchiveUnavailable`` when no snapshot qualifies, which the caller
+    records like any other per-source failure code.
+    """
+    snapshot = find_snapshot(candidate["url"], not_after=not_after)
+    source_id = "SRC-" + digest(candidate["url"].encode())[:20]
+    data = _cached_fetch(snapshot["snapshotUrl"], output / "raw" / "archives" / (source_id + ".html"))
+    return _source_from_bytes(candidate, data, retrieval=retrieval_record(snapshot))
 
 
 def to_draft(source: dict, output: dict, *, translated_title: str | None = None, selection_extra: dict | None = None, requested_range: dict | None = None) -> dict:
@@ -518,7 +547,12 @@ def collect(
         source_id = "SRC-" + digest(candidate["url"].encode())[:20]
         try:
             source = (prepared_sources or {}).get(candidate["url"]) or source_from_candidate(candidate, output)
-            payload = {"clusterId": cluster_id or source_id, "marketTimezone": "Asia/Seoul", "analysisMode": analysis_mode, "sources": [source]}
+            # ``retrieval`` discloses to a reader where the bytes came from; it
+            # is not evidence about the event, so it stays out of the model
+            # input.  Including it would also change the cache preimage and
+            # re-extract every archived body on an unrelated edit.
+            model_source = {key: value for key, value in source.items() if key != "retrieval"}
+            payload = {"clusterId": cluster_id or source_id, "marketTimezone": "Asia/Seoul", "analysisMode": analysis_mode, "sources": [model_source]}
             if period_context is not None:
                 payload["periodContext"] = period_context
             input_errors = validate_relevance_input(payload)
@@ -717,6 +751,7 @@ def collect_historical(
     per_day_cap: int = DEFAULT_PER_DAY_CAP, story_cap: int = DEFAULT_STORY_CAP,
     expected_model: str = DEFAULT_GMS_MODEL,
     reasoning_effort: str | None = None,
+    archive_fallback: bool = False,
 ) -> dict:
     """Run the model only through a verified Spark candidate artifact.
 
@@ -750,6 +785,16 @@ def collect_historical(
     failures.extend(volume_skips)
     budget_stopped = False
     allowed_fallback = {"FetchError", "ARTICLE_BODY_UNAVAILABLE", "PUBLICATION_TIMESTAMP_UNVERIFIED", "SOURCE_AFTER_ANALYSIS_AS_OF"}
+    # The instant past which an archived capture would be future information.
+    # A backtest already states one; a catalog run has only the period it was
+    # asked for, and a copy captured after that period ends could contain text
+    # written later, so the end of the requested range is the bound there.
+    archive_not_after = None
+    if archive_fallback:
+        if market_context is not None:
+            archive_not_after = datetime.fromisoformat(market_context["analysisAsOfAt"].replace("Z", "+00:00"))
+        else:
+            archive_not_after = datetime.fromisoformat(requested_range["end"] + "T23:59:59+00:00")
     for entry in selected_entries:
         story_key, selected_source, period_context = entry["storyKey"], None, None
         if budget_stopped:
@@ -786,6 +831,35 @@ def collect_historical(
                     attempts.append(attempt)
                 if code not in allowed_fallback:
                     break
+        if selected_source is None and archive_not_after is not None:
+            # Every live option failed.  Retry the same options through the
+            # archive instead of dropping the story: in the 2020 canary 109 of
+            # 200 candidates never reached the model for this reason alone.
+            # Ordering is unchanged, so an archived copy is only ever used for
+            # a story that would otherwise have produced nothing.
+            for index, option in enumerate(entry["sourceOptions"], start=1):
+                candidate = {"url": option["url"], "domain": option["domain"], "title": option["title"], "sourceLanguage": option.get("sourceLanguage", "und")}
+                source_id = "SRC-" + digest(candidate["url"].encode())[:20]
+                record = {"attemptIndex": index, "sourceId": source_id, "urlSha256": digest(candidate["url"].encode()), "via": "ARCHIVE"}
+                try:
+                    source = source_from_archive(candidate, output / "raw", not_after=archive_not_after)
+                    context, code = (None, None)
+                    if analysis_mode == "RETROSPECTIVE_BACKTEST":
+                        context, code = _historical_period_context(source, market_context, context_hash)
+                    if code:
+                        attempts.append({**record, "code": code})
+                        continue
+                    selected_source, period_context = source, context
+                    attempts.append({**record, "code": "SELECTED_FROM_ARCHIVE"})
+                    break
+                except ArchiveUnavailable as exc:
+                    attempts.append({**record, "code": str(exc)})
+                except Exception as exc:
+                    code = str(exc) if isinstance(exc, ValueError) and re.fullmatch(r"[A-Z0-9_]+", str(exc)) else type(exc).__name__
+                    attempt = {**record, "code": code}
+                    if isinstance(exc, FetchError) and re.fullmatch(r"[A-Z0-9_]+", str(exc)):
+                        attempt["fetchCode"] = str(exc)
+                    attempts.append(attempt)
         source_attempts.extend({"storyKey": story_key, **item} for item in attempts)
         if selected_source is None:
             failures.append({"storyKey": story_key, "code": attempts[-1]["code"] if attempts else "SOURCE_UNAVAILABLE"})
@@ -860,6 +934,10 @@ def main(argv: list[str] | None = None) -> int:
     collect_command.add_argument("--analysis-mode", choices=["CATALOG", "RETROSPECTIVE_BACKTEST"], required=True)
     collect_command.add_argument("--output", type=Path, required=True)
     collect_command.add_argument("--version", required=True)
+    # Off by default: an archived body is a weaker source than a live fetch and
+    # the run must opt into it, so an operator can reproduce either behaviour.
+    collect_command.add_argument("--archive-fallback", action="store_true",
+                                 help="원 출처가 응답하지 않을 때 분석 기준 시각 이전에 촬영된 웹 아카이브 사본으로 본문을 복구한다")
     from .gms_options import add_gms_options, budget_from_args
     add_gms_options(collect_command)
     args = parser.parse_args(argv)
@@ -869,7 +947,8 @@ def main(argv: list[str] | None = None) -> int:
                                        market_context_path=args.market_context, budget=budget, completion_cap=args.completion_cap,
                                        cache_root=args.gms_cache_dir, min_publishers=args.min_publishers, min_articles=args.min_articles,
                                        per_day_cap=args.gms_per_day_cap, story_cap=args.gms_story_cap,
-                                       expected_model=args.expected_gms_model, reasoning_effort=args.gms_reasoning_effort)
+                                       expected_model=args.expected_gms_model, reasoning_effort=args.gms_reasoning_effort,
+                                       archive_fallback=args.archive_fallback)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False))
