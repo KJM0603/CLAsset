@@ -274,8 +274,12 @@ TOTAL_BYTES=$((DETAIL_BYTES + POP_BYTES))
 printf '상세 %s bytes / 모집단 %s bytes / 합계 %s bytes (상한 %s)\n' \
   "$DETAIL_BYTES" "$POP_BYTES" "$TOTAL_BYTES" "$MAX_SCAN_BYTES"
 record scan_bytes 0 "{\"detail\":$DETAIL_BYTES,\"population\":$POP_BYTES,\"total\":$TOTAL_BYTES}"
-(( TOTAL_BYTES <= MAX_SCAN_BYTES )) \
-  || fail 12 "예상 스캔 $TOTAL_BYTES 가 상한 $MAX_SCAN_BYTES 초과. MAX_SCAN_BYTES 를 올리거나 범위를 줄여라."
+if (( MAX_SCAN_BYTES == 0 )); then
+  echo "상한 검사 꺼짐 (MAX_SCAN_BYTES=0) — 스캔량은 기록만 한다"
+else
+  (( TOTAL_BYTES <= MAX_SCAN_BYTES )) \
+    || fail 12 "예상 스캔 $TOTAL_BYTES 가 상한 $MAX_SCAN_BYTES 초과. MAX_SCAN_BYTES 를 올리거나 0 으로 끄라."
+fi
 
 # ════════════════════════════════════════════════════════════════════════════
 say "4/9 BigQuery -> GCS export (상세)"
