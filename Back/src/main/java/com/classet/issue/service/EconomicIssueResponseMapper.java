@@ -46,6 +46,11 @@ public class EconomicIssueResponseMapper {
                 f.possibleImpactPaths(), f.uncertainties(), verification(issue));
     }
 
+    /** 구간 매칭이 쓰는 경제 채널 목록. 응답 조립과 같은 파서를 쓴다. */
+    public List<String> channelsOf(EconomicIssue issue) {
+        return strings(issue.getMacroVariables());
+    }
+
     private PublicFields fields(EconomicIssue issue) {
         JsonNode facts = array(issue.getConfirmedFacts());
         return new PublicFields(
