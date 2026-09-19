@@ -407,7 +407,7 @@ class ExtractOnlyModeTests(unittest.TestCase):
         # Completion path ran (review/translation/title review), unlike extract_only.
         self.assertEqual([c["purpose"] for c in result["gmsCalls"]], ["EXTRACT", "REVIEW", "TITLE_TRANSLATE", "TITLE_REVIEW"])
         self.assertEqual(record["decision"], "PUBLISH_CANDIDATE")
-        self.assertEqual(record["extractorVersion"], "v2.9-pipeline.2")
+        self.assertEqual(record["extractorVersion"], "v2.10-pipeline.1")
 
 
 class ExtractionRetryPolicyTests(unittest.TestCase):

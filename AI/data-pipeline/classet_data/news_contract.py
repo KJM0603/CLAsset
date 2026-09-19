@@ -20,16 +20,21 @@ from classet_news.sentences import SENTENCE_NUMBERING_VERSION, materialize_quote
 
 from .resources import news_resource
 
-CONTRACT_FAMILY = 'v2.9'
-# .2: prediction cache records carry reasoningEffort/requestedReasoningEffort/retried and low-fallback
-#     results live under their own key. Bumping the version retires .1 records, which could hold an
-#     unlabelled low fallback under a minimal key.
-VERSION = 'v2.9-pipeline.2'
-PROMPT_FILES = {'v2.8': 'relevance-v2.8.md', 'v2.9': 'relevance-v2.9.md'}
-MODEL_SCHEMA_FILES = {'v2.8': 'relevance-model-output-v2.8.schema.json', 'v2.9': 'relevance-model-output-v2.9.schema.json'}
+CONTRACT_FAMILY = 'v2.10'
+# .1: v2.10 changes prompt wording only.  The output contract, and therefore the
+#     model output schema, is unchanged from v2.9; the prompt is part of the cache
+#     preimage, so this bump retires every stored v2.9 extraction.
+VERSION = 'v2.10-pipeline.1'
+PROMPT_FILES = {'v2.8': 'relevance-v2.8.md', 'v2.9': 'relevance-v2.9.md', 'v2.10': 'relevance-v2.10.md'}
+# v2.10 reuses the v2.9 output schema on purpose: the wording changed, the
+# contract did not, and a copied file could only drift from it.
+MODEL_SCHEMA_FILES = {'v2.8': 'relevance-model-output-v2.8.schema.json',
+                      'v2.9': 'relevance-model-output-v2.9.schema.json',
+                      'v2.10': 'relevance-model-output-v2.9.schema.json'}
 REPAIR_INSTRUCTIONS = {
     'v2.8': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Copy each evidence quote as an exact continuous substring of content, preserving punctuation and case. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
     'v2.9': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Cite evidence only as sentence ids that exist in the numbered content and support the fact; use contiguous ids or split the evidence into separate items. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
+    'v2.10': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Cite evidence only as sentence ids that exist in the numbered content and support the fact; use contiguous ids or split the evidence into separate items. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
 }
 REPAIR_INSTRUCTION = REPAIR_INSTRUCTIONS[CONTRACT_FAMILY]
 # 2026-09-17: measured off against the 73 human articleFit labels of S15P21A607-167.
@@ -187,7 +192,11 @@ def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
     if errors:
         return None, errors
     mode, context = payload.get('analysisMode'), payload.get('periodContext')
-    if family == 'v2.9':
+    # Everything from v2.9 on cites evidence by sentence id; only the legacy
+    # v2.8 contract copied quotes.  This was pinned to one family name, so a
+    # version bump would have silently skipped evidence materialisation, the
+    # period normalisation and the event-date fallback below.
+    if family != 'v2.8':
         raw, evidence_errors = materialize_evidence(payload, raw)
         if evidence_errors:
             return None, evidence_errors
