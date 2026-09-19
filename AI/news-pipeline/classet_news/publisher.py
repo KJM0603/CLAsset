@@ -43,6 +43,10 @@ def _public_issue(issue: dict[str, Any]) -> dict[str, Any]:
     return {
         "issueId": issue["issueId"],
         "title": issue["title"],
+        # Needed by the interval query to tell an event apart from a report of
+        # the market's own move.  Omitted when the draft predates the field, in
+        # which case the issue is simply never filtered on it.
+        **({"eventType": issue["eventType"]} if issue.get("eventType") else {}),
         "eventStartDate": issue["eventStartDate"],
         "eventEndDate": issue["eventEndDate"],
         # How large the event was, as measured upstream: independent publishers

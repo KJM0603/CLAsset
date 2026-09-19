@@ -151,6 +151,30 @@ class QueryTests(unittest.TestCase):
         )
         self.assertEqual([302, 301], self._ids(snapshot))
 
+    def test_market_stress_is_withheld_because_it_restates_the_interval(self):
+        """A report of the price move cannot explain the price move.
+
+        MDD, DOWN20 and UP20 are all stretches of the return curve, so an
+        issue whose event *is* a market-wide move says nothing the reader
+        cannot already see.  In the real 2020 drawdown this issue led on every
+        size signal (78 publishers, the only confirmed burst) and displaced a
+        genuine explanation from the three visible slots.
+        """
+        snapshot = self._ranked(
+            (401, {"publisherCount": 500, "articleCount": 500, "burstEvidence": "CONFIRMED"}),
+            (402, {"publisherCount": 3, "articleCount": 3, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        snapshot["issues"][0]["eventType"] = "MARKET_STRESS"
+        self.assertEqual([402], self._ids(snapshot))
+
+    def test_market_catalyst_is_kept_because_it_names_a_cause(self):
+        snapshot = self._ranked(
+            (411, {"publisherCount": 500, "articleCount": 500, "burstEvidence": "CONFIRMED"}),
+            (412, {"publisherCount": 3, "articleCount": 3, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        snapshot["issues"][0]["eventType"] = "MARKET_CATALYST"
+        self.assertEqual([411, 412], self._ids(snapshot))
+
     def test_query_returns_empty_array_when_no_issue_overlaps(self):
         interval = copy.deepcopy(self.interval)
         interval["startDate"] = "2021-01-01"
