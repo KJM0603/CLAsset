@@ -34,11 +34,23 @@ def _public_issue(issue: dict[str, Any]) -> dict[str, Any]:
         }
         for fact in issue["confirmedFacts"]
     ]
+    features = (issue.get("selection") or {}).get("features") or {}
+    ranking = {
+        key: features[key]
+        for key in ("publisherCount", "articleCount", "burstEvidence")
+        if features.get(key) is not None
+    }
     return {
         "issueId": issue["issueId"],
         "title": issue["title"],
         "eventStartDate": issue["eventStartDate"],
         "eventEndDate": issue["eventEndDate"],
+        # How large the event was, as measured upstream: independent publishers
+        # covering it, articles written, and whether coverage actually spiked.
+        # The reader-facing order depends on this, so it travels with the issue
+        # rather than being recomputed from anything the screen has on hand.
+        # Absent for issues produced before this field existed.
+        **({"ranking": ranking} if ranking else {}),
         "confirmedFacts": confirmed_facts,
         "sources": sources,
         "macroVariables": issue["macroVariables"],

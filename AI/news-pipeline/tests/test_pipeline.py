@@ -102,6 +102,55 @@ class QueryTests(unittest.TestCase):
         self.assertEqual("gdelt-fixture-20200901.v1", response["issueDataVersion"])
         self.assertEqual(self.interval, response["interval"])
 
+    def _ranked(self, *specs):
+        """Snapshot of same-day issues differing only in their ranking block."""
+        base = copy.deepcopy(self.snapshot["issues"][0])
+        issues = []
+        for issue_id, ranking in specs:
+            issue = copy.deepcopy(base)
+            issue["issueId"] = issue_id
+            issue["eventStartDate"] = issue["eventEndDate"] = self.interval["startDate"]
+            if ranking is None:
+                issue.pop("ranking", None)
+            else:
+                issue["ranking"] = ranking
+            issues.append(issue)
+        return {**self.snapshot, "issues": issues}
+
+    def _ids(self, snapshot):
+        return [i["issueId"] for i in build_issue_response(
+            snapshot, portfolio_id=1, result_id=1,
+            expected_issue_data_version="gdelt-fixture-20200901.v1",
+            interval=self.interval)["issues"]]
+
+    def test_equal_overlap_is_broken_by_event_size_not_by_which_came_first(self):
+        # Every issue here starts on the same day, which is the ordinary case:
+        # 25 of the 27 issues produced for 2020 spanned a single day.  Before
+        # ranking existed this tie fell through to the date and then the id,
+        # so the screen showed whichever issue was recorded first.
+        snapshot = self._ranked(
+            (101, {"publisherCount": 5, "articleCount": 5, "burstEvidence": "NOT_CONFIRMED"}),
+            (102, {"publisherCount": 174, "articleCount": 227, "burstEvidence": "NOT_CONFIRMED"}),
+            (103, {"publisherCount": 40, "articleCount": 41, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        self.assertEqual([102, 103, 101], self._ids(snapshot))
+
+    def test_confirmed_burst_outranks_a_more_widely_reported_story(self):
+        # A confirmed spike is the only signal that a day's coverage rose
+        # against its own baseline, so it leads even against a larger count.
+        snapshot = self._ranked(
+            (201, {"publisherCount": 200, "articleCount": 200, "burstEvidence": "NOT_CONFIRMED"}),
+            (202, {"publisherCount": 78, "articleCount": 80, "burstEvidence": "CONFIRMED"}),
+        )
+        self.assertEqual([202, 201], self._ids(snapshot))
+
+    def test_issue_without_ranking_sorts_after_ranked_ones_rather_than_failing(self):
+        snapshot = self._ranked(
+            (301, None),
+            (302, {"publisherCount": 1, "articleCount": 1, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        self.assertEqual([302, 301], self._ids(snapshot))
+
     def test_query_returns_empty_array_when_no_issue_overlaps(self):
         interval = copy.deepcopy(self.interval)
         interval["startDate"] = "2021-01-01"

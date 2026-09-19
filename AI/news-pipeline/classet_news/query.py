@@ -73,6 +73,38 @@ def validate_interval(interval: dict[str, Any]) -> None:
         raise ContractError("interval.assets[].contribution: sum must match interval.returnRate")
 
 
+def _interval_order(pair: tuple[int, dict[str, Any]]) -> tuple:
+    """Order the interval's issues by event size, not by what happened first.
+
+    Overlap used to lead this ordering, but 25 of the 27 issues produced for
+    2020 span a single day, so every match tied at one day and the sort fell
+    through to ``eventStartDate``: the screen showed the three *earliest*
+    issues of a period rather than its three largest.  In the 2020 drawdown
+    that surfaced a quarantine notice and a cancelled flight while the story
+    78 publishers carried -- the 9% KOSPI fall -- never appeared.
+
+    ``burstEvidence`` leads because a confirmed spike is the one signal that an
+    event drew unusual attention on its own day; ``publisherCount`` follows as
+    the best available proxy for how widely it was actually reported.  Overlap
+    stays as a later key so a genuinely longer-running story still outranks a
+    same-sized one-day story.  Date and id remain last, so the order is total
+    and reproducible.  Issues published before ``ranking`` existed simply sort
+    after ranked ones instead of failing.
+    """
+    overlap, issue = pair
+    ranking = issue.get("ranking") or {}
+    publishers = ranking.get("publisherCount")
+    articles = ranking.get("articleCount")
+    return (
+        0 if ranking.get("burstEvidence") == "CONFIRMED" else 1,
+        -(publishers if isinstance(publishers, int) else 0),
+        -(articles if isinstance(articles, int) else 0),
+        -overlap,
+        issue["eventStartDate"],
+        issue["issueId"],
+    )
+
+
 def build_issue_response(
     snapshot: dict[str, Any], *, portfolio_id: int, result_id: int,
     expected_issue_data_version: str, interval: dict[str, Any]
@@ -104,7 +136,7 @@ def build_issue_response(
         if overlap >= 1:
             matched.append((overlap, issue))
 
-    matched.sort(key=lambda pair: (-pair[0], pair[1]["eventStartDate"], pair[1]["issueId"]))
+    matched.sort(key=_interval_order)
     return {
         "portfolioId": portfolio_id,
         "resultId": result_id,

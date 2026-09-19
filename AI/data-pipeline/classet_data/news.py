@@ -868,7 +868,13 @@ def collect_historical(
         result = collect(
             story_output, version, limit=1, candidates=[{"url": selected_source["url"], "title": selected_source["title"], "domain": selected_source["publisher"]}],
             prepared_sources={selected_source["url"]: selected_source}, period_context=period_context, analysis_mode=analysis_mode,
-            cluster_id=story_key, selection_extra={"sparkStoryKey": story_key, "intakeRank": entry["selection"]["rank"]}, requested_range=requested_range,
+            cluster_id=story_key, selection_extra={"sparkStoryKey": story_key, "intakeRank": entry["selection"]["rank"],
+                                                   # Carried so the screen can order by how large the
+                                                   # event actually was.  Without these the published
+                                                   # issue has no importance signal at all and the
+                                                   # reader gets whichever issue happened first.
+                                                   **({"features": entry["selection"]["features"]} if entry["selection"].get("features") else {})},
+            requested_range=requested_range,
             budget=budget, completion_cap=completion_cap, cache_root=cache_root,
             expected_model=expected_model,
             reasoning_effort=reasoning_effort,
