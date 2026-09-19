@@ -44,6 +44,18 @@
         "capturedAt": { "type": "string", "format": "date-time" }
       }
     },
+    "ranking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publisherCount", "articleCount", "burstEvidence"],
+      "properties": {
+        "publisherCount": { "type": "integer", "minimum": 0 },
+        "articleCount": { "type": "integer", "minimum": 0 },
+        "burstEvidence": {
+          "enum": ["CONFIRMED", "NOT_CONFIRMED", "INSUFFICIENT_BASELINE", "NOT_EVALUATED"]
+        }
+      }
+    },
     "fact": {
       "type": "object",
       "additionalProperties": false,
@@ -187,6 +199,7 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/nonEmptyString" }
         },
+        "ranking": { "$ref": "#/$defs/ranking" },
         "verification": { "$ref": "#/$defs/verification" }
       }
     }
