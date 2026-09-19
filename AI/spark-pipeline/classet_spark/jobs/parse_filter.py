@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from html import unescape
 import re
 from unicodedata import normalize
@@ -10,7 +11,14 @@ from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 from pyspark.sql import types as T
 
-from classet_spark import CLUSTER_VERSION, FILTER_RULE_VERSION, PARSER_VERSION
+from classet_spark import (
+    CANDIDATE_RULE_VERSION,
+    CLUSTER_VERSION,
+    FILTER_RULE_VERSION,
+    PARSER_VERSION,
+    RANKING_POLICY_VERSION,
+    SCOPE_RULE_VERSION,
+)
 from classet_spark.archive_reader import unzip_partition
 from classet_spark.candidate_policy import (
     ECONOMY_TERMS,
@@ -222,13 +230,17 @@ def add_policy_columns(frame: DataFrame) -> DataFrame:
         .when(direct_reason, 10)
         .otherwise(0)
     )
-    score = (
+    # Freeze this v1 score for deduplication and representative selection.
+    # Candidate scoring is intentionally expressed separately below so a
+    # sweep cannot change the article body sent to GMS.
+    representative_score = (
         direct_score
         + F.when(global_reason, 12).otherwise(0)
         + F.when(watch_reason, 6).otherwise(0)
         + F.least(F.lit(12), F.size(channels) * 3)
         + F.when(trusted, 4).otherwise(0)
     )
+    candidate_score = representative_score
     return (
         frame
         .withColumn("koreaScope", scope)
@@ -241,16 +253,19 @@ def add_policy_columns(frame: DataFrame) -> DataFrame:
         .withColumn("currentEventSignal", current_event)
         .withColumn("transmissionChannels", channels)
         .withColumn("candidateReasons", reasons)
-        .withColumn("candidateScore", score.cast("int"))
+        .withColumn("candidateScore", candidate_score.cast("int"))
+        .withColumn("representativeScore", representative_score.cast("int"))
         .withColumn("isTrustedDomain", trusted)
         .withColumn("parserVersion", F.lit(PARSER_VERSION))
         .withColumn("filterRuleVersion", F.lit(FILTER_RULE_VERSION))
+        .withColumn("scopeRuleVersion", F.lit(SCOPE_RULE_VERSION))
+        .withColumn("candidateRuleVersion", F.lit(CANDIDATE_RULE_VERSION))
     )
 
 
 def deduplicate_articles(article_index: DataFrame) -> DataFrame:
     ordering = Window.partitionBy("articleKey").orderBy(
-        F.col("candidateScore").desc(), F.col("observedAt").asc(),
+        F.col("representativeScore").desc(), F.col("observedAt").asc(),
         F.col("sourceArchive").asc(), F.col("rowNumber").asc(),
     )
     return article_index.withColumn("_rank", F.row_number().over(ordering)).filter(F.col("_rank") == 1).drop("_rank")
@@ -290,8 +305,34 @@ def build_daily_tables(article_index: DataFrame, *, population: str | None = Non
     return totals, themes, geos
 
 
+@dataclass(frozen=True)
+class BurstThresholds:
+    """Tunable burst gates, recorded with every observation row."""
+
+    minimum_publishers: int = 2
+    minimum_unique_urls: int = 3
+    robust_z: float = 3.0
+    zero_mad_delta: int = 3
+    version: str | None = None
+
+    @property
+    def threshold_version(self) -> str:
+        if self.version:
+            return self.version
+        if (
+            self.minimum_publishers == 2
+            and self.minimum_unique_urls == 3
+            and self.robust_z == 3.0
+            and self.zero_mad_delta == 3
+        ):
+            return "pilot-v1"
+        z = str(self.robust_z).replace(".", "p")
+        return f"burst-p{self.minimum_publishers}-u{self.minimum_unique_urls}-z{z}-d{self.zero_mad_delta}"
+
+
 def detect_theme_burst_observations(
     theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7,
+    thresholds: BurstThresholds | None = None, current_dates: DataFrame | None = None,
 ) -> DataFrame:
     """Evaluate every observed theme/day, including insufficient baselines.
 
@@ -299,6 +340,7 @@ def detect_theme_burst_observations(
     observation table.  Keeping the two outputs separate means a candidate
     can distinguish "not a burst" from "we did not have enough history".
     """
+    thresholds = thresholds or BurstThresholds()
     dimensions = ["stream", "theme", "koreaScope"]
     current = theme_counts.select(
         *dimensions,
@@ -306,6 +348,16 @@ def detect_theme_burst_observations(
         F.col("uniqueUrlCount").alias("currentUniqueUrlCount"),
         F.col("publisherCount").alias("currentPublisherCount"),
     ).alias("current")
+    if current_dates is not None:
+        # A merged baseline may contain months or years of history.  Only the
+        # run's dates are eligible as the left side of the burst calculation;
+        # all other rows are history candidates.  The previous flow evaluated
+        # every historical date and discarded those observations afterwards.
+        current = current.join(
+            current_dates.select("eventDate").distinct().alias("current_dates"),
+            F.col("current.eventDate") == F.col("current_dates.eventDate"),
+            "left_semi",
+        ).alias("current")
     history = theme_counts.select(
         *dimensions,
         F.col("eventDate").alias("historyDate"),
@@ -349,11 +401,11 @@ def detect_theme_burst_observations(
     )
     burst = (
         (F.col("baselineDays") >= minimum_baseline_days)
-        & (F.col("currentPublisherCount") >= 2)
-        & (F.col("currentUniqueUrlCount") >= 3)
+        & (F.col("currentPublisherCount") >= thresholds.minimum_publishers)
+        & (F.col("currentUniqueUrlCount") >= thresholds.minimum_unique_urls)
         & (
-            (robust_z >= 3.0)
-            | ((F.col("baselineMad") == 0) & (F.col("currentUniqueUrlCount") >= F.col("baselineMedian") + 3))
+            (robust_z >= thresholds.robust_z)
+            | ((F.col("baselineMad") == 0) & (F.col("currentUniqueUrlCount") >= F.col("baselineMedian") + thresholds.zero_mad_delta))
         )
     )
     return (
@@ -363,14 +415,17 @@ def detect_theme_burst_observations(
         .withColumn("zeroVarianceBaseline", F.col("baselineMad") == 0)
         .withColumn("baselineAdequacy", F.when(F.col("baselineDays") >= minimum_baseline_days, "ADEQUATE").otherwise("INSUFFICIENT"))
         .withColumn("burstMethod", F.lit("PILOT_ROBUST_BASELINE"))
-        .withColumn("thresholdVersion", F.lit("pilot-v1"))
+        .withColumn("thresholdVersion", F.lit(thresholds.threshold_version))
         .withColumn("isBurst", F.coalesce(burst, F.lit(False)))
     )
 
 
-def detect_theme_bursts(theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7) -> DataFrame:
+def detect_theme_bursts(
+    theme_counts: DataFrame, baseline_days: int = 28, minimum_baseline_days: int = 7,
+    thresholds: BurstThresholds | None = None,
+) -> DataFrame:
     """Compatibility projection containing only confirmed burst observations."""
-    return detect_theme_burst_observations(theme_counts, baseline_days, minimum_baseline_days).filter("isBurst")
+    return detect_theme_burst_observations(theme_counts, baseline_days, minimum_baseline_days, thresholds).filter("isBurst")
 
 
 THEME_COUNT_COLUMNS = ["eventDate", "stream", "theme", "koreaScope", "uniqueUrlCount", "publisherCount", "avgTone"]
@@ -383,20 +438,32 @@ THEME_COUNT_POPULATION_DETAIL = "DETAIL_EXPORT_ROWS"
 BURST_MODE_RUN_INPUT = "RUN_INPUT_COUNTS"
 BURST_MODE_POPULATION = "POPULATION_COUNTS"
 BURST_MODE_SKIPPED_DETAIL = "SKIPPED_DETAIL_INPUT"
-THEME_COUNT_METADATA_COLUMNS = ["aggregationVersion", "parserVersion", "filterRuleVersion", "population"]
+THEME_COUNT_METADATA_COLUMNS = ["aggregationVersion", "parserVersion", "scopeRuleVersion", "population"]
+
+# Existing daily_theme_counts files predate scopeRuleVersion.  They are safe
+# to reuse only when their old combined rule maps to the same scope rule.
+LEGACY_SCOPE_RULE_VERSION_MAP = {
+    "three-net-v5.3-domain-boundary": "korea-scope-v5.3-domain-boundary",
+    "three-net-v5.2-policy-regime": "korea-scope-v5.2-policy-regime",
+    "three-net-v5.1-theme-impact": "korea-scope-v5.1-theme-impact",
+    "three-net-v4-currency-context": "korea-scope-v4-currency-context",
+}
 
 
 def theme_count_metadata(population: str = THEME_COUNT_POPULATION) -> dict[str, str]:
     """Rules that decide whether two daily_theme_counts tables share a population.
 
     ``parserVersion`` covers KST event dates, theme parsing and URL
-    canonicalisation; ``filterRuleVersion`` covers ``koreaScope``; the
+    canonicalisation; ``scopeRuleVersion`` covers ``koreaScope``; the
     aggregation version covers the counting rule itself (unique canonical URLs
     per theme/day over every deduplicated article, before any candidate filter).
     """
     return {
         "aggregationVersion": THEME_COUNT_AGGREGATION_VERSION,
         "parserVersion": PARSER_VERSION,
+        "scopeRuleVersion": SCOPE_RULE_VERSION,
+        # Deprecated read-through alias for tools that still display the old
+        # combined provenance field.
         "filterRuleVersion": FILTER_RULE_VERSION,
         "population": population,
     }
@@ -444,18 +511,35 @@ def check_theme_count_compatibility(stored: DataFrame, *, allow_unversioned: boo
     missing = [column for column in THEME_COUNT_COLUMNS if column not in stored.columns]
     if missing:
         raise ValueError("BASELINE_THEME_COUNTS_SCHEMA_INVALID:" + ",".join(missing))
-    missing_metadata = [column for column in THEME_COUNT_METADATA_COLUMNS if column not in stored.columns]
+    has_scope_version = "scopeRuleVersion" in stored.columns
+    has_legacy_version = "filterRuleVersion" in stored.columns
+    missing_metadata = [column for column in THEME_COUNT_METADATA_COLUMNS if column not in stored.columns and column != "scopeRuleVersion"]
+    if not has_scope_version and not has_legacy_version:
+        missing_metadata.append("scopeRuleVersion")
     if missing_metadata:
         if not allow_unversioned:
             raise ValueError("BASELINE_THEME_COUNTS_UNVERSIONED:" + ",".join(missing_metadata))
         return {"status": "UNVERSIONED_ALLOWED", "metadata": None}
-    observed = [row.asDict() for row in stored.select(*THEME_COUNT_METADATA_COLUMNS).distinct().collect()]
+    selected = [column for column in ("aggregationVersion", "parserVersion", "scopeRuleVersion", "filterRuleVersion", "population") if column in stored.columns]
+    observed = [row.asDict() for row in stored.select(*selected).distinct().collect()]
     expected = theme_count_metadata()
     for item in observed:
-        mismatched = [column for column in THEME_COUNT_METADATA_COLUMNS if item[column] != expected[column]]
+        mismatched = [column for column in ("aggregationVersion", "parserVersion", "population") if item.get(column) != expected[column]]
+        observed_scope = item.get("scopeRuleVersion")
+        if observed_scope is None:
+            observed_scope = LEGACY_SCOPE_RULE_VERSION_MAP.get(item.get("filterRuleVersion"))
+        if observed_scope != expected["scopeRuleVersion"]:
+            mismatched.append("scopeRuleVersion" if has_scope_version else "filterRuleVersion")
+        # ``filterRuleVersion`` is retained as a deprecated metadata alias.
+        # Once a row has the split scope field, candidate-rule changes must
+        # not invalidate the population counts.  Consult the legacy alias
+        # only for old rows that have no explicit scope version.
+        if not has_scope_version and item.get("filterRuleVersion") is not None:
+            if LEGACY_SCOPE_RULE_VERSION_MAP.get(item["filterRuleVersion"]) != expected["scopeRuleVersion"]:
+                mismatched.append("filterRuleVersion")
         if mismatched:
             raise ValueError("BASELINE_THEME_COUNTS_INCOMPATIBLE:" + ",".join(mismatched))
-    return {"status": "VERSIONED", "metadata": expected}
+    return {"status": "VERSIONED_LEGACY_MAPPED" if not has_scope_version else "VERSIONED", "metadata": expected}
 
 
 def merge_theme_count_baseline(current: DataFrame, stored: DataFrame, *, allow_unversioned: bool = False) -> DataFrame:
@@ -513,10 +597,9 @@ def summarize_theme_count_history(merged: DataFrame, current: DataFrame) -> dict
 def build_candidates(
     article_index: DataFrame, bursts: DataFrame, observations: DataFrame | None = None,
 ) -> DataFrame:
-    burst_keys = bursts.filter(_is_economy_theme(F.col("theme"))).select(
-        "eventDate", "stream", "koreaScope", "theme"
-    )
-    burst_eligible = article_index.filter(
+    observation_columns = set(observations.columns) if observations is not None else set()
+    has_observations = {"eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays"} <= observation_columns
+    burst_eligible = (
         F.col("currentEventSignal")
         & ~F.col("hardNegativeSignal")
         & F.col("explicitEconomySignal")
@@ -527,78 +610,125 @@ def build_candidates(
             | F.col("globalImpactSignal")
         )
     )
-    matched = (
-        burst_eligible.select("articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"))
-        .join(burst_keys, ["eventDate", "stream", "koreaScope", "theme"], "inner")
-        .groupBy("articleKey")
-        .agg(F.sort_array(F.collect_set("theme")).alias("burstThemes"))
-    )
-    enriched = article_index.join(matched, "articleKey", "left").withColumn(
-        "burstThemes", F.coalesce("burstThemes", _empty_strings()),
-    ).withColumn(
-        "candidateReasons",
-        F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
-    ).withColumn(
-        "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
-    ).withColumn(
-        "burstEvidence", F.when(F.size("burstThemes") > 0, F.lit("CONFIRMED")).otherwise(F.lit("NOT_EVALUATED")),
-    ).withColumn("baselineDaysMax", F.lit(None).cast("int"))
-    if observations is not None:
-        observation_columns = set(observations.columns)
-        if {"eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays"} <= observation_columns:
-            evidence = observations.filter(_is_economy_theme(F.col("theme"))).select(
-                "eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays",
+
+    if has_observations:
+        # The previous implementation built a burst match and then scanned the
+        # exploded article themes a second time to attach baseline evidence.
+        # Fuse both results into one keyed aggregation.  This keeps the
+        # population semantics unchanged while removing one full article scan,
+        # one join, and one shuffle from every normal CLI run.
+        evidence = observations.filter(_is_economy_theme(F.col("theme"))).select(
+            "eventDate", "stream", "koreaScope", "theme", "isBurst", "baselineDays",
+        )
+        article_observations = (
+            article_index.select(
+                "articleKey", "eventDate", "stream", "koreaScope",
+                "currentEventSignal", "hardNegativeSignal", "explicitEconomySignal",
+                "themeEconomySignal", "titleKoreaSignal", "koreanSourceSignal", "globalImpactSignal",
+                F.explode("themes").alias("theme"),
             )
-            article_observations = article_index.select(
-                "articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"),
-            ).join(evidence, ["eventDate", "stream", "koreaScope", "theme"], "left").groupBy("articleKey").agg(
-                F.max(F.when(F.col("isBurst"), F.lit(3)).when(F.col("baselineDays") >= 7, F.lit(2)).when(F.col("baselineDays").isNotNull(), F.lit(1)).otherwise(F.lit(0))).alias("_burstState"),
+            .join(evidence, ["eventDate", "stream", "koreaScope", "theme"], "left")
+            .groupBy("articleKey")
+            .agg(
+                F.sort_array(F.collect_set(F.when(
+                    burst_eligible & F.coalesce(F.col("isBurst"), F.lit(False)), F.col("theme")
+                ))).alias("burstThemes"),
+                F.max(
+                    F.when(F.col("isBurst"), F.lit(3))
+                    .when(F.col("baselineDays") >= 7, F.lit(2))
+                    .when(F.col("baselineDays").isNotNull(), F.lit(1))
+                    .otherwise(F.lit(0))
+                ).alias("_burstState"),
                 F.max("baselineDays").cast("int").alias("_baselineDaysMax"),
             )
-            enriched = enriched.drop("burstEvidence", "baselineDaysMax").join(article_observations, "articleKey", "left").withColumn(
-                "burstEvidence",
-                F.when(F.size("burstThemes") > 0, "CONFIRMED")
-                .when(F.col("_burstState") == 1, "INSUFFICIENT_BASELINE")
-                .when(F.col("_burstState") == 2, "NOT_CONFIRMED")
-                .otherwise("NOT_EVALUATED"),
-            ).withColumn("baselineDaysMax", F.col("_baselineDaysMax")).drop("_burstState", "_baselineDaysMax")
+        )
+        enriched = article_index.join(article_observations, "articleKey", "left").withColumn(
+            "burstThemes", F.coalesce("burstThemes", _empty_strings()),
+        ).withColumn(
+            "candidateReasons",
+            F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
+        ).withColumn(
+            "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
+        ).withColumn(
+            "burstEvidence",
+            F.when(F.size("burstThemes") > 0, "CONFIRMED")
+            .when(F.col("_burstState") == 1, "INSUFFICIENT_BASELINE")
+            .when(F.col("_burstState") == 2, "NOT_CONFIRMED")
+            .otherwise("NOT_EVALUATED"),
+        ).withColumn("baselineDaysMax", F.col("_baselineDaysMax")).drop("_burstState", "_baselineDaysMax")
+    else:
+        # Keep the small public helper path used by policy tests and callers
+        # that provide only a confirmed burst table without observations.
+        burst_keys = bursts.filter(_is_economy_theme(F.col("theme"))).select(
+            "eventDate", "stream", "koreaScope", "theme"
+        )
+        matched = (
+            article_index.filter(burst_eligible)
+            .select("articleKey", "eventDate", "stream", "koreaScope", F.explode("themes").alias("theme"))
+            .join(burst_keys, ["eventDate", "stream", "koreaScope", "theme"], "inner")
+            .groupBy("articleKey")
+            .agg(F.sort_array(F.collect_set("theme")).alias("burstThemes"))
+        )
+        enriched = article_index.join(matched, "articleKey", "left").withColumn(
+            "burstThemes", F.coalesce("burstThemes", _empty_strings()),
+        ).withColumn(
+            "candidateReasons",
+            F.concat("candidateReasons", F.when(F.size("burstThemes") > 0, F.array(F.lit("BURST_THEME"))).otherwise(_empty_strings())),
+        ).withColumn(
+            "candidateScore", F.col("candidateScore") + F.when(F.size("burstThemes") > 0, 10).otherwise(0),
+        ).withColumn(
+            "burstEvidence", F.when(F.size("burstThemes") > 0, F.lit("CONFIRMED")).otherwise(F.lit("NOT_EVALUATED")),
+        ).withColumn("baselineDaysMax", F.lit(None).cast("int"))
     return enriched.filter(F.size("candidateReasons") > 0).select(
         "articleKey", "observedAt", "eventDate", "domain", "url", "canonicalUrl", "title",
         "sourceArchive", "sourceChecksum", "stream", "sourceLanguage", "koreaScope", "themes",
         "titleKoreaSignal", "koreanSourceSignal", "explicitEconomySignal", "themeEconomySignal",
         "globalImpactSignal", "hardNegativeSignal", "currentEventSignal",
-        "transmissionChannels", "candidateReasons", "burstThemes", "burstEvidence", "baselineDaysMax", "candidateScore", "isTrustedDomain",
-        "parserVersion", "filterRuleVersion",
+        "transmissionChannels", "candidateReasons", "burstThemes", "burstEvidence", "baselineDaysMax", "candidateScore", "representativeScore", "isTrustedDomain",
+        "parserVersion", "filterRuleVersion", "scopeRuleVersion", "candidateRuleVersion",
     )
 
 
 def cluster_candidates(candidates: DataFrame) -> DataFrame:
+    if "representativeScore" not in candidates.columns:
+        candidates = candidates.withColumn("representativeScore", F.col("candidateScore"))
     title_key = F.trim(F.regexp_replace(F.lower("title"), r"[^0-9a-z가-힣]+", " "))
     basis = F.when(F.length(title_key) >= 12, title_key).otherwise("canonicalUrl")
     staged = candidates.withColumn(
         "storyKey", F.concat(F.lit("story-"), F.substring(F.sha2(F.concat_ws("|", F.col("eventDate").cast("string"), basis), 256), 1, 20)),
     )
     rank = Window.partitionBy("storyKey").orderBy(
-        F.col("candidateScore").desc(), F.col("observedAt").asc(), F.col("canonicalUrl").asc(),
+        F.col("representativeScore").desc(), F.col("observedAt").asc(), F.col("canonicalUrl").asc(),
     )
     representatives = staged.withColumn("_rank", F.row_number().over(rank)).filter(F.col("_rank") == 1).drop("_rank")
     source_rank = Window.partitionBy("storyKey", "canonicalUrl").orderBy(
-        F.col("isTrustedDomain").desc(), F.col("candidateScore").desc(), F.col("observedAt").asc(),
+        F.col("isTrustedDomain").desc(), F.col("representativeScore").desc(), F.col("observedAt").asc(),
     )
     source_options = staged.withColumn("_sourceRank", F.row_number().over(source_rank)).filter("_sourceRank = 1").select(
         "storyKey",
         F.struct(
             F.col("isTrustedDomain").alias("isTrustedDomain"), F.col("candidateScore").alias("candidateScore"),
+            F.col("representativeScore").alias("representativeScore"),
             F.col("observedAt").alias("observedAt"), F.col("canonicalUrl").alias("canonicalUrl"),
             F.col("url").alias("url"), F.col("domain").alias("domain"), F.col("title").alias("title"),
             F.col("sourceLanguage").alias("sourceLanguage"), F.col("sourceArchive").alias("sourceArchive"),
             F.col("sourceChecksum").alias("sourceChecksum"),
         ).alias("sourceOption"),
     ).groupBy("storyKey").agg(F.collect_list("sourceOption").alias("sourceOptions"))
+    bounded_title_rank = Window.partitionBy("storyKey").orderBy(
+        F.col("title").asc(), F.col("canonicalUrl").asc(), F.col("url").asc(),
+    )
+    bounded_titles = (
+        staged.withColumn("_titleRank", F.dense_rank().over(bounded_title_rank))
+        .filter(F.col("_titleRank") <= 10)
+        .groupBy("storyKey")
+        .agg(F.sort_array(F.collect_set("title")).alias("clusterTitles"))
+    )
     summary = staged.groupBy("storyKey").agg(
         F.count("*").alias("articleCount"),
         F.countDistinct("domain").alias("publisherCount"),
         F.max("candidateScore").alias("maxCandidateScore"),
+        F.max("representativeScore").alias("maxRepresentativeScore"),
         F.sort_array(F.array_distinct(F.flatten(F.collect_list("candidateReasons")))).alias("candidateReasonsUnion"),
         F.sort_array(F.array_distinct(F.flatten(F.collect_list("transmissionChannels")))).alias("transmissionChannelsUnion"),
         F.sort_array(F.array_distinct(F.flatten(F.collect_list("burstThemes")))).alias("burstThemesUnion"),
@@ -606,7 +736,7 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
         F.sort_array(F.collect_set("koreaScope")).alias("koreaScopes"),
         F.max("baselineDaysMax").cast("int").alias("baselineDaysMax"),
         F.max(F.when(F.col("burstEvidence") == "CONFIRMED", 3).when(F.col("burstEvidence") == "INSUFFICIENT_BASELINE", 2).when(F.col("burstEvidence") == "NOT_CONFIRMED", 1).otherwise(0)).alias("_burstState"),
-    )
+    ).join(bounded_titles, "storyKey")
     representative = representatives.drop("burstEvidence", "baselineDaysMax")
     return representative.join(summary, "storyKey").join(source_options, "storyKey").withColumn(
         "candidateScore", F.col("maxCandidateScore"),
@@ -614,3 +744,52 @@ def cluster_candidates(candidates: DataFrame) -> DataFrame:
         "burstEvidence",
         F.when(F.col("_burstState") == 3, "CONFIRMED").when(F.col("_burstState") == 2, "INSUFFICIENT_BASELINE").when(F.col("_burstState") == 1, "NOT_CONFIRMED").otherwise("NOT_EVALUATED"),
     ).drop("_burstState").withColumn("clusterVersion", F.lit(CLUSTER_VERSION))
+
+
+def gms_rank_order_columns() -> list:
+    """Ordering of the GMS shortlist, shared with the interval report.
+
+    ``candidateScore`` alone ranked a single-publisher article stacking economy
+    keywords above a story eleven publishers covered, so it decides last here.
+    Korea relevance leads because the product is a Korean-market service, and
+    ``publisherCount`` follows because independent coverage is the strongest
+    available proxy for how large an event actually was.  Every term is a stored
+    cluster column, so the ordering stays reproducible from the artifact alone.
+    """
+    return [
+        F.array_contains("candidateReasonsUnion", "DIRECT_KOREA").desc(),
+        F.col("publisherCount").desc(),
+        (F.col("burstEvidence") == "CONFIRMED").desc(),
+        F.col("articleCount").desc(),
+        F.col("candidateScore").desc(),
+        F.col("observedAt").asc(),
+        F.col("canonicalUrl").asc(),
+        F.col("storyKey").asc(),
+    ]
+
+
+def rank_clusters_for_gms(clusters: DataFrame) -> DataFrame:
+    """Assign a deterministic per-KST-date rank to GMS-eligible clusters.
+
+    This is intentionally a separate step from story clustering.  The rank is
+    an operational shortlist rank, not an economic-importance claim: only
+    clusters that have a publishable candidate reason participate, and the
+    ordering and tie-breakers are frozen in ``RANKING_POLICY_VERSION``.
+    Context-only clusters remain in the output for auditability but have no
+    GMS rank.
+    """
+    publishable = (
+        F.array_contains("candidateReasonsUnion", "DIRECT_KOREA")
+        | F.array_contains("candidateReasonsUnion", "GLOBAL_TRANSMISSION")
+    )
+    order = Window.partitionBy("eventDate", "_publishable").orderBy(*gms_rank_order_columns())
+    return (
+        clusters
+        .withColumn("_publishable", publishable)
+        .withColumn(
+            "sparkRank",
+            F.when(F.col("_publishable"), F.row_number().over(order)).cast("int"),
+        )
+        .drop("_publishable")
+        .withColumn("rankingPolicyVersion", F.lit(RANKING_POLICY_VERSION))
+    )

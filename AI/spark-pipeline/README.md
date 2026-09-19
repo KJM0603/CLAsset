@@ -12,6 +12,29 @@ GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하
 - `theme_bursts`: 짧은 기준선용 `PILOT_ROBUST_BASELINE` 결과
 - `candidates`: 세 그물 통과 기사와 선택 이유
 - `clusters`: 날짜+정규화 제목 기준의 보수적 군집
+- `ranked_shortlist`: GMS 대상 군집에 날짜별 결정적 `sparkRank`를 붙인 조회용 shortlist
+
+`ranked_shortlist`는 `DIRECT_KOREA` 또는 `GLOBAL_TRANSMISSION` 군집만 날짜별로
+`candidateScore` 내림차순 및 고정 tie-breaker로 순위를 매긴다. `CONTEXT_WATCH` 전용
+군집은 감사용으로 남기되 GMS rank를 부여하지 않는다. Python intake는 이 rank를 우선해
+구간 날짜와 일별 cap을 적용하므로, GMS는 Spark가 미리 정한 상위 기사만 확인한다.
+
+구간 리포트에는 기존 진단용 `topCandidates`(구간 전체 Top-K)와 실제 GMS 입력을 모사하는
+`gmsCandidates`(날짜별 `sparkRank <= --gms-per-day-cap`)를 함께 기록한다. 기대 사건의
+`status`는 후자를 기준으로 판정하고, `topStatus`는 구간 전체 Top-K 회귀 비교용으로만 남긴다.
+따라서 두 목록이 다를 수 있으며, GMS 후보 수를 바꿔 검증할 때는 `--gms-per-day-cap`을
+명시한다.
+
+실행 결과 JSON의 `phaseTimingMs`에는 archive metadata, counter, dedup, burst, candidate, cluster,
+intake export 각 materialization/action의 시간이 기록된다. 전체 시간이 느릴 때 이 값을 먼저 확인하고,
+`transformDurationMs`와 `reportDurationMs`를 분리해 Spark 처리와 리포트 비용을 구분한다.
+
+GMS에 넘길 intake export는 기본적으로 날짜별 `sparkRank` 상위 100건만 JSONL로 내보낸다.
+전체 ranked cluster는 `ranked_shortlist` Parquet에 남고, export manifest에는
+`exportPopulation: TOP_100_PER_DAY`가 기록된다. 전체 export가 필요한 비교 실험은
+`--intake-export-all`을 사용할 수 있지만, driver writer의 50,000건/128MiB 안전 상한을 넘으면
+완료 marker 없이 즉시 실패한다. 현재 executor 분산 writer는 구현하지 않았으므로
+`--intake-export-writer`는 `DRIVER_LOCAL`만 허용한다.
 
 GDELT 원본의 `DATE`는 UTC지만, Spark의 `eventDate`와 그 파티션·intake export는 모두 **Asia/Seoul(KST) 달력일**이다. 예를 들어 `2024-12-02T15:00:00Z`부터 `2024-12-03T14:59:59Z`까지의 행은 `eventDate=2024-12-03`으로 처리한다. 원본 시각 자체는 `observedAt`에 UTC 기준으로 보존한다.
 

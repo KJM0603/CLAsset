@@ -19,6 +19,10 @@ from .contract import (
 )
 
 
+# The four burst gradings Spark can assign to a cluster.  CONFIRMED means the
+# day's coverage actually spiked against its own 28-day baseline.
+BURST_EVIDENCE = {"CONFIRMED", "NOT_CONFIRMED", "INSUFFICIENT_BASELINE", "NOT_EVALUATED"}
+
 PROHIBITED_PATTERNS = [
     ("deterministic_causality", re.compile(r"(유일한 원인|직접적인 원인이다|때문에 (?:반드시 )?(?:상승|하락)했다|caused the market to)" , re.I)),
     ("investment_recommendation", re.compile(r"(매수하라|매도하라|투자해야 한다|수익을 보장|guaranteed return|you should (?:buy|sell))", re.I)),
@@ -68,6 +72,17 @@ def validate_issue(issue: dict[str, Any], generated_at: datetime) -> list[str]:
             errors.append("selection.minimumScore: number between 0 and 1 required")
         if isinstance(score, (int, float)) and isinstance(minimum_score, (int, float)) and score < minimum_score:
             errors.append("selection.score: below minimumScore")
+        if "features" in selection:
+            # These become the reader-facing order, so a bad value here would
+            # silently reorder the screen rather than fail visibly.
+            features = require_object(selection["features"], "selection.features")
+            for field in ("publisherCount", "articleCount"):
+                value = features.get(field)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                    errors.append(f"selection.features.{field}: non-negative integer required")
+            burst = features.get("burstEvidence")
+            if burst is not None and burst not in BURST_EVIDENCE:
+                errors.append("selection.features.burstEvidence: invalid value")
 
         sources = require_list(issue.get("sources"), "sources")
         if not sources:
@@ -87,6 +102,21 @@ def validate_issue(issue: dict[str, Any], generated_at: datetime) -> list[str]:
                 errors.append(f"sources[{index}].publishedAt: later than generatedAt")
             if source.get("sourceType") not in SOURCE_TYPES:
                 errors.append(f"sources[{index}].sourceType: invalid value")
+            if "retrieval" in source:
+                # An archived body is disclosed, never inferred from the URL.
+                # The capture must not postdate the snapshot's own article, and
+                # a reader has to be able to see which copy was actually read.
+                retrieval = require_object(source["retrieval"], f"sources[{index}].retrieval")
+                if retrieval.get("method") != "ARCHIVE_SNAPSHOT":
+                    errors.append(f"sources[{index}].retrieval.method: ARCHIVE_SNAPSHOT required")
+                if retrieval.get("archive") != "WEB_ARCHIVE":
+                    errors.append(f"sources[{index}].retrieval.archive: unknown archive")
+                require_http_url(retrieval.get("snapshotUrl"), f"sources[{index}].retrieval.snapshotUrl")
+                captured_at = parse_utc(retrieval.get("capturedAt"), f"sources[{index}].retrieval.capturedAt")
+                if captured_at > generated_at:
+                    errors.append(f"sources[{index}].retrieval.capturedAt: later than generatedAt")
+                if captured_at < published_at:
+                    errors.append(f"sources[{index}].retrieval.capturedAt: earlier than publishedAt")
             require_string(source.get("content"), f"sources[{index}].content")
 
         facts = require_list(issue.get("confirmedFacts"), "confirmedFacts")

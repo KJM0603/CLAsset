@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -21,6 +22,7 @@ from classet_spark.jobs.parse_filter import (
     select_burst_current_counts,
     merge_theme_count_baseline,
     normalize_gkg,
+    rank_clusters_for_gms,
     read_archive_lines,
     restrict_to_current_dates,
     summarize_theme_count_history,
@@ -135,7 +137,7 @@ def test_end_to_end_fixture_and_interval_checks(spark, tmp_path: Path):
     _, daily_themes, _ = build_daily_tables(article_index)
     bursts = detect_theme_bursts(daily_themes)
     candidates = build_candidates(article_index, bursts)
-    clusters = cluster_candidates(candidates)
+    clusters = rank_clusters_for_gms(cluster_candidates(candidates))
 
     assert lines.filter("rowNumber > 0").count() == 4
     assert quarantine.count() == 1
@@ -163,6 +165,90 @@ def test_end_to_end_fixture_and_interval_checks(spark, tmp_path: Path):
     assert interval["status"] == "PASS"
     assert interval["candidateCount"] == 2
     assert interval["expectedEventChecks"][0]["matches"] == 1
+    assert interval["expectedEventChecks"][0]["gmsMatches"] == 1
+    assert interval["gmsCandidates"]
+
+
+_RANK_SCHEMA = (
+    "eventDate date, candidateReasonsUnion array<string>, candidateScore int, publisherCount int,"
+    " articleCount int, burstEvidence string, observedAt string, canonicalUrl string, storyKey string"
+)
+_RANK_POLICY = "korea-date-candidate-score-v1"
+
+
+def test_gms_rank_is_per_date_and_excludes_context_only_rows(spark):
+    rows = [
+        (date(2024, 12, 3), ["GLOBAL_TRANSMISSION"], 20, 3, 3, "NOT_CONFIRMED", "2024-12-03T00:00:00Z", "https://example.com/b", "story-b"),
+        (date(2024, 12, 3), ["GLOBAL_TRANSMISSION"], 20, 3, 3, "NOT_CONFIRMED", "2024-12-03T00:00:00Z", "https://example.com/a", "story-a"),
+        (date(2024, 12, 3), ["CONTEXT_WATCH"], 99, 9, 9, "CONFIRMED", "2024-12-03T00:00:00Z", "https://example.com/context", "story-context"),
+        (date(2024, 12, 4), ["DIRECT_KOREA"], 5, 1, 1, "NOT_EVALUATED", "2024-12-04T00:00:00Z", "https://example.com/c", "story-c"),
+    ]
+    frame = spark.createDataFrame(rows, _RANK_SCHEMA)
+
+    ranked = rank_clusters_for_gms(frame)
+    actual = {
+        row.storyKey: (row.sparkRank, row.rankingPolicyVersion)
+        for row in ranked.select("storyKey", "sparkRank", "rankingPolicyVersion").collect()
+    }
+    assert actual["story-a"] == (1, _RANK_POLICY)
+    assert actual["story-b"] == (2, _RANK_POLICY)
+    assert actual["story-c"] == (1, _RANK_POLICY)
+    assert actual["story-context"] == (None, _RANK_POLICY)
+
+
+def test_gms_rank_puts_korea_coverage_ahead_of_a_high_scoring_single_publisher(spark):
+    """The 2024-12-03 regression: a keyword-stacked single article outranked a
+    story eleven publishers covered, so the day's real event never reached GMS."""
+    rows = [
+        (date(2024, 12, 3), ["GLOBAL_TRANSMISSION"], 43, 1, 1, "NOT_EVALUATED", "2024-12-03T01:00:00Z", "https://example.com/chip", "story-chip"),
+        (date(2024, 12, 3), ["DIRECT_KOREA", "GLOBAL_TRANSMISSION"], 19, 11, 15, "NOT_EVALUATED", "2024-12-03T13:30:00Z", "https://example.com/martial-law", "story-martial-law"),
+        (date(2024, 12, 3), ["GLOBAL_TRANSMISSION"], 15, 36, 36, "NOT_EVALUATED", "2024-12-03T02:00:00Z", "https://example.com/fed", "story-fed"),
+    ]
+    ranked = rank_clusters_for_gms(spark.createDataFrame(rows, _RANK_SCHEMA))
+    actual = {row.storyKey: row.sparkRank for row in ranked.select("storyKey", "sparkRank").collect()}
+
+    # Korea relevance first, then publisher coverage, then candidateScore.
+    assert actual["story-martial-law"] == 1
+    assert actual["story-fed"] == 2
+    assert actual["story-chip"] == 3
+
+
+def test_interval_report_ranks_unranked_driver_clusters_and_applies_story_cap(spark):
+    schema = (
+        "eventDate date, observedAt string, title string, domain string, url string, canonicalUrl string, "
+        "themes array<string>, stream string, koreaScope string, candidateReasons array<string>, "
+        "candidateReasonsUnion array<string>, transmissionChannels array<string>, "
+        "transmissionChannelsUnion array<string>, burstThemes array<string>, burstThemesUnion array<string>, "
+        "burstEvidence string, "
+        "candidateScore int, representativeScore int, articleCount int, publisherCount int, storyKey string, "
+        "clusterTitles array<string>"
+    )
+    rows = [
+        (date(2024, 12, 3), "2024-12-03T00:00:00Z", "target event", "a.example", "https://a.example/1", "https://a.example/1", [], "ENGLISH", "GLOBAL", ["GLOBAL_TRANSMISSION"], ["GLOBAL_TRANSMISSION"], [], [], [], [], "NOT_EVALUATED", 20, 20, 5, 3, "story-a", ["target event"]),
+        (date(2024, 12, 3), "2024-12-03T00:01:00Z", "other event", "b.example", "https://b.example/1", "https://b.example/1", [], "ENGLISH", "GLOBAL", ["GLOBAL_TRANSMISSION"], ["GLOBAL_TRANSMISSION"], [], [], [], [], "NOT_EVALUATED", 10, 10, 5, 3, "story-b", ["other event"]),
+        (date(2024, 12, 4), "2024-12-04T00:00:00Z", "next day", "c.example", "https://c.example/1", "https://c.example/1", [], "ENGLISH", "GLOBAL", ["GLOBAL_TRANSMISSION"], ["GLOBAL_TRANSMISSION"], [], [], [], [], "NOT_EVALUATED", 30, 30, 5, 3, "story-c", ["next day"]),
+    ]
+    clusters = spark.createDataFrame(rows, schema)
+    article_index = spark.createDataFrame(
+        [(date(2024, 12, 3),), (date(2024, 12, 4),)], "eventDate date"
+    )
+    report = build_interval_report(
+        article_index,
+        clusters,
+        clusters,
+        [{
+            "id": "target",
+            "start": "2024-12-03",
+            "end": "2024-12-04",
+            "expectedEvents": [{"id": "target", "terms": ["target event"], "minMatches": 1}],
+        }],
+        gms_per_day_cap=2,
+        gms_story_cap=1,
+    )
+    interval = report["intervals"][0]
+    assert len(interval["gmsCandidates"]) == 1
+    assert interval["gmsCandidates"][0]["storyKey"] == "story-a"
+    assert interval["expectedEventChecks"][0]["gmsStatus"] == "PASS"
 
 
 def test_domain_boundary_policy_diff_and_trust_scores(spark, tmp_path: Path):
@@ -327,7 +413,7 @@ def test_stored_theme_counts_supply_burst_history_for_a_bounded_run(spark):
 
     merged = merge_theme_count_baseline(current, stored)
     summary = summarize_theme_count_history(merged, current)
-    observations = restrict_to_current_dates(detect_theme_burst_observations(merged, 28, 7), current)
+    observations = detect_theme_burst_observations(merged, 28, 7, current_dates=current)
     row = observations.filter("theme = 'ECON_STOCKMARKET'").first()
 
     assert merged.filter("eventDate = date'2024-12-03'").count() == 1
@@ -402,7 +488,7 @@ def test_stored_theme_counts_built_under_other_rules_are_rejected(spark):
     base = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1))
     other_rules = base.withColumn("parserVersion", F.lit("gkg-v2.1-parser-v3-unicode-url"))
     candidates_only = base.withColumn("population", F.lit("CANDIDATES_ONLY"))
-    old_domain_rules = base.withColumn("filterRuleVersion", F.lit("three-net-v5.2-policy-regime"))
+    old_domain_rules = base.drop("scopeRuleVersion").withColumn("filterRuleVersion", F.lit("three-net-v5.2-policy-regime"))
 
     with pytest.raises(ValueError, match="BASELINE_THEME_COUNTS_INCOMPATIBLE:parserVersion"):
         merge_theme_count_baseline(current, other_rules)
@@ -412,6 +498,16 @@ def test_stored_theme_counts_built_under_other_rules_are_rejected(spark):
         merge_theme_count_baseline(current, old_domain_rules)
 
 
+def test_split_scope_version_ignores_candidate_rule_alias_changes(spark):
+    from pyspark.sql import functions as F
+
+    current = _theme_counts(spark, _theme_rows(["2024-12-03"], unique_urls=8, publishers=3))
+    stored = _theme_counts(spark, _theme_rows(["2024-12-01"], unique_urls=1, publishers=1))
+    candidate_rule_only = stored.withColumn("filterRuleVersion", F.lit("candidate-score-v2"))
+
+    assert merge_theme_count_baseline(current, candidate_rule_only).count() == 2
+
+
 def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path):
     archive = tmp_path / "20241203000000.gkg.csv.zip"
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
@@ -419,9 +515,10 @@ def test_build_daily_tables_stamps_theme_count_provenance(spark, tmp_path: Path)
     article_index, _ = normalize_gkg(read_archive_lines(spark, [archive.as_uri()]))
     _, daily_themes, _ = build_daily_tables(deduplicate_articles(article_index))
 
-    assert daily_themes.select("aggregationVersion", "parserVersion", "filterRuleVersion", "population").distinct().collect()[0].asDict() == {
+    assert daily_themes.select("aggregationVersion", "parserVersion", "scopeRuleVersion", "filterRuleVersion", "population").distinct().collect()[0].asDict() == {
         "aggregationVersion": "daily-theme-counts-v1",
         "parserVersion": "gkg-v2.1-parser-v4-title-fallback",
+        "scopeRuleVersion": "korea-scope-v5.3-domain-boundary",
         "filterRuleVersion": "three-net-v5.3-domain-boundary",
         "population": "DEDUP_ARTICLES_BEFORE_FILTER",
     }

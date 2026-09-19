@@ -28,6 +28,15 @@ def _load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _percentile(values: list[float], quantile: float) -> float | None:
+    """Nearest-rank percentile without adding a numerical dependency."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * quantile)))
+    return round(ordered[index], 3)
+
+
 def build_report(manifest: dict, old_system: dict, run: dict | None, ledger: dict | None, review_rows: list[dict] | None,
                  reviewer_sheets: list[list[dict]] | None = None) -> dict:
     old_by_key = {r["storyKey"]: r for r in old_system["records"]}
@@ -57,6 +66,15 @@ def build_report(manifest: dict, old_system: dict, run: dict | None, ledger: dic
         totals = purpose_totals(calls)
         report["costByPurpose"] = {p: totals.get(p, {"calls": 0, "cacheHits": 0, "estimatedCredits": 0.0, "usageUnknown": 0}) for p in PURPOSES}
         report["costByPurpose"]["_unexpected"] = {p: v for p, v in totals.items() if p not in PURPOSES}
+        report["latencyByPurpose"] = {}
+        for purpose in sorted({c.get("purpose") for c in calls if c.get("purpose")}):
+            durations = [float(c["durationMs"]) for c in calls if c.get("purpose") == purpose and not c.get("cacheHit") and isinstance(c.get("durationMs"), (int, float))]
+            report["latencyByPurpose"][purpose] = {
+                "callsWithDuration": len(durations),
+                "p50Ms": _percentile(durations, 0.50),
+                "p95Ms": _percentile(durations, 0.95),
+                "maxMs": round(max(durations), 3) if durations else None,
+            }
         stratified_only = {s["storyKey"] for s in new_by_key.values() if s.get("inStratified") and not s.get("inRandom")}
         report["diagnosticCost"] = round(sum((c.get("estimatedCredits") or 0.0) for c in calls if c.get("storyKey") in stratified_only and not c.get("cacheHit")), 2)
         report["usageUnknownCalls"] = sum(1 for c in calls if c.get("usageUnknown") and not c.get("cacheHit"))

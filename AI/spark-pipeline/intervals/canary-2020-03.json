@@ -1,0 +1,15 @@
+{
+  "intervals": [
+    {
+      "id": "canary-2020-03",
+      "label": "2020년 3월 1개월 연속 canary",
+      "start": "2020-03-01",
+      "end": "2020-03-31",
+      "randomSample": {
+        "size": 50,
+        "seed": 20200317,
+        "pool": "PUBLISHABLE_UNION"
+      }
+    }
+  ]
+}
