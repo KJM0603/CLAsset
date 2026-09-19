@@ -29,7 +29,19 @@
         "title": { "$ref": "#/$defs/nonEmptyString" },
         "url": { "type": "string", "format": "uri" },
         "publishedAt": { "type": "string", "format": "date-time" },
-        "sourceType": { "enum": ["PRESS", "OFFICIAL", "RESEARCH"] }
+        "sourceType": { "enum": ["PRESS", "OFFICIAL", "RESEARCH"] },
+        "retrieval": { "$ref": "#/$defs/retrieval" }
+      }
+    },
+    "retrieval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "archive", "snapshotUrl", "capturedAt"],
+      "properties": {
+        "method": { "const": "ARCHIVE_SNAPSHOT" },
+        "archive": { "enum": ["WEB_ARCHIVE"] },
+        "snapshotUrl": { "type": "string", "format": "uri" },
+        "capturedAt": { "type": "string", "format": "date-time" }
       }
     },
     "fact": {

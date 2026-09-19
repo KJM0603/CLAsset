@@ -34,11 +34,16 @@ class NewsContractV29Tests(unittest.TestCase):
                         'sources':[{'sourceId':'s','sourceType':'PRESS','publisher':'example.org','title':'Tariffs','url':'https://example.org/t',
                                     'publishedAt':'2025-09-25T23:28:00Z','language':'en','contentStatus':'AVAILABLE','content':CONTENT}]}
 
-    def test_default_family_is_v29_and_version_bumped(self):
-        self.assertEqual('v2.9', CONTRACT_FAMILY)
-        self.assertEqual('v2.9-pipeline.2', VERSION)  # .2 retires .1 caches that lack reasoningEffort labels
+    def test_default_family_is_v210_and_version_bumped(self):
+        self.assertEqual('v2.10', CONTRACT_FAMILY)
+        self.assertEqual('v2.10-pipeline.1', VERSION)  # the prompt is in the cache preimage, so this retires v2.9 extractions
         prompt, schema = contract()
         self.assertIn('문장 번호', prompt)
+        # v2.10 exists to name the field that holds the date.  v2.9 described the
+        # date rules only through dateBasis values and never mentioned
+        # eventStartDate, and the model filled the basis while leaving the date
+        # null in 13 of 23 first-pass failures.
+        self.assertIn('eventStartDate', prompt)
         self.assertEqual(['sourceId', 'sentenceIds'], schema['$defs']['evidenceStatements']['items']['properties']['evidence']['items']['required'])
         self.assertIn('sentence ids', REPAIR_INSTRUCTION)
 
