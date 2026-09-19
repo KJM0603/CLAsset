@@ -1,5 +1,6 @@
 package com.classet.engine.api;
 
+import java.util.List;
 import java.time.LocalDate;
 
 /**
@@ -12,7 +13,8 @@ import java.time.LocalDate;
  * @param score      게시 파이프라인의 이슈 점수 (동률 정렬용, 클수록 우선)
  */
 public record IssueRef(long issueId, LocalDate eventStart, LocalDate eventEnd, double score,
-                      String eventType, Integer publisherCount, Integer articleCount, String burstEvidence) {
+                      String eventType, Integer publisherCount, Integer articleCount, String burstEvidence,
+                      List<String> macroVariables) {
 
     /** 보도량이 자기 28일 기준선 대비 실제로 튀었다는 판정. 규모 정렬의 최우선 키다. */
     public static final String BURST_CONFIRMED = "CONFIRMED";
@@ -25,6 +27,17 @@ public record IssueRef(long issueId, LocalDate eventStart, LocalDate eventEnd, d
      */
     public static final String MARKET_STRESS = "MARKET_STRESS";
 
+    /**
+     * 정보 충격으로 분류됐지만 실물 경로를 하나도 짚지 못한 사건.
+     *
+     * <p>추출기는 별도 실물 채널이 없을 때 {@code RISK_APPETITE} 를 쓴다. 4% 문턱을
+     * 넘지 못한 시장 급변은 프롬프트 규칙에 따라 MARKET_STRESS 가 아니라
+     * MARKET_CATALYST 로 들어오는데, 그때 채널이 이것뿐이면 사건의 실체가
+     * 가격 움직임 자체다.
+     */
+    public static final String MARKET_CATALYST = "MARKET_CATALYST";
+    public static final String RISK_APPETITE = "RISK_APPETITE";
+
     public IssueRef {
         if (eventStart == null || eventEnd == null || eventEnd.isBefore(eventStart)) {
             throw new EngineException(ErrorCode.INCOMPLETE_DATA,
@@ -34,11 +47,17 @@ public record IssueRef(long issueId, LocalDate eventStart, LocalDate eventEnd, d
 
     /** 규모 값이 없는 데이터셋용. 옛 정렬(DATE_OVERLAP_V1)에서만 쓴다. */
     public IssueRef(long issueId, LocalDate eventStart, LocalDate eventEnd, double score) {
-        this(issueId, eventStart, eventEnd, score, null, null, null, null);
+        this(issueId, eventStart, eventEnd, score, null, null, null, null, null);
     }
 
     public boolean explanatory() {
-        return !MARKET_STRESS.equals(eventType);
+        if (MARKET_STRESS.equals(eventType)) {
+            return false;
+        }
+        if (MARKET_CATALYST.equals(eventType) && macroVariables != null && !macroVariables.isEmpty()) {
+            return macroVariables.stream().anyMatch(channel -> !RISK_APPETITE.equals(channel));
+        }
+        return true;
     }
 
     public int burstRank() {
