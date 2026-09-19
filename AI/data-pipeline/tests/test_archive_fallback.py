@@ -5,10 +5,12 @@ from unittest.mock import patch
 
 from classet_data.archive_fallback import (
     ArchiveUnavailable,
+    document_title,
     find_snapshot,
     find_snapshots,
     raw_snapshot_url,
     retrieval_record,
+    title_matches,
 )
 from classet_data.network import FetchError
 
@@ -90,6 +92,48 @@ class FindSnapshotsTests(unittest.TestCase):
     def test_empty_input_makes_no_requests(self):
         with patch("classet_data.archive_fallback.fetch", side_effect=AssertionError("must not fetch")):
             self.assertEqual({}, find_snapshots([], not_after=AS_OF))
+
+
+class TitleMatchTests(unittest.TestCase):
+    """The guard against a capture that holds a different article.
+
+    Every 2020 capture landed 20 to 395 hours after the crawl that produced
+    the candidate, and three of eight recovered bodies turned out to be the
+    next wire story published under the same URL.  Publication-date parsing
+    does not catch it: the replacement article carries its own valid date.
+    """
+
+    def test_og_title_is_preferred_over_the_tag(self):
+        html = '<title>Site name - story</title><meta property="og:title" content="Real headline">'
+        self.assertEqual("Real headline", document_title(html))
+
+    def test_entities_are_unescaped_and_missing_title_is_empty(self):
+        self.assertEqual("A & B", document_title("<title>A &amp; B</title>"))
+        self.assertEqual("", document_title("<p>no title here</p>"))
+
+    def test_the_three_real_wire_reuses_are_rejected(self):
+        for expected, actual in [
+            ("Asian shares tumble: SKorea's Kospi drops 9%, Hong Kong 4%",
+             "Asian stocks rise after Wall Street gains on aid hope"),
+            ("North Korea ends quarantine of some foreigners in virus move",
+             "Virus cases top 100,000 in 90 countries as markets take dive"),
+            ("US, South Korea, countries in Europe face pressure to loosen coronavirus restrictions",
+             "Virus cases about 2M worldwide; few new hot spots"),
+        ]:
+            self.assertFalse(title_matches(expected, actual), actual)
+
+    def test_the_same_article_is_accepted_through_cosmetic_differences(self):
+        self.assertTrue(title_matches(
+            "South Korea orders schools to shut as COVID-19 cases spike",
+            "South Korea orders schools to shut as COVID-19 cases spike"))
+        # A trailing site name must not reject a genuine match.
+        self.assertTrue(title_matches(
+            "Korean boy band BTS faces uproar in China over war comments",
+            "Korean boy band BTS faces uproar in China over war comments | ABC News"))
+
+    def test_an_empty_side_never_counts_as_a_match(self):
+        self.assertFalse(title_matches("", "Asian stocks rise"))
+        self.assertFalse(title_matches("Asian stocks rise", ""))
 
 
 class ModelInputTests(unittest.TestCase):

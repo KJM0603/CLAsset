@@ -24,7 +24,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 import trafilatura
 
 from .news_contract import VERSION, REPAIR_INSTRUCTION, contract, finalize_and_validate, prepare_model_payload, validate_relevance_input, REVIEW_SCHEMA, REVIEW_PROMPT, review_valid
-from .archive_fallback import ArchiveUnavailable, find_snapshot, retrieval_record
+from .archive_fallback import (ArchiveUnavailable, document_title, find_snapshot,
+                               retrieval_record, title_matches)
 from .gms_budget import GmsBudget, GmsBudgetExceeded, estimate_credits
 from .network import FetchError, fetch
 from .resources import news_resource
@@ -199,6 +200,13 @@ def source_from_archive(candidate: dict, output: Path, *, not_after: datetime) -
     snapshot = find_snapshot(candidate["url"], not_after=not_after)
     source_id = "SRC-" + digest(candidate["url"].encode())[:20]
     data = _cached_fetch(snapshot["snapshotUrl"], output / "raw" / "archives" / (source_id + ".html"))
+    html = trafilatura.utils.decode_file(data)
+    # A capture lands hours or days after the crawl that produced the
+    # candidate, and publishers reuse a URL for the next wire story, so the
+    # snapshot can hold a different article under the expected title.  The
+    # body would then be attached to a headline it does not support.
+    if not title_matches(candidate["title"], document_title(html)):
+        raise ArchiveUnavailable("ARCHIVE_SNAPSHOT_TITLE_MISMATCH")
     return _source_from_bytes(candidate, data, retrieval=retrieval_record(snapshot))
 
 

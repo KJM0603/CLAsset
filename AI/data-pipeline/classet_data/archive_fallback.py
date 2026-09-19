@@ -24,7 +24,11 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from html import unescape
+import re
 from urllib.parse import quote, urlsplit
+
+from classet_news.clustering import normalize_title
 
 from .network import FetchError, fetch
 
@@ -101,6 +105,46 @@ def find_snapshot(url: str, *, not_after: datetime, timeout_bytes: int = 200_000
         "renderedUrl": closest["url"],
         "capturedAt": captured_at.isoformat(timespec="seconds").replace("+00:00", "Z"),
     }
+
+
+_OG_TITLE = re.compile(r"""<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)""", re.I)
+_HTML_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
+# The observed separation is clean: matching captures scored 1.00 and the three
+# wire-service reuses scored 0.00, 0.10 and 0.20, so the threshold is not
+# balancing a trade-off between them.
+TITLE_MATCH_RATIO = 0.6
+
+
+def document_title(html: str) -> str:
+    """Return the page's own headline, preferring og:title over <title>."""
+    match = _OG_TITLE.search(html) or _HTML_TITLE.search(html)
+    return unescape(match.group(1)).strip() if match else ""
+
+
+def title_matches(expected: str, actual: str) -> bool:
+    """Whether a capture is still the article the candidate named.
+
+    Wire copy is republished under a URL the publisher then reuses for the next
+    story, and an archive capture lands hours or days after the crawl that
+    produced the candidate -- in the 2020 run every capture was 20 to 395 hours
+    late.  Three of eight recovered bodies were therefore a *different* article
+    from their title: "Kospi drops 9%" came back as "Asian stocks rise after
+    Wall Street gains".  Publication-date parsing does not catch this, because
+    the replacement article carries its own consistent date.
+
+    Compared on shared words rather than equality so that a trailing site name
+    or a punctuation change does not reject a genuine match.
+    """
+    # A capture with no headline at all cannot be shown to be the right
+    # article, so it is refused rather than normalized (which would raise).
+    if not isinstance(expected, str) or not isinstance(actual, str) or not expected.strip() or not actual.strip():
+        return False
+    expected_words = set(normalize_title(expected).split())
+    actual_words = set(normalize_title(actual).split())
+    if not expected_words or not actual_words:
+        return False
+    shared = len(expected_words & actual_words)
+    return shared / min(len(expected_words), len(actual_words)) >= TITLE_MATCH_RATIO
 
 
 def retrieval_record(snapshot: dict) -> dict:
