@@ -79,7 +79,11 @@ public class ResultIssueService {
         Portfolio portfolio = accessService.getOwnedPortfolio(portfolioId, userId);
         Result result = resultRepository.findByPortfolioId(portfolioId)
                 .orElseThrow(() -> new BusinessException(ResultErrorCode.RESULT_NOT_FOUND));
-        if (!Result.DEFAULT_MATCHING_POLICY_VERSION.equals(result.getMatchingPolicyVersion())) {
+        // 정책은 Result 에 고정되고 DB 트리거가 변경을 막는다. 재현성이 목적이므로
+        // 지원 정책이 하나뿐이면 옛 Result 가 전부 500 이 된다. 둘 다 처리한다.
+        String matchingPolicy = result.getMatchingPolicyVersion();
+        if (!Result.DEFAULT_MATCHING_POLICY_VERSION.equals(matchingPolicy)
+                && !Result.LEGACY_MATCHING_POLICY_VERSION.equals(matchingPolicy)) {
             throw new BusinessException(CommonErrorCode.INTERNAL_SERVER_ERROR);
         }
 
@@ -102,7 +106,7 @@ public class ResultIssueService {
             ResultIssuesResponse.CoverageStatus coverageStatus = coverageStatus(dataset, interval);
             List<MatchedIssueResponse> matched = coverageStatus == ResultIssuesResponse.CoverageStatus.OUT_OF_RANGE
                     ? List.of()
-                    : matched(interval, candidates, issueById);
+                    : matched(interval, candidates, issueById, matchingPolicy);
             intervalResponses.add(new ResultIssuesResponse.IntervalIssuesResponse(
                     interval.getId(), types.getOrDefault(interval.getId(), List.of()),
                     interval.getStartDate(), interval.getEndDate(), coverageStatus, matched));
@@ -170,13 +174,14 @@ public class ResultIssueService {
     }
 
     private List<MatchedIssueResponse> matched(ResultInterval interval, List<EconomicIssue> candidates,
-                                                Map<Long, EconomicIssue> issueById) {
+                                                Map<Long, EconomicIssue> issueById, String matchingPolicy) {
         List<IssueRef> refs = candidates.stream()
                 .map(issue -> new IssueRef(issue.getId().getIssueId(), issue.getEventStartDate(),
-                        issue.getEventEndDate(), issue.getScore().doubleValue()))
+                        issue.getEventEndDate(), issue.getScore().doubleValue(), issue.getEventType(),
+                        issue.getPublisherCount(), issue.getArticleCount(), issue.getBurstEvidence()))
                 .toList();
         List<IssueRef> selected = IssueMatcher.match(interval.getStartDate(), interval.getEndDate(), refs,
-                IssueMatcher.DEFAULT_LIMIT);
+                IssueMatcher.DEFAULT_LIMIT, matchingPolicy);
         List<MatchedIssueResponse> response = new ArrayList<>(selected.size());
         for (int index = 0; index < selected.size(); index++) {
             EconomicIssue issue = issueById.get(selected.get(index).issueId());
