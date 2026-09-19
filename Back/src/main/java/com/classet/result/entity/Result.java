@@ -18,7 +18,11 @@ import java.util.Objects;
 @Table(name = "result")
 public class Result {
 
-    public static final String DEFAULT_MATCHING_POLICY_VERSION = "DATE_OVERLAP_V1";
+    /** 이미 고정된 Result 가 쓰는 최초 정책. 재현성을 위해 계속 지원한다. */
+    public static final String LEGACY_MATCHING_POLICY_VERSION = "DATE_OVERLAP_V1";
+
+    /** 새 Result 가 고정할 정책. 상위 3건을 score 가 아니라 사건 규모로 고른다. */
+    public static final String DEFAULT_MATCHING_POLICY_VERSION = "SIZE_RANKED_V1";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
