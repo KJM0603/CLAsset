@@ -102,10 +102,68 @@ if result:
         kinds = collections.Counter(i.get('eventType') for i in issues)
         archived = sum(1 for i in issues for s in i.get('sources', []) if s.get('retrieval'))
         print('    유형: %s | 아카이브 출처 %d건' % (kinds.most_common(), archived))
-        print('  발행 %d건' % len(issues))
-        for issue in issues:
+
+        # 두 정책을 나란히 보여준다.  현재 화면은 보도량으로 줄을 세우고 시황
+        # 보도를 그대로 내보낸다.  제안 정책은 실물 채널이 없는 정보 충격을
+        # 빼고, 사건일에 시장이 실제로 얼마나 움직였는지로 줄을 세운다.
+        def ranked(issue):
+            r = issue.get('ranking') or {}
+            return (0 if r.get('burstEvidence') == 'CONFIRMED' else 1,
+                    -(r.get('publisherCount') or 0), -(r.get('articleCount') or 0),
+                    issue['eventStartDate'])
+
+        def explains(issue):
+            if issue.get('eventType') == 'MARKET_STRESS':
+                return False
+            channels = issue.get('macroVariables') or []
+            if issue.get('eventType') == 'MARKET_CATALYST' and channels:
+                return bool(set(channels) - {'RISK_APPETITE'})
+            return True
+
+        moves = {}
+        series = pathlib.Path('/home/ubuntu/assets-2015-2026.json')
+        if series.exists():
+            raw = json.loads(series.read_text(encoding='utf-8'))
+            close = {d: v['EQUITY'] for d, v in raw}
+            order = [d for d, _ in raw]
+            for n in range(1, len(order)):
+                moves[order[n]] = close[order[n]] / close[order[n - 1]] - 1
+            scale = sorted(abs(v) for v in moves.values())
+
+        def reaction(issue):
+            from datetime import date, timedelta
+            day = date.fromisoformat(issue['eventStartDate'])
+            for step in range(6):
+                key = (day + timedelta(days=step)).isoformat()
+                if key in moves:
+                    size = abs(moves[key])
+                    beat = sum(1 for v in scale if v < size)
+                    return 100.0 * beat / len(scale), moves[key]
+            return None, None
+
+        def line(issue, prefix=''):
+            r = issue.get('ranking') or {}
             via = 'ARC' if any(s.get('retrieval') for s in issue.get('sources', [])) else 'LIVE'
-            print('    %s [%s] %s' % (issue['eventStartDate'], via, issue['title'][:58]))
+            pctile, move = reaction(issue) if moves else (None, None)
+            tail = '' if pctile is None else '  (%+.2f%%, %.0f분위)' % (move * 100, pctile)
+            print('    %s%s [%s] pub=%-3s %s%s'
+                  % (prefix, issue['eventStartDate'], via, r.get('publisherCount'), issue['title'][:48], tail))
+
+        print('  [현재 정책] 발행 %d건 — 보도량순' % len(issues))
+        for issue in sorted(issues, key=ranked):
+            line(issue)
+
+        kept = [i for i in issues if explains(i)]
+        dropped = [i for i in issues if not explains(i)]
+        if moves:
+            kept.sort(key=lambda i: (-(reaction(i)[0] or 0), ranked(i)))
+        else:
+            kept.sort(key=ranked)
+        print('  [①② 적용] %d건 — 시장 반응순, 실물 채널 없는 정보 충격 제외' % len(kept))
+        for issue in kept:
+            line(issue)
+        if dropped:
+            print('    제외 %d건: %s' % (len(dropped), ' / '.join(i['title'][:30] for i in dropped)))
 
 campaign = sorted(pathlib.Path(root, 'campaign-11y').glob('*.json'))
 if campaign:
