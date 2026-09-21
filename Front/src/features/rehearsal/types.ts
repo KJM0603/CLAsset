@@ -194,8 +194,19 @@ export type PortfolioAsset = (
   | { type: 'BOND' | 'GOLD' | 'CASH' }
 ) & { amount: number };
 
-/** 시스템이 만든 비교 전략의 종류. SAVED는 사용자의 저장 전략이다. */
-export type ComparisonType = 'MAX_RETURN' | 'MIN_MDD' | 'MDD_DEFENSE' | 'SAVED';
+/**
+ * 시스템이 만든 비교 전략의 종류. SAVED는 사용자의 저장 전략이다.
+ * 계산 정책 v1.2는 사용자 기준선 제약 비교 3종만 만든다.
+ * MAX_RETURN·MIN_MDD·MDD_DEFENSE는 v1.1 이전 실행이 저장한 결과에서만 온다.
+ */
+export type ComparisonType =
+  | 'SAME_RISK_MAX_RETURN'
+  | 'SAME_RETURN_MIN_RISK'
+  | 'NEAREST_BETTER'
+  | 'MAX_RETURN'
+  | 'MIN_MDD'
+  | 'MDD_DEFENSE'
+  | 'SAVED';
 
 export interface ResultComparison {
   comparisonType: ComparisonType;
