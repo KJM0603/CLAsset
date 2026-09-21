@@ -36,7 +36,8 @@ def saveRecord(Map rec) {
 def notifyAwait() {
   def msg = ":hourglass_flowing_sand: **배포 승인을 기다리고 있어요** :hourglass_flowing_sand: 30분 안에 승인하지 않으면 중단돼요\n" +
             "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
-            "선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인지 확인하고 눌러주세요 (04 2026-09-17)\n" +
+            "승인을 묻는 이유: ${env.RISKY_REASON ?: '?'} / 이 빌드의 경고: ${env.WARNINGS ?: '없음'}\n" +
+            "선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인지, 경고가 있으면 그 내용까지 확인하고 눌러주세요 (04 2026-09-17·21)\n" +
             ":point_right: ${env.BUILD_URL}input"
   writeFile file: 'mattermost-await.json', text: groovy.json.JsonOutput.toJson([text: msg])
   withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
@@ -55,10 +56,18 @@ def notify(String level) {
     UNSTABLE: ':warning: **배포는 됐는데 경고가 있어요** :warning: 확인 부탁드려요',
     ABORTED:  ':octagonal_sign: **배포가 중단됐어요** :octagonal_sign: 누가 멈췄거나 시간이 초과됐어요',
   ][level] ?: ":bell: **${level}**"
+  // 경고(UNSTABLE)는 끝까지 간 빌드라 FAILED_STAGE 가 마지막 단계(11 정리)를 가리킨다. 경고 내용에 단계가 드러나므로 단계 줄을 뺀다
+  def where = level == 'UNSTABLE' ? "경고: ${env.WARNINGS ?: '없음'}" : "문제가 난 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}"
+  // 되돌릴 수 있는지는 스키마로 판단한다 (05 §14.1). 알림 시점의 DB 스키마가 배포 전과 다르면 이전 BE 태그를 그대로 권하지 않는다.
+  // 기록 단계(10) 전에 끝난 경우(8단계 실패 등)도 맞게 나오도록 지금 값을 직접 읽는다 (2026-09-21 #154 알림이 V12 이미지를 권했다)
+  def flywayNow = sh(script: '''cd "$INFRA" && $COMPOSE exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select version from flyway_schema_history where success order by installed_rank desc limit 1"' 2>/dev/null || true''', returnStdout: true).trim()
+  def rollback = (env.PREV_FLYWAY && flywayNow && env.PREV_FLYWAY != flywayNow) ?
+    "스키마 버전이 바뀌었어요(${env.PREV_FLYWAY}→${flywayNow}). BE `${env.PREV_BE_TAG ?: '?'}` 로 되돌리기 전에 05 §14.1 판정이 먼저예요 (안 되면 05 §14.5 앞으로 고치기) / FE `${env.PREV_FE ?: '?'}`" :
+    "되돌릴 수 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백 방법은 05 §14.3)"
   def msg = "${head}\n" +
             "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
-            "문제가 난 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
-            "되돌릴 수 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백 방법은 05 §14.3)\n" +
+            "${where}\n" +
+            "${rollback}\n" +
             ":mag: ${env.BUILD_URL}console"
   writeFile file: 'mattermost.json', text: groovy.json.JsonOutput.toJson([text: msg])
   withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
@@ -180,7 +189,11 @@ pipeline {
           // 이전 배포 기준이 없으면(all) 판단할 근거가 없으니 묻는다. 2026-09-17 배포 #110 은 flyway 10→11 이라 이 조건에 걸린다
           def backfillChanged = prevExists ? sh(script: "git -C \"\$REPO\" diff --name-only ${prev} HEAD -- Back/data-backfill", returnStdout: true).trim() : ''
           env.RISKY_CHANGED = (all || backfillChanged || files.any { it.startsWith('Back/src/main/resources/db/') }) ? 'true' : 'false'
+          // 승인 화면·승인 대기 알림에 "왜 묻는지"를 파일 이름으로 보여 준다
+          def migrationFiles = files.findAll { it.startsWith('Back/src/main/resources/db/') }.collect { it.substring(it.lastIndexOf('/') + 1) }
+          env.RISKY_REASON = all ? '이전 배포 기록 없음(전부 배포)' : (migrationFiles + (backfillChanged ? ['Back/data-backfill 변경'] : [])).join(', ')
           echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED} RISKY_CHANGED=${env.RISKY_CHANGED}"
+          if (env.RISKY_CHANGED == 'true') { echo "승인을 묻는 이유: ${env.RISKY_REASON}" }
 
           // 운영 변경 전 상태를 먼저 기록한다. 8·9단계가 실패해도 이 기록이 수동 롤백의 입력이 된다
           env.PREV_BE_TAG = sh(script: 'grep "^BACKEND_TAG=" "$INFRA/.env" | cut -d= -f2', returnStdout: true).trim()
@@ -197,6 +210,29 @@ pipeline {
           saveRecord(record)
           echo "이전 상태: BE ${env.PREV_BE_TAG} / FE ${env.PREV_FE} / flyway ${env.PREV_FLYWAY}"
         }
+      }
+    }
+
+    // 같은 버전의 마이그레이션이 둘이면 Flyway 가 기동 검사에서 거부해 백엔드가 뜨지 못한다 (04 2026-09-21 #153).
+    // 결과가 정해진 실패라 경고가 아니라 차단이다 — 4단계 테스트는 경고 모드라 여기서 막지 않으면 승인·교체까지 간다.
+    // 이미지에 들어가는 것은 작업 트리(docker build 컨텍스트)라 git 이 아니라 디렉터리를 본다. V1_1 은 Flyway 처럼 1.1 로 읽는다
+    stage('2a 마이그레이션 번호') {
+      when { environment name: 'BE_CHANGED', value: 'true' }
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        sh '''#!/bin/bash
+          set -euo pipefail
+          shopt -s nullglob
+          cd "$REPO/Back/src/main/resources/db/migration"
+          files=(V*__*.sql)
+          dups=$(printf '%s\\n' "${files[@]}" | awk -F'__' 'NF > 1 {v = substr($1, 2); gsub("_", ".", v); n[v]++; f[v] = f[v] " " $0} END {for (v in n) if (n[v] > 1) print "V" v ":" f[v]}')
+          if [ -n "$dups" ]; then
+            echo "같은 버전의 마이그레이션이 있다. 이대로 배포하면 백엔드가 Flyway 검사에서 기동하지 못한다:"
+            echo "$dups"
+            exit 1
+          fi
+          echo "마이그레이션 ${#files[@]}개, 번호 중복 없음"
+        '''
       }
     }
 
@@ -256,8 +292,14 @@ pipeline {
               ).trim()
               echo "BE 라인 커버리지: ${env.BE_COVERAGE ?: '(리포트 없음)'}"
               if (rc != 0) {
-                env.WARNINGS = "${env.WARNINGS ?: ''}BE 테스트 실패(rc=${rc}); "
-                unstable('BE 테스트 실패. 경고만 남기고 배포는 계속')
+                // 실패 건수는 결과 XML 의 testsuite failures + errors 합이다. 승인 화면(6a)과 알림에 그대로 나간다.
+                // XML 이 없으면(컴파일 실패 등) 0 이 된다
+                def failed = sh(
+                  script: '''cat be-test-results/*.xml 2>/dev/null | grep -o '<testsuite [^>]*>' | grep -oE ' (failures|errors)="[0-9]+"' | tr -dc '0-9\\n' | awk '{s += $1} END {print s + 0}' ''',
+                  returnStdout: true
+                ).trim()
+                env.WARNINGS = "${env.WARNINGS ?: ''}BE 테스트 실패 ${failed}건(rc=${rc}); "
+                unstable("BE 테스트 실패 ${failed}건. 경고만 남기고 배포는 계속")
               }
             }
           }
@@ -400,18 +442,6 @@ pipeline {
         always {
           archiveArtifacts artifacts: 'trivy/**', allowEmptyArchive: true
         }
-        // 다음 단계가 승인 대기다. 여기서 알려야 병합한 사람이 바로 누르러 간다.
-        // 스캔이 깨진 빌드에는 보내지 않는다 (어차피 승인 단계까지 못 간다)
-        success {
-          script {
-            if (env.RISKY_CHANGED == 'true') {
-              // 6a 는 input 지시자라 승인 전에는 steps 가 돌지 않는다. 그래서 타임아웃 ABORTED 알림이
-              // 마지막으로 steps 가 돈 단계(3 환경변수 검증)를 가리켰다 (2026-09-21 빌드 #147). 여기서 미리 바꾼다
-              env.FAILED_STAGE = '6a 배포 승인'
-              notifyAwait()
-            }
-          }
-        }
       }
     }
 
@@ -424,30 +454,34 @@ pipeline {
     // data-backfill 이 바뀐 배포(2단계 RISKY_CHANGED) — 에서만 멈춘다. #110 은 flyway 10→11 이라 걸리고,
     // 코드만 바뀐 배포는 그대로 나간 뒤 8a 와 fallback 알림이 뒤를 본다.
     //
-    // input 은 "지시자"다 (steps 안의 input 스텝이 아니다). 선언형에서 지시자는 스테이지의 agent 를
-    // 할당하기 전에 멈추므로 대기 동안 실행기를 잡지 않는다. 실행기가 2 개뿐이라 이게 중요하다 —
-    // 스텝으로 넣으면 승인 대기가 MR 검증 잡(classet-verify)의 실행기를 물고 있게 된다.
+    // input 은 steps 안의 스텝으로 둔다. 선언형 input 지시자는 문구를 파이프라인 시작 때 정해서 뒤 단계에서 정한
+    // 묻는 이유·경고를 넣지 못한다. 대기 중 실행기 1 개를 잡는 것은 지시자도 같다 — 맨 위 agent any 가 파이프라인 전체에
+    // 노드를 잡기 때문이다 (2026-09-21 임시 잡 실측: 지시자 문구 X=?, 스텝 X=값 / 둘 다 대기 중 실행기 1→2).
+    // 실행기는 2 개라 승인 대기 중에도 MR 검증 잡은 나머지 하나로 돈다.
     //
-    // when 에 beforeInput true 를 둔다. 없으면 when 보다 input 이 먼저 평가돼 FE·문서만 바뀐 배포에서도
-    // 승인을 묻는다. 실제로 멈추는 것은 RISKY_CHANGED=true 인 배포뿐이다.
+    // 승인 대기 알림도 여기서 보낸다. 백필만 바뀌어 6단계를 건너뛴 배포에도 알림이 나간다.
+    // FAILED_STAGE 를 먼저 바꿔 두어 타임아웃 ABORTED 알림이 이 단계를 가리키게 한다 (2026-09-21 빌드 #147).
     //
     // 30 분 안에 아무도 안 누르면 ABORTED 로 끝난다 (post 의 aborted 가 Mattermost 로 알린다).
     // 시간 초과 시 자동 통과는 두지 않는다 — 그러면 이 단계를 둔 이유가 없어진다.
+    //
+    // 승인 화면과 알림에 묻는 이유(바뀐 마이그레이션 파일)와 이 빌드의 경고(BE 테스트 실패 건수 등)를 같이 보여 준다.
+    // 2026-09-21 #153 은 BE 테스트 66건 실패가 이 화면에 없었다 (04). 버튼 이름 '배포한다'는 07 17번이 참조하므로 그대로 둔다
     stage('6a 배포 승인') {
-      when {
-        beforeInput true
-        environment name: 'RISKY_CHANGED', value: 'true'
-      }
+      when { environment name: 'RISKY_CHANGED', value: 'true' }
       options { timeout(time: 30, unit: 'MINUTES') }
-      input {
-        message '이 커밋을 운영에 배포한다. 선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인가? 필요하면 배포 직후 실행할 준비가 됐는가? (Back/data-backfill/README.md)'
-        ok '배포한다'
-        submitterParameter 'DEPLOY_APPROVER'
-      }
       steps {
         script {
           env.FAILED_STAGE = env.STAGE_NAME
-          env.APPROVER = env.DEPLOY_APPROVER ?: '(미상)'
+          notifyAwait()
+          // 다른 입력 없이 submitterParameter 만 두면 승인한 사람의 ID 가 반환된다. id 는 승인 주소(input/Deploy)를 고정한다
+          def approver = input(
+            id: 'Deploy',
+            message: "이 커밋을 운영에 배포한다. 선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인가? 필요하면 배포 직후 실행할 준비가 됐는가? (Back/data-backfill/README.md) / 승인을 묻는 이유: ${env.RISKY_REASON ?: '?'} / 이 빌드의 경고: ${env.WARNINGS ?: '없음'}",
+            ok: '배포한다',
+            submitterParameter: 'DEPLOY_APPROVER'
+          )
+          env.APPROVER = approver ?: '(미상)'
           echo "배포 승인: ${env.APPROVER}"
         }
       }
@@ -624,15 +658,25 @@ pipeline {
         script { env.FAILED_STAGE = env.STAGE_NAME }
         // 배포가 끝난 뒤에만. 현재·직전·pinned(릴리스 태그) 는 항상 남기고, 나머지 빌드 태그 중 최근 KEEP 개를 유지한다.
         // docker image prune 은 하지 않는다 (다른 이미지까지 지운다). 수동 정리는 05 §14.6
+        // 항목별로 지우고, 못 지운 항목(다른 컨테이너가 쓰는 이미지 등)은 로그만 남기고 넘어간다. 뒷정리 실패가 배포 결과를
+        // FAILURE 로 바꾸면 안 된다 (04 2026-09-21 #150·#151). WARNINGS 에도 넣지 않는다 — UNSTABLE 도 deploy 상태가 failed 라 릴리스가 막힌다
+        // 후보를 거르는 grep 은 남는 줄이 없으면 1 로 끝나서 || true 를 둔다 (지울 것이 없는 정상 상태). 목록 조회 실패는 그대로 실패시킨다
         sh '''#!/bin/bash
           set -euo pipefail
           keep_list=$(printf '%s\\n' "$BUILD_TAG_ID" "$PREV_BE_TAG" "$(basename "${PREV_FE:-none}")" $(cat "$RELEASES/pinned" 2>/dev/null || true) | grep -v '^$' | sort -u)
           echo "보호 목록:"; echo "$keep_list"
-          docker image ls classet-backend --format '{{.Tag}}' | grep -v '^latest$' | grep -vxF -f <(echo "$keep_list") \
-            | tail -n +$((KEEP + 1)) | xargs -r -I{} docker image rm "classet-backend:{}"
+          tags=$(docker image ls classet-backend --format '{{.Tag}}')
+          old_tags=$(echo "$tags" | grep -v '^latest$' | grep -vxF -f <(echo "$keep_list") | tail -n +$((KEEP + 1)) || true)
+          for tag in $old_tags; do
+            docker image rm "classet-backend:$tag" || echo "정리 건너뜀: classet-backend:$tag"
+          done
           docker image ls classet-backend
           cd "$WWW/releases"
-          ls -1dt */ 2>/dev/null | sed 's#/$##' | grep -vxF -f <(echo "$keep_list") | tail -n +$((KEEP + 1)) | xargs -r rm -rf
+          dirs=$(ls -1dt */ | sed 's#/$##')
+          old_dirs=$(echo "$dirs" | grep -vxF -f <(echo "$keep_list") | tail -n +$((KEEP + 1)) || true)
+          for dir in $old_dirs; do
+            rm -rf -- "$dir" || echo "정리 건너뜀: releases/$dir"
+          done
           ls -1dt */ | sed 's#/$##'
         '''
       }
