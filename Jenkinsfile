@@ -56,10 +56,18 @@ def notify(String level) {
     UNSTABLE: ':warning: **배포는 됐는데 경고가 있어요** :warning: 확인 부탁드려요',
     ABORTED:  ':octagonal_sign: **배포가 중단됐어요** :octagonal_sign: 누가 멈췄거나 시간이 초과됐어요',
   ][level] ?: ":bell: **${level}**"
+  // 경고(UNSTABLE)는 끝까지 간 빌드라 FAILED_STAGE 가 마지막 단계(11 정리)를 가리킨다. 경고 내용에 단계가 드러나므로 단계 줄을 뺀다
+  def where = level == 'UNSTABLE' ? "경고: ${env.WARNINGS ?: '없음'}" : "문제가 난 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}"
+  // 되돌릴 수 있는지는 스키마로 판단한다 (05 §14.1). 알림 시점의 DB 스키마가 배포 전과 다르면 이전 BE 태그를 그대로 권하지 않는다.
+  // 기록 단계(10) 전에 끝난 경우(8단계 실패 등)도 맞게 나오도록 지금 값을 직접 읽는다 (2026-09-21 #154 알림이 V12 이미지를 권했다)
+  def flywayNow = sh(script: '''cd "$INFRA" && $COMPOSE exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select version from flyway_schema_history where success order by installed_rank desc limit 1"' 2>/dev/null || true''', returnStdout: true).trim()
+  def rollback = (env.PREV_FLYWAY && flywayNow && env.PREV_FLYWAY != flywayNow) ?
+    "스키마 버전이 바뀌었어요(${env.PREV_FLYWAY}→${flywayNow}). BE `${env.PREV_BE_TAG ?: '?'}` 로 되돌리기 전에 05 §14.1 판정이 먼저예요 (안 되면 05 §14.5 앞으로 고치기) / FE `${env.PREV_FE ?: '?'}`" :
+    "되돌릴 수 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백 방법은 05 §14.3)"
   def msg = "${head}\n" +
             "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
-            "문제가 난 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
-            "되돌릴 수 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백 방법은 05 §14.3)\n" +
+            "${where}\n" +
+            "${rollback}\n" +
             ":mag: ${env.BUILD_URL}console"
   writeFile file: 'mattermost.json', text: groovy.json.JsonOutput.toJson([text: msg])
   withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
