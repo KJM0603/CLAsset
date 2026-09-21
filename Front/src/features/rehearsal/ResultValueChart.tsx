@@ -5,13 +5,20 @@ import ValueLineChart, {
 import type { ExecutionResultResponse, ResultGraphResponse } from './types';
 import { dottedDate, manwon, percent, valueTone } from './format';
 
-type Range = 'all' | '1y' | '3y';
+type Range = 'all' | '1y' | '3y' | '5y';
 
 const ranges: Array<{ value: Range; label: string }> = [
   { value: 'all', label: '전체' },
   { value: '1y', label: '1년' },
   { value: '3y', label: '3년' },
+  { value: '5y', label: '5년' },
 ];
+
+const rangeYears: Record<Exclude<Range, 'all'>, number> = {
+  '1y': 1,
+  '3y': 3,
+  '5y': 5,
+};
 
 function dateValue(date: string) {
   return Date.parse(`${date}T00:00:00Z`);
@@ -43,7 +50,7 @@ export default function ResultValueChart({
   const points = useMemo(() => {
     if (range === 'all') return graph.points;
     const end = new Date(`${graph.actualEndDate}T00:00:00Z`);
-    end.setUTCFullYear(end.getUTCFullYear() - (range === '1y' ? 1 : 3));
+    end.setUTCFullYear(end.getUTCFullYear() - rangeYears[range]);
     const cutoff = end.getTime();
     const filtered = graph.points.filter(
       (point) => dateValue(point.date) >= cutoff,
