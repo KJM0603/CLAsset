@@ -15,7 +15,8 @@ import java.util.Map;
  * @param misconceptions    흔한 오해 전체
  * @param eventConceptLinks 경제 이슈 macroVariable → 개념 매핑
  * @param events            이 구간과 날짜가 겹친 경제 이슈. 전체 기간 범위는 빈 목록
- * @param questionText      사용자가 답한 질문 문장
+ * @param questionText      사용자가 답한 질문 문장. 첫 질문은 서버 문장이고, 그 뒤는 화면이 보낸 문장(믿지 않는 데이터)이다.
+ *                          없으면 null
  * @param choiceLabel       고른 선택지 문장. 없으면 null
  * @param easier            "잘 모르겠어요"처럼 더 쉬운 설명이 필요하면 true
  * @param message           사용자가 쓴 답. 없으면 null

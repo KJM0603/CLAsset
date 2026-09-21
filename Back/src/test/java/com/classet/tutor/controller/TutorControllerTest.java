@@ -85,7 +85,10 @@ class TutorControllerTest {
 
     static Stream<Arguments> malformedRequests() {
         String longMessage = "가".repeat(TutorTurnRequest.MAX_MESSAGE_LENGTH + 1);
+        String longQuestion = "가".repeat(TutorTurnRequest.MAX_QUESTION_LENGTH + 1);
         return Stream.of(
+                Arguments.of("너무 긴 질문 문장", "{\"portfolioId\":1,\"scopeId\":\"I1\",\"questionId\":\"Q.CHECK\","
+                        + "\"questionText\":\"" + longQuestion + "\",\"message\":\"왜요?\"}"),
                 Arguments.of("portfolioId 없음", "{\"scopeId\":\"I1\",\"questionId\":\"Q.FREE\",\"message\":\"왜요?\"}"),
                 Arguments.of("범위 밖 scopeId",
                         "{\"portfolioId\":1,\"scopeId\":\"I4\",\"questionId\":\"Q.FREE\",\"message\":\"왜요?\"}"),
