@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   cleanup,
+  configure,
   render,
   screen,
   waitFor,
@@ -32,6 +33,9 @@ import {
   mockResultIssues,
 } from '@/mocks/handlers/rehearsal';
 
+// 그래프는 lazy 청크로 온다. 병렬 실행에서는 첫 렌더가 기본 1초를 넘길 수 있다.
+configure({ asyncUtilTimeout: 5000 });
+
 vi.mock('@/features/rehearsal/api');
 vi.mock('@/features/learning/api');
 vi.mock('@/features/interpretation/api');
@@ -53,6 +57,20 @@ afterEach(() => {
   window.localStorage.clear();
   vi.resetAllMocks();
 });
+
+/** 차트는 테스트에서 스텁으로 그려진다. 넘어간 옵션으로 계열과 구간 음영을 확인한다. */
+function chartOptions(figure: HTMLElement) {
+  const raw = figure
+    .querySelector('[data-options]')
+    ?.getAttribute('data-options');
+  return JSON.parse(raw ?? '{}') as {
+    series?: unknown[];
+    annotations?: {
+      xaxis?: { x?: number; x2?: number; fillColor?: string }[];
+      yaxis?: { y?: number }[];
+    };
+  };
+}
 
 function ResultRoutes() {
   const navigate = useNavigate();
@@ -94,9 +112,9 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
     name: /일별 평가금액 그래프/,
   });
   expect(chart.classList.contains('touch-pan-y')).toBe(true);
-  expect(
-    chart.querySelector('.recharts-reference-area path')?.getAttribute('fill'),
-  ).toBe('var(--color-primary)');
+  expect(chartOptions(chart).annotations?.xaxis?.[0]?.fillColor).toBe(
+    'var(--color-primary)',
+  );
   expect(screen.getByText('시작 자산 비중')).toBeTruthy();
   expect(screen.getByText('최종 자산 비중')).toBeTruthy();
   expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
@@ -402,8 +420,12 @@ it('리밸런싱이 있으면 횟수·매매금액·그래프 마커·목표 비
   const chart = await screen.findByRole('figure', {
     name: /일별 평가금액 그래프/,
   });
-  // 시작금 기준선 1개 + 리밸런싱 마커 2개
-  expect(chart.querySelectorAll('.recharts-reference-line')).toHaveLength(3);
+  // 시작금 기준선 1개 + 리밸런싱 마커 2개. 마커는 폭이 없어 x2가 없다.
+  const annotations = chartOptions(chart).annotations;
+  expect(annotations?.yaxis).toHaveLength(1);
+  expect(
+    (annotations?.xaxis ?? []).filter((item) => item.x2 === undefined),
+  ).toHaveLength(2);
   expect(screen.getByText('리밸런싱 실행일 2회')).toBeTruthy();
 });
 
@@ -432,7 +454,7 @@ it('비교를 그래프에 겹쳤다가 다시 뺄 수 있다', async () => {
   const chart = await screen.findByRole('figure', {
     name: /가장 많이 올랐던 배분을 함께 보여줍니다/,
   });
-  expect(chart.querySelectorAll('.recharts-line')).toHaveLength(2);
+  expect(chartOptions(chart).series).toHaveLength(2);
   expect(getResultGraph).toHaveBeenCalledWith(901, expect.anything());
 
   await userEvent.click(
@@ -461,9 +483,8 @@ it('비교 그래프 조회가 실패하면 기준 그래프는 그대로 두고
     await screen.findByText('비교 그래프를 불러오지 못했어요.'),
   ).toBeTruthy();
   expect(
-    screen
-      .getByRole('figure', { name: /일별 평가금액 그래프/ })
-      .querySelectorAll('.recharts-line'),
+    chartOptions(screen.getByRole('figure', { name: /일별 평가금액 그래프/ }))
+      .series,
   ).toHaveLength(1);
 });
 
@@ -556,9 +577,8 @@ it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를
   ).toBeTruthy();
   expect(getResultGraph).not.toHaveBeenCalledWith(901, expect.anything());
   expect(
-    screen
-      .getByRole('figure', { name: /일별 평가금액 그래프/ })
-      .querySelectorAll('.recharts-line'),
+    chartOptions(screen.getByRole('figure', { name: /일별 평가금액 그래프/ }))
+      .series,
   ).toHaveLength(1);
 });
 

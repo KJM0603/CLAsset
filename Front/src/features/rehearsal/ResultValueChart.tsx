@@ -5,16 +5,30 @@ import ValueLineChart, {
 import type { ExecutionResultResponse, ResultGraphResponse } from './types';
 import { dottedDate, manwon, percent, valueTone } from './format';
 
-type Range = 'all' | '1y' | '3y';
+type Range = 'all' | '1y' | '3y' | '5y';
 
 const ranges: Array<{ value: Range; label: string }> = [
   { value: 'all', label: '전체' },
   { value: '1y', label: '1년' },
   { value: '3y', label: '3년' },
+  { value: '5y', label: '5년' },
 ];
+
+const rangeYears: Record<Exclude<Range, 'all'>, number> = {
+  '1y': 1,
+  '3y': 3,
+  '5y': 5,
+};
 
 function dateValue(date: string) {
   return Date.parse(`${date}T00:00:00Z`);
+}
+
+/** 종료일에서 연수만큼 거슬러 올라간 시각 */
+function cutoffOf(endDate: string, years: number) {
+  const end = new Date(`${endDate}T00:00:00Z`);
+  end.setUTCFullYear(end.getUTCFullYear() - years);
+  return end.getTime();
 }
 
 function intervalColor(types: string[]) {
@@ -40,14 +54,29 @@ export default function ResultValueChart({
   overlay,
   rebalanceDates = [],
 }: ResultValueChartProps) {
-  const [range, setRange] = useState<Range>('all');
+  const [pickedRange, setPickedRange] = useState<Range>('all');
+  // 데이터 기간보다 넓은 버튼은 눌러도 화면이 그대로다. 아예 내린다.
+  const visibleRanges = useMemo(() => {
+    const first = graph.points[0]?.date;
+    if (first === undefined) return [];
+    return ranges.filter(
+      (item) =>
+        item.value === 'all' ||
+        cutoffOf(graph.actualEndDate, rangeYears[item.value]) >
+          dateValue(first),
+    );
+  }, [graph]);
+  // 고를 수 있는 기간이 전체뿐이면 묶음 자체가 버튼이 아니다.
+  const hasRangeChoice = visibleRanges.length > 1;
+  // 다른 결과로 바뀌어 고른 기간이 사라지면 전체로 돌아간다.
+  const range = visibleRanges.some((item) => item.value === pickedRange)
+    ? pickedRange
+    : 'all';
   // 마지막으로 가리킨 지점. 마우스가 떠나도 유지하고 기간을 바꿀 때만 비운다.
   const [active, setActive] = useState<ValuePoint | null>(null);
   const points = useMemo(() => {
     if (range === 'all') return graph.points;
-    const end = new Date(`${graph.actualEndDate}T00:00:00Z`);
-    end.setUTCFullYear(end.getUTCFullYear() - (range === '1y' ? 1 : 3));
-    const cutoff = end.getTime();
+    const cutoff = cutoffOf(graph.actualEndDate, rangeYears[range]);
     const filtered = graph.points.filter(
       (point) => dateValue(point.date) >= cutoff,
     );
@@ -103,29 +132,31 @@ export default function ResultValueChart({
             선 위를 움직이거나 방향키로 날짜별 금액을 확인하세요.
           </p>
         </div>
-        <div
-          className="inline-flex rounded-control bg-surface-2 p-1"
-          aria-label="그래프 조회 기간"
-        >
-          {ranges.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              className={`min-h-9 rounded-lg px-3 text-caption font-semibold ${
-                range === item.value
-                  ? 'bg-card text-primary-hover shadow-control'
-                  : 'text-text-3'
-              }`}
-              aria-pressed={range === item.value}
-              onClick={() => {
-                setRange(item.value);
-                setActive(null);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {hasRangeChoice && (
+          <div
+            className="inline-flex rounded-control bg-surface-2 p-1"
+            aria-label="그래프 조회 기간"
+          >
+            {visibleRanges.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`min-h-9 rounded-lg px-3 text-caption font-semibold ${
+                  range === item.value
+                    ? 'bg-card text-primary-hover shadow-control'
+                    : 'text-text-3'
+                }`}
+                aria-pressed={range === item.value}
+                onClick={() => {
+                  setPickedRange(item.value);
+                  setActive(null);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {selected && (
@@ -154,6 +185,7 @@ export default function ResultValueChart({
         intervals={chartIntervals}
         markers={markers}
         onActiveChange={setActive}
+        zoomable
         label={
           overlay
             ? `일별 평가금액 그래프. 내 전략과 ${overlay.label}을 함께 보여줍니다. 좌우 방향키로 날짜를 이동할 수 있습니다.`

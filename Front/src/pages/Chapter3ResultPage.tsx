@@ -134,6 +134,7 @@ export default function Chapter3ResultPage() {
             <ValueLineChart
               points={graph.points}
               baseline={scenario.totalAmount}
+              zoomable
               formatValue={manwon}
               formatDate={shortDate}
               label={`${dottedDate(graph.actualStartDate)}부터 ${dottedDate(graph.actualEndDate)}까지 일별 평가금액 그래프`}
