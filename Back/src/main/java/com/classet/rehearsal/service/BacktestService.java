@@ -125,7 +125,8 @@ public class BacktestService {
                 holdings(request.stocks(), assetsBySymbol),
                 request.bondAmount(),
                 request.goldAmount(),
-                request.cashAmount());
+                request.cashAmount(),
+                request.rebalancing().toEngine());
         return new ResolvedSpec(spec, Map.copyOf(assetsById));
     }
 

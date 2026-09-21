@@ -94,7 +94,7 @@ class T14FixedAllocationTest {
                 0, EngineConfig.CHAPTER3_CALCULATION_POLICY_VERSION);
 
         assertEquals(0, chapter3.minSpanYears());
-        assertEquals("calc-policy-v1.2-chapter3-short-period", chapter3.calculationPolicyVersion());
+        assertEquals("calc-policy-v1.3-chapter3-short-period", chapter3.calculationPolicyVersion());
     }
 
     @Test

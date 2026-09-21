@@ -1,5 +1,6 @@
 package com.classet.rehearsal.dto;
 
+import com.classet.rehearsal.entity.RebalancingPolicy;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +24,7 @@ import java.util.List;
  * @param bondAmount 채권 투자금, 원 단위 0 이상
  * @param goldAmount 금 투자금, 원 단위 0 이상
  * @param cashAmount 현금 배분액, 원 단위 0 이상
+ * @param rebalancing 정기 리밸런싱 정책(NONE·QUARTERLY·ANNUAL). 생략하면 NONE. 목록 밖 문자열은 역직렬화 실패로 400
  */
 public record BacktestRequest(
         @NotNull @Positive
@@ -42,6 +44,17 @@ public record BacktestRequest(
         Long goldAmount,
         @NotNull @PositiveOrZero
         @JsonDeserialize(using = StrictLongDeserializer.class)
-        Long cashAmount
+        Long cashAmount,
+        RebalancingPolicy rebalancing
 ) {
+    public BacktestRequest {
+        rebalancing = rebalancing == null ? RebalancingPolicy.NONE : rebalancing;
+    }
+
+    /** 리밸런싱 없음 요청. v1.2 이전 호출 지점과 호환된다. */
+    public BacktestRequest(Long totalAmount, LocalDate startDate, LocalDate endDate,
+                           List<InvestedAssetRequest> etf, List<InvestedAssetRequest> stocks,
+                           Long bondAmount, Long goldAmount, Long cashAmount) {
+        this(totalAmount, startDate, endDate, etf, stocks, bondAmount, goldAmount, cashAmount, RebalancingPolicy.NONE);
+    }
 }

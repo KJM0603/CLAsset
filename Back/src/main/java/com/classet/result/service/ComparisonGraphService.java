@@ -14,6 +14,7 @@ import com.classet.marketdata.entity.DataVersion;
 import com.classet.marketdata.repository.AssetMasterRepository;
 import com.classet.marketdata.repository.DataVersionRepository;
 import com.classet.rehearsal.entity.Portfolio;
+import com.classet.rehearsal.entity.RebalancingPolicy;
 import com.classet.rehearsal.entity.StockAsset;
 import com.classet.rehearsal.entity.StockAssetType;
 import com.classet.rehearsal.repository.StockAssetRepository;
@@ -66,7 +67,8 @@ public class ComparisonGraphService {
 
         Portfolio original = portfolioAccessService.getOwnedPortfolio(parentPortfolioId, userId);
         validateFamily(original, comparison);
-        BacktestSpec originalSpec = restoreOriginalSpec(original, comparison.getId());
+        // 정책은 자식의 것을 쓴다. 격자 3종은 부모와 같지만 REBALANCING_TOGGLE은 부모와 반대다 (계산 정책 v1.3 §6)
+        BacktestSpec originalSpec = restoreOriginalSpec(original, comparison.getId(), comparison.getRebalancing());
         AssetClassAmounts comparisonAmounts = comparisonAmounts(comparison);
         DataVersion currentDataVersion = dataVersionRepository.findById(CURRENT_DATA_VERSION_ID)
                 .orElseThrow(() -> unavailable(comparison.getId(), "현재 금융 데이터 버전이 없습니다."));
@@ -92,7 +94,8 @@ public class ComparisonGraphService {
         }
     }
 
-    private BacktestSpec restoreOriginalSpec(Portfolio original, Long comparisonPortfolioId) {
+    private BacktestSpec restoreOriginalSpec(
+            Portfolio original, Long comparisonPortfolioId, RebalancingPolicy rebalancing) {
         List<StockAsset> storedAssets = stockAssetRepository
                 .findByPortfolioIdOrderByIdAsc(original.getId());
         List<String> symbols = storedAssets.stream().map(StockAsset::getSymbol).distinct().toList();
@@ -129,7 +132,8 @@ public class ComparisonGraphService {
                 stockHoldings,
                 original.getBond(),
                 original.getGold(),
-                original.getCash());
+                original.getCash(),
+                rebalancing.toEngine());
     }
 
     private static AssetMasterType expectedType(StockAssetType type) {
@@ -196,7 +200,8 @@ public class ComparisonGraphService {
                 "KRW",
                 storedResult.getActualStartDate(),
                 storedResult.getActualEndDate(),
-                List.copyOf(points));
+                List.copyOf(points),
+                recalculated.rebalancing().dates());
     }
 
     private static BusinessException unavailable(Long portfolioId, String reason) {
