@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import Badge from '@/components/ui/Badge';
@@ -20,7 +27,7 @@ import {
   percentPoint,
   valueTone,
 } from '@/features/rehearsal/format';
-import ResultValueChart from '@/features/rehearsal/ResultValueChart';
+
 import SaveStrategyDialog from '@/features/rehearsal/SaveStrategyDialog';
 import {
   getResultComparison,
@@ -420,6 +427,24 @@ function AllocationDonut({
   );
 }
 
+/** 차트 라이브러리는 그래프를 실제로 보여줄 때만 받는다. */
+const loadResultValueChart = () =>
+  import('@/features/rehearsal/ResultValueChart');
+const ResultValueChart = lazy(loadResultValueChart);
+
+/** 그래프 자리를 지키는 안내. 조회 중과 차트 코드 도착 전에 같은 모습으로 보인다. */
+function GraphLoading() {
+  return (
+    <div
+      className="flex min-h-80 items-center justify-center gap-3"
+      role="status"
+    >
+      <Spinner />
+      <p className="text-body text-text-2">일별 평가금액을 불러오고 있어요.</p>
+    </div>
+  );
+}
+
 export default function RehearsalResultPage() {
   const { portfolioId: rawPortfolioId } = useParams();
   const portfolioId = Number(rawPortfolioId);
@@ -542,6 +567,8 @@ function RehearsalResultPageContent({
   useEffect(() => {
     if (!execution || execution.portfolioId !== portfolioId) return;
     const controller = new AbortController();
+    // 청크는 응답을 기다리는 동안 받아 둔다. 렌더 시점에 받기 시작하면 그만큼 늦어진다.
+    void loadResultValueChart();
     void getResultGraph(portfolioId, controller.signal)
       .then((response) => {
         if (!validGraph(response, execution)) {
@@ -836,17 +863,7 @@ function RehearsalResultPageContent({
 
       <div className="mt-6 space-y-6">
         <Card>
-          {graphLoading && (
-            <div
-              className="flex min-h-80 items-center justify-center gap-3"
-              role="status"
-            >
-              <Spinner />
-              <p className="text-body text-text-2">
-                일별 평가금액을 불러오고 있어요.
-              </p>
-            </div>
-          )}
+          {graphLoading && <GraphLoading />}
           {!graphLoading && graphError && (
             <ErrorState
               title="그래프를 불러오지 못했어요"
@@ -857,18 +874,20 @@ function RehearsalResultPageContent({
             />
           )}
           {!graphLoading && !graphError && graph && (
-            <ResultValueChart
-              // 다른 결과로 바뀌면 이전 그래프의 선택 지점을 요약에 남기지 않는다.
-              key={graph.resultId}
-              graph={graph}
-              intervals={execution.intervals}
-              initialAmount={execution.portfolio.totalAmount}
-              overlay={
-                overlay?.graph
-                  ? { label: overlay.label, points: overlay.graph.points }
-                  : undefined
-              }
-            />
+            <Suspense fallback={<GraphLoading />}>
+              <ResultValueChart
+                // 다른 결과로 바뀌면 이전 그래프의 선택 지점을 요약에 남기지 않는다.
+                key={graph.resultId}
+                graph={graph}
+                intervals={execution.intervals}
+                initialAmount={execution.portfolio.totalAmount}
+                overlay={
+                  overlay?.graph
+                    ? { label: overlay.label, points: overlay.graph.points }
+                    : undefined
+                }
+              />
+            </Suspense>
           )}
         </Card>
 
