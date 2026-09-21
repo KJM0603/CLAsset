@@ -73,6 +73,8 @@ function alignToDates(dates: string[], points: ValuePoint[]) {
 }
 
 function extent(values: number[]) {
+  // 점이 없으면 reduce가 Infinity를 남겨 축이 NaN이 된다.
+  if (values.length === 0) return { min: 0, max: 1 };
   return values.reduce(
     (range, value) => ({
       min: Math.min(range.min, value),

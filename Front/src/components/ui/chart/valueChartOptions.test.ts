@@ -66,6 +66,15 @@ it('값이 모두 같아도 축이 한 점으로 무너지지 않는다', () => 
   expect(yRange(options).min).toBeLessThan(yRange(options).max);
 });
 
+it('점이 없어도 축이 숫자로 남는다', () => {
+  // 축이 NaN이면 ApexCharts가 그리다 멈춘다.
+  const options = buildValueChartOptions({ ...base, points: [] });
+
+  expect(Number.isFinite(yRange(options).min)).toBe(true);
+  expect(Number.isFinite(yRange(options).max)).toBe(true);
+  expect(yRange(options).min).toBeLessThan(yRange(options).max);
+});
+
 it('비교 계열을 기준 계열의 날짜에 맞추고 빈 날짜는 앞값으로 채운다', () => {
   const options = buildValueChartOptions({
     ...base,
