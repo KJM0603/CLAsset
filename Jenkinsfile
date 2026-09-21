@@ -175,7 +175,12 @@ pipeline {
           env.NGINX_CHANGED = (!all && files.any { it.startsWith('Infra/nginx/') }) ? 'true' : 'false'
           def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') || it == 'Infra/docker-compose.monitoring.yml' || it.startsWith('Infra/monitoring/') }
           if (manual) { echo "수동 반영 필요 (파이프라인이 다루지 않음): ${manual.join(', ')} → 05 §13.3 / §14.6 / 모니터링은 §15" }
-          echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED}"
+          // 6a 가 멈추는 조건. 선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 실제로 필요할 수 있는 변경만 고른다.
+          // 마이그레이션 파일은 위 diff 에 들어 있고, data-backfill 은 배포 대상이 아니라 제외돼 있어 따로 본다.
+          // 이전 배포 기준이 없으면(all) 판단할 근거가 없으니 묻는다. 2026-09-17 배포 #110 은 flyway 10→11 이라 이 조건에 걸린다
+          def backfillChanged = prevExists ? sh(script: "git -C \"\$REPO\" diff --name-only ${prev} HEAD -- Back/data-backfill", returnStdout: true).trim() : ''
+          env.RISKY_CHANGED = (all || backfillChanged || files.any { it.startsWith('Back/src/main/resources/db/') }) ? 'true' : 'false'
+          echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED} RISKY_CHANGED=${env.RISKY_CHANGED}"
 
           // 운영 변경 전 상태를 먼저 기록한다. 8·9단계가 실패해도 이 기록이 수동 롤백의 입력이 된다
           env.PREV_BE_TAG = sh(script: 'grep "^BACKEND_TAG=" "$INFRA/.env" | cut -d= -f2', returnStdout: true).trim()
@@ -187,7 +192,7 @@ pipeline {
           record.source_sha = env.SHA_FULL
           record.build_tag = env.BUILD_TAG_ID
           record.status = 'started'
-          record.changed = [backend: env.BE_CHANGED, frontend: env.FE_CHANGED, nginx: env.NGINX_CHANGED]
+          record.changed = [backend: env.BE_CHANGED, frontend: env.FE_CHANGED, nginx: env.NGINX_CHANGED, risky: env.RISKY_CHANGED]
           record.prev = [backend_tag: env.PREV_BE_TAG, frontend_dir: env.PREV_FE, flyway: env.PREV_FLYWAY]
           saveRecord(record)
           echo "이전 상태: BE ${env.PREV_BE_TAG} / FE ${env.PREV_FE} / flyway ${env.PREV_FLYWAY}"
@@ -398,7 +403,7 @@ pipeline {
         // 다음 단계가 승인 대기다. 여기서 알려야 병합한 사람이 바로 누르러 간다.
         // 스캔이 깨진 빌드에는 보내지 않는다 (어차피 승인 단계까지 못 간다)
         success {
-          script { notifyAwait() }
+          script { if (env.RISKY_CHANGED == 'true') { notifyAwait() } }
         }
       }
     }
@@ -407,19 +412,24 @@ pipeline {
     // 둘을 한 동작으로 묶어 버려 배포를 결정하는 자리가 없다. 2026-09-17 배포 #110 이 그래서 나갔다 —
     // 선행 작업이 필요한 변경인데 병합하는 사람 머릿속에 그 질문이 뜰 자리가 없었다.
     //
+    // 다만 BE 가 바뀔 때마다 물으면 대부분 "필요 없음"이라 반사적으로 누르게 되고, 그러면 절차가 문서에만
+    // 있던 9/17 과 같은 상태로 돌아간다. 그래서 선행 작업이 실제로 필요할 수 있는 변경 — 마이그레이션이나
+    // data-backfill 이 바뀐 배포(2단계 RISKY_CHANGED) — 에서만 멈춘다. #110 은 flyway 10→11 이라 걸리고,
+    // 코드만 바뀐 배포는 그대로 나간 뒤 8a 와 fallback 알림이 뒤를 본다.
+    //
     // input 은 "지시자"다 (steps 안의 input 스텝이 아니다). 선언형에서 지시자는 스테이지의 agent 를
     // 할당하기 전에 멈추므로 대기 동안 실행기를 잡지 않는다. 실행기가 2 개뿐이라 이게 중요하다 —
     // 스텝으로 넣으면 승인 대기가 MR 검증 잡(classet-verify)의 실행기를 물고 있게 된다.
     //
     // when 에 beforeInput true 를 둔다. 없으면 when 보다 input 이 먼저 평가돼 FE·문서만 바뀐 배포에서도
-    // 승인을 묻는다. 실제로 멈추는 것은 BE 가 바뀐 배포뿐이다.
+    // 승인을 묻는다. 실제로 멈추는 것은 RISKY_CHANGED=true 인 배포뿐이다.
     //
     // 30 분 안에 아무도 안 누르면 ABORTED 로 끝난다 (post 의 aborted 가 Mattermost 로 알린다).
     // 시간 초과 시 자동 통과는 두지 않는다 — 그러면 이 단계를 둔 이유가 없어진다.
     stage('6a 배포 승인') {
       when {
         beforeInput true
-        environment name: 'BE_CHANGED', value: 'true'
+        environment name: 'RISKY_CHANGED', value: 'true'
       }
       options { timeout(time: 30, unit: 'MINUTES') }
       input {
