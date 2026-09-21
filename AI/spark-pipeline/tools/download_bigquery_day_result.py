@@ -34,13 +34,19 @@ def decode_row(row, fields):
     return result
 
 
-def download_result(fetch_page, output, expected_rows=11791):
-    """Stream every page into a new gzip artifact; return only verified metadata."""
+def download_result(fetch_page, output, expected_rows=None):
+    """Stream every page into a new gzip artifact; return only verified metadata.
+
+    ``expected_rows`` is optional for this legacy replay helper.  When omitted,
+    the job's ``totalRows`` becomes the immutable expectation after the first
+    page, so the helper cannot silently stay tied to the original one-day
+    fixture.
+    """
     output = Path(output)
     if output.exists():
         raise FileExistsError("Refusing to overwrite an existing output")
     partial = output.with_name(output.name + ".partial")
-    count, raw_bytes, fields = 0, 0, None
+    count, raw_bytes, fields, total_rows = 0, 0, None, None
     token, seen_tokens = None, set()
     try:
         with partial.open("xb") as raw_file:
@@ -49,7 +55,12 @@ def download_result(fetch_page, output, expected_rows=11791):
                     page = fetch_page(token)
                     if not page.get("jobComplete") or page.get("errors"):
                         raise ValueError("Result is incomplete or has errors")
-                    if int(page["totalRows"]) != expected_rows:
+                    page_total_rows = int(page["totalRows"])
+                    if total_rows is None:
+                        total_rows = page_total_rows
+                        if expected_rows is not None and total_rows != expected_rows:
+                            raise ValueError("Unexpected total row count")
+                    elif page_total_rows != total_rows:
                         raise ValueError("Unexpected total row count")
                     incoming_fields = page.get("schema", {}).get("fields")
                     if fields is None:
@@ -62,7 +73,7 @@ def download_result(fetch_page, output, expected_rows=11791):
                         data = (json.dumps(decode_row(row, fields), ensure_ascii=False) + "\n").encode("utf-8")
                         count += 1
                         raw_bytes += len(data)
-                        if count > expected_rows or raw_bytes > 128 * 1024 * 1024:
+                        if total_rows is not None and count > total_rows or raw_bytes > 128 * 1024 * 1024:
                             raise ValueError("Result exceeds the experiment limit")
                         stream.write(data)
                     token = page.get("pageToken")
@@ -71,7 +82,7 @@ def download_result(fetch_page, output, expected_rows=11791):
                     if token in seen_tokens:
                         raise ValueError("Repeated pagination token")
                     seen_tokens.add(token)
-            if count != expected_rows:
+            if total_rows is None or count != total_rows:
                 raise ValueError("Truncated result: received row count differs from totalRows")
         # Exclusive publication preserves pre-existing files even if another process creates one.
         with partial.open("rb") as source, output.open("xb") as target:

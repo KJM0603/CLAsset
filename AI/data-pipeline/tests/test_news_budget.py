@@ -407,7 +407,7 @@ class ExtractOnlyModeTests(unittest.TestCase):
         # Completion path ran (review/translation/title review), unlike extract_only.
         self.assertEqual([c["purpose"] for c in result["gmsCalls"]], ["EXTRACT", "REVIEW", "TITLE_TRANSLATE", "TITLE_REVIEW"])
         self.assertEqual(record["decision"], "PUBLISH_CANDIDATE")
-        self.assertEqual(record["extractorVersion"], "v2.9-pipeline.2")
+        self.assertEqual(record["extractorVersion"], "v2.10-pipeline.1")
 
 
 class ExtractionRetryPolicyTests(unittest.TestCase):
@@ -418,6 +418,35 @@ class ExtractionRetryPolicyTests(unittest.TestCase):
         self.assertFalse(is_empty_length_response(GMSResponseError("x", transport_error="TIMEOUT")))
         self.assertFalse(is_empty_length_response(GMSResponseError("x", http_status=502)))
         self.assertFalse(is_empty_length_response(RuntimeError("length")))
+
+    def test_completion_cap_exhaustion_does_not_pay_for_a_deterministic_retry(self):
+        class CapExhaustedClient:
+            reasoning_effort = "minimal"
+
+            def __init__(self):
+                self.calls = []
+                self.last_usage = None
+                self.last_response_id = None
+
+            def complete_json_with_usage(self, **kwargs):
+                self.calls.append(kwargs)
+                self.last_usage = {
+                    "prompt_tokens": 50,
+                    "completion_tokens": 1500,
+                    "completion_tokens_details": {"reasoning_tokens": 1500},
+                }
+                raise empty_length_error()
+
+        client = CapExhaustedClient()
+        retry = EffortClient("low")
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_collect_with_clients(
+                [client, retry], directory, [SOURCE_A],
+                budget=GmsBudget(max_calls=10), reasoning_effort="minimal", completion_cap=1500,
+            )
+        self.assertEqual([], retry.calls)
+        self.assertEqual([call["purpose"] for call in result["gmsCalls"]], ["EXTRACT"])
+        self.assertEqual("GMS_OUTPUT_TRUNCATED", result["gmsCalls"][0]["code"])
 
     def test_timeout_is_recorded_once_with_its_own_code_and_never_auto_retried(self):
         # Review P2: a ReadTimeout used to be classified GMS_INVALID_JSON and re-sent, billing twice with unknown usage.

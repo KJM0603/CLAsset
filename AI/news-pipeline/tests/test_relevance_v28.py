@@ -45,6 +45,23 @@ class RelevanceV28Tests(unittest.TestCase):
         self.assertEqual("TRANSMISSION", output["connectionType"])
         self.assertEqual("PERIOD_CORE_CANDIDATE", output["marketSelection"])
 
+    def test_seven_tenths_confidence_is_publishable_when_other_gates_pass(self):
+        # The publication boundary, spelled out rather than imported, so that
+        # moving the constant has to move this expectation with it.
+        output = finalize_relevance_output(raw_event("TRADE_POLICY", "TRADE", confidence=0.70))
+        self.assertEqual("PUBLISH_CANDIDATE", output["decision"])
+
+    def test_below_seven_tenths_confidence_still_requires_review(self):
+        output = finalize_relevance_output(raw_event("TRADE_POLICY", "TRADE", confidence=0.69))
+        self.assertEqual("NEEDS_REVIEW", output["decision"])
+
+    def test_review_floor_is_unchanged_by_the_publication_boundary(self):
+        # Lowering the publication boundary must not pull REJECT up with it.
+        self.assertEqual("NEEDS_REVIEW", finalize_relevance_output(
+            raw_event("TRADE_POLICY", "TRADE", confidence=0.60))["decision"])
+        self.assertEqual("REJECT", finalize_relevance_output(
+            raw_event("TRADE_POLICY", "TRADE", confidence=0.59))["decision"])
+
     def test_corporate_governance_is_direct_and_equity_only(self):
         output = finalize_relevance_output(raw_event("CORPORATE_GOVERNANCE", "CORPORATE_GOVERNANCE"))
         self.assertEqual("DIRECT", output["connectionType"])

@@ -94,7 +94,7 @@ class ResultIssueServiceTest {
         ResultIssuesResponse response = service.get(7L, 1L);
 
         assertThat(response.dataStatus()).isEqualTo(ResultIssuesResponse.DataStatus.AVAILABLE);
-        assertThat(response.matchingPolicyVersion()).isEqualTo("DATE_OVERLAP_V1");
+        assertThat(response.matchingPolicyVersion()).isEqualTo("SIZE_RANKED_V1");
         assertThat(response.coverage().startDate()).isEqualTo("2020-02-01");
         assertThat(response.intervals()).extracting(ResultIssuesResponse.IntervalIssuesResponse::coverageStatus)
                 .containsExactly(ResultIssuesResponse.CoverageStatus.COVERED,

@@ -32,6 +32,7 @@ def test_detail_select_uses_current_gate_and_exact_13_column_contract():
     assert "_PARTITIONTIME < TIMESTAMP('2017-02-01')" in sql
     assert "WHERE sql_gate" in sql
     assert "<PAGE_TITLE>.*?</PAGE_TITLE>" in sql
+    assert "CAST(DATE AS STRING) AS raw_date" in sql
     for column in DETAIL_COLUMNS:
         assert f" AS {column}" in sql
 

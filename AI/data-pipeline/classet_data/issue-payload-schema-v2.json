@@ -29,7 +29,31 @@
         "title": { "$ref": "#/$defs/nonEmptyString" },
         "url": { "type": "string", "format": "uri" },
         "publishedAt": { "type": "string", "format": "date-time" },
-        "sourceType": { "enum": ["PRESS", "OFFICIAL", "RESEARCH"] }
+        "sourceType": { "enum": ["PRESS", "OFFICIAL", "RESEARCH"] },
+        "retrieval": { "$ref": "#/$defs/retrieval" }
+      }
+    },
+    "retrieval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "archive", "snapshotUrl", "capturedAt"],
+      "properties": {
+        "method": { "const": "ARCHIVE_SNAPSHOT" },
+        "archive": { "enum": ["WEB_ARCHIVE"] },
+        "snapshotUrl": { "type": "string", "format": "uri" },
+        "capturedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ranking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publisherCount", "articleCount", "burstEvidence"],
+      "properties": {
+        "publisherCount": { "type": "integer", "minimum": 0 },
+        "articleCount": { "type": "integer", "minimum": 0 },
+        "burstEvidence": {
+          "enum": ["CONFIRMED", "NOT_CONFIRMED", "INSUFFICIENT_BASELINE", "NOT_EVALUATED"]
+        }
       }
     },
     "fact": {
@@ -175,6 +199,7 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/nonEmptyString" }
         },
+        "ranking": { "$ref": "#/$defs/ranking" },
         "verification": { "$ref": "#/$defs/verification" }
       }
     }

@@ -54,7 +54,20 @@ public class IssuePayloadMapper {
                 write(issue.get("affectedIndustries")),
                 write(relatedAssets),
                 write(impactPaths),
-                write(issue.get("uncertainties")));
+                write(issue.get("uncertainties")),
+                // ranking 은 선택 필드다. 없는 전달 파일은 세 값이 null 로 남고
+                // 매칭은 옛 정렬로 되돌아간다.
+                intOrNull(issue.get("ranking"), "publisherCount"),
+                intOrNull(issue.get("ranking"), "articleCount"),
+                textOrNull(issue.get("ranking"), "burstEvidence"));
+    }
+
+    private static Integer intOrNull(JsonNode ranking, String field) {
+        return ranking == null || !ranking.hasNonNull(field) ? null : ranking.get(field).asInt();
+    }
+
+    private static String textOrNull(JsonNode ranking, String field) {
+        return ranking == null || !ranking.hasNonNull(field) ? null : ranking.get(field).asText();
     }
 
     /** 전달 표기 {@code EQUITY} → API 표기 {@code STOCK}. 나머지 셋은 같다 (v8 1.4·9.5) */

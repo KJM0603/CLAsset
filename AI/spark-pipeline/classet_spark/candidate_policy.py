@@ -277,18 +277,22 @@ def classify_candidate(
         reasons.append("GLOBAL_TRANSMISSION")
     if has_watch and (explicit_economy or title_korea or korean_source):
         reasons.append("CONTEXT_WATCH")
-    score = 0
+    # candidateScore is the experiment/sweep surface.  Keep the frozen v1
+    # representative formula separate so changing candidate weights cannot
+    # silently change the article body sent to GMS.
+    representative_score = 0
     if "DIRECT_KOREA" in reasons:
         if title_korea and explicit_economy:
-            score += 20
+            representative_score += 20
         elif korean_source and explicit_economy:
-            score += 16
+            representative_score += 16
         else:
-            score += 10
-    score += 12 if "GLOBAL_TRANSMISSION" in reasons else 0
-    score += 6 if "CONTEXT_WATCH" in reasons else 0
-    score += min(12, len(channels) * 3)
-    score += 4 if domain_matches(domain, TRUSTED_DOMAINS) else 0
+            representative_score += 10
+    representative_score += 12 if "GLOBAL_TRANSMISSION" in reasons else 0
+    representative_score += 6 if "CONTEXT_WATCH" in reasons else 0
+    representative_score += min(12, len(channels) * 3)
+    representative_score += 4 if domain_matches(domain, TRUSTED_DOMAINS) else 0
+    candidate_score = representative_score
     return {
         "koreaScope": scope,
         "titleKoreaSignal": title_korea,
@@ -300,6 +304,10 @@ def classify_candidate(
         "currentEventSignal": current_event,
         "transmissionChannels": channels,
         "candidateReasons": reasons,
-        "candidateScore": score,
+        "candidateScore": candidate_score,
+        # The initial values are numerically equal, but the expressions are
+        # deliberately separate: future candidate-score sweeps must not alter
+        # the representative selected for the GMS chain.
+        "representativeScore": representative_score,
         "isCandidate": bool(reasons),
     }

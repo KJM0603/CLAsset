@@ -169,3 +169,38 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이다"
+
+      # 종목 가용성 조회가 원본 가격 fallback 으로 빠지고 있다 (AssetAvailabilityRepository).
+      # 파생 데이터가 STALE 이거나 거래일 서수 경계가 없으면 느린 경로로 돈다. 2026-09-17 배포 #110 이
+      # 이 상태로 7시간 돌았고 (요청 최대 132 초) 부하 측정을 하다 우연히 발견했다.
+      # 배포 잡 8a 단계가 배포 직후를 잡고, 이 규칙은 그 뒤로 계속 본다 — 8a 가 놓쳤거나 배포와 무관하게
+      # 파생 데이터가 무효화된 경우가 여기 걸린다. 복구는 사람이 한다 (Back/data-backfill/README.md).
+      #
+      # noDataState 는 OK 다. 이 카운터는 Micrometer 가 첫 fallback 때 등록하므로 정상일 때는 시계열이
+      # 아예 없다 (2026-09-20 운영 조회 결과 빈 벡터). Alerting 으로 두면 건강한 상태에서 영구히 울린다.
+      # reason 별로 따로 뜬다 (stale_metadata / missing_boundary_ordinal / 둘 다) — 복구 판단이 달라진다.
+      - uid: classet-asset-availability-fallback
+        title: 종목 가용성 fallback 사용
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum by (reason) (increase(classet_asset_availability_fallback_total[10m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "종목 가용성 조회가 원본 가격 fallback 으로 돌고 있다 (원인 {{ .Labels.reason }}). 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행한다 (04 2026-09-17)"

@@ -66,7 +66,7 @@ def month_window(year: int, month: int) -> MonthWindow:
 def build_detail_select_sql(window: MonthWindow) -> str:
     raw = f""" SELECT
  CAST(GKGRECORDID AS STRING) AS raw_gkgrecordid,
- DATE AS raw_date,
+ CAST(DATE AS STRING) AS raw_date,
  SourceCollectionIdentifier AS raw_source_collection_identifier,
  IFNULL(SourceCommonName,'') AS raw_source_common_name,
  IFNULL(DocumentIdentifier,'') AS raw_document_identifier,
