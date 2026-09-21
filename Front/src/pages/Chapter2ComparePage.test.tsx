@@ -362,6 +362,35 @@ describe('Chapter 2 배분 비교 결과', () => {
     expect(screen.getByLabelText('열린 상황').textContent).toBe('SLOWDOWN');
   });
 
+  /*
+   * 상황 이동 드롭다운과 주소로 순서를 건너뛸 수 있다. 앞 상황을 건너뛴 채 마지막 상황만
+   * 마쳐도 수료로 쳐 주면 Chapter 3이 열려 버린다.
+   */
+  it('앞 상황을 건너뛰고 마지막 상황만 마치면 수료하지 않는다', async () => {
+    vi.mocked(calculateChapter2Allocation).mockResolvedValue(
+      result(situations[1]),
+    );
+    setup({ situation: 'SLOWDOWN', allocation, reasons });
+
+    // 수료 버튼이 아니라 다음 상황으로 넘기는 버튼이어야 한다.
+    expect(
+      screen.queryByRole('button', {
+        name: 'Chapter 2 수료하고 Chapter 3 열기',
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: '이 상황 마치고 다음 상황으로',
+      }),
+    );
+
+    expect(completeChapter).not.toHaveBeenCalled();
+    expect(readClearedSituations(7)).toEqual(['SLOWDOWN']);
+    // 뒤에 상황이 없으니 코드 없는 주소로 보내 아직 마치지 않은 첫 상황을 열어 준다.
+    expect(screen.getByText('배분 설정 화면')).toBeTruthy();
+    expect(screen.queryByLabelText('열린 상황')).toBeNull();
+  });
+
   it('배분 다시 설정하기는 지금 본 상황으로 돌아간다', async () => {
     setup({ situation: 'RATE_UP', allocation, reasons });
 

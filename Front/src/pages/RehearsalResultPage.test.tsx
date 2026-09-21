@@ -86,14 +86,9 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
   expect(screen.getByText('시작 자산 비중')).toBeTruthy();
   expect(screen.getByText('최종 자산 비중')).toBeTruthy();
   expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
-  // 경제 이슈는 아직 패치 예정 안내로 덮여 있어, 안쪽 내용은 보조기기에서 감춰진다.
-  expect(screen.getByText('이 기능은 추후 패치 예정입니다.')).toBeTruthy();
   expect(await screen.findByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
   expect(screen.getByText(/원인을 단정하지 않아요/)).toBeTruthy();
-  const source = screen.getByRole('link', {
-    name: /공식 원문:/,
-    hidden: true,
-  });
+  const source = screen.getByRole('link', { name: /공식 원문:/ });
   expect(source.getAttribute('href')).toContain('who.int');
   expect(source.getAttribute('rel')).toBe('noopener noreferrer');
 
