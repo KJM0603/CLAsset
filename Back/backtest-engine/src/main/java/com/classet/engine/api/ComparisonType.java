@@ -26,6 +26,12 @@ public enum ComparisonType {
      * 수익률·최대 낙폭이 모두 사용자 이상이고 하나는 엄격히 나은 조합 중 사용자 비중과 L1 거리 최소.
      */
     NEAREST_BETTER,
+    /**
+     * 같은 배분, 리밸런싱만 다르게 (v1.3).
+     * 사용자 배분·기간·종목 구성을 그대로 두고 리밸런싱 정책만 {@link RebalancingPolicy#toggled()}로 바꾼 결과.
+     * 리밸런싱 효과를 다른 변수 없이 단독으로 보여주며, "나보다 나은" 조건 없이 항상 생성한다.
+     */
+    REBALANCING_TOGGLE,
 
     /**
      * @deprecated 계산 정책 v1.1 이전 실행의 저장 데이터용. 무제약 수익률 최대라 항상 한 자산 100%였다.

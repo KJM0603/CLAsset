@@ -12,6 +12,7 @@ import com.classet.engine.api.EngineException;
 import com.classet.engine.api.Holding;
 import com.classet.engine.api.IntervalReport;
 import com.classet.engine.api.IssueRef;
+import com.classet.engine.api.RebalancingPolicy;
 import com.classet.engine.api.AssetContribution;
 import com.classet.engine.core.IssueMatcher;
 import com.classet.engine.core.Rounding;
@@ -195,7 +196,8 @@ public final class DemoServer {
             for (ComparisonResult c : run.comparisons()) {
                 long cid = ID_SEQ.getAndIncrement();
                 long crid = ID_SEQ.getAndIncrement();
-                runs.put(cid, new StoredRun(cid, crid, spec, c.result(), List.of(), portfolioId, c.type().name()));
+                // 비교 자식은 자기 spec을 갖는다 (REBALANCING_TOGGLE은 부모와 정책이 다르다)
+                runs.put(cid, new StoredRun(cid, crid, c.spec(), c.result(), List.of(), portfolioId, c.type().name()));
                 childIds.add(cid);
             }
 
@@ -206,6 +208,7 @@ public final class DemoServer {
                     .kv("totalAmount", spec.totalAmount())
                     .kv("startDate", spec.requestedStart().toString())
                     .kv("endDate", spec.requestedEnd().toString())
+                    .kv("rebalancing", spec.rebalancing().name())
                     .key("assets").arr();
             for (Holding h : spec.etfHoldings()) {
                 j.obj().kv("type", "ETF").kv("code", h.assetId()).kv("name", data.nameOf(h.assetId())).kv("amount", h.amount()).endObj();
@@ -248,6 +251,8 @@ public final class DemoServer {
         for (int i = 0; i < r.dates().size(); i++) {
             j.obj().kv("date", r.dates().get(i).toString()).kv("value", Rounding.won(r.dailyValues()[i])).endObj();
         }
+        j.endArr().key("rebalanceDates").arr();
+        for (LocalDate d : r.rebalancing().dates()) j.str(d.toString());
         sendJson(ex, 200, j.endArr().endObj());
     }
 
@@ -260,6 +265,7 @@ public final class DemoServer {
             j.obj()
                     .kv("comparisonType", child.comparisonType())
                     .kv("portfolioId", child.portfolioId())
+                    .kv("rebalancing", child.spec().rebalancing().name())
                     .key("weightsPct").arr();
             ComparisonResult src = matching(run, child.comparisonType());
             if (src != null) for (int w : src.weightsPct()) j.num(w);
@@ -313,6 +319,8 @@ public final class DemoServer {
                 .kv("finalValue", r.finalValue())
                 .kv("returnRate", r.returnRate())
                 .kv("maxDrawdown", r.maxDrawdown())
+                .kv("rebalanceCount", r.rebalancing().count())
+                .kv("rebalanceTurnover", r.rebalancing().turnover())
                 .key("endAssetRatios").arr();
         for (AssetClass c : AssetClass.values()) {
             AssetOutcome a = r.endAssets().get(c);
@@ -366,8 +374,11 @@ public final class DemoServer {
         LocalDate end = LocalDate.parse(strip(m.getOrDefault("endDate", "")));
         List<Holding> etf = holdings(m, "etf");
         List<Holding> stocks = holdings(m, "stocks");
+        String rebalancingRaw = strip(m.getOrDefault("rebalancing", "NONE"));
+        RebalancingPolicy rebalancing = rebalancingRaw.isBlank()
+                ? RebalancingPolicy.NONE : RebalancingPolicy.valueOf(rebalancingRaw);
         return new BacktestSpec(total, start, end, etf, stocks,
-                longOf(m, "bondAmount"), longOf(m, "goldAmount"), longOf(m, "cashAmount"));
+                longOf(m, "bondAmount"), longOf(m, "goldAmount"), longOf(m, "cashAmount"), rebalancing);
     }
 
     /** 데모 전용 초간단 파서: {"a":1,"etf":[{"code":"x","amount":1}],...} 형태만 다룬다. */
