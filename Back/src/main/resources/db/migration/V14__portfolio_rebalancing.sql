@@ -26,7 +26,7 @@ ALTER TABLE result ADD CONSTRAINT ck_result_rebalance CHECK (
 COMMENT ON COLUMN result.rebalance_count IS '리밸런싱 실행 횟수. v1.3 이전 결과는 NULL';
 COMMENT ON COLUMN result.rebalance_turnover IS '누적 매매금액(원). 리밸런싱마다 자산군별 |변동액| 합의 절반을 누적. v1.3 이전 결과는 NULL';
 
--- 비교 유형 허용 목록에 REBALANCING_TOGGLE 추가 (V12 방식: 제약 재생성, 옛 값 유지)
+-- 비교 유형 허용 목록에 REBALANCING_TOGGLE 추가 (V13 방식: 제약 재생성, 옛 값 유지)
 ALTER TABLE portfolio DROP CONSTRAINT ck_portfolio_comparison_type;
 
 ALTER TABLE portfolio ADD CONSTRAINT ck_portfolio_comparison_type CHECK (
