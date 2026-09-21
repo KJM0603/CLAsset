@@ -36,14 +36,25 @@ export interface ValueChartInput {
 interface Series {
   name: string;
   type: 'line' | 'area';
-  data: (number | null)[];
+  /** [거래일 인덱스, 값] */
+  data: [number, number | null][];
 }
 
-/** 구간 경계를 그래프에 실제로 있는 날짜(거래일)로 맞춘다. 범위를 벗어나면 null */
+/**
+ * 구간 경계를 그래프에 실제로 있는 거래일로 맞춘다. 범위를 벗어나면 null.
+ * ApexCharts의 카테고리 축 애노테이션은 날짜 문자열을 찾지 못해 폭 0으로 그려지므로
+ * 경계를 인덱스로 돌려준다.
+ */
 function snapInterval(dates: string[], interval: ValueInterval) {
-  const x1 = dates.find((date) => date >= interval.startDate);
-  const x2 = [...dates].reverse().find((date) => date <= interval.endDate);
-  return x1 && x2 && x1 <= x2 ? { x1, x2 } : null;
+  const from = dates.findIndex((date) => date >= interval.startDate);
+  let to = -1;
+  for (let index = dates.length - 1; index >= 0; index -= 1) {
+    if (dates[index]! <= interval.endDate) {
+      to = index;
+      break;
+    }
+  }
+  return from !== -1 && to !== -1 && from <= to ? { from, to } : null;
 }
 
 /**
@@ -87,6 +98,10 @@ export function buildValueChartOptions({
 }: ValueChartInput): ApexOptions {
   const dates = points.map((point) => point.date);
   const mainData = points.map((point) => point.value);
+  const mainSeries = mainData.map((value, index): [number, number] => [
+    index,
+    value,
+  ]);
   const overlayData =
     overlay && overlay.points.length > 0
       ? alignToDates(dates, overlay.points)
@@ -104,7 +119,10 @@ export function buildValueChartOptions({
   }
   if (baseline !== undefined) scaleValues.push(baseline);
   const { min, max } = extent(scaleValues);
-  const flat = min === max;
+  // 아래쪽에 여백을 둔다. 축이 값에 딱 붙으면 면이 선에 붙어 깊이가 보이지 않는다.
+  const span = max - min;
+  const bottom = span > 0 ? min - span * 0.15 : min - 1;
+  const top = span > 0 ? max : max + 1;
 
   // 비교선이 기준선 아래에 깔리도록 먼저 넣는다. 뒤에 넣은 계열이 위로 온다.
   const series: Series[] = [];
@@ -113,13 +131,20 @@ export function buildValueChartOptions({
   const fillType: string[] = [];
   const colors: string[] = [];
   if (overlayData && overlay) {
-    series.push({ name: overlay.label, type: 'line', data: overlayData });
+    series.push({
+      name: overlay.label,
+      type: 'line',
+      data: overlayData.map((value, index): [number, number | null] => [
+        index,
+        value,
+      ]),
+    });
     strokeWidth.push(2);
     dashArray.push(7);
     fillType.push('solid');
     colors.push(compare);
   }
-  series.push({ name: seriesLabel, type: 'area', data: mainData });
+  series.push({ name: seriesLabel, type: 'area', data: mainSeries });
   strokeWidth.push(3);
   dashArray.push(0);
   fillType.push('gradient');
@@ -127,9 +152,6 @@ export function buildValueChartOptions({
 
   // 툴팁은 같은 지점에서도 여러 번 열린다. 이 클로저는 데이터가 바뀔 때만 새로 만들어진다.
   let lastActiveKey = '';
-
-  const firstDate = dates[0];
-  const lastDate = dates[dates.length - 1];
 
   return {
     chart: {
@@ -141,6 +163,8 @@ export function buildValueChartOptions({
       animations: { enabled: false },
       toolbar: { show: false },
       zoom: { enabled: false },
+      // 축과 범례 자리를 비워 두지 않는다. 눈금은 숨기고 날짜는 컴포넌트가 적는다.
+      sparkline: { enabled: true },
     },
     series,
     colors,
@@ -153,11 +177,12 @@ export function buildValueChartOptions({
     fill: {
       type: fillType,
       gradient: {
-        shade: 'light',
         type: 'vertical',
-        shadeIntensity: 1,
+        // 음영 계산을 쓰지 않는다. 계열 색을 그대로 두고 아래로 갈수록 투명해진다.
+        shadeIntensity: 0,
+        inverseColors: false,
         opacityFrom: 0.7,
-        opacityTo: 0.9,
+        opacityTo: 0.05,
         stops: [0, 90, 100],
       },
     },
@@ -174,34 +199,22 @@ export function buildValueChartOptions({
       padding: { top: 16, right: 8, bottom: 0, left: 8 },
     },
     xaxis: {
-      type: 'category',
-      categories: dates,
-      tickAmount: 2,
-      tickPlacement: 'on',
+      // 거래일 인덱스를 축으로 쓴다. 휴일은 건너뛰고 거래일은 같은 간격으로 놓인다.
+      // 값→픽셀 변환은 계열에 x가 실려 있을 때만 이뤄지므로 구간 음영도 이 축을 따른다.
+      type: 'numeric',
       axisBorder: { show: false },
       axisTicks: { show: false },
       tooltip: { enabled: false },
       crosshairs: {
         stroke: { color: resolveColor('var(--color-border-strong)'), width: 1 },
       },
-      labels: {
-        rotate: 0,
-        rotateAlways: false,
-        trim: false,
-        hideOverlappingLabels: false,
-        // 양 끝 날짜만 읽는다. 사이 날짜는 선이 이미 보여 준다.
-        formatter: (value: string) =>
-          value === firstDate || value === lastDate ? formatDate(value) : '',
-        style: {
-          colors: resolveColor('var(--color-text-4)'),
-          fontSize: '12px',
-        },
-      },
+      // 축 라벨은 가운데 정렬이라 양 끝 날짜가 잘린다. 날짜는 컴포넌트가 HTML로 적는다.
+      labels: { show: false },
     },
     yaxis: {
       show: false,
-      min: flat ? min - 1 : min,
-      max: flat ? max + 1 : max,
+      min: bottom,
+      max: top,
     },
     annotations: {
       yaxis:
@@ -220,8 +233,8 @@ export function buildValueChartOptions({
         const color = resolveColor(interval.color);
         return [
           {
-            x: snapped.x1,
-            x2: snapped.x2,
+            x: snapped.from,
+            x2: snapped.to,
             fillColor: color,
             opacity: 0.09,
             borderColor: 'transparent',
@@ -260,7 +273,7 @@ export function buildValueChartOptions({
         if (overlay && compareValue !== null && compareValue !== undefined) {
           rows.push(`${overlay.label} ${formatValue(compareValue)}`);
         }
-        return `<div class="rounded-panel bg-card px-3 py-2 text-caption text-text-2"><p class="font-semibold text-text-1">${formatDate(point.date)}</p>${rows
+        return `<div class="px-3 py-2 text-caption text-text-2"><p class="font-semibold text-text-1">${formatDate(point.date)}</p>${rows
           .map((row) => `<p>${row}</p>`)
           .join('')}</div>`;
       },

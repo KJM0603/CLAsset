@@ -29,16 +29,21 @@ function callTooltip(
   return custom({ dataPointIndex });
 }
 
-it('기준 계열은 면으로 그리고 날짜를 카테고리로 쓴다', () => {
+it('거래일 인덱스를 x로 실어 면으로 그린다', () => {
+  // 인덱스를 실어야 구간 음영이 값→픽셀 변환을 타고, 거래일은 같은 간격으로 놓인다.
   const options = buildValueChartOptions(base);
 
-  expect(options.xaxis?.categories).toEqual([
-    '2020-01-02',
-    '2020-06-30',
-    '2020-12-30',
-  ]);
+  expect(options.xaxis?.type).toBe('numeric');
   expect(options.series).toEqual([
-    { name: '내 전략', type: 'area', data: [1_000_000, 1_100_000, 1_050_000] },
+    {
+      name: '내 전략',
+      type: 'area',
+      data: [
+        [0, 1_000_000],
+        [1, 1_100_000],
+        [2, 1_050_000],
+      ],
+    },
   ]);
 });
 
@@ -46,8 +51,8 @@ it('기준선을 축 범위에 포함한다', () => {
   // 애노테이션은 축을 늘려 주지 않는다. 범위 밖이면 기준선이 그려지지 않는다.
   const options = buildValueChartOptions({ ...base, baseline: 900_000 });
 
-  expect(yRange(options).min).toBe(900_000);
-  expect(yRange(options).max).toBe(1_100_000);
+  expect(yRange(options).min).toBeLessThanOrEqual(900_000);
+  expect(yRange(options).max).toBeGreaterThanOrEqual(1_100_000);
   expect(options.annotations?.yaxis?.[0]?.y).toBe(900_000);
 });
 
@@ -66,7 +71,7 @@ it('비교 계열을 기준 계열의 날짜에 맞추고 빈 날짜는 앞값�
     ...base,
     overlay: {
       label: '위험중립형',
-      // 가운데 날짜가 없다. 인덱스로 붙이면 12월 값이 6월에 붙는다.
+      // 가운데 날짜가 없다. 그대로 두면 12월 값이 6월 자리에 붙는다.
       points: [
         { date: '2020-01-02', value: 1_000_000 },
         { date: '2020-12-30', value: 1_020_000 },
@@ -79,9 +84,22 @@ it('비교 계열을 기준 계열의 날짜에 맞추고 빈 날짜는 앞값�
     {
       name: '위험중립형',
       type: 'line',
-      data: [1_000_000, 1_000_000, 1_020_000],
+      data: [
+        [0, 1_000_000],
+        // null을 남기면 그 뒤가 아예 그려지지 않아 앞값으로 채운다.
+        [1, 1_000_000],
+        [2, 1_020_000],
+      ],
     },
-    { name: '내 전략', type: 'area', data: [1_000_000, 1_100_000, 1_050_000] },
+    {
+      name: '내 전략',
+      type: 'area',
+      data: [
+        [0, 1_000_000],
+        [1, 1_100_000],
+        [2, 1_050_000],
+      ],
+    },
   ]);
   expect(options.stroke?.dashArray).toEqual([7, 0]);
 });
@@ -115,21 +133,20 @@ it('구간은 거래일에 맞춰 번호와 함께 음영으로 그리고, 범�
 
   const shades = options.annotations?.xaxis ?? [];
   expect(shades).toHaveLength(2);
-  expect(shades[0]?.x).toBe('2020-01-02');
-  expect(shades[0]?.x2).toBe('2020-06-30');
+  expect(shades[0]?.x).toBe(0);
+  expect(shades[0]?.x2).toBe(1);
   expect(shades[0]?.label?.text).toBe('1');
+  expect(shades[1]?.x).toBe(2);
+  expect(shades[1]?.x2).toBe(2);
   expect(shades[1]?.label?.text).toBe('2');
 });
 
-it('양 끝 날짜만 축에 적는다', () => {
+it('축 라벨은 그리지 않는다', () => {
+  // 축 라벨은 가운데 정렬이라 양 끝 날짜가 잘린다. 날짜는 컴포넌트가 HTML로 적는다.
   const options = buildValueChartOptions(base);
-  const formatter = options.xaxis?.labels?.formatter as (
-    value: string,
-  ) => string;
 
-  expect(formatter('2020-01-02')).toBe('2020.01.02');
-  expect(formatter('2020-12-30')).toBe('2020.12.30');
-  expect(formatter('2020-06-30')).toBe('');
+  expect(options.xaxis?.labels?.show).toBe(false);
+  expect(options.yaxis).toMatchObject({ show: false });
 });
 
 it('툴팁에 날짜와 금액을 남기고 가리킨 지점을 알린다', () => {

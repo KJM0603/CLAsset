@@ -36,6 +36,9 @@ it('크기를 CSS 비율로만 정하고 이름표를 남긴다', () => {
   expect(figure.style.height).toBe('');
   expect(figure.classList.contains('aspect-[760/288]')).toBe(true);
   expect(chartProbe.options?.series).toHaveLength(1);
+  // 축 라벨은 끄고 양 끝 날짜는 여기서 적는다.
+  expect(screen.getByText('2020.01.02')).toBeTruthy();
+  expect(screen.getByText('2020.12.30')).toBeTruthy();
 });
 
 it('비교 계열을 넘기면 같은 축에 계열을 하나 더 그린다', () => {

@@ -106,6 +106,14 @@
     }
   }
 
+  /* ApexCharts 툴팁 껍데기를 패널 토큰에 맞춘다. 내용은 차트 옵션에서 만든다. */
+  .apexcharts-tooltip.apexcharts-theme-light {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-card);
+    box-shadow: var(--shadow-control);
+  }
+
   .allocation-range {
     cursor: pointer;
     height: var(--spacing-touch);

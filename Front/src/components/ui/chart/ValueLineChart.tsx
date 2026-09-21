@@ -57,9 +57,23 @@ export default function ValueLineChart({
     onActive: onActiveChange,
   });
 
+  const firstDate = points[0]?.date;
+  const lastDate = points[points.length - 1]?.date;
+
   return (
-    <figure aria-label={label} className={`m-0 w-full ${className}`}>
-      <ApexChart options={options} className="h-full w-full" />
+    <figure aria-label={label} className={`relative m-0 w-full ${className}`}>
+      {/* ApexCharts는 자기 높이를 min-height로 걸어 둔다. 높이를 확정해 주면 비율이 흔들리지 않는다. */}
+      <ApexChart
+        options={options}
+        className="absolute inset-x-0 top-0 bottom-6"
+      />
+      {/* 축 라벨은 가운데 정렬이라 양 끝 날짜가 잘린다. 날짜는 여기서 적는다. */}
+      {firstDate && lastDate && (
+        <div className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-between px-2 text-caption text-text-4">
+          <span>{formatDate(firstDate)}</span>
+          <span>{formatDate(lastDate)}</span>
+        </div>
+      )}
     </figure>
   );
 }

@@ -22,30 +22,47 @@ interface ApexChartProps {
 export default function ApexChart({ options, className }: ApexChartProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ApexCharts | null>(null);
+  const optionsRef = useRef(options);
   const lastOptionsRef = useRef('');
+
+  useEffect(() => {
+    optionsRef.current = options;
+    const chart = chartRef.current;
+    // 아직 만들지 않았으면 아래 효과가 이 최신 옵션으로 만든다.
+    if (!chart) return;
+    const serialized = JSON.stringify(options);
+    if (serialized === lastOptionsRef.current) return;
+    lastOptionsRef.current = serialized;
+    void chart.updateOptions(options, false, false);
+  }, [options]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const serialized = JSON.stringify(options);
-    if (!chartRef.current) {
-      lastOptionsRef.current = serialized;
-      chartRef.current = new ApexCharts(host, options);
-      void chartRef.current.render();
-      return;
-    }
-    if (serialized === lastOptionsRef.current) return;
-    lastOptionsRef.current = serialized;
-    void chartRef.current.updateOptions(options, false, false);
-  }, [options]);
-
-  useEffect(
-    () => () => {
+    // 크기가 0인 동안 만들면 0×0 svg를 그리고 스스로 회복하지 않는다.
+    const create = () => {
+      if (chartRef.current) return;
+      if (host.clientWidth === 0 || host.clientHeight === 0) return;
+      lastOptionsRef.current = JSON.stringify(optionsRef.current);
+      const chart = new ApexCharts(host, optionsRef.current);
+      chartRef.current = chart;
+      void chart.render();
+    };
+    create();
+    // 아직 크기가 없었다면 잡히는 순간 만든다.
+    const observer = new ResizeObserver(create);
+    observer.observe(host);
+    return () => {
+      observer.disconnect();
       chartRef.current?.destroy();
       chartRef.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
 
-  return <div ref={hostRef} className={className} />;
+  return (
+    <div className={className}>
+      {/* ApexCharts는 '100%' 높이를 부모 크기로 계산한다. 크기가 정해진 상자를 부모로 둔다. */}
+      <div ref={hostRef} className="h-full w-full" />
+    </div>
+  );
 }
