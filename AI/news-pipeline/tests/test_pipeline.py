@@ -167,6 +167,42 @@ class QueryTests(unittest.TestCase):
         snapshot["issues"][0]["eventType"] = "MARKET_STRESS"
         self.assertEqual([402], self._ids(snapshot))
 
+    def test_sentiment_only_catalyst_is_withheld_like_a_stress_report(self):
+        """The market's own move, filed as a catalyst because it missed the stress gate.
+
+        The prompt routes a move that fails the MARKET_STRESS threshold into
+        MARKET_CATALYST, so "KOSPI tops 4520" and "Asian shares rally" arrive
+        under that type with RISK_APPETITE as their only channel -- the value
+        the extractor uses when it found no real economic path at all.  Of the
+        2025-2026 catalysts published so far, fourteen looked like this.
+        """
+        snapshot = self._ranked(
+            (501, {"publisherCount": 500, "articleCount": 500, "burstEvidence": "CONFIRMED"}),
+            (502, {"publisherCount": 3, "articleCount": 3, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        snapshot["issues"][0]["eventType"] = "MARKET_CATALYST"
+        snapshot["issues"][0]["macroVariables"] = ["RISK_APPETITE"]
+        self.assertEqual([502], self._ids(snapshot))
+
+    def test_a_catalyst_that_names_a_channel_is_kept_even_when_prices_are_in_the_title(self):
+        # Tariffs, the won at 1,500, crude on an OPEC decision: real paths.
+        snapshot = self._ranked(
+            (511, {"publisherCount": 500, "articleCount": 500, "burstEvidence": "CONFIRMED"}),
+            (512, {"publisherCount": 3, "articleCount": 3, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        snapshot["issues"][0]["eventType"] = "MARKET_CATALYST"
+        snapshot["issues"][0]["macroVariables"] = ["TRADE", "RISK_APPETITE"]
+        self.assertEqual([511, 512], self._ids(snapshot))
+
+    def test_other_types_are_untouched_by_the_channel_rule(self):
+        # MACRO_RELEASE with only RISK_APPETITE is still a released statistic.
+        snapshot = self._ranked(
+            (521, {"publisherCount": 5, "articleCount": 5, "burstEvidence": "NOT_CONFIRMED"}),
+        )
+        snapshot["issues"][0]["eventType"] = "MACRO_RELEASE"
+        snapshot["issues"][0]["macroVariables"] = ["RISK_APPETITE"]
+        self.assertEqual([521], self._ids(snapshot))
+
     def test_market_catalyst_is_kept_because_it_names_a_cause(self):
         snapshot = self._ranked(
             (411, {"publisherCount": 500, "articleCount": 500, "burstEvidence": "CONFIRMED"}),

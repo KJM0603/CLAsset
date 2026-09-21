@@ -178,7 +178,8 @@ public class ResultIssueService {
         List<IssueRef> refs = candidates.stream()
                 .map(issue -> new IssueRef(issue.getId().getIssueId(), issue.getEventStartDate(),
                         issue.getEventEndDate(), issue.getScore().doubleValue(), issue.getEventType(),
-                        issue.getPublisherCount(), issue.getArticleCount(), issue.getBurstEvidence()))
+                        issue.getPublisherCount(), issue.getArticleCount(), issue.getBurstEvidence(),
+                        responseMapper.channelsOf(issue)))
                 .toList();
         List<IssueRef> selected = IssueMatcher.match(interval.getStartDate(), interval.getEndDate(), refs,
                 IssueMatcher.DEFAULT_LIMIT, matchingPolicy);
