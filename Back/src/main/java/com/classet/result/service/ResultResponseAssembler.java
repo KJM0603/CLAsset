@@ -95,7 +95,8 @@ public class ResultResponseAssembler {
                 portfolio.getTotalAmount(),
                 portfolio.getRequestedStartDate(),
                 portfolio.getRequestedEndDate(),
-                assemblePortfolioAssets(portfolio, stockAssets));
+                assemblePortfolioAssets(portfolio, stockAssets),
+                portfolio.getRebalancing());
     }
 
     /** Result ID가 최상위에 있는 실행/재조회용 요약을 조립한다. */
@@ -107,7 +108,9 @@ public class ResultResponseAssembler {
                 result.getReturnRate(),
                 result.getMaxDrawdown(),
                 assembleEndAssetRatios(result.getId(), endAssetRatios),
-                assembleVersions(result));
+                assembleVersions(result),
+                result.getRebalanceCount(),
+                result.getRebalanceTurnover());
     }
 
     /** Result ID가 내부에 있는 비교/보관함 상세용 요약을 조립한다. */
@@ -120,7 +123,9 @@ public class ResultResponseAssembler {
                 result.getReturnRate(),
                 result.getMaxDrawdown(),
                 assembleEndAssetRatios(result.getId(), endAssetRatios),
-                assembleVersions(result));
+                assembleVersions(result),
+                result.getRebalanceCount(),
+                result.getRebalanceTurnover());
     }
 
     /** 실행 당시 Result에 고정된 버전 값을 가공 없이 반환한다. */
@@ -171,7 +176,8 @@ public class ResultResponseAssembler {
                 portfolio.getTotalAmount(),
                 portfolio.getRequestedStartDate(),
                 portfolio.getRequestedEndDate(),
-                assemblePortfolioAssets(portfolio, stockAssets));
+                assemblePortfolioAssets(portfolio, stockAssets),
+                portfolio.getRebalancing());
     }
 
     private List<PortfolioAssetResponse> assemblePortfolioAssets(

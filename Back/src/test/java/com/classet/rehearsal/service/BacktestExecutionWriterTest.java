@@ -146,6 +146,9 @@ class BacktestExecutionWriterTest {
         verify(portfolioRepository, times(4)).saveAndFlush(portfolioCaptor.capture());
         List<Portfolio> portfolios = portfolioCaptor.getAllValues();
         assertThat(portfolios.get(0).getParentPortfolioId()).isNull();
+        // spec 정책(없음)이 부모·자식 Portfolio에 저장되고, 결과에는 v1.3 리밸런싱 값이 0으로 기록된다
+        assertThat(portfolios).extracting(Portfolio::getRebalancing)
+                .containsOnly(com.classet.rehearsal.entity.RebalancingPolicy.NONE);
         assertThat(portfolios.subList(1, 4))
                 .allSatisfy(portfolio -> {
                     assertThat(portfolio.getParentPortfolioId()).isEqualTo(portfolios.get(0).getId());
@@ -181,6 +184,8 @@ class BacktestExecutionWriterTest {
         assertThat(results).extracting(Result::getIssueDataVersion)
                 .containsOnly("issues-v1");
         assertThat(results.get(0).getCalculationMs()).isEqualTo(321);
+        assertThat(results).extracting(Result::getRebalanceCount).containsOnly(0);
+        assertThat(results).extracting(Result::getRebalanceTurnover).containsOnly(0L);
         assertThat(results.subList(1, 4)).extracting(Result::getCalculationMs).containsOnlyNulls();
 
         @SuppressWarnings("unchecked")

@@ -16,6 +16,7 @@ import java.util.List;
  * @param actualStartDate 실제 계산 시작일
  * @param actualEndDate 실제 계산 종료일
  * @param points 계산에 사용한 모든 날짜의 전체 평가금액
+ * @param rebalanceDates 리밸런싱이 실행된 거래일 (계산 정책 v1.3). 없음 정책이면 빈 배열. 그래프 마커용
  */
 public record ResultGraphResponse(
         Long portfolioId,
@@ -23,8 +24,19 @@ public record ResultGraphResponse(
         String currency,
         LocalDate actualStartDate,
         LocalDate actualEndDate,
-        List<Point> points
+        List<Point> points,
+        List<LocalDate> rebalanceDates
 ) {
+    public ResultGraphResponse {
+        rebalanceDates = rebalanceDates == null ? List.of() : List.copyOf(rebalanceDates);
+    }
+
+    /** 리밸런싱 없음. v1.2 이전 호출 지점과 호환된다. */
+    public ResultGraphResponse(Long portfolioId, Long resultId, String currency,
+                               LocalDate actualStartDate, LocalDate actualEndDate, List<Point> points) {
+        this(portfolioId, resultId, currency, actualStartDate, actualEndDate, points, List.of());
+    }
+
     /**
      * 평가 날짜 한 개의 포트폴리오 전체 가치를 표현한다.
      *

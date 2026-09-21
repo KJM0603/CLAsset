@@ -30,7 +30,8 @@
         "type": "CASH",
         "amount": 1000000
       }
-    ]
+    ],
+    "rebalancing": "QUARTERLY"
   },
   "result": {
     "resultId": 1,
@@ -61,7 +62,9 @@
       "financialDataVersion": "financial-total-return-2026-09-07.v1",
       "calculationPolicyVersion": "buy-and-hold-total-return.v2",
       "issueDataVersion": "gdelt-20150301-20260731.v1"
-    }
+    },
+    "rebalanceCount": 19,
+    "rebalanceTurnover": 3120000
   },
   "intervals": [
     {

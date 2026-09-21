@@ -1,6 +1,7 @@
 package com.classet.result.dto;
 
 import com.classet.rehearsal.dto.PortfolioAssetResponse;
+import com.classet.rehearsal.entity.RebalancingPolicy;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -47,8 +48,14 @@ public record ResultComparisonResponse(
             Long totalAmount,
             LocalDate startDate,
             LocalDate endDate,
-            List<PortfolioAssetResponse> assets
+            List<PortfolioAssetResponse> assets,
+            RebalancingPolicy rebalancing
     ) {
+        /** 리밸런싱 없음. v1.2 이전 호출 지점과 호환된다. */
+        public Portfolio(Long portfolioId, Long totalAmount, LocalDate startDate, LocalDate endDate,
+                         List<PortfolioAssetResponse> assets) {
+            this(portfolioId, totalAmount, startDate, endDate, assets, RebalancingPolicy.NONE);
+        }
     }
 
     /**
@@ -62,6 +69,8 @@ public record ResultComparisonResponse(
         SAME_RETURN_MIN_RISK,
         /** 가장 적게 바꿔서 나보다 나은 배분. 수익률·낙폭 모두 원본 이상인 조합 중 원본 비중과 가장 가까운 것. */
         NEAREST_BETTER,
+        /** 같은 배분, 리밸런싱만 다르게 (v1.3). 원본과 비중은 같고 {@code portfolio.rebalancing}이 반대다. */
+        REBALANCING_TOGGLE,
         /** (v1.1 이전) 같은 조건에서 누적 수익률이 가장 높은 전략. */
         MAX_RETURN,
         /** (v1.1 이전) 같은 조건에서 낙폭의 크기가 가장 작은 전략. 음수 수치의 최솟값을 뜻하지 않는다. */

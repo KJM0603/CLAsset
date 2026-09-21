@@ -66,6 +66,14 @@ public class Result {
     @Column(name = "matching_policy_version", nullable = false, length = 100)
     private String matchingPolicyVersion = DEFAULT_MATCHING_POLICY_VERSION;
 
+    /** 리밸런싱 실행 횟수 (계산 정책 v1.3). v1.3 이전 결과는 null, 없음 정책은 0. */
+    @Column(name = "rebalance_count")
+    private Integer rebalanceCount;
+
+    /** 누적 매매금액, 원 단위 (계산 정책 v1.3). v1.3 이전 결과는 null, 없음 정책은 0. */
+    @Column(name = "rebalance_turnover")
+    private Long rebalanceTurnover;
+
     protected Result() {
     }
 
@@ -73,6 +81,20 @@ public class Result {
                   Long finalValue, BigDecimal returnRate, BigDecimal maxDrawdown,
                   Integer calculationMs, String financialDataVersion,
                   String calculationPolicyVersion, String issueDataVersion) {
+        this(portfolioId, actualStartDate, actualEndDate, finalValue, returnRate, maxDrawdown,
+                calculationMs, financialDataVersion, calculationPolicyVersion, issueDataVersion, null, null);
+    }
+
+    public Result(Long portfolioId, LocalDate actualStartDate, LocalDate actualEndDate,
+                  Long finalValue, BigDecimal returnRate, BigDecimal maxDrawdown,
+                  Integer calculationMs, String financialDataVersion,
+                  String calculationPolicyVersion, String issueDataVersion,
+                  Integer rebalanceCount, Long rebalanceTurnover) {
+        if ((rebalanceCount == null) != (rebalanceTurnover == null)) {
+            throw new IllegalArgumentException("리밸런싱 횟수와 누적 매매금액은 함께 있거나 함께 없어야 합니다.");
+        }
+        this.rebalanceCount = rebalanceCount;
+        this.rebalanceTurnover = rebalanceTurnover;
         this.portfolioId = portfolioId;
         this.actualStartDate = actualStartDate;
         this.actualEndDate = actualEndDate;
@@ -132,6 +154,14 @@ public class Result {
 
     public BigDecimal getMaxDrawdown() {
         return maxDrawdown;
+    }
+
+    public Integer getRebalanceCount() {
+        return rebalanceCount;
+    }
+
+    public Long getRebalanceTurnover() {
+        return rebalanceTurnover;
     }
 
     public Instant getCreatedAt() {
