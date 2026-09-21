@@ -244,6 +244,11 @@ export function buildValueChartOptions({
       // 거래일 인덱스를 축으로 쓴다. 휴일은 건너뛰고 거래일은 같은 간격으로 놓인다.
       // 값→픽셀 변환은 계열에 x가 실려 있을 때만 이뤄지므로 구간 음영도 이 축을 따른다.
       type: 'numeric',
+      // 축 범위를 데이터 폭으로 못 박는다. 확대한 채 조회 기간을 바꾸면 이전 확대 창이
+      // 남을 수 있는데, 데이터가 바뀔 때 이 범위가 함께 넘어가면서 확대가 풀린다.
+      // 확대 중에는 데이터가 그대로라 다시 그리기를 부르지 않으므로 확대를 방해하지 않는다.
+      min: 0,
+      max: Math.max(dates.length - 1, 1),
       axisBorder: { show: false },
       axisTicks: { show: false },
       tooltip: { enabled: false },

@@ -47,6 +47,14 @@ it('거래일 인덱스를 x로 실어 면으로 그린다', () => {
   ]);
 });
 
+it('x축 범위를 데이터 폭으로 못 박는다', () => {
+  // 확대한 채로 조회 기간을 바꿨을 때 이전 확대 창이 남지 않게 한다.
+  const options = buildValueChartOptions(base);
+
+  expect(options.xaxis?.min).toBe(0);
+  expect(options.xaxis?.max).toBe(2);
+});
+
 it('기준선을 축 범위에 포함한다', () => {
   // 애노테이션은 축을 늘려 주지 않는다. 범위 밖이면 기준선이 그려지지 않는다.
   const options = buildValueChartOptions({ ...base, baseline: 900_000 });
