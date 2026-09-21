@@ -140,8 +140,9 @@ pipeline {
       }
     }
 
+    // BE·FE 를 차례로 돈다. 동시에 돌리면 FE 테스트가 CPU 를 못 받아 시간 초과로 깨질 수 있다 (배포 잡 4단계와 같은 이유, 04 2026-09-21)
     stage('3 검증') {
-      parallel {
+      stages {
         stage('BE 테스트') {
           when { environment name: 'BE_CHANGED', value: 'true' }
           steps {
