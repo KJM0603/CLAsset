@@ -403,7 +403,14 @@ pipeline {
         // 다음 단계가 승인 대기다. 여기서 알려야 병합한 사람이 바로 누르러 간다.
         // 스캔이 깨진 빌드에는 보내지 않는다 (어차피 승인 단계까지 못 간다)
         success {
-          script { if (env.RISKY_CHANGED == 'true') { notifyAwait() } }
+          script {
+            if (env.RISKY_CHANGED == 'true') {
+              // 6a 는 input 지시자라 승인 전에는 steps 가 돌지 않는다. 그래서 타임아웃 ABORTED 알림이
+              // 마지막으로 steps 가 돈 단계(3 환경변수 검증)를 가리켰다 (2026-09-21 빌드 #147). 여기서 미리 바꾼다
+              env.FAILED_STAGE = '6a 배포 승인'
+              notifyAwait()
+            }
+          }
         }
       }
     }
