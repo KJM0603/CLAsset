@@ -54,7 +54,7 @@ groups:
         execErrState: Error
         labels: { severity: critical }
         annotations:
-          summary: "{{ .Labels.job }} ({{ .Labels.instance }}) 가 2분 넘게 수집되지 않는다"
+          summary: "{{ .Labels.job }} ({{ .Labels.instance }}) 가 2분 넘게 수집되지 않고 있어요"
 
       # backend 5xx. 트래픽이 적어 비율만 보면 요청 1건 실패도 100% 가 되므로 5분 동안 3건 이상일 때만 본다
       - uid: classet-backend-5xx
@@ -86,7 +86,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "backend 5xx 가 최근 5분 동안 요청의 5% 이상이고 3건 이상이다"
+          summary: "backend 5xx 가 최근 5분 동안 요청의 5% 이상이고 3건 이상이에요"
 
       # 루트 파일시스템 여유 15% 미만. 데이터 서버는 HDFS 가 같은 디스크라 Spark 실행 중 사용량이 크게 는다(04 2026-09-15, 14일 실행 +46G)
       - uid: classet-disk-low
@@ -113,7 +113,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이다"
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이에요"
 
       # 오프사이트 백업(데이터 서버 backup-pull.sh, 05 §17.7)이 보관한 가장 새 덤프가 30시간 넘게 오래됨.
       # 서비스 서버 04:30 백업이 빠졌든, 05:00 끌어오기가 실패했든 같은 증상이다. 지표가 아예 없으면(수집기 미설정·스크립트 미실행) 그것도 알린다
@@ -141,7 +141,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "데이터 서버의 오프사이트 DB 백업 사본이 30시간 넘게 갱신되지 않았다 (서비스 서버 backup.log 와 데이터 서버 pull.log 확인)"
+          summary: "데이터 서버의 오프사이트 DB 백업 사본이 30시간 넘게 갱신되지 않았어요 (서비스 서버 backup.log 와 데이터 서버 pull.log 를 확인해주세요)"
 
       # 사용 가능 메모리 10% 미만. 컨테이너 OOM kill 직전 신호
       - uid: classet-memory-low
@@ -168,7 +168,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이다"
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이에요"
 
       # 종목 가용성 조회가 원본 가격 fallback 으로 빠지고 있다 (AssetAvailabilityRepository).
       # 파생 데이터가 STALE 이거나 거래일 서수 경계가 없으면 느린 경로로 돈다. 2026-09-17 배포 #110 이
@@ -203,4 +203,4 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "종목 가용성 조회가 원본 가격 fallback 으로 돌고 있다 (원인 {{ .Labels.reason }}). 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행한다 (04 2026-09-17)"
+          summary: "종목 가용성 조회가 원본 가격 fallback 으로 돌고 있어요 (원인 {{ .Labels.reason }}). 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행해주세요 (04 2026-09-17)"

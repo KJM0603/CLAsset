@@ -21,9 +21,11 @@ import {
   type Chapter2AssetKey,
 } from '@/features/learning/chapter2Draft';
 import {
+  allSituationsCleared,
   isLastSituation,
   markSituationCleared,
   nextSituation,
+  readClearedSituations,
   situationPath,
 } from '@/features/learning/chapter2Stage';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
@@ -401,20 +403,38 @@ export default function Chapter2ComparePage() {
   const others = plans.filter((plan) => plan.comparisonType !== 'MINE');
   const other = others.find((plan) => plan.comparisonType === selected);
   const totalStages = query.situations.length;
-  const last = situation
-    ? isLastSituation(query.situations, situation.code)
+  /*
+   * 이 상황까지 마쳤다고 치고 남은 상황이 있는지 본다.
+   * 상황 이동 드롭다운과 주소로 순서를 건너뛸 수 있어, '마지막 상황인가'로는 수료를 판단할 수 없다.
+   * 마지막 상황부터 풀면 앞의 세 상황을 건너뛴 채로 Chapter 3이 열렸다.
+   */
+  const allCleared = situation
+    ? allSituationsCleared(query.situations, [
+        ...readClearedSituations(session?.userId),
+        situation.code,
+      ])
     : false;
   const stageLabel = situation
     ? `상황 ${situation.stage} / ${totalStages}`
     : '';
   const completed = status ? isChapterCompleted(status, 2) : false;
+  /*
+   * 이미 수료한 사람은 서버 기록을 믿는다. 클리어 기록은 이 브라우저에만 있어서,
+   * 다른 브라우저로 다시 풀 때 네 상황을 또 채우게 만들면 나갈 문이 막힌다.
+   * 그때는 순서상 마지막 상황에서 다음 장으로 보내던 기존 흐름을 그대로 쓴다.
+   */
+  const canOpenChapter3 =
+    completed && situation
+      ? isLastSituation(query.situations, situation.code)
+      : allCleared;
 
-  // 마지막 상황은 서버에 수료가 남아야 다음 장이 열린다. 저장이 끝난 뒤에만 팝업을 띄운다.
+  // 네 상황을 다 마쳐야 서버에 수료가 남고 다음 장이 열린다. 저장이 끝난 뒤에만 팝업을 띄운다.
   const finishSituation = async () => {
     if (!situation || completing) return;
     markSituationCleared(session?.userId, situation.code);
-    if (!last) {
+    if (!canOpenChapter3) {
       // 마친 상황을 다시 푼 뒤에도 바로 뒤 상황으로 이어진다.
+      // 뒤가 없으면 코드 없는 주소가 아직 마치지 않은 첫 상황으로 보낸다.
       const next = nextSituation(query.situations, situation.code);
       void navigate(situationPath(next?.code));
       return;
@@ -596,7 +616,7 @@ export default function Chapter2ComparePage() {
           >
             {completing
               ? '수료 저장 중…'
-              : last
+              : canOpenChapter3
                 ? completed
                   ? 'Chapter 3 열기'
                   : 'Chapter 2 수료하고 Chapter 3 열기'

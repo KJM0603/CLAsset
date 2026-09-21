@@ -53,6 +53,19 @@ class NewsTests(unittest.TestCase):
         for evidence in output["reportedFactDrafts"][0]["evidence"]:
             self.assertIn(evidence["quote"], draft["confirmedFacts"][0]["evidence"][0]["quote"])
 
+    def test_duplicate_model_channels_collapse_to_one_in_the_draft(self):
+        source = {"sourceId": "s", "publisher": "p", "title": "관세 발표", "url": "https://example.org/tariff",
+                  "publishedAt": "2025-08-05T00:00:00Z", "sourceType": "PRESS", "content": "Tariffs were announced."}
+        output = {"eventStartDate": "2025-08-05", "eventEndDate": "2025-08-05", "eventType": "TRADE_POLICY", "eventScope": "DAILY",
+                  "economicChannels": ["TRADE", "TRADE", "FX"], "primaryChannel": "TRADE", "decision": "PUBLISH_CANDIDATE",
+                  "confidence": .8, "uncertainties": [],
+                  "reportedFactDrafts": [{"text": "관세가 발표됐다.", "evidence": [{"sourceId": "s", "quote": "Tariffs were announced."}]}]}
+        draft = to_draft(source, output)
+        # The handoff schema requires unique macroVariables; order of first occurrences is kept.
+        self.assertEqual(["TRADE", "FX"], draft["macroVariables"])
+        self.assertEqual(["TRADE", "FX"], draft["economicBridge"]["channels"])
+        self.assertEqual(["TRADE", "TRADE", "FX"], output["economicChannels"], "the model output itself is not mutated")
+
     def test_local_source_addresses_blocked(self):
         with self.assertRaises(FetchError):
             public_url("file:///etc/passwd")

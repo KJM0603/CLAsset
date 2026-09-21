@@ -1,11 +1,6 @@
-import {
-  useEffect,
-  useRef,
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
+import useModalDialog from '@/components/ui/useModalDialog';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 
 interface CompletionAction {
@@ -63,40 +58,9 @@ export default function ChapterCompletionDialog({
   secondary,
   onClose,
 }: ChapterCompletionDialogProps) {
-  const dialog = useRef<HTMLDivElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeButton.current?.focus();
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, []);
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const focusable = Array.from(
-      dialog.current?.querySelectorAll<HTMLElement>('button, a[href]') ?? [],
-    );
-    const first = focusable[0];
-    const last = focusable.at(-1);
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first?.focus();
-    }
-  };
+  // 닫기 버튼이 팝업 안 첫 초점 대상이라 훅이 알아서 거기로 초점을 넣는다.
+  const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
+    useModalDialog<HTMLDivElement>(onClose);
 
   return (
     <div
@@ -117,16 +81,15 @@ export default function ChapterCompletionDialog({
         </div>
       ))}
       <div
-        ref={dialog}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="chapter-completion-title"
-        onKeyDown={handleKeyDown}
+        onKeyDown={onDialogKeyDown}
         className="completion-dialog relative z-10 flex max-h-[calc(100svh-1.5rem)] w-full flex-col overflow-hidden rounded-t-[1.25rem] bg-card shadow-2xl sm:max-w-[32.5rem] sm:rounded-modal"
       >
         <div className="relative flex shrink-0 flex-col items-center bg-gradient-to-b from-tint to-tint-weak px-5 pt-5 sm:px-8 sm:pt-8">
           <button
-            ref={closeButton}
             type="button"
             aria-label="수료 팝업 닫기"
             onClick={onClose}

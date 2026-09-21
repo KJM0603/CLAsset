@@ -6,12 +6,9 @@ import Card from '@/components/ui/Card';
 import DatePicker from '@/components/ui/DatePicker';
 import InlineFieldError from '@/components/ui/InlineFieldError';
 import Input from '@/components/ui/Input';
-import Pager, {
-  CARDS_PER_PAGE,
-  SortToggle,
-} from '@/components/ui/ListControls';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
+import ArchiveDialog from '@/features/rehearsal/ArchiveDialog';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
 import stage1Manual from '@/assets/rehearsal/reh-stage1-manual.png';
 import stage1Vault from '@/assets/rehearsal/reh-stage1-vault.png';
@@ -51,10 +48,8 @@ import {
   addCalendarYears,
   QUICK_PERIOD_YEARS,
 } from '@/features/rehearsal/rehearsalDate';
-import { percent } from '@/features/rehearsal/format';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import { assetChartColors } from '@/components/ui/chart/chartColors';
-import { assetGroupNames } from '@/features/rehearsal/issueLabels';
 import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type {
   ArchivePortfolioSummary,
@@ -64,26 +59,6 @@ import type {
 
 const money = new Intl.NumberFormat('ko-KR');
 
-/** 서버 목록은 저장 일시 역순이다. 기간·이름순만 화면에서 다시 정렬한다. */
-type ArchiveSortKey = 'saved' | 'period' | 'title';
-
-const archiveSortOptions: Array<{ key: ArchiveSortKey; label: string }> = [
-  { key: 'saved', label: '저장순' },
-  { key: 'period', label: '기간순' },
-  { key: 'title', label: '이름순' },
-];
-
-/** 기간순은 최근 시작한 전략부터, 이름순은 한글 사전 순이다. */
-function sortArchive(
-  items: ArchivePortfolioSummary[],
-  sort: ArchiveSortKey,
-): ArchivePortfolioSummary[] {
-  if (sort === 'period')
-    return [...items].sort((a, b) => b.startDate.localeCompare(a.startDate));
-  if (sort === 'title')
-    return [...items].sort((a, b) => a.title.localeCompare(b.title, 'ko'));
-  return items;
-}
 const STAGE_CHARACTERS = [
   { name: '알', manual: stage1Manual, vault: stage1Vault },
   { name: '작은 개미', manual: stage2Manual, vault: stage2Vault },
@@ -177,8 +152,6 @@ export default function RehearsalPage() {
   const [archiveError, setArchiveError] = useState('');
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
-  const [archiveSort, setArchiveSort] = useState<ArchiveSortKey>('saved');
-  const [archivePage, setArchivePage] = useState(1);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
   // 성장 단계는 홈 지도와 같은 기준(수료한 Chapter 수)이다.
   const { status: learningStatus } = useLearningStatus();
@@ -223,17 +196,6 @@ export default function RehearsalPage() {
     .filter((row) => row.type === 'STOCK')
     .reduce((sum, row) => sum + amountOf(row.amountInput), 0);
   const totalAmount = validation.total;
-  const sortedArchive = sortArchive(archiveItems, archiveSort);
-  const archivePageCount = Math.max(
-    1,
-    Math.ceil(sortedArchive.length / CARDS_PER_PAGE),
-  );
-  // 정렬을 바꿔 쪽 수가 줄면 마지막 쪽을 본다.
-  const archiveCurrentPage = Math.min(archivePage, archivePageCount);
-  const shownArchive = sortedArchive.slice(
-    (archiveCurrentPage - 1) * CARDS_PER_PAGE,
-    archiveCurrentPage * CARDS_PER_PAGE,
-  );
   const ratio = (amount: number) =>
     totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
   // 도넛과 범례가 같은 순서로 쓰는 자산 구성. ETF·단일종목·채권·금·현금
@@ -984,106 +946,13 @@ export default function RehearsalPage() {
         </div>
       </form>
       {archiveOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-0 sm:p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="archive-picker-title"
-            className="h-svh max-h-none w-full max-w-2xl overflow-y-auto bg-card p-5 shadow-lg sm:h-auto sm:max-h-[80svh] sm:rounded-card sm:p-6"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <h2 id="archive-picker-title" className="text-title text-text-1">
-                저장한 전략 목록
-              </h2>
-              <Button
-                type="button"
-                variant="text"
-                onClick={() => setArchiveOpen(false)}
-              >
-                닫기
-              </Button>
-            </div>
-            <p className="mt-2 text-caption text-text-3">
-              고른 전략의 설정은 모두 다시 수정할 수 있어요.
-            </p>
-            {archiveItems.length > 1 && (
-              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-                <SortToggle
-                  options={archiveSortOptions}
-                  value={archiveSort}
-                  onChange={setArchiveSort}
-                />
-              </div>
-            )}
-            <div className="mt-5 space-y-3">
-              {shownArchive.map((item) => (
-                <button
-                  key={item.portfolioId}
-                  type="button"
-                  disabled={archiveLoadingId !== null}
-                  className="flex w-full items-center gap-4 rounded-control border border-border p-4 text-left hover:border-primary disabled:opacity-60"
-                  onClick={() => void applyArchive(item.portfolioId)}
-                >
-                  {/* 옆의 비중 문구가 같은 정보를 읽어 주므로 도넛은 장식이다. */}
-                  <DonutChart
-                    segments={item.assetRatios.map((ratio) => ({
-                      label: assetGroupNames[ratio.type],
-                      value: ratio.ratio * 100,
-                      color: assetChartColors[ratio.type],
-                    }))}
-                    size={72}
-                    thickness={14}
-                  />
-                  <span className="min-w-0 flex-1 break-keep">
-                    <strong>{item.title}</strong>
-                    <span className="mt-1 block text-caption text-text-3">
-                      {item.startDate} – {item.endDate} ·{' '}
-                      {money.format(item.totalAmount)}원
-                    </span>
-                    <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
-                      <span className="text-text-3">
-                        누적 수익률{' '}
-                        <strong className="text-error-text">
-                          {percent(item.returnRate)}
-                        </strong>
-                      </span>
-                      <span className="text-text-3">
-                        최대 낙폭{' '}
-                        <strong className="text-primary-hover">
-                          {percent(item.maxDrawdown)}
-                        </strong>
-                      </span>
-                    </span>
-                    <span className="mt-2 block text-caption text-text-3">
-                      {item.assetRatios
-                        .map(
-                          (ratio) =>
-                            `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
-                        )
-                        .join(' · ')}
-                    </span>
-                    {archiveLoadingId === item.portfolioId && (
-                      <span className="mt-2 block text-caption text-primary">
-                        전략을 불러오는 중이에요.
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <Pager
-              pageCount={archivePageCount}
-              current={archiveCurrentPage}
-              onChange={setArchivePage}
-              label="저장한 전략 쪽 이동"
-            />
-            {archiveError && (
-              <p className="mt-4 text-caption text-error-text" role="alert">
-                {archiveError}
-              </p>
-            )}
-          </div>
-        </div>
+        <ArchiveDialog
+          items={archiveItems}
+          loadingId={archiveLoadingId}
+          error={archiveError}
+          onSelect={(portfolioId) => void applyArchive(portfolioId)}
+          onClose={() => setArchiveOpen(false)}
+        />
       )}
       {pickerType && (
         <AssetPickerDialog

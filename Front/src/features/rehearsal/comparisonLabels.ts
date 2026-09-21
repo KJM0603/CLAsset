@@ -39,7 +39,11 @@ export const comparisonLabels: Record<
   },
 };
 
-/** 서버가 사전에 없는 유형을 보내도 화면이 깨지지 않게 유형명을 그대로 돌려준다. */
+/**
+ * 서버가 사전에 없는 유형을 보내도 화면이 깨지지 않게 유형명을 그대로 돌려준다.
+ * 백엔드가 새 비교 유형을 먼저 배포하면 프론트가 모르는 코드가 내려오는데,
+ * 사전을 직접 인덱싱하면 undefined 구조분해로 결과 화면 전체가 ErrorBoundary로 떨어진다.
+ */
 export function comparisonLabel(type: ComparisonType | string) {
   return (
     comparisonLabels[type as ComparisonType] ?? { name: String(type), note: '' }

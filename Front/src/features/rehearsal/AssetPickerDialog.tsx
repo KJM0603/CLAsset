@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
+import useModalDialog from '@/components/ui/useModalDialog';
 import type { AssetResponse, AssetType } from './types';
 
 interface AssetPickerDialogProps {
@@ -24,6 +25,8 @@ export default function AssetPickerDialog({
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'code' | 'name'>('code');
   const [selected, setSelected] = useState(selectedCodes);
+  const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
+    useModalDialog<HTMLDivElement>(onClose);
   const label = type === 'ETF' ? 'ETF' : '단일종목';
   const toggle = (code: string) =>
     setSelected((current) =>
@@ -56,6 +59,8 @@ export default function AssetPickerDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        onKeyDown={onDialogKeyDown}
         role="dialog"
         aria-modal="true"
         aria-labelledby="asset-picker-title"
