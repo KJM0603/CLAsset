@@ -1,28 +1,12 @@
-import { useEffect, useMemo } from 'react';
+// 테스트에서 이 경로만 스텁으로 바꾼다(vite.config.ts). jsdom은 ApexCharts를 그릴 수 없다.
+import ApexChart from '@/components/ui/chart/ApexChart';
 import {
-  Line,
-  LineChart,
-  ReferenceArea,
-  ReferenceLine,
-  Tooltip,
-  XAxis,
-  YAxis,
-  useActiveTooltipDataPoints,
-} from 'recharts';
+  buildValueChartOptions,
+  type ValueInterval,
+  type ValuePoint,
+} from './valueChartOptions';
 
-export interface ValuePoint {
-  /** YYYY-MM-DD */
-  date: string;
-  value: number;
-}
-
-export interface ValueInterval {
-  id: string | number;
-  startDate: string;
-  endDate: string;
-  /** CSS 색 문자열. 음영과 번호에 같이 쓴다. */
-  color: string;
-}
+export type { ValueInterval, ValuePoint };
 
 interface ValueLineChartProps {
   points: ValuePoint[];
@@ -43,43 +27,12 @@ interface ValueLineChartProps {
   formatDate?: (date: string) => string;
 }
 
-interface Row {
-  date: string;
-  value?: number;
-  overlay?: number;
-}
-
 const defaultFormatValue = (value: number) =>
   `${new Intl.NumberFormat('ko-KR').format(value)}원`;
 const defaultFormatDate = (date: string) => date.replaceAll('-', '.');
 
-/** 구간 경계를 그래프에 실제로 있는 날짜(거래일)로 맞춘다. 범위를 벗어나면 null */
-function snapInterval(dates: string[], interval: ValueInterval) {
-  const x1 = dates.find((date) => date >= interval.startDate);
-  const x2 = [...dates].reverse().find((date) => date <= interval.endDate);
-  return x1 && x2 && x1 <= x2 ? { x1, x2 } : null;
-}
-
-function ActiveReporter({
-  onActiveChange,
-}: {
-  onActiveChange: (point: ValuePoint) => void;
-}) {
-  const active = useActiveTooltipDataPoints<Row>();
-  // 훅은 렌더마다 새 객체를 돌려주므로 참조가 아니라 값으로 비교해야 무한 갱신에 빠지지 않는다.
-  const date = active?.[0]?.date;
-  const value = active?.[0]?.value;
-  useEffect(() => {
-    if (date !== undefined && value !== undefined) {
-      onActiveChange({ date, value });
-    }
-  }, [date, onActiveChange, value]);
-  return null;
-}
-
 /**
- * 일별 평가금액 선 그래프. 기준선과 비교 계열은 날짜로 합쳐 같은 축에 그린다.
- * 축이 어긋나면 비교가 아니라 착시라서 계열마다 축을 따로 두지 않는다.
+ * 일별 평가금액 면 그래프. 기준선과 비교 계열은 날짜로 합쳐 같은 축에 그린다.
  */
 export default function ValueLineChart({
   points,
@@ -93,105 +46,20 @@ export default function ValueLineChart({
   formatValue = defaultFormatValue,
   formatDate = defaultFormatDate,
 }: ValueLineChartProps) {
-  const rows = useMemo(() => {
-    const byDate = new Map<string, Row>();
-    points.forEach((point) =>
-      byDate.set(point.date, { date: point.date, value: point.value }),
-    );
-    overlay?.points.forEach((point) => {
-      const row = byDate.get(point.date) ?? { date: point.date };
-      byDate.set(point.date, { ...row, overlay: point.value });
-    });
-    // ISO 날짜 문자열은 사전순이 시간순이다.
-    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  }, [overlay, points]);
-
-  const dates = useMemo(() => rows.map((row) => row.date), [rows]);
-  const edgeTicks =
-    dates.length > 0 ? [dates[0]!, dates[dates.length - 1]!] : undefined;
+  const options = buildValueChartOptions({
+    points,
+    baseline,
+    overlay,
+    intervals,
+    seriesLabel,
+    formatValue,
+    formatDate,
+    onActive: onActiveChange,
+  });
 
   return (
     <figure aria-label={label} className={`m-0 w-full ${className}`}>
-      <LineChart
-        responsive
-        width="100%"
-        height="100%"
-        data={rows}
-        margin={{ top: 16, right: 8, bottom: 0, left: 8 }}
-      >
-        <XAxis
-          dataKey="date"
-          ticks={edgeTicks}
-          tickFormatter={formatDate}
-          tickLine={false}
-          axisLine={false}
-          tick={{ fontSize: 12, fill: 'var(--color-text-4)' }}
-        />
-        <YAxis hide domain={['auto', 'auto']} />
-        {intervals.map((interval, index) => {
-          const snapped = snapInterval(dates, interval);
-          if (!snapped) return null;
-          return (
-            <ReferenceArea
-              key={interval.id}
-              x1={snapped.x1}
-              x2={snapped.x2}
-              fill={interval.color}
-              fillOpacity={0.09}
-              strokeOpacity={0}
-              label={{
-                value: String(index + 1),
-                position: 'insideTopLeft',
-                fill: interval.color,
-                fontSize: 11,
-                fontWeight: 700,
-              }}
-            />
-          );
-        })}
-        {baseline !== undefined && (
-          <ReferenceLine
-            y={baseline}
-            ifOverflow="extendDomain"
-            stroke="var(--color-text-4)"
-            strokeDasharray="6 5"
-          />
-        )}
-        <Tooltip
-          formatter={(value) => formatValue(Number(value))}
-          labelFormatter={(value) => formatDate(String(value))}
-          cursor={{ stroke: 'var(--color-border-strong)' }}
-          contentStyle={{
-            borderRadius: 'var(--radius-panel)',
-            borderColor: 'var(--color-border)',
-            fontSize: 12,
-          }}
-        />
-        {overlay && (
-          <Line
-            type="linear"
-            dataKey="overlay"
-            name={overlay.label}
-            stroke="var(--color-text-3)"
-            strokeWidth={2}
-            strokeDasharray="7 5"
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
-          />
-        )}
-        <Line
-          type="linear"
-          dataKey="value"
-          name={seriesLabel}
-          stroke="var(--color-primary)"
-          strokeWidth={3}
-          dot={false}
-          activeDot={{ r: 5, strokeWidth: 3, fill: 'var(--color-card)' }}
-          isAnimationActive={false}
-        />
-        {onActiveChange && <ActiveReporter onActiveChange={onActiveChange} />}
-      </LineChart>
+      <ApexChart options={options} className="h-full w-full" />
     </figure>
   );
 }
