@@ -3,10 +3,11 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import AllocationList from './AllocationList';
 import { allocationRatios } from './allocation';
-import { comparisonLabels } from './comparisonLabels';
+import { comparisonLabel } from './comparisonLabels';
 import { manwon, percent } from './format';
 import { assetGroupNames } from './issueLabels';
-import type { AssetGroup, ResultComparison } from './types';
+import { rebalancingLabel } from './rehearsalForm';
+import type { AssetGroup, RebalancingPolicy, ResultComparison } from './types';
 
 /**
  * 내 비중과 비교 배분의 차이를 사람이 읽는 문장으로 만든다.
@@ -35,6 +36,7 @@ function allocationDiff(
 interface ComparisonCardProps {
   comparison: ResultComparison;
   mine: Array<{ type: AssetGroup; ratio: number }>;
+  mineRebalancing: RebalancingPolicy;
   overlaid: boolean;
   onToggleOverlay: () => void;
 }
@@ -42,11 +44,16 @@ interface ComparisonCardProps {
 function ComparisonCard({
   comparison,
   mine,
+  mineRebalancing,
   overlaid,
   onToggleOverlay,
 }: ComparisonCardProps) {
-  const { name, note } = comparisonLabels[comparison.comparisonType];
+  const { name, note } = comparisonLabel(comparison.comparisonType);
   const ratios = allocationRatios(comparison.portfolio);
+  // 토글 비교는 비중이 내 것과 같으므로 비중 차이 대신 리밸런싱 차이를 읽어 준다.
+  const isRebalancingToggle =
+    comparison.comparisonType === 'REBALANCING_TOGGLE';
+  const rebalanceCount = comparison.result.rebalanceCount;
   return (
     <article className="flex w-80 shrink-0 snap-start flex-col rounded-panel border border-border bg-surface-1 p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -80,9 +87,19 @@ function ComparisonCard({
         </div>
       </dl>
       <div className="mt-4 border-t border-border pt-4">
-        <p className="text-caption text-text-3">내 비중과의 차이</p>
+        <p className="text-caption text-text-3">
+          {isRebalancingToggle ? '리밸런싱 차이' : '내 비중과의 차이'}
+        </p>
         <p className="mt-1 text-caption text-text-2">
-          {allocationDiff(mine, ratios)}
+          {isRebalancingToggle
+            ? `리밸런싱 ${rebalancingLabel(mineRebalancing)} → ${rebalancingLabel(
+                comparison.portfolio.rebalancing,
+              )}${
+                typeof rebalanceCount === 'number'
+                  ? ` · ${rebalanceCount}회 실행`
+                  : ''
+              }`
+            : allocationDiff(mine, ratios)}
         </p>
       </div>
       <Button
@@ -101,6 +118,8 @@ function ComparisonCard({
 interface ComparisonSectionProps {
   comparisons: ResultComparison[];
   mine: Array<{ type: AssetGroup; ratio: number }>;
+  /** 내 실행의 리밸런싱 정책. 토글 비교 카드의 차이 문구에 쓴다. */
+  mineRebalancing?: RebalancingPolicy;
   overlaidPortfolioId: number | null;
   onToggleOverlay: (portfolioId: number) => void;
 }
@@ -108,6 +127,7 @@ interface ComparisonSectionProps {
 export default function ComparisonSection({
   comparisons,
   mine,
+  mineRebalancing = 'NONE',
   overlaidPortfolioId,
   onToggleOverlay,
 }: ComparisonSectionProps) {
@@ -128,8 +148,8 @@ export default function ComparisonSection({
     <Card className="mt-6">
       <h2 className="text-title text-text-1">같은 조건에서 다르게 나눴다면</h2>
       <p className="mt-2 text-body text-text-3">
-        같은 기간·같은 초기 투자금·같은 주식 구성에서 네 자산 비중만 다르게 둔
-        배분이에요.
+        같은 기간·같은 초기 투자금·같은 주식 구성에서 네 자산 비중만 다르게
+        두거나, 배분은 그대로 두고 리밸런싱만 다르게 한 배분이에요.
       </p>
       <p className="mt-4 rounded-control border border-warning-border bg-warning-bg p-4 text-caption text-warning-text">
         이 비교는 결과를 알고 난 뒤의 것이며, 당시에는 어느 배분이 이렇게 될지
@@ -143,6 +163,7 @@ export default function ComparisonSection({
               key={comparison.portfolio.portfolioId}
               comparison={comparison}
               mine={mine}
+              mineRebalancing={mineRebalancing}
               overlaid={
                 overlaidPortfolioId === comparison.portfolio.portfolioId
               }

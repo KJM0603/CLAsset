@@ -5,6 +5,48 @@ const query = (startDate = '2020-01-01', endDate = '2025-01-01') =>
     `http://localhost/api/rehearsal/asset?type=STOCK&startDate=${startDate}&endDate=${endDate}`,
   );
 describe('전략 실험실 목 API', () => {
+  it('리밸런싱은 생략하면 없음이고 목록 밖 값은 400이다', async () => {
+    const post = (value: unknown) =>
+      new Request('http://localhost/api/rehearsal/backtest', {
+        method: 'POST',
+        body: JSON.stringify(value),
+      });
+    const base = {
+      totalAmount: 10_000_000,
+      startDate: '2020-01-01',
+      endDate: '2022-01-01',
+      etf: [{ code: '069500', amount: 4_000_000 }],
+      stocks: [],
+      bondAmount: 3_000_000,
+      goldAmount: 2_000_000,
+      cashAmount: 1_000_000,
+    };
+    const none = await (await handleRehearsalRequest(post(base), null))!.json();
+    expect(none.portfolio.rebalancing).toBe('NONE');
+    expect(none.result.rebalanceCount).toBe(0);
+
+    const annual = await (await handleRehearsalRequest(
+      post({ ...base, rebalancing: 'ANNUAL' }),
+      null,
+    ))!.json();
+    expect(annual.portfolio.rebalancing).toBe('ANNUAL');
+    // 2020-01-01 시작·2022-01-01 종료: 2021-01-01 한 번(종료일 당일은 제외)
+    expect(annual.result.rebalanceCount).toBe(1);
+    const graph = await (await handleRehearsalRequest(
+      new Request(
+        `http://localhost/api/result/graph?portfolioId=${annual.portfolioId}`,
+      ),
+      null,
+    ))!.json();
+    expect(graph.rebalanceDates).toEqual(['2021-01-01']);
+
+    expect(
+      (await handleRehearsalRequest(
+        post({ ...base, rebalancing: 'WEEKLY' }),
+        null,
+      ))!.status,
+    ).toBe(400);
+  });
   it('분석 기간에 따라 종목이 달라진다', async () => {
     expect(
       await (await handleRehearsalRequest(query(), null))!.json(),

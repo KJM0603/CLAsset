@@ -15,6 +15,13 @@ export interface ValueInterval {
   color: string;
 }
 
+/** 날짜 한 개를 세로 점선으로 표시하는 마커(예: 리밸런싱 실행일). 그래프에 없는 날짜는 다음 거래일로 맞춘다. */
+export interface ValueMarker {
+  /** YYYY-MM-DD */
+  date: string;
+  label?: string;
+}
+
 export interface ValueChartInput {
   points: ValuePoint[];
   /** 시작 금액처럼 늘 보여야 하는 기준선. 축 범위에 포함된다. */
@@ -23,6 +30,8 @@ export interface ValueChartInput {
   overlay?: { label: string; points: ValuePoint[] };
   /** 음영으로 표시할 구간. 순서대로 1부터 번호를 붙인다. */
   intervals?: ValueInterval[];
+  /** 세로 점선으로 표시할 날짜. 축 범위 밖은 그리지 않는다. */
+  dateMarkers?: ValueMarker[];
   seriesLabel: string;
   formatValue: (value: number) => string;
   formatDate: (date: string) => string;
@@ -103,6 +112,7 @@ export function buildValueChartOptions({
   baseline,
   overlay,
   intervals = [],
+  dateMarkers = [],
   seriesLabel,
   formatValue,
   formatDate,
@@ -274,34 +284,48 @@ export function buildValueChartOptions({
                 borderColor: resolveColor('var(--color-text-4)'),
               },
             ],
-      xaxis: intervals.flatMap((interval, index) => {
-        const snapped = snapInterval(dates, interval);
-        if (!snapped) return [];
-        const color = resolveColor(interval.color);
-        return [
-          {
-            x: snapped.from,
-            x2: snapped.to,
-            fillColor: color,
-            opacity: 0.09,
-            borderColor: 'transparent',
-            label: {
-              text: String(index + 1),
-              position: 'top',
-              orientation: 'horizontal',
-              textAnchor: 'start',
-              borderWidth: 0,
-              offsetY: 14,
-              style: {
-                background: 'transparent',
-                color,
-                fontSize: '11px',
-                fontWeight: 700,
+      xaxis: [
+        ...intervals.flatMap((interval, index) => {
+          const snapped = snapInterval(dates, interval);
+          if (!snapped) return [];
+          const color = resolveColor(interval.color);
+          return [
+            {
+              x: snapped.from,
+              x2: snapped.to,
+              fillColor: color,
+              opacity: 0.09,
+              borderColor: 'transparent',
+              label: {
+                text: String(index + 1),
+                position: 'top',
+                orientation: 'horizontal',
+                textAnchor: 'start',
+                borderWidth: 0,
+                offsetY: 14,
+                style: {
+                  background: 'transparent',
+                  color,
+                  fontSize: '11px',
+                  fontWeight: 700,
+                },
               },
             },
-          },
-        ];
-      }),
+          ];
+        }),
+        // 날짜 마커는 폭이 없는 세로 점선이다.
+        ...dateMarkers.flatMap((marker) => {
+          const index = dates.findIndex((date) => date >= marker.date);
+          if (index === -1) return [];
+          return [
+            {
+              x: index,
+              strokeDashArray: 4,
+              borderColor: resolveColor('var(--color-text-4)'),
+            },
+          ];
+        }),
+      ],
     },
     tooltip: {
       shared: true,

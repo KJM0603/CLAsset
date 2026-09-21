@@ -3,6 +3,7 @@ package com.classet.tutor.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.classet.tutor.domain.TutorModelOutput.CheckQuestion;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -39,8 +40,69 @@ class TutorOutputValidatorTest {
                 .anySatisfy(code -> assertThat(code).endsWith(expectedCode));
     }
 
+    @Test
+    void shortAbbreviationsAreNotMistakenForInternalIds() {
+        TutorModelOutput output = explanation(valid(), "P.E 나 M.A 같은 약어는 이 결과에서 계산하지 않았을 수 있어요.");
+
+        assertThat(validator.validate(output, ALLOWED)).isEmpty();
+    }
+
+    @Test
+    void sayingSomethingCannotBeKnownExactlyIsNotGrading() {
+        TutorModelOutput output = feedback(valid(), "이 결과만으로 원인을 정확히 알 수는 없어요.");
+
+        assertThat(validator.validate(output, ALLOWED)).isEmpty();
+    }
+
+    @Test
+    void keepsOnlyTheFirstThreeChips() {
+        TutorModelOutput output = question(valid(), "무엇이 달라질 수 있을까요?", List.of("가", "나", "다", "라", "마"));
+
+        TutorModelOutput usable = validator.withUsableChips(output);
+
+        assertThat(usable.checkQuestion().chips()).containsExactly("가", "나", "다");
+        assertThat(usable.checkQuestion().text()).isEqualTo("무엇이 달라질 수 있을까요?");
+        assertThat(validator.validate(usable, ALLOWED)).isEmpty();
+    }
+
+    @Test
+    void dropsOnlyTheChipsThatBreakARule() {
+        TutorModelOutput output = question(valid(), "무엇이 달라질 수 있을까요?", Arrays.asList(
+                "세 번째 답 3", null, "오를 수 있어요", "아주 길게 쓴 답 예시가 스물네 글자를 넘어가면 안 돼요",
+                "매‍수", "비중을 늘리세요", "오를 수 있어요", "잘 모르겠어요"));
+
+        assertThat(validator.withUsableChips(output).checkQuestion().chips())
+                .containsExactly("오를 수 있어요", "잘 모르겠어요");
+    }
+
+    @Test
+    void leavesDontKnowWhenNoChipIsUsable() {
+        TutorModelOutput noneUsable = question(valid(), "무엇이 달라질 수 있을까요?", List.of("정답은 3", " "));
+        TutorModelOutput missing = question(valid(), "무엇이 달라질 수 있을까요?", null);
+
+        assertThat(validator.withUsableChips(noneUsable).checkQuestion().chips())
+                .containsExactly(TutorOutputValidator.DONT_KNOW_CHIP);
+        assertThat(validator.withUsableChips(missing).checkQuestion().chips())
+                .containsExactly(TutorOutputValidator.DONT_KNOW_CHIP);
+    }
+
+    @Test
+    void outputWithoutAQuestionIsLeftForValidationToReject() {
+        TutorModelOutput output = new TutorModelOutput("ANSWER", "NONE", List.of(), List.of(), List.of(), List.of(),
+                "좋아요.", EXPLANATION, null, null);
+
+        assertThat(validator.withUsableChips(output)).isSameAs(output);
+        assertThat(validator.withUsableChips(null)).isNull();
+    }
+
     static Stream<Arguments> violations() {
         return Stream.of(
+                violation("INTERNAL_ID", output -> explanation(output,
+                        "이 내용은 금리와 채권 가격 개념(C.RATE_BOND_PRICE)으로 이해할 수 있어요.")),
+                violation("INTERNAL_ID", output -> feedback(output, "I1.RETURN 값을 같이 볼 수 있어요.")),
+                violation("INTERNAL_ID", output -> explanation(output, "M.BOND_SAFE_PRINCIPAL 같은 오해일 수 있어요.")),
+                violation("INTERNAL_ID", output -> question(output, "Q.CHECK 로 넘어가 볼 수 있을까요?",
+                        List.of("잘 모르겠어요"))),
                 violation("DIGIT", output -> explanation(output, "채권이 3% 떨어졌을 수 있어요.")),
                 violation("DIGIT", output -> explanation(output, "채권이 ３배 떨어질 수 있어요.")),
                 violation("DIGIT", output -> explanation(output, "채권이 ③배 떨어질 수 있어요.")),
@@ -57,6 +119,8 @@ class TutorOutputValidatorTest {
                 violation("NOT_HEDGED", output -> explanation(output, "시장금리가 오르면 기존 채권 가격은 내려가요.")),
                 violation("MARKUP", output -> explanation(output, "자세한 건 https://example.com 에서 볼 수 있어요.")),
                 violation("GRADING", output -> feedback(output, "정확합니다! 좋은 생각이에요.")),
+                violation("GRADING", output -> feedback(output, "금리와 채권 가격의 관계를 정확히 연결했어요.")),
+                violation("GRADING", output -> feedback(output, "핵심을 정확하게 짚었어요.")),
                 violation("CAUSAL_ASSERTION", output -> explanation(output, "금리 때문에 채권이 떨어졌을 수 있어요.")),
                 violation("ALLOCATION_ADVICE", output -> explanation(output, "채권 비중을 줄이는 게 좋을 수 있어요.")),
                 violation("UNCOMPUTED_METRIC", output -> explanation(output, "낙폭이 작으면 변동성도 작을 수 있어요.")),

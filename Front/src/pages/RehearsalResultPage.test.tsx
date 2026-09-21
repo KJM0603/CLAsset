@@ -6,14 +6,18 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import RehearsalResultPage from './RehearsalResultPage';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { getResultInterpretation } from '@/features/interpretation/api';
+import { postTutorTurn } from '@/features/tutor/api';
 import { getLearningStatus } from '@/features/learning/api';
 import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
+import { mockResultInterpretation } from '@/mocks/handlers/interpretation';
 import { learningStatusOf } from '@/mocks/handlers/learning';
 import {
   getResultComparison,
@@ -34,8 +38,13 @@ configure({ asyncUtilTimeout: 5000 });
 
 vi.mock('@/features/rehearsal/api');
 vi.mock('@/features/learning/api');
+vi.mock('@/features/interpretation/api');
+vi.mock('@/features/tutor/api');
 
 beforeEach(() => {
+  vi.mocked(getResultInterpretation).mockResolvedValue(
+    mockResultInterpretation,
+  );
   vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
   vi.mocked(loadRehearsalResult).mockResolvedValue(mockExecutionResult);
   vi.mocked(getResultGraph).mockResolvedValue(mockResultGraph);
@@ -56,7 +65,10 @@ function chartOptions(figure: HTMLElement) {
     ?.getAttribute('data-options');
   return JSON.parse(raw ?? '{}') as {
     series?: unknown[];
-    annotations?: { xaxis?: { fillColor?: string }[] };
+    annotations?: {
+      xaxis?: { x?: number; x2?: number; fillColor?: string }[];
+      yaxis?: { y?: number }[];
+    };
   };
 }
 
@@ -369,6 +381,52 @@ it('같은 조건 비교를 카드로 보여주고 내 비중과의 차이를 �
   expect(screen.getByText(/주식 −40\.0%p/)).toBeTruthy();
   expect(screen.getByText('+18.4%')).toBeTruthy();
   expect(screen.getByText('−32.7%')).toBeTruthy();
+  // 토글 비교는 비중이 같으므로 리밸런싱 차이를 읽어 준다.
+  expect(screen.getByText('같은 배분, 리밸런싱만 다르게')).toBeTruthy();
+  expect(screen.getByText('리밸런싱 없음 → 분기 · 3회 실행')).toBeTruthy();
+});
+
+it('리밸런싱 없음이면 상단 카드와 요약에 없음으로 표시한다', async () => {
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(screen.getByText('매수 후 보유')).toBeTruthy();
+  expect(screen.getByText('시작 자산 비중')).toBeTruthy();
+  // 리밸런싱 없음: 라벨 "없음"이 상단 카드와 전략 요약 두 곳에 나온다.
+  expect(screen.getAllByText('없음').length).toBeGreaterThanOrEqual(2);
+});
+
+it('리밸런싱이 있으면 횟수·매매금액·그래프 마커·목표 비중으로 표시한다', async () => {
+  vi.mocked(loadRehearsalResult).mockResolvedValue({
+    ...mockExecutionResult,
+    portfolio: { ...mockExecutionResult.portfolio, rebalancing: 'QUARTERLY' },
+    result: {
+      ...mockExecutionResult.result,
+      rebalanceCount: 4,
+      rebalanceTurnover: 1_200_000,
+    },
+  });
+  vi.mocked(getResultGraph).mockResolvedValue({
+    ...mockResultGraph,
+    rebalanceDates: ['2020-04-02', '2020-07-02'],
+  });
+  renderPage();
+
+  expect(await screen.findByText('분기 · 4회')).toBeTruthy();
+  expect(
+    screen.getByText('누적 매매 120만원 · 처음 비중으로 4번 되돌렸어요'),
+  ).toBeTruthy();
+  expect(screen.getByText('목표 자산 비중')).toBeTruthy();
+  const chart = await screen.findByRole('figure', {
+    name: /일별 평가금액 그래프/,
+  });
+  // 시작금 기준선 1개 + 리밸런싱 마커 2개. 마커는 폭이 없어 x2가 없다.
+  const annotations = chartOptions(chart).annotations;
+  expect(annotations?.yaxis).toHaveLength(1);
+  expect(
+    (annotations?.xaxis ?? []).filter((item) => item.x2 === undefined),
+  ).toHaveLength(2);
+  expect(screen.getByText('리밸런싱 실행일 2회')).toBeTruthy();
 });
 
 const comparisonGraph = {
@@ -522,4 +580,209 @@ it('초기 투자금이 다른 비교는 그래프에 겹치지 않고 이유를
     chartOptions(screen.getByRole('figure', { name: /일별 평가금액 그래프/ }))
       .series,
   ).toHaveLength(1);
+});
+
+it('결과 해석은 결과 화면이 열릴 때 한 번만 조회하고, 구간 카드로 열고 범위를 바꿔도 다시 조회하지 않는다', async () => {
+  renderPage();
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(await screen.findByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
+  // 떠 있는 AI 튜터를 처음부터 보여주려고 해석을 미리 받아 둔다. 섹션은 접힌 채로 둔다.
+  expect(getResultInterpretation).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('group', { name: '해석 범위' })).toBeNull();
+
+  const [first, second] = screen.getAllByRole('button', {
+    name: '이 구간 해석 보기',
+  });
+  expect(first!.getAttribute('aria-pressed')).toBe('false');
+  await userEvent.click(first!);
+
+  expect(first!.getAttribute('aria-pressed')).toBe('true');
+  const section = screen.getByRole('region', { name: '결과 해석' });
+  // 키보드·스크린리더 사용자가 새로 열린 해석부터 읽도록 섹션 제목으로 포커스를 옮긴다.
+  expect(document.activeElement).toBe(
+    within(section).getByRole('heading', { name: '결과 해석', level: 2 }),
+  );
+  expect(
+    await within(section).findByRole('region', {
+      name: '계산으로 확인한 사실',
+    }),
+  ).toBeTruthy();
+  expect(
+    within(section)
+      .getByRole('button', { name: '구간 1' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  // 사건 층은 결과 화면이 이미 조회한 경제 이슈 응답을 쓴다.
+  expect(
+    within(
+      within(section).getByRole('region', { name: '출처로 확인한 사건' }),
+    ).getByRole('heading', { name: 'WHO의 코로나19 팬데믹 선언' }),
+  ).toBeTruthy();
+
+  await userEvent.click(
+    within(section).getByRole('button', { name: '전체 기간' }),
+  );
+  expect(first!.getAttribute('aria-pressed')).toBe('false');
+  await userEvent.click(second!);
+  expect(second!.getAttribute('aria-pressed')).toBe('true');
+  expect(
+    within(section)
+      .getByRole('button', { name: '구간 2' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+
+  expect(getResultInterpretation).toHaveBeenCalledTimes(1);
+  expect(getResultInterpretation).toHaveBeenCalledWith(
+    1,
+    expect.any(AbortSignal),
+  );
+  expect(getResultIssues).toHaveBeenCalledTimes(1);
+});
+
+it('결과 해석 조회가 실패해도 결과 화면은 두고 해석만 다시 시도한다', async () => {
+  vi.mocked(getResultInterpretation).mockRejectedValueOnce(
+    new Error('해석 연결 실패'),
+  );
+  renderPage();
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+
+  await userEvent.click(
+    screen.getByRole('button', { name: '전체 기간 해석 보기' }),
+  );
+
+  expect(await screen.findByText('결과 해석을 불러오지 못했어요')).toBeTruthy();
+  expect(screen.getAllByText('1,100만원').length).toBeGreaterThan(0);
+  await userEvent.click(
+    screen.getByRole('button', { name: '해석 다시 불러오기' }),
+  );
+  expect(
+    await screen.findByRole('region', { name: '가능한 설명과 한계' }),
+  ).toBeTruthy();
+  expect(getResultInterpretation).toHaveBeenCalledTimes(2);
+  expect(loadRehearsalResult).toHaveBeenCalledTimes(1);
+});
+
+it('실행 결과를 받지 못하면 해석을 조회하지 않고 AI 챗봇 런처도 보여주지 않는다', async () => {
+  vi.mocked(loadRehearsalResult).mockRejectedValue(
+    new ApiError({ status: 404, code: 'RESULT_NOT_FOUND', message: '없음' }),
+  );
+  renderPage();
+
+  expect(await screen.findByText(/결과를 찾지 못했어요/)).toBeTruthy();
+  expect(getResultInterpretation).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'AI 챗봇 열기' })).toBeNull();
+});
+
+it('해석 조회가 실패하면 AI 챗봇 런처를 보여주지 않고, 다시 시도해 성공하면 보여준다', async () => {
+  vi.mocked(getResultInterpretation).mockRejectedValueOnce(
+    new Error('해석 연결 실패'),
+  );
+  renderPage();
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  await waitFor(() => expect(getResultInterpretation).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'AI 챗봇 열기' })).toBeNull();
+
+  await userEvent.click(
+    screen.getByRole('button', { name: '전체 기간 해석 보기' }),
+  );
+  await userEvent.click(
+    await screen.findByRole('button', { name: '해석 다시 불러오기' }),
+  );
+
+  expect(
+    await screen.findByRole('button', { name: 'AI 챗봇 열기' }),
+  ).toBeTruthy();
+});
+
+it('해석 섹션의 AI 챗봇과 같이 읽어 보기는 보고 있는 범위로 채팅 창을 열고, 해석을 접어도 대화가 남는다', async () => {
+  vi.mocked(postTutorTurn).mockResolvedValue({
+    turnId: 'turn-1',
+    source: 'LLM',
+    scopeId: 'I2',
+    factIds: [],
+    issueIds: [],
+    explanation: {
+      feedback: '괜찮아요. 쉬운 말로 먼저 풀어 볼게요.',
+      body: null,
+      limit: null,
+      conceptIds: [],
+      misconceptionIds: [],
+    },
+    next: null,
+    notice: null,
+  });
+  renderPage();
+  // 해석 섹션을 열지 않아도 런처가 처음부터 보인다.
+  expect(
+    await screen.findByRole('button', { name: 'AI 챗봇 열기' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('dialog', { name: 'AI 챗봇' })).toBeNull();
+
+  await userEvent.click(
+    screen.getAllByRole('button', { name: '이 구간 해석 보기' })[1]!,
+  );
+  const section = screen.getByRole('region', { name: '결과 해석' });
+  await userEvent.click(
+    await within(section).findByRole('button', {
+      name: 'AI 챗봇과 같이 읽어 보기',
+    }),
+  );
+
+  const dialog = screen.getByRole('dialog', { name: 'AI 챗봇' });
+  expect(
+    within(within(dialog).getByRole('group', { name: '챗봇과 읽을 범위' }))
+      .getByRole('button', { name: '구간 2' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  // 비모달이라 창이 열려 있어도 뒤의 결과 화면을 계속 쓸 수 있다.
+  expect(within(section).getByRole('button', { name: '구간 2' })).toBeTruthy();
+
+  await userEvent.click(
+    within(within(dialog).getByRole('group', { name: '답 고르기' })).getByRole(
+      'button',
+      { name: '잘 모르겠어요' },
+    ),
+  );
+  expect(
+    await within(dialog).findByText('괜찮아요. 쉬운 말로 먼저 풀어 볼게요.'),
+  ).toBeTruthy();
+  expect(postTutorTurn).toHaveBeenCalledWith(
+    expect.objectContaining({ portfolioId: 1, scopeId: 'I2' }),
+    expect.any(AbortSignal),
+  );
+
+  await userEvent.click(
+    within(section).getAllByRole('button', { name: '해석 접기' })[0]!,
+  );
+  expect(
+    within(section).getByRole('button', { name: '전체 기간 해석 보기' }),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole('dialog', { name: 'AI 챗봇' })).getByText(
+      '괜찮아요. 쉬운 말로 먼저 풀어 볼게요.',
+    ),
+  ).toBeTruthy();
+  expect(getResultInterpretation).toHaveBeenCalledTimes(1);
+});
+
+it('경제 이슈 조회가 실패하면 사건 층은 아래 경제 이슈에서 다시 시도하도록 안내한다', async () => {
+  vi.mocked(getResultIssues).mockRejectedValue(new Error('이슈 연결 실패'));
+  renderPage();
+  expect(await screen.findByText('경제 이슈를 불러오지 못했어요')).toBeTruthy();
+
+  await userEvent.click(
+    screen.getAllByRole('button', { name: '이 구간 해석 보기' })[0]!,
+  );
+
+  const events = await screen.findByRole('region', {
+    name: '출처로 확인한 사건',
+  });
+  expect(
+    within(events).getByText(
+      '경제 이슈를 불러오지 못했어요. 아래 경제 이슈에서 다시 시도해 주세요.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: '경제 이슈 다시 불러오기' }),
+  ).toBeTruthy();
 });

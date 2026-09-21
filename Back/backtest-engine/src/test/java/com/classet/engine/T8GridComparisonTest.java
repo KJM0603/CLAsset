@@ -9,6 +9,7 @@ import com.classet.engine.api.ComparisonResult;
 import com.classet.engine.api.ComparisonType;
 import com.classet.engine.api.EngineConfig;
 import com.classet.engine.api.Holding;
+import com.classet.engine.api.RebalancingPolicy;
 import com.classet.engine.core.GridComparator;
 import com.classet.engine.support.FixtureCalendar;
 import com.classet.engine.support.FixturePrices;
@@ -37,6 +38,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * - SAME_RETURN_MIN_RISK: 수익률 ≥ 44.93%는 주식 40%가 필요하고(35/65 → +44.4%), 그중 낙폭 최소도 (40,60,0,0)
  * - NEAREST_BETTER: 사용자 이상 조합 중 L1 거리 최소는 거리 10인 (40,30,25,5)·(40,35,15,10)·(40,35,20,5) 동률
  *   → 사전순 (40,30,25,5). 그 MDD −33.58%는 사용자 −33.60%보다 간신히 작다
+ *
+ * v1.3: 격자 3종 뒤에 REBALANCING_TOGGLE(같은 배분, 정책만 반대)이 항상 붙는다. 30일 픽스처라 분기 실행일이 없어
+ * 토글 결과는 사용자 결과와 같다. 리밸런싱이 실제로 일어나는 케이스는 T15.
  *
  * 승자는 테스트 안의 브루트포스 참조 구현(모든 격자 조합을 spec으로 만들어 engine.run)으로도 재확인한다.
  * 격자 로직({@code f·unit})과 다른 경로(금액 × 정규화 경로)이므로 독립된 검산이다.
@@ -106,7 +110,7 @@ class T8GridComparisonTest {
         BacktestEngine engine = engine();
         BacktestSpec user = userSpec();
         BacktestRun run = engine.runWithComparisons(user);
-        assertEquals(3, run.comparisons().size(), "40/30/20/10은 세 유형 모두 개선 여지가 있다");
+        assertEquals(4, run.comparisons().size(), "40/30/20/10은 격자 3종 모두 개선 여지가 있고 토글 1종은 항상 붙는다");
 
         ComparisonResult sameRisk = byType(run, ComparisonType.SAME_RISK_MAX_RETURN);
         assertArrayEquals(new int[]{40, 60, 0, 0}, sameRisk.weightsPct());
@@ -117,6 +121,15 @@ class T8GridComparisonTest {
 
         ComparisonResult nearest = byType(run, ComparisonType.NEAREST_BETTER);
         assertArrayEquals(new int[]{40, 30, 25, 5}, nearest.weightsPct());
+
+        // 토글: 같은 배분, 정책만 반대(없음 → 분기). 30일 픽스처라 분기 실행일이 없어 결과는 사용자와 같다
+        ComparisonResult toggle = byType(run, ComparisonType.REBALANCING_TOGGLE);
+        assertArrayEquals(new int[]{40, 30, 20, 10}, toggle.weightsPct());
+        assertEquals(RebalancingPolicy.QUARTERLY, toggle.spec().rebalancing());
+        assertEquals(user.stockTotal(), toggle.spec().stockTotal());
+        assertEquals(user.bondAmount(), toggle.spec().bondAmount());
+        assertEquals(run.user().finalValue(), toggle.result().finalValue());
+        assertEquals(0, toggle.result().rebalancing().count());
 
         assertWinnersMatchOracle(engine, user, run);
     }
@@ -144,6 +157,7 @@ class T8GridComparisonTest {
                     assertTrue(r.returnRate() > user.returnRate() || r.maxDrawdown() > user.maxDrawdown(),
                             "하나는 엄격히 낫다");
                 }
+                case REBALANCING_TOGGLE -> assertEquals(userSpec().rebalancing().toggled(), c.spec().rebalancing());
                 default -> throw new AssertionError("엔진이 폐기된 유형을 생성했다: " + c.type());
             }
         }
@@ -169,19 +183,24 @@ class T8GridComparisonTest {
     }
 
     @Test
-    @DisplayName("T8: 격자 안에서 이미 효율적인 사용자(주식 100%·채권 100%)는 비교가 생략된다")
-    void efficientUserGetsNoComparisons() {
+    @DisplayName("T8: 격자 안에서 이미 효율적인 사용자(주식 100%·채권 100%)는 격자 비교가 생략되고 토글만 남는다")
+    void efficientUserGetsOnlyToggle() {
         BacktestEngine engine = engine();
 
         // 주식 100%: 수익률 최대(+100%)라 더 높은 수익률 조합이 없고, 수익률 ≥ 100%인 조합도 자기 자신뿐
         BacktestSpec allStock = new BacktestSpec(10_000_000L, START, END,
                 List.of(new Holding("S1", 5_000_000L)), List.of(new Holding("S2", 5_000_000L)), 0L, 0L, 0L);
-        assertTrue(engine.runWithComparisons(allStock).comparisons().isEmpty(), "주식 100%");
+        assertOnlyToggle(engine.runWithComparisons(allStock), "주식 100%");
 
         // 채권 100%: MDD 0이라 낙폭이 더 작을 수 없고, 낙폭 0을 유지하며 수익률이 더 높은 조합도 없다
         BacktestSpec allBond = new BacktestSpec(10_000_000L, START, END,
                 List.of(new Holding("S1", 0L)), List.of(), 10_000_000L, 0L, 0L);
-        assertTrue(engine.runWithComparisons(allBond).comparisons().isEmpty(), "채권 100%");
+        assertOnlyToggle(engine.runWithComparisons(allBond), "채권 100%");
+    }
+
+    private static void assertOnlyToggle(BacktestRun run, String label) {
+        assertEquals(1, run.comparisons().size(), label + " — 토글 카드만");
+        assertEquals(ComparisonType.REBALANCING_TOGGLE, run.comparisons().get(0).type(), label);
     }
 
     // ---- 브루트포스 참조 구현 ------------------------------------------------------------------
@@ -189,7 +208,8 @@ class T8GridComparisonTest {
     private record Point(int[] w, double ret, double mdd) {
     }
 
-    private static void assertWinnersMatchOracle(BacktestEngine engine, BacktestSpec user, BacktestRun run) {
+    /** 격자 3종 승자를 브루트포스와 대조한다. 사용자 정책이 있으면 조합 spec에도 같은 정책을 적용한다. T15에서도 쓴다. */
+    static void assertWinnersMatchOracle(BacktestEngine engine, BacktestSpec user, BacktestRun run) {
         List<Point> grid = gridPoints(engine, user);
         Point base = new Point(userWeightsPct(user), run.user().returnRate(), run.user().maxDrawdown());
 
@@ -223,7 +243,7 @@ class T8GridComparisonTest {
                 (i < user.etfHoldings().size() ? etf : stocks).add(new Holding(h.assetId(), amount));
             }
             BacktestSpec spec = new BacktestSpec(total, user.requestedStart(), user.requestedEnd(),
-                    etf, stocks, total * w[1] / 100, total * w[2] / 100, total * w[3] / 100);
+                    etf, stocks, total * w[1] / 100, total * w[2] / 100, total * w[3] / 100, user.rebalancing());
             BacktestResult r = engine.run(spec);
             out.add(new Point(w, r.returnRate(), r.maxDrawdown()));
         }

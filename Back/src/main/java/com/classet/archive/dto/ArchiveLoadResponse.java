@@ -1,6 +1,7 @@
 package com.classet.archive.dto;
 
 import com.classet.rehearsal.dto.PortfolioAssetResponse;
+import com.classet.rehearsal.entity.RebalancingPolicy;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -15,6 +16,7 @@ import java.util.List;
  * @param startDate 요청 분석 시작일
  * @param endDate 요청 분석 종료일
  * @param assets 실행 당시 종목 표시 정보와 자산별 초기 투자금
+ * @param rebalancing 실행 당시 정기 리밸런싱 정책 (계산 정책 v1.3). 재실행 요청의 rebalancing에 그대로 담는다
  */
 public record ArchiveLoadResponse(
         Long portfolioId,
@@ -22,6 +24,12 @@ public record ArchiveLoadResponse(
         Long totalAmount,
         LocalDate startDate,
         LocalDate endDate,
-        List<PortfolioAssetResponse> assets
+        List<PortfolioAssetResponse> assets,
+        RebalancingPolicy rebalancing
 ) {
+    /** 리밸런싱 없음. v1.2 이전 호출 지점과 호환된다. */
+    public ArchiveLoadResponse(Long portfolioId, String title, Long totalAmount,
+                               LocalDate startDate, LocalDate endDate, List<PortfolioAssetResponse> assets) {
+        this(portfolioId, title, totalAmount, startDate, endDate, assets, RebalancingPolicy.NONE);
+    }
 }

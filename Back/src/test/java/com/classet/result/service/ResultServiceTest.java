@@ -395,10 +395,11 @@ class ResultServiceTest {
             case SAME_RISK_MAX_RETURN -> 0;
             case SAME_RETURN_MIN_RISK -> 1;
             case NEAREST_BETTER -> 2;
-            case MAX_RETURN -> 3;
-            case MIN_MDD -> 4;
-            case MDD_DEFENSE -> 5;
-            case SAVED -> 6;
+            case REBALANCING_TOGGLE -> 3;
+            case MAX_RETURN -> 4;
+            case MIN_MDD -> 5;
+            case MDD_DEFENSE -> 6;
+            case SAVED -> 7;
         };
     }
 }

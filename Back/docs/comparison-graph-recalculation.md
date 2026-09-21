@@ -35,6 +35,8 @@ API 요청·응답 형식은 바꾸지 않는다.
 
 - 종목 구성과 종목별 비율: 부모인 원본 Portfolio의 `stock_asset`
 - 자산군별 금액: 비교 Portfolio의 주식·채권·금·현금 금액
+- 리밸런싱 정책(계산 정책 v1.3): **비교 Portfolio 자신의** `portfolio.rebalancing`. 격자 3종은 부모와 같지만
+  `REBALANCING_TOGGLE`은 부모와 반대 정책이므로 부모 값을 쓰면 안 된다. 그래서 `validateFamily`는 정책 일치를 검사하지 않는다
 
 `stock_asset.symbol`은 현재 `asset_master`에서 엔진용 `asset_id`로 변환한다. 저장된 ETF/STOCK 유형과
 현재 마스터 유형이 다르거나 종목을 찾을 수 없으면 재계산을 중단한다.

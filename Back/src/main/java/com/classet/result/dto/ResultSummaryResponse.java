@@ -17,6 +17,8 @@ import java.util.List;
  * @param maxDrawdown 최대 낙폭의 소수 비율, 0 또는 음수
  * @param endAssetRatios 종료 시점의 자산군별 소수 비중
  * @param versions 실행 당시 데이터와 계산 정책 버전
+ * @param rebalanceCount 리밸런싱 실행 횟수. 계산 정책 v1.3 이전 결과는 null, 없음 정책은 0
+ * @param rebalanceTurnover 누적 매매금액, 원 단위. v1.3 이전 결과는 null
  */
 public record ResultSummaryResponse(
         LocalDate actualStartDate,
@@ -25,6 +27,14 @@ public record ResultSummaryResponse(
         BigDecimal returnRate,
         BigDecimal maxDrawdown,
         List<AssetRatioResponse> endAssetRatios,
-        ResultVersionResponse versions
+        ResultVersionResponse versions,
+        Integer rebalanceCount,
+        Long rebalanceTurnover
 ) {
+    /** 리밸런싱 값이 없는 요약. v1.2 이전 호출 지점과 호환된다. */
+    public ResultSummaryResponse(LocalDate actualStartDate, LocalDate actualEndDate, Long finalValue,
+                                 BigDecimal returnRate, BigDecimal maxDrawdown,
+                                 List<AssetRatioResponse> endAssetRatios, ResultVersionResponse versions) {
+        this(actualStartDate, actualEndDate, finalValue, returnRate, maxDrawdown, endAssetRatios, versions, null, null);
+    }
 }

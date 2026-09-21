@@ -1,4 +1,9 @@
-import type { ArchiveLoadResponse, AssetType, BacktestRequest } from './types';
+import type {
+  ArchiveLoadResponse,
+  AssetType,
+  BacktestRequest,
+  RebalancingPolicy,
+} from './types';
 
 export interface AllocationRow {
   id: string;
@@ -14,11 +19,61 @@ export interface RehearsalForm {
   goldAmount: string;
   cashAmount: string;
   rows: AllocationRow[];
+  /** 정기 리밸런싱 정책. 기본은 없음(매수 후 보유). */
+  rebalancing: RebalancingPolicy;
   /**
    * 시나리오가 정한 고정 투자금(만원). Chapter 3처럼 총액이 미리 정해진 화면만 넘긴다.
    * 없으면 자산별 금액의 합계가 곧 초기 투자금이다.
    */
   fixedTotal?: number;
+}
+
+/**
+ * 리밸런싱 선택지. 화면의 칩·요약·결과 표기가 모두 이 목록의 라벨과 설명을 쓴다.
+ * 규칙(계산 정책 v1.3): 시작일 기준 경과 개월마다 네 자산군 비중을 처음 비중으로 되돌린다. 수수료 없음.
+ */
+export const REBALANCING_OPTIONS: ReadonlyArray<{
+  value: RebalancingPolicy;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'NONE',
+    label: '없음',
+    description: '매수 후 보유. 처음 산 그대로 끝까지 들고 가요.',
+  },
+  {
+    value: 'QUARTERLY',
+    label: '분기',
+    description:
+      '3개월마다 오른 자산을 팔고 떨어진 자산을 사서 처음 비중으로 되돌려요. 수수료 없이 계산해요.',
+  },
+  {
+    value: 'ANNUAL',
+    label: '연',
+    description:
+      '12개월마다 오른 자산을 팔고 떨어진 자산을 사서 처음 비중으로 되돌려요. 수수료 없이 계산해요.',
+  },
+];
+
+/** 서버가 준 값이 목록에 있으면 그대로, 없거나 비어 있으면 없음으로 읽는다(v1.3 이전 응답 호환). */
+export function normalizeRebalancing(
+  value: string | null | undefined,
+): RebalancingPolicy {
+  return REBALANCING_OPTIONS.some((option) => option.value === value)
+    ? (value as RebalancingPolicy)
+    : 'NONE';
+}
+
+export function rebalancingLabel(value: string | null | undefined) {
+  const policy = normalizeRebalancing(value);
+  return REBALANCING_OPTIONS.find((option) => option.value === policy)!.label;
+}
+
+export function rebalancingDescription(value: string | null | undefined) {
+  const policy = normalizeRebalancing(value);
+  return REBALANCING_OPTIONS.find((option) => option.value === policy)!
+    .description;
 }
 
 export const REHEARSAL_POLICY = {
@@ -36,11 +91,14 @@ export const initialForm: RehearsalForm = {
   goldAmount: '0',
   cashAmount: '0',
   rows: [],
+  rebalancing: 'NONE',
 };
 
 /** 보관함 응답과 실행 결과의 설정은 필요한 필드가 같아 둘 다 받는다. */
 export function formFromArchive(
-  portfolio: Pick<ArchiveLoadResponse, 'startDate' | 'endDate' | 'assets'>,
+  portfolio: Pick<ArchiveLoadResponse, 'startDate' | 'endDate' | 'assets'> & {
+    rebalancing?: RebalancingPolicy | null;
+  },
 ): RehearsalForm {
   const toManwon = (amount: number) => {
     const value = amount / REHEARSAL_POLICY.wonPerManwon;
@@ -57,6 +115,7 @@ export function formFromArchive(
     bondAmount: toManwon(fixed('BOND')),
     goldAmount: toManwon(fixed('GOLD')),
     cashAmount: toManwon(fixed('CASH')),
+    rebalancing: normalizeRebalancing(portfolio.rebalancing),
     rows: portfolio.assets.flatMap((asset, index) =>
       asset.type === 'ETF' || asset.type === 'STOCK'
         ? [
@@ -176,6 +235,7 @@ export function toBacktestRequest(form: RehearsalForm): BacktestRequest {
     bondAmount: Number(form.bondAmount) * REHEARSAL_POLICY.wonPerManwon,
     goldAmount: Number(form.goldAmount) * REHEARSAL_POLICY.wonPerManwon,
     cashAmount: Number(form.cashAmount) * REHEARSAL_POLICY.wonPerManwon,
+    rebalancing: form.rebalancing,
     etf: form.rows
       .filter((row) => row.type === 'ETF')
       .map((row) => ({

@@ -147,7 +147,7 @@ class RealDataIntegrationSmokeTest {
         assertTrue(Double.isFinite(user.returnRate()));
         assertTrue(user.maxDrawdown() <= 0);
         assertTrue(!user.intervals().isEmpty() && user.intervals().size() <= 3);
-        assertEquals(3, run.comparisons().size(), "MDD가 있으므로 비교 3종이 나와야 함");
+        assertEquals(4, run.comparisons().size(), "격자 3종(개선 여지 있음) + 토글 1종");
         double endSum = user.endAssets().values().stream().mapToDouble(AssetOutcome::endRatio).sum();
         assertEquals(1.0, endSum, 1e-9);
         long assetSum = user.endAssets().values().stream().mapToLong(AssetOutcome::endValue).sum();

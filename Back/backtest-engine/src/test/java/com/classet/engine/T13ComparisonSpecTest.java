@@ -6,6 +6,7 @@ import com.classet.engine.api.ComparisonResult;
 import com.classet.engine.api.ComparisonType;
 import com.classet.engine.api.EngineConfig;
 import com.classet.engine.api.Holding;
+import com.classet.engine.api.RebalancingPolicy;
 import com.classet.engine.support.FixtureCalendar;
 import com.classet.engine.support.FixturePrices;
 import com.classet.engine.support.FixtureRates;
@@ -80,6 +81,15 @@ class T13ComparisonSpecTest {
         assertEquals(3_000_000L, nearest.spec().bondAmount());
         assertEquals(2_500_000L, nearest.spec().goldAmount());
         assertEquals(500_000L, nearest.spec().cashAmount());
+
+        // 격자 3종의 spec은 사용자 정책(없음)을 그대로 싣고, 토글은 반대 정책(분기)에 금액은 사용자와 동일
+        for (ComparisonResult c : run.comparisons()) {
+            RebalancingPolicy expected = c.type() == ComparisonType.REBALANCING_TOGGLE
+                    ? RebalancingPolicy.QUARTERLY : RebalancingPolicy.NONE;
+            assertEquals(expected, c.spec().rebalancing(), c.type() + " 정책");
+        }
+        ComparisonResult toggle = byType(run, ComparisonType.REBALANCING_TOGGLE);
+        assertEquals(user.withRebalancing(RebalancingPolicy.QUARTERLY), toggle.spec(), "토글 spec = 사용자 spec + 정책만 교체");
     }
 
     @Test

@@ -65,15 +65,21 @@ public final class GridComparator {
      *   <li>{@code NEAREST_BETTER}: 둘 다 사용자 이상이고 하나는 엄격히 나은 조합 중 사용자 비중과 L1 거리 최소</li>
      * </ul>
      *
-     * @param user 사용자 결과 기준선 (정확한 비중으로 계산한 수익률·mdd — 격자 위에 없어도 된다)
+     * @param user         사용자 결과 기준선 (정확한 비중으로 계산한 수익률·mdd — 격자 위에 없어도 된다)
+     * @param rebalanceIdx 사용자와 같은 리밸런싱 실행일 인덱스 ({@link RebalanceSchedule#indices}). 비면 매수 후 보유.
+     *                     비교 조합에도 같은 주기를 적용해야 "같은 조건" 비교다 (계산 정책 v1.3 §6)
      */
-    public static List<Winner> winners(UnitPaths up, Baseline user, int stepPct) {
+    public static List<Winner> winners(UnitPaths up, Baseline user, int stepPct, int[] rebalanceIdx) {
         boolean stockAllowed = up.stock() != null;
         List<int[]> combos = combos(stepPct, stockAllowed);
         int m = combos.size();
         double[] ret = new double[m];
         double[] mdd = new double[m];
-        evaluate(up, combos, ret, mdd);
+        if (rebalanceIdx == null || rebalanceIdx.length == 0) {
+            evaluate(up, combos, ret, mdd);
+        } else {
+            evaluateRebalanced(up, combos, rebalanceIdx, ret, mdd);
+        }
 
         double userRet = user.returnRate();
         double userMdd = user.maxDrawdown();
@@ -104,6 +110,19 @@ public final class GridComparator {
         if (sameReturn.weights != null) out.add(new Winner(ComparisonType.SAME_RETURN_MIN_RISK, sameReturn.weights));
         if (nearest.weights != null) out.add(new Winner(ComparisonType.NEAREST_BETTER, nearest.weights));
         return out;
+    }
+
+    /** 정기 리밸런싱 조합: 세그먼트별 재정규화 경로({@link PortfolioSimulator#totalPath(UnitPaths, double[], int[])})로 수익률·MDD. */
+    private static void evaluateRebalanced(UnitPaths up, List<int[]> combos, int[] rebalanceIdx,
+                                           double[] ret, double[] mdd) {
+        double[] weights = new double[4];
+        for (int i = 0; i < combos.size(); i++) {
+            int[] w = combos.get(i);
+            for (int c = 0; c < 4; c++) weights[c] = w[c] / 100.0;
+            double[] total = PortfolioSimulator.totalPath(up, weights, rebalanceIdx);
+            ret[i] = Metrics.cumulativeReturn(total);
+            mdd[i] = Metrics.maxDrawdown(total).mdd();
+        }
     }
 
     /** 조합별 누적 수익률과 최대 낙폭. 매수 후 보유라 조합 가치 = 비중 × 자산군 정규화 경로의 합 (시작 = 1). */

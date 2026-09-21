@@ -29,5 +29,6 @@
       "type": "CASH",
       "amount": 1000000
     }
-  ]
+  ],
+  "rebalancing": "QUARTERLY"
 }

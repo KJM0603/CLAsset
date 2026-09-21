@@ -43,6 +43,8 @@ interface ResultValueChartProps {
   initialAmount: number;
   /** 같은 기간에 겹쳐 그릴 비교 배분. 선택하지 않았으면 없다. */
   overlay?: { label: string; points: ResultGraphResponse['points'] };
+  /** 리밸런싱 실행일. 세로 점선 마커로 그린다. */
+  rebalanceDates?: string[];
 }
 
 export default function ResultValueChart({
@@ -50,6 +52,7 @@ export default function ResultValueChart({
   intervals,
   initialAmount,
   overlay,
+  rebalanceDates = [],
 }: ResultValueChartProps) {
   const [pickedRange, setPickedRange] = useState<Range>('all');
   // 데이터 기간보다 넓은 버튼은 눌러도 화면이 그대로다. 아예 내린다.
@@ -90,6 +93,16 @@ export default function ResultValueChart({
       return value >= from && value <= to;
     });
   }, [graph, overlay, points]);
+
+  // 마커도 기준선과 같은 날짜 창만 쓴다.
+  const markers = useMemo(() => {
+    if (rebalanceDates.length === 0) return [];
+    const from = points[0]?.date ?? graph.actualStartDate;
+    const to = points.at(-1)?.date ?? graph.actualEndDate;
+    return rebalanceDates
+      .filter((date) => date >= from && date <= to)
+      .map((date) => ({ date }));
+  }, [graph, points, rebalanceDates]);
 
   const chartIntervals = intervals.map((interval) => ({
     id: interval.intervalId,
@@ -170,6 +183,7 @@ export default function ResultValueChart({
           overlay ? { label: overlay.label, points: overlayPoints } : undefined
         }
         intervals={chartIntervals}
+        markers={markers}
         onActiveChange={setActive}
         zoomable
         label={
@@ -182,7 +196,7 @@ export default function ResultValueChart({
         formatDate={dottedDate}
       />
 
-      {overlay && (
+      {(overlay || markers.length > 0) && (
         <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-caption text-text-3">
           <li className="flex items-center gap-2">
             <span
@@ -191,13 +205,24 @@ export default function ResultValueChart({
             />
             내 전략
           </li>
-          <li className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-0 w-6 border-t-2 border-dashed border-text-3"
-            />
-            {overlay.label}
-          </li>
+          {overlay && (
+            <li className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-0 w-6 border-t-2 border-dashed border-text-3"
+              />
+              {overlay.label}
+            </li>
+          )}
+          {markers.length > 0 && (
+            <li className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-0 border-l-2 border-dashed border-text-4"
+              />
+              리밸런싱 실행일 {markers.length}회
+            </li>
+          )}
         </ul>
       )}
 

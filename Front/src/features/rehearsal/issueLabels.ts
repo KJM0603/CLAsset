@@ -1,4 +1,11 @@
-import type { AssetGroup, EconomicIssue } from './types';
+import type { AssetGroup, EconomicIssue, IntervalType } from './types';
+
+/** 결과 화면의 주요 변동 구간 유형. 구간 카드·경제 이슈·결과 해석이 같은 이름을 쓴다. */
+export const intervalTypeNames: Record<IntervalType, string> = {
+  MDD: '최대 낙폭',
+  DOWN20: '20거래일 최대 하락',
+  UP20: '20거래일 최대 상승',
+};
 
 /** API 명세 v8 9.2. 모르는 코드는 오류로 처리하지 않고 코드 문자열을 그대로 보인다. */
 const eventTypeNames: Record<string, string> = {

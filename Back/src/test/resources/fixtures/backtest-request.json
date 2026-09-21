@@ -16,5 +16,6 @@
   ],
   "bondAmount": 3000000,
   "goldAmount": 2000000,
-  "cashAmount": 1000000
+  "cashAmount": 1000000,
+  "rebalancing": "NONE"
 }

@@ -4,11 +4,12 @@ import ApexChart from '@/components/ui/chart/ApexChart';
 import {
   buildValueChartOptions,
   type ValueInterval,
+  type ValueMarker,
   type ValuePoint,
   type ValueZoomWindow,
 } from './valueChartOptions';
 
-export type { ValueInterval, ValuePoint };
+export type { ValueInterval, ValueMarker, ValuePoint };
 
 interface ValueLineChartProps {
   points: ValuePoint[];
@@ -18,6 +19,8 @@ interface ValueLineChartProps {
   overlay?: { label: string; points: ValuePoint[] };
   /** 음영으로 표시할 구간. 순서대로 1부터 번호를 붙인다. */
   intervals?: ValueInterval[];
+  /** 세로 점선 마커. 축 범위 밖은 그리지 않는다. */
+  markers?: ValueMarker[];
   /** 마우스나 방향키로 가리킨 지점이 바뀔 때. 상호작용이 끝나도 호출하지 않는다. */
   onActiveChange?: (point: ValuePoint) => void;
   /** 휠과 드래그로 x축을 확대할 수 있게 한다. 손가락으로 쓰는 기기에서는 켜지 않는다. */
@@ -43,6 +46,7 @@ export default function ValueLineChart({
   baseline,
   overlay,
   intervals = [],
+  markers = [],
   onActiveChange,
   zoomable = false,
   label,
@@ -69,6 +73,7 @@ export default function ValueLineChart({
     baseline,
     overlay,
     intervals,
+    dateMarkers: markers,
     seriesLabel,
     formatValue,
     formatDate,

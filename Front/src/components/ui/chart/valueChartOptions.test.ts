@@ -233,3 +233,24 @@ it('확대 구간을 인덱스로 알리고 전체로 돌아오면 null을 알�
   zoomed(null, { xaxis: { min: 0, max: 2 } });
   expect(onZoom).toHaveBeenLastCalledWith(null);
 });
+
+it('날짜 마커를 세로 점선으로 그리고 범위 밖은 건너뛴다', () => {
+  const options = buildValueChartOptions({
+    ...base,
+    dateMarkers: [
+      { date: '2020-06-30' },
+      // 거래일이 아니면 다음 거래일로 맞춘다.
+      { date: '2020-05-01' },
+      // 기간 뒤는 그리지 않는다.
+      { date: '2021-01-01' },
+    ],
+  });
+
+  // 구간 음영은 x2가 있고 마커는 없다.
+  const lines = (options.annotations?.xaxis ?? []).filter(
+    (item) => item.x2 === undefined,
+  );
+  expect(lines).toHaveLength(2);
+  expect(lines.map((item) => item.x)).toEqual([1, 1]);
+  expect(lines[0]?.strokeDashArray).toBe(4);
+});
