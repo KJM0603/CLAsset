@@ -257,8 +257,10 @@ pipeline {
     // 경고 모드다. 테스트가 깨져도 배포를 막지 않고 UNSTABLE 로 알리기만 한다 — 팀 전체가 쓰는 dev 배포 경로라
     // 처음부터 차단으로 걸면 배포가 멈춘다. 차단으로 바꿀지는 몇 번 돌려 보고 정한다 (S15P21A607-163).
     // 병합 전 차단은 이 잡이 아니라 MR 검증 잡이 할 일이다 (S15P21A607-89).
+    // BE·FE 를 동시에가 아니라 차례로 돈다. 4 vCPU 에서 동시에 돌리면 FE 테스트가 CPU 를 못 받아 vitest 5초·Testing Library 1초
+    // 제한을 넘겼다 (동시 9회 중 2회 실패, FE 만 돈 11회는 모두 통과 — 04 2026-09-21). 둘 다 바뀐 배포만 2~3분 길어진다
     stage('4 테스트·품질 게이트') {
-      parallel {
+      stages {
         stage('BE 테스트') {
           when { environment name: 'BE_CHANGED', value: 'true' }
           steps {
