@@ -70,6 +70,10 @@ GMS_REASONING_EFFORT="${GMS_REASONING_EFFORT:-low}"
 GMS_COMPLETION_CAP="${GMS_COMPLETION_CAP:-8000}"
 GMS_MAX_CALLS="${GMS_MAX_CALLS:-300}"
 GMS_MAX_CREDITS="${GMS_MAX_CREDITS:-20000}"
+# 여러 달을 한 캠페인으로 묶으면 크레딧 상한이 실행 전체에 걸린다.  달마다
+# 따로 두면 각 달이 자기 상한만 보므로 총액을 통제할 수 없다.
+GMS_CAMPAIGN_DIR="${GMS_CAMPAIGN_DIR:-$BASE/gms-campaign}"
+GMS_CAMPAIGN_MAX_CREDITS="${GMS_CAMPAIGN_MAX_CREDITS:-$GMS_MAX_CREDITS}"
 EXPORT_TOP_N="${EXPORT_TOP_N:-100}"
 GMS_PER_DAY_CAP="${GMS_PER_DAY_CAP:-2}"
 GMS_STORY_CAP="${GMS_STORY_CAP:-20}"
@@ -270,8 +274,12 @@ TOTAL_BYTES=$((DETAIL_BYTES + POP_BYTES))
 printf '상세 %s bytes / 모집단 %s bytes / 합계 %s bytes (상한 %s)\n' \
   "$DETAIL_BYTES" "$POP_BYTES" "$TOTAL_BYTES" "$MAX_SCAN_BYTES"
 record scan_bytes 0 "{\"detail\":$DETAIL_BYTES,\"population\":$POP_BYTES,\"total\":$TOTAL_BYTES}"
-(( TOTAL_BYTES <= MAX_SCAN_BYTES )) \
-  || fail 12 "예상 스캔 $TOTAL_BYTES 가 상한 $MAX_SCAN_BYTES 초과. MAX_SCAN_BYTES 를 올리거나 범위를 줄여라."
+if (( MAX_SCAN_BYTES == 0 )); then
+  echo "상한 검사 꺼짐 (MAX_SCAN_BYTES=0) — 스캔량은 기록만 한다"
+else
+  (( TOTAL_BYTES <= MAX_SCAN_BYTES )) \
+    || fail 12 "예상 스캔 $TOTAL_BYTES 가 상한 $MAX_SCAN_BYTES 초과. MAX_SCAN_BYTES 를 올리거나 0 으로 끄라."
+fi
 
 # ════════════════════════════════════════════════════════════════════════════
 say "4/9 BigQuery -> GCS export (상세)"
@@ -446,8 +454,8 @@ GMS_ARGS=(
   --completion-cap "$GMS_COMPLETION_CAP"
   --max-gms-calls "$GMS_MAX_CALLS"
   --max-credits "$GMS_MAX_CREDITS"
-  --gms-campaign-dir "$BASE/gms-campaign"
-  --gms-campaign-max-credits "$GMS_MAX_CREDITS"
+  --gms-campaign-dir "$GMS_CAMPAIGN_DIR"
+  --gms-campaign-max-credits "$GMS_CAMPAIGN_MAX_CREDITS"
   --gms-cache-dir "$BASE/gms-cache"
 )
 # reasoning minimal 과 cap 3000 은 이미 실패한 조합이다: 추론 토큰이 상한을
