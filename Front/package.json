@@ -25,6 +25,7 @@
     "format:staged": "prettier --write"
   },
   "dependencies": {
+    "apexcharts": "^7.5.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-router": "8.3.1",
