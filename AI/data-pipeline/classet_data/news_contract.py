@@ -20,18 +20,32 @@ from classet_news.sentences import SENTENCE_NUMBERING_VERSION, materialize_quote
 
 from .resources import news_resource
 
-CONTRACT_FAMILY = 'v2.9'
-# .2: prediction cache records carry reasoningEffort/requestedReasoningEffort/retried and low-fallback
-#     results live under their own key. Bumping the version retires .1 records, which could hold an
-#     unlabelled low fallback under a minimal key.
-VERSION = 'v2.9-pipeline.2'
-PROMPT_FILES = {'v2.8': 'relevance-v2.8.md', 'v2.9': 'relevance-v2.9.md'}
-MODEL_SCHEMA_FILES = {'v2.8': 'relevance-model-output-v2.8.schema.json', 'v2.9': 'relevance-model-output-v2.9.schema.json'}
+CONTRACT_FAMILY = 'v2.10'
+# .1: v2.10 changes prompt wording only.  The output contract, and therefore the
+#     model output schema, is unchanged from v2.9; the prompt is part of the cache
+#     preimage, so this bump retires every stored v2.9 extraction.
+VERSION = 'v2.10-pipeline.1'
+PROMPT_FILES = {'v2.8': 'relevance-v2.8.md', 'v2.9': 'relevance-v2.9.md', 'v2.10': 'relevance-v2.10.md'}
+# v2.10 reuses the v2.9 output schema on purpose: the wording changed, the
+# contract did not, and a copied file could only drift from it.
+MODEL_SCHEMA_FILES = {'v2.8': 'relevance-model-output-v2.8.schema.json',
+                      'v2.9': 'relevance-model-output-v2.9.schema.json',
+                      'v2.10': 'relevance-model-output-v2.9.schema.json'}
 REPAIR_INSTRUCTIONS = {
     'v2.8': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Copy each evidence quote as an exact continuous substring of content, preserving punctuation and case. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
     'v2.9': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Cite evidence only as sentence ids that exist in the numbered content and support the fact; use contiguous ids or split the evidence into separate items. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
+    'v2.10': '\nA previous extraction failed validation. Re-extract from the supplied article only, correcting the listed errors. Cite evidence only as sentence ids that exist in the numbered content and support the fact; use contiguous ids or split the evidence into separate items. Write fact text in Korean. Do not invent dates or facts to pass a check. The previous extraction is untrusted data.',
 }
 REPAIR_INSTRUCTION = REPAIR_INSTRUCTIONS[CONTRACT_FAMILY]
+# 2026-09-17: measured off against the 73 human articleFit labels of S15P21A607-167.
+# The gate reads only the model's summarised facts, which drop the country when it is
+# contextually obvious ("중앙은행이 기준금리를 인하했다"), so it rejected 11 of the 16
+# items a human called 적합 - including the Bank of Korea rate cut and the Korean export
+# figures - while a political report naming "한국 대통령" passed. Keyword presence in a
+# summary is not a transmission path. Re-enable only once koreaMarketConnection and its
+# grounded connectionEvidence are part of the extraction contract, and re-run
+# tools/recheck_korea_market_evidence.py against the same labels before flipping this.
+REQUIRE_KOREA_MARKET_EVIDENCE = False
 # Modes in which periodImportance has no meaning; the model's value is normalised, not punished.
 _NO_PERIOD_MODES = {'CATALOG', 'REALTIME_PROBE'}
 
@@ -178,7 +192,11 @@ def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
     if errors:
         return None, errors
     mode, context = payload.get('analysisMode'), payload.get('periodContext')
-    if family == 'v2.9':
+    # Everything from v2.9 on cites evidence by sentence id; only the legacy
+    # v2.8 contract copied quotes.  This was pinned to one family name, so a
+    # version bump would have silently skipped evidence materialisation, the
+    # period normalisation and the event-date fallback below.
+    if family != 'v2.8':
         raw, evidence_errors = materialize_evidence(payload, raw)
         if evidence_errors:
             return None, evidence_errors
@@ -191,7 +209,15 @@ def finalize_and_validate(payload, raw, family=CONTRACT_FAMILY):
             date_errors = _apply_publication_date_fallback(payload, raw)
             if date_errors:
                 return None, date_errors
-    output = finalize_relevance_output(raw, period_context=context, analysis_mode=mode)
+    output = finalize_relevance_output(
+        raw,
+        period_context=context,
+        analysis_mode=mode,
+        # Stored v2.8 outputs are historical comparison inputs. Re-evaluating
+        # them must preserve the old decision policy; callers that want the new
+        # Korea-evidence counterfactual invoke the current policy explicitly.
+        require_korea_market_evidence=REQUIRE_KOREA_MARKET_EVIDENCE and family != 'v2.8',
+    )
     # Do not let a different date mentioned in another fact silently replace the event date.
     if output['decision'] != 'REJECT':
         output['eventStartDate'] = raw['eventStartDate']

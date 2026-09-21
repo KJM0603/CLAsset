@@ -86,9 +86,14 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
   expect(screen.getByText('시작 자산 비중')).toBeTruthy();
   expect(screen.getByText('최종 자산 비중')).toBeTruthy();
   expect(screen.getByText('20거래일 최대 하락')).toBeTruthy();
+  // 경제 이슈는 아직 패치 예정 안내로 덮여 있어, 안쪽 내용은 보조기기에서 감춰진다.
+  expect(screen.getByText('이 기능은 추후 패치 예정입니다.')).toBeTruthy();
   expect(await screen.findByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
   expect(screen.getByText(/원인을 단정하지 않아요/)).toBeTruthy();
-  const source = screen.getByRole('link', { name: /공식 원문:/ });
+  const source = screen.getByRole('link', {
+    name: /공식 원문:/,
+    hidden: true,
+  });
   expect(source.getAttribute('href')).toContain('who.int');
   expect(source.getAttribute('rel')).toBe('noopener noreferrer');
 
@@ -98,6 +103,7 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
 
   const detail = screen.getByRole('link', {
     name: 'WHO의 코로나19 팬데믹 선언 상세 보기',
+    hidden: true,
   });
   expect(detail.getAttribute('href')).toBe(
     '/rehearsal/result/1/issues/202003110001?issueDataVersion=fixture-handoff.v2',
@@ -153,7 +159,7 @@ it('결과 조회 실패 시 재시도하고 복원한다', async () => {
   renderPage();
 
   expect(
-    await screen.findByText('리허설 결과를 불러오지 못했어요'),
+    await screen.findByText('전략 실험실 결과를 불러오지 못했어요'),
   ).toBeTruthy();
   await userEvent.click(
     screen.getByRole('button', { name: '결과 다시 불러오기' }),
@@ -172,13 +178,13 @@ it('없는 결과와 잘못된 URL은 설정 화면으로 안내한다', async (
   );
   renderPage();
   expect(
-    await screen.findByText('저장된 리허설 결과를 찾지 못했어요'),
+    await screen.findByText('저장된 전략 실험실 결과를 찾지 못했어요'),
   ).toBeTruthy();
   cleanup();
   vi.clearAllMocks();
 
   renderPage('/rehearsal/result/not-a-number');
-  expect(screen.getByText('확인할 리허설 결과가 없어요')).toBeTruthy();
+  expect(screen.getByText('확인할 전략 실험실 결과가 없어요')).toBeTruthy();
   await waitFor(() => expect(loadRehearsalResult).not.toHaveBeenCalled());
 });
 
@@ -254,13 +260,15 @@ it('이전 URL의 조회 오류를 정상 portfolioId로 가져가지 않는다'
   );
   renderPage('/rehearsal/result/2');
   expect(
-    await screen.findByText('저장된 리허설 결과를 찾지 못했어요'),
+    await screen.findByText('저장된 전략 실험실 결과를 찾지 못했어요'),
   ).toBeTruthy();
 
   await userEvent.click(screen.getByRole('button', { name: 'ID 1' }));
 
   expect((await screen.findAllByText('1,100만원')).length).toBeGreaterThan(0);
-  expect(screen.queryByText('저장된 리허설 결과를 찾지 못했어요')).toBeNull();
+  expect(
+    screen.queryByText('저장된 전략 실험실 결과를 찾지 못했어요'),
+  ).toBeNull();
 });
 
 async function openSaveDialog() {

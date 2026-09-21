@@ -18,6 +18,32 @@ DIRECT_TYPES = {
 TRANSMISSION_TYPES = {"FISCAL_POLICY", "TRADE_POLICY", "MACRO_RELEASE", "ECONOMIC_EPISODE"}
 KOREAN_DATE = re.compile(r"(?P<year>\d{4})년\s*(?P<month>\d{1,2})월\s*(?P<day>\d{1,2})일")
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+KOREA_MARKET_EVIDENCE = (
+    re.compile(r"한국|대한민국|남한", re.IGNORECASE),
+    re.compile(r"(?<![가-힣])국내\s*(?:증시|주식시장|채권시장|금융시장|외환시장|경제|수출|기업)", re.IGNORECASE),
+    re.compile(r"코스피|코스닥|한국거래소|(?<![A-Z])KRX(?![A-Z])|(?<![A-Z])KOSPI(?![A-Z])|(?<![A-Z])KOSDAQ(?![A-Z])", re.IGNORECASE),
+    re.compile(r"원화|원[/-]달러|달러[/-]원|(?<![A-Z])KRW(?![A-Z])|\bkorean\s+won\b", re.IGNORECASE),
+    re.compile(r"한국은행|(?<![가-힣])한은(?![가-힣])|\bbank\s+of\s+korea\b|\bbok\b", re.IGNORECASE),
+    re.compile(r"금융위원회|금융감독원|기획재정부|산업통상자원부", re.IGNORECASE),
+    re.compile(r"\b(?:south\s+)?korea(?:n|'s)?\b", re.IGNORECASE),
+)
+
+# Publication is still guarded by the structural, market-scope, and evidence
+# gates below.  This threshold only controls the minimum extraction confidence
+# for an otherwise valid candidate to reach the publication pipeline; it never
+# relaxes those gates.
+#
+# Lowered from 0.80 to 0.70 on the 2020 canary.  Every candidate that month
+# cleared the structural, market-scope and evidence gates and then stopped at
+# confidence alone, in a narrow 0.72-0.78 band, leaving the period with no
+# publishable issue at all.  A band that tight is not the model separating
+# sound events from unsound ones, so 0.80 was rejecting on measurement noise.
+#
+# `selection.minimumScore` on the published issue is derived from this constant
+# rather than restated, so the issue contract cannot drift away from the gate
+# that actually decides publication.
+PUBLISH_CONFIDENCE_THRESHOLD = 0.70
+REVIEW_CONFIDENCE_THRESHOLD = 0.60
 
 
 def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
@@ -35,10 +61,39 @@ def _explicit_evidence_dates(raw: dict[str, Any]) -> list[str]:
     return dates
 
 
+def _grounded_statement_texts(raw: dict[str, Any]) -> list[str]:
+    """Return only model statements and exact quotes that carry source evidence."""
+    values: list[str] = []
+    for field in ("reportedFactDrafts", "reportedMarketReactions"):
+        for statement in raw.get(field) or []:
+            if not isinstance(statement, dict) or not statement.get("evidence"):
+                continue
+            text = statement.get("text")
+            if isinstance(text, str):
+                values.append(text)
+            for evidence in statement["evidence"]:
+                quote = evidence.get("quote") if isinstance(evidence, dict) else None
+                if isinstance(quote, str):
+                    values.append(quote)
+    return values
+
+
+def _has_korea_market_evidence(raw: dict[str, Any]) -> bool:
+    """Require an explicit Korean-market anchor in a source-grounded statement.
+
+    Event type, confidence, article origin and a mention of a foreign central
+    bank never establish this connection by themselves.  Conversely, any
+    country can pass when the grounded facts or reactions explicitly connect
+    it to Korea's economy or markets.
+    """
+    return any(pattern.search(text) for text in _grounded_statement_texts(raw) for pattern in KOREA_MARKET_EVIDENCE)
+
+
 def finalize_relevance_output(
     raw: dict[str, Any],
     period_context: dict[str, Any] | None = None,
     analysis_mode: str | None = None,
+    require_korea_market_evidence: bool = True,
 ) -> dict[str, Any]:
     """Derive decision/connection and normalize non-publishable extraction."""
     output = deepcopy(raw)
@@ -74,16 +129,17 @@ def finalize_relevance_output(
         and output.get("reportedFactDrafts")
     )
 
-    if event_status == "EXPECTED" or not has_core or confidence < 0.6:
+    if event_status == "EXPECTED" or not has_core or confidence < REVIEW_CONFIDENCE_THRESHOLD:
         decision = "REJECT"
-    elif confidence < 0.8:
+    elif confidence < PUBLISH_CONFIDENCE_THRESHOLD:
         decision = "NEEDS_REVIEW"
     else:
         decision = "PUBLISH_CANDIDATE"
 
-    if event_type in DIRECT_TYPES:
+    korea_market_evidence = _has_korea_market_evidence(output) if require_korea_market_evidence else True
+    if korea_market_evidence and event_type in DIRECT_TYPES:
         connection = "DIRECT"
-    elif event_type in TRANSMISSION_TYPES:
+    elif korea_market_evidence and event_type in TRANSMISSION_TYPES:
         connection = "TRANSMISSION"
     else:
         connection = "NONE"
@@ -99,6 +155,9 @@ def finalize_relevance_output(
     if event_type == "CORPORATE_GOVERNANCE" and output.get("primaryChannel") != "CORPORATE_GOVERNANCE":
         decision = "REJECT"
         reasons.append("CORPORATE_GOVERNANCE에는 같은 이름의 주 채널이 필요합니다.")
+    if require_korea_market_evidence and not korea_market_evidence:
+        decision = "REJECT"
+        reasons.append("출처 근거가 있는 사실·시장 반응에서 한국시장 연결을 확인할 수 없습니다.")
     if event_type == "MARKET_STRESS" and "marketStressEvidence" in output:
         stress = output.get("marketStressEvidence") or {}
         move = stress.get("indexMovePct")
@@ -131,6 +190,9 @@ def finalize_relevance_output(
         if not valid_catalyst:
             decision = "REJECT"
             reasons.append("MARKET_CATALYST에는 명시적 시장 반응·인과 근거·시장 범위가 필요합니다.")
+    if output.get("marketScope") not in {"BROAD_MARKET", "SECTOR"}:
+        decision = "REJECT"
+        reasons.append("시장 전체 또는 업종 범위가 확인되지 않은 사건은 게시하지 않습니다.")
     if connection == "NONE":
         decision = "REJECT"
 

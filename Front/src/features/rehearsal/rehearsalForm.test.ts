@@ -16,11 +16,16 @@ const form = {
   endDate: '2025-01-01',
   cashAmount: '10',
 };
-describe('리허설 입력 계약', () => {
+describe('전략 실험실 입력 계약', () => {
   it('금액 입력은 숫자만 허용하고 구분 문자는 정리한다', () => {
     expect(normalizeAmountInput('', '10')).toBe('');
     expect(normalizeAmountInput('123', '')).toBe('123');
     expect(normalizeAmountInput('1,000 ', '')).toBe('1000');
+    // '0' 뒤에 이어 써도 앞자리 0이 남지 않는다. 0 하나만 있으면 그대로 둔다.
+    expect(normalizeAmountInput('0100', '0')).toBe('100');
+    expect(normalizeAmountInput('010', '0')).toBe('10');
+    expect(normalizeAmountInput('00', '0')).toBe('0');
+    expect(normalizeAmountInput('0', '')).toBe('0');
     for (const invalid of ['1e3', '-10', '10.5', '만원']) {
       expect(normalizeAmountInput(invalid, '10')).toBe('10');
     }
@@ -110,9 +115,6 @@ describe('리허설 입력 계약', () => {
   it('보관함의 원 단위 설정을 만원 단위 폼으로 변환한다', () => {
     expect(
       formFromArchive({
-        portfolioId: 1,
-        title: '보관 전략',
-        totalAmount: 10_000_000,
         startDate: '2020-01-01',
         endDate: '2025-01-01',
         assets: [
@@ -133,9 +135,6 @@ describe('리허설 입력 계약', () => {
 
   it('보관함을 불러오면 자산 합계가 그대로 초기 투자금이 된다', () => {
     const loaded = formFromArchive({
-      portfolioId: 1,
-      title: '보관 전략',
-      totalAmount: 10_000_000,
       startDate: '2020-01-01',
       endDate: '2025-01-01',
       assets: [

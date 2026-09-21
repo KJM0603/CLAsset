@@ -18,10 +18,18 @@ from .major_news_gate import (DEFAULT_MIN_ARTICLES, DEFAULT_MIN_PUBLISHERS,
                               validate_limits, volume_rejection)
 
 
-SCHEMA_VERSION = "spark-intake-export.v1"
+SCHEMA_VERSION = "spark-intake-export.v3"
+LEGACY_SCHEMA_VERSION = "spark-intake-export.v2"
+SUPPORTED_SCHEMA_VERSIONS = {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}
 CANDIDATE_SCHEMA_VERSION = "news-candidates.v1"
 CANONICALIZATION_VERSION = "canonical-json.v1"
-INTAKE_POLICY_VERSION = "intake-policy.v3-ranked-cap"
+INTAKE_POLICY_VERSION = "intake-policy.v4-ranked-cap"
+MAX_INTAKE_RECORDS = 50_000
+MAX_INTAKE_CANONICAL_BYTES = 128 * 1024 * 1024
+# Ordering semantics this reader understands, pinned in lockstep with
+# classet_spark.RANKING_RULE_VERSION.  An export ranked by any other ordering
+# is refused rather than silently consumed in the wrong order.
+RANKING_RULE_VERSION = "korea-date"
 FALLBACK_OPTION_CAP = 5
 
 
@@ -80,23 +88,38 @@ def _artifact_hash(partitions: list[dict[str, Any]]) -> str:
     return canonical_sha256({"partitions": descriptors})
 
 
-def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def load_export(
+    directory: str | Path, *, max_records: int = MAX_INTAKE_RECORDS,
+    max_canonical_bytes: int = MAX_INTAKE_CANONICAL_BYTES,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fail closed on missing completion markers, malformed JSONL, or hash drift."""
+    _require(isinstance(max_records, int) and max_records > 0, "INTAKE_EXPORT_INVALID")
+    _require(isinstance(max_canonical_bytes, int) and max_canonical_bytes > 0, "INTAKE_EXPORT_INVALID")
     root = Path(directory)
     _require(root.is_dir() and not root.is_symlink(), "INTAKE_EXPORT_INVALID")
     manifest = _read_json(root / "completion-manifest.json", "INTAKE_EXPORT_INVALID")
+    schema_version = manifest.get("schemaVersion")
     _require(
-        manifest.get("schemaVersion") == SCHEMA_VERSION
+        schema_version in SUPPORTED_SCHEMA_VERSIONS
         and manifest.get("complete") is True
         and manifest.get("canonicalizationVersion") == CANONICALIZATION_VERSION,
         "INTAKE_EXPORT_INVALID",
     )
+    export_population = manifest.get("exportPopulation", "ALL_RANKED_CLUSTERS")
+    _require(isinstance(export_population, str) and export_population, "INTAKE_EXPORT_INVALID")
     listed = manifest.get("partitions")
     _require(isinstance(listed, list) and isinstance(manifest.get("recordCount"), int), "INTAKE_EXPORT_INVALID")
+    _require(manifest["recordCount"] >= 0, "INTAKE_EXPORT_INVALID")
+    _require(manifest["recordCount"] <= max_records, "INTAKE_EXPORT_LIMIT_EXCEEDED")
+    declared_bytes = manifest.get("canonicalByteCount")
+    if declared_bytes is not None:
+        _require(isinstance(declared_bytes, int) and declared_bytes >= 0, "INTAKE_EXPORT_INVALID")
+        _require(declared_bytes <= max_canonical_bytes, "INTAKE_EXPORT_LIMIT_EXCEEDED")
     expected = {item.get("eventDate"): item for item in listed if isinstance(item, dict)}
     _require(len(expected) == len(listed), "INTAKE_EXPORT_INVALID")
     records: list[dict[str, Any]] = []
     hash_groups: dict[str, list[str]] = defaultdict(list)
+    canonical_bytes = 0
     for file in sorted(root.rglob("*.jsonl")):
         _require(file.parent.parent == root and file.parent.name.startswith("eventDate="), "INTAKE_EXPORT_INVALID")
         partition = file.parent.name.partition("=")[2]
@@ -111,7 +134,15 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
                     _require(isinstance(value, dict), "INTAKE_EXPORT_INVALID")
                     encoded = canonical_record_bytes(value)
                     _require(encoded == line, "INTAKE_EXPORT_INVALID")
-                    _require(value.get("schemaVersion") == SCHEMA_VERSION and value.get("eventDate") == partition, "INTAKE_EXPORT_INVALID")
+                    canonical_bytes += len(line) + 1
+                    _require(len(records) < max_records and canonical_bytes <= max_canonical_bytes, "INTAKE_EXPORT_LIMIT_EXCEEDED")
+                    _require(value.get("schemaVersion") == schema_version and value.get("eventDate") == partition, "INTAKE_EXPORT_INVALID")
+                    manifest_ranking_policy = manifest.get("rankingPolicyVersion")
+                    # v2 exports predate ranking metadata. Only enforce the
+                    # per-record stamp when the manifest actually declares
+                    # one; v3 exports remain fail-closed.
+                    if manifest_ranking_policy and manifest_ranking_policy != "UNSPECIFIED":
+                        _require(value.get("rankingPolicyVersion") == manifest_ranking_policy, "INTAKE_EXPORT_INVALID")
                     records.append(value)
                     hash_groups[partition].append(sha256(encoded).hexdigest())
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -123,6 +154,17 @@ def load_export(directory: str | Path) -> tuple[list[dict[str, Any]], dict[str, 
     _require(len(records) == manifest["recordCount"] and _artifact_hash(actual_parts) == manifest.get("artifactHash"), "INTAKE_EXPORT_INVALID")
     story_keys = [row.get("storyKey") for row in records]
     _require(all(isinstance(item, str) and item for item in story_keys) and len(set(story_keys)) == len(story_keys), "INTAKE_EXPORT_INVALID")
+    ranked_by_date: dict[str, list[int]] = defaultdict(list)
+    for record in records:
+        spark_rank = record.get("sparkRank")
+        if spark_rank is None:
+            continue
+        if isinstance(spark_rank, bool) or not isinstance(spark_rank, int) or spark_rank <= 0:
+            raise CandidateIntakeError("RANKING_METADATA_INVALID")
+        ranked_by_date[record["eventDate"]].append(spark_rank)
+    for ranks in ranked_by_date.values():
+        if sorted(ranks) != list(range(1, len(ranks) + 1)):
+            raise CandidateIntakeError("RANKING_METADATA_INVALID")
     return records, manifest
 
 
@@ -202,6 +244,8 @@ def _entry_from_record(record: dict[str, Any], options: list[dict[str, Any]], ra
         "sourceOptions": options,
         "selection": {
             "rank": rank, "intakePolicyVersion": INTAKE_POLICY_VERSION,
+            "scoreRank": record.get("sparkRank"),
+            "rankSource": "SPARK_DATE_RANK" if record.get("sparkRank") is not None else "PYTHON_FALLBACK",
             "features": {
                 "publisherCount": cluster.get("publisherCount", 0), "articleCount": cluster.get("articleCount", 0),
                 "burstEvidence": cluster.get("burstEvidence", "NOT_EVALUATED"),
@@ -214,7 +258,11 @@ def _entry_from_record(record: dict[str, Any], options: list[dict[str, Any]], ra
 
 def _rank_key(record: dict[str, Any], options: list[dict[str, Any]]) -> tuple[Any, ...]:
     cluster = record["cluster"]
+    spark_rank = record.get("sparkRank")
+    if isinstance(spark_rank, int) and not isinstance(spark_rank, bool) and spark_rank > 0:
+        return (0, spark_rank, str(record["eventDate"]), str(record["storyKey"]))
     return (
+        1,
         -int(cluster.get("publisherCount") or 0),
         0 if cluster.get("burstEvidence") == "CONFIRMED" else 1,
         -int(cluster.get("articleCount") or 0),
@@ -281,6 +329,22 @@ def create_candidates(
             skipped.append({"storyKey": record["storyKey"], "code": code})
             continue
         eligible.append((record, options))
+    rank_flags = [record.get("sparkRank") is not None for record, _ in eligible]
+    if any(rank_flags) and not all(rank_flags):
+        raise CandidateIntakeError("RANKING_METADATA_INCOMPLETE")
+    if any(rank_flags):
+        for record, _ in eligible:
+            spark_rank = record.get("sparkRank")
+            if isinstance(spark_rank, bool) or not isinstance(spark_rank, int) or spark_rank <= 0:
+                raise CandidateIntakeError("RANKING_METADATA_INVALID")
+    candidate_rule_version = export_manifest.get("candidateRuleVersion")
+    expected_ranking_policy = (
+        f"{RANKING_RULE_VERSION}-{candidate_rule_version}"
+        if isinstance(candidate_rule_version, str) and candidate_rule_version else None
+    )
+    if any(rank_flags) and export_manifest.get("rankingPolicyVersion") != expected_ranking_policy:
+        raise CandidateIntakeError("RANKING_POLICY_UNSUPPORTED")
+    rank_source = "SPARK_DATE_RANK" if any(rank_flags) else "PYTHON_FALLBACK"
     eligible.sort(key=lambda item: _rank_key(*item))
     selected, per_day = [], Counter()
     for record, options in eligible:
@@ -293,7 +357,7 @@ def create_candidates(
         per_day[record["eventDate"]] += 1
         selected.append(_entry_from_record(record, options, len(selected) + 1))
     selected_manifest = [
-        {"storyKey": entry["storyKey"], "rank": entry["selection"]["rank"], "candidateEntrySha256": entry["candidateEntrySha256"],
+        {"storyKey": entry["storyKey"], "rank": entry["selection"]["rank"], "scoreRank": entry["selection"].get("scoreRank"), "candidateEntrySha256": entry["candidateEntrySha256"],
          "canonicalUrls": [item["canonicalUrl"] for item in entry["sourceOptions"]]}
         for entry in selected
     ]
@@ -303,7 +367,8 @@ def create_candidates(
         "marketContextSha256": context_hash, "analysisMode": analysis_mode, "requestedRange": requested_range,
         "intakePolicyVersion": INTAKE_POLICY_VERSION, "fallbackOptionCap": FALLBACK_OPTION_CAP,
         "arguments": {"limit": limit, "perDayCap": per_day_cap, "minPublishers": min_publishers,
-                      "minArticles": min_articles}, "selected": selected_manifest,
+                      "minArticles": min_articles, "rankSource": rank_source,
+                      "rankingPolicyVersion": export_manifest.get("rankingPolicyVersion", "UNSPECIFIED")}, "selected": selected_manifest,
         "counts": {"preDomainEligible": len(eligible), "selected": len(selected), "skipped": len(skipped)}, "skipped": skipped,
     }
     manifest_hash = canonical_sha256(manifest)
@@ -340,7 +405,11 @@ def load_candidate_bundle(candidates_path: str | Path, *, market_context: str | 
     for entry in entries:
         _require(isinstance(entry, dict) and entry.get("candidateSource") == "SPARK_INTAKE", "CANDIDATES_MANIFEST_MISMATCH")
         _require(entry.get("candidateEntrySha256") == canonical_sha256(_entry_without_hash(entry)), "CANDIDATES_MANIFEST_MISMATCH")
-        rebuilt.append({"storyKey": entry.get("storyKey"), "rank": entry.get("selection", {}).get("rank"), "candidateEntrySha256": entry.get("candidateEntrySha256"), "canonicalUrls": [item.get("canonicalUrl") for item in entry.get("sourceOptions", [])]})
+        selection = entry.get("selection", {})
+        rebuilt_item = {"storyKey": entry.get("storyKey"), "rank": selection.get("rank"), "candidateEntrySha256": entry.get("candidateEntrySha256"), "canonicalUrls": [item.get("canonicalUrl") for item in entry.get("sourceOptions", [])]}
+        if "scoreRank" in selection:
+            rebuilt_item["scoreRank"] = selection.get("scoreRank")
+        rebuilt.append(rebuilt_item)
     _require(rebuilt == selected, "CANDIDATES_MANIFEST_MISMATCH")
     if envelope.get("analysisMode") == "RETROSPECTIVE_BACKTEST":
         _require(market_context is not None, "MARKET_CONTEXT_REQUIRED")

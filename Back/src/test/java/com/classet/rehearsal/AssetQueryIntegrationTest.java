@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.classet.rehearsal.dto.AssetQueryRequest;
 import com.classet.rehearsal.dto.AssetResponse;
 import com.classet.rehearsal.service.AssetQueryService;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,15 +24,26 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
-/**
- * 6.1 조회 조건을 실제 스키마(V2 asset_master·trading_calendar)로 확인한다: 휴장일 보정, 실제 시작일 이후
- * 데이터 시작 종목 제외, 실제 시작일 전에 끝난 종목 제외, 대표 시계열 비노출, 이름순·동명 시 코드순.
- */
+/** 리허설 종목 조회가 전체 기간의 범위·연속 결측·유형·정렬 규칙을 DB에서 지키는지 검증한다. */
 @ActiveProfiles("prod")
 @SpringBootTest
 @Testcontainers
 @Transactional
 class AssetQueryIntegrationTest {
+
+    private static final List<LocalDate> TRADING_DAYS = List.of(
+            LocalDate.of(2020, 2, 19),
+            LocalDate.of(2020, 2, 20),
+            LocalDate.of(2020, 2, 21),
+            LocalDate.of(2020, 2, 24),
+            LocalDate.of(2020, 2, 25),
+            LocalDate.of(2020, 2, 26),
+            LocalDate.of(2020, 2, 27),
+            LocalDate.of(2020, 2, 28),
+            LocalDate.of(2020, 3, 2),
+            LocalDate.of(2020, 3, 3),
+            LocalDate.of(2020, 3, 4),
+            LocalDate.of(2020, 3, 23));
 
     @Container
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")
@@ -59,54 +73,97 @@ class AssetQueryIntegrationTest {
     private AssetQueryService service;
 
     @BeforeEach
-    void seedAssetMaster() {
-        jdbc.update("INSERT INTO trading_calendar (trade_date) VALUES "
-                + "(DATE '2015-03-02'), (DATE '2017-12-29'), (DATE '2018-01-02'), "
-                + "(DATE '2018-09-12'), (DATE '2020-01-02')");
-        jdbc.update("INSERT INTO asset_master (asset_id, type, name, symbol, data_start, data_end) VALUES "
-                + "('102110', 'ETF',   'TIGER 200',      '102110', DATE '2015-01-02', DATE '2026-07-31'), "
-                + "('069500', 'ETF',   'KODEX 200',      '069500', DATE '2015-01-02', DATE '2026-07-31'), "
-                + "('NEW_DAY', 'ETF',  '첫 거래일 ETF',   '123456', DATE '2015-03-02', DATE '2015-03-02'), "
-                + "('305720', 'ETF',   'KODEX 2차전지',   '305720', DATE '2018-09-12', DATE '2026-07-31'), "
-                + "('000001', 'ETF',   'KODEX 200',      '000001', DATE '2015-01-02', DATE '2026-07-31'), "
-                + "('999990', 'ETF',   '상장폐지 ETF',    '999990', DATE '2015-01-02', DATE '2017-12-29'), "
-                + "('005930', 'STOCK', '삼성전자',        '005930', DATE '2015-01-02', DATE '2026-07-31'), "
-                + "('BOND_REP', 'BOND_REP', 'KTB 지수', 'KTB-TR',  DATE '2015-01-02', DATE '2026-07-31'), "
-                + "('GOLD_REP', 'GOLD_REP', 'KRX 금현물', 'KRX-GOLD-1KG', DATE '2015-01-02', DATE '2026-07-31')");
+    void seedMarketData() {
+        jdbc.batchUpdate(
+                "INSERT INTO trading_calendar (trade_date) VALUES (?)",
+                TRADING_DAYS.stream().map(date -> new Object[]{date}).toList());
+        jdbc.update("""
+                INSERT INTO asset_master
+                    (asset_id, type, name, symbol, data_start, data_end)
+                VALUES
+                    ('000001', 'ETF', '공통 이름', '000001', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('069500', 'ETF', '공통 이름', '069500', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('111111', 'ETF', '허용 결측', '111111', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('222222', 'ETF', '초과 결측', '222222', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('333333', 'ETF', '늦은 시작', '333333', DATE '2020-02-20', DATE '2020-03-23'),
+                    ('444444', 'ETF', '이른 종료', '444444', DATE '2020-02-19', DATE '2020-03-04'),
+                    ('555555', 'ETF', '시작 보정 경계', '555555', DATE '2020-02-24', DATE '2020-03-23'),
+                    ('666666', 'ETF', '종료 보정 경계', '666666', DATE '2020-02-19', DATE '2020-02-28'),
+                    ('005930', 'STOCK', '삼성전자', '005930', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('BOND_REP', 'BOND_REP', '채권 대표', 'KTB-TR', DATE '2020-02-19', DATE '2020-03-23'),
+                    ('GOLD_REP', 'GOLD_REP', '금 대표', 'KRX-GOLD-1KG', DATE '2020-02-19', DATE '2020-03-23')
+                """);
+
+        insertPrices("000001", TRADING_DAYS);
+        insertPrices("069500", TRADING_DAYS);
+        insertPrices("111111", withoutRange(1, 5));
+        insertPrices("222222", withoutRange(1, 6));
+        insertPrices("333333", TRADING_DAYS.subList(1, TRADING_DAYS.size()));
+        insertPrices("444444", TRADING_DAYS.subList(0, 11));
+        insertPrices("555555", TRADING_DAYS.subList(3, TRADING_DAYS.size()));
+        insertPrices("666666", TRADING_DAYS.subList(0, 8));
+        insertPrices("005930", TRADING_DAYS);
+        insertPrices("BOND_REP", TRADING_DAYS);
+        insertPrices("GOLD_REP", TRADING_DAYS);
+
+        // 운영 반입과 동일하게 파생 데이터를 생성해 리허설 조회도 READY 경로로 검증한다.
+        jdbc.execute("SELECT refresh_asset_availability_metadata()");
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM asset_availability_metadata WHERE singleton",
+                String.class)).isEqualTo("READY");
     }
 
     @Test
-    void 시작일_기준으로_데이터가_있는_같은_유형_종목만_이름순_코드순으로_돌려준다() {
-        assertThat(service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, LocalDate.of(2018, 1, 2))))
+    void 전체_기간_범위와_연속_결측_한도를_적용해_이름과_코드순으로_반환한다() {
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.ETF,
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23))))
                 .containsExactly(
-                        new AssetResponse("000001", "KODEX 200"),
-                        new AssetResponse("069500", "KODEX 200"),
-                        new AssetResponse("102110", "TIGER 200"));
+                        new AssetResponse("000001", "공통 이름"),
+                        new AssetResponse("069500", "공통 이름"),
+                        new AssetResponse("111111", "허용 결측"));
     }
 
     @Test
-    void 시작일_이후_상장_종목은_그_날짜부터_나타나고_이미_끝난_종목은_그_전까지만_나타난다() {
-        assertThat(service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, LocalDate.of(2018, 9, 12))))
+    void 휴장일_시작과_종료는_각각_다음과_이전_거래일로_보정한다() {
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.ETF,
+                LocalDate.of(2020, 2, 22),
+                LocalDate.of(2020, 3, 1))))
                 .extracting(AssetResponse::code)
-                .contains("305720")
-                .doesNotContain("999990");
-        assertThat(service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.ETF, LocalDate.of(2017, 12, 29))))
-                .extracting(AssetResponse::code)
-                .contains("999990")
-                .doesNotContain("305720");
+                .contains("555555", "666666");
     }
 
     @Test
     void 단일종목_조회에는_ETF와_대표_시계열이_섞이지_않는다() {
-        assertThat(service.findSelectable(new AssetQueryRequest(AssetQueryRequest.Type.STOCK, LocalDate.of(2020, 1, 2))))
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.STOCK,
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23))))
                 .containsExactly(new AssetResponse("005930", "삼성전자"));
     }
 
-    @Test
-    void 휴장일_요청은_이후_첫_거래일로_보정해_그날_데이터가_시작하는_종목도_포함한다() {
-        assertThat(service.findSelectable(
-                new AssetQueryRequest(AssetQueryRequest.Type.ETF, LocalDate.of(2015, 3, 1))))
-                .extracting(AssetResponse::code)
-                .contains("123456");
+    private List<LocalDate> withoutRange(int fromInclusive, int toInclusive) {
+        List<LocalDate> dates = new ArrayList<>(TRADING_DAYS);
+        dates.subList(fromInclusive, toInclusive + 1).clear();
+        return dates;
+    }
+
+    private void insertPrices(String assetId, List<LocalDate> dates) {
+        List<Object[]> rows = dates.stream()
+                .map(date -> new Object[]{assetId, date, BigDecimal.valueOf(100)})
+                .toList();
+        jdbc.batchUpdate(
+                "INSERT INTO daily_price (asset_id, trade_date, close_adj) VALUES (?, ?, ?)",
+                rows);
+    }
+
+    private static AssetQueryRequest query(
+            AssetQueryRequest.Type type,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        return new AssetQueryRequest(type, startDate, endDate);
     }
 }

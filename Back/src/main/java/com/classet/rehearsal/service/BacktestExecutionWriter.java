@@ -90,7 +90,7 @@ public class BacktestExecutionWriter {
         Portfolio parent = savePortfolio(userId, userSpec, null, null);
         List<StockAsset> parentStockAssets = saveStockAssets(parent.getId(), userSpec, assetsById);
         StoredResult storedUser = saveResult(
-                parent.getId(), run.user(), calculationMs,
+                parent.getId(), run.user(), true, calculationMs,
                 financialDataVersion, run.calculationPolicyVersion(), issueDataVersion);
 
         for (ComparisonResult comparison : run.comparisons()) {
@@ -98,7 +98,7 @@ public class BacktestExecutionWriter {
             ComparisonType comparisonType = ComparisonType.valueOf(comparison.type().name());
             Portfolio child = savePortfolio(userId, comparisonSpec, parent.getId(), comparisonType);
             saveStockAssets(child.getId(), comparisonSpec, assetsById);
-            saveResult(child.getId(), comparison.result(), null,
+            saveResult(child.getId(), comparison.result(), false, null,
                     financialDataVersion, run.calculationPolicyVersion(), issueDataVersion);
         }
 
@@ -153,6 +153,7 @@ public class BacktestExecutionWriter {
     private StoredResult saveResult(
             Long portfolioId,
             BacktestResult engineResult,
+            boolean persistDailyValues,
             Integer calculationMs,
             String financialDataVersion,
             String calculationPolicyVersion,
@@ -170,7 +171,9 @@ public class BacktestExecutionWriter {
                 issueDataVersion));
 
         List<ResultAssetRatio> endAssetRatios = saveEndAssetRatios(result.getId(), engineResult);
-        saveDailyValues(result.getId(), engineResult);
+        if (persistDailyValues) {
+            saveDailyValues(result.getId(), engineResult);
+        }
         StoredIntervals intervals = saveIntervals(result.getId(), engineResult.intervals());
         return new StoredResult(
                 result,

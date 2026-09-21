@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
@@ -210,6 +210,17 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+/** 배분 화면 대역. 어느 상황으로 돌아갔는지 주소의 상황 코드로 확인한다. */
+function AllocationScreen() {
+  const { situationCode } = useParams();
+  return (
+    <p>
+      배분 설정 화면
+      {situationCode && <output aria-label="열린 상황">{situationCode}</output>}
+    </p>
+  );
+}
+
 function setup(state?: unknown) {
   return render(
     <MemoryRouter
@@ -223,8 +234,8 @@ function setup(state?: unknown) {
               element={<Chapter2ComparePage />}
             />
             <Route
-              path="/learning/chapters/2"
-              element={<p>배분 설정 화면</p>}
+              path="/learning/chapters/2/:situationCode?"
+              element={<AllocationScreen />}
             />
             <Route
               path="/learning/chapters/3"
@@ -261,50 +272,47 @@ describe('Chapter 2 배분 비교 결과', () => {
     expect(screen.getByText(`선택 이유 · ${reasons[0]}`)).toBeTruthy();
     expect(screen.getAllByText('100원 → 97.00원')).not.toHaveLength(0);
     expect(screen.getAllByText('−3.0%')).not.toHaveLength(0);
-    // 위험중립형도 현금 20%라 같은 문구가 두 카드에 나온다.
-    expect(
-      screen.getAllByText(
-        /현금 20%가 \+0.60%p를 보탰어요 · 예적금·현금성 자산의 이자 수익 증가/,
-      ),
-    ).not.toHaveLength(0);
-    expect(
-      screen.getByText(
-        /주식 35%가 −2.80%p로 가장 많이 깎았어요 · 높은 차입비용/,
-      ),
-    ).toBeTruthy();
-
-    // 카드는 버튼이 아니라 article 이고, 선택은 카드 안의 버튼이 맡는다.
-    const mineCard = screen.getByRole('article', { name: '내 배분' });
-    expect(
-      within(mineCard).getByRole('button', { name: '✓ 선택됨' }),
-    ).toBeTruthy();
-    expect(
-      within(screen.getByRole('article', { name: '공격투자형' })).getByRole(
-        'button',
-        { name: '이 배분 선택' },
-      ),
-    ).toBeTruthy();
-
-    // 다섯 장이 한 줄에 모두 그려지고, 탭은 그 줄에서 카드를 골라주는 역할이다.
-    expect(
-      screen.getByRole('group', { name: '배분 카드 가로 목록' }).children,
-    ).toHaveLength(5);
+    // 한 화면에는 두 배분만 둔다. 왼쪽은 내 배분 고정, 오른쪽은 고른 유형이다.
+    expect(screen.getByRole('article', { name: '내 배분' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: '안정추구형' })).toBeTruthy();
+    expect(screen.queryByRole('article', { name: '적극투자형' })).toBeNull();
     expect(
       screen.getAllByText('주식 10 · 채권 50 · 금 10 · 현금 30'),
     ).not.toHaveLength(0);
 
-    fireEvent.click(screen.getByRole('tab', { name: '공격투자형' }));
+    const picker = screen.getByLabelText('비교할 배분 유형');
     expect(
-      screen
-        .getByRole('tab', { name: '공격투자형' })
-        .getAttribute('aria-selected'),
-    ).toBe('true');
+      [...picker.querySelectorAll('option')].map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['안정추구형', '위험중립형', '적극투자형', '공격투자형']);
+
+    fireEvent.change(picker, { target: { value: 'AGGRESSIVE' } });
+    expect(screen.getByRole('article', { name: '공격투자형' })).toBeTruthy();
+    expect(screen.queryByRole('article', { name: '안정추구형' })).toBeNull();
     expect(
       screen.getAllByText('주식 70 · 채권 20 · 금 5 · 현금 5'),
     ).not.toHaveLength(0);
-    expect(screen.getByRole('tab', { name: '안정추구형' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: '위험중립형' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: '적극투자형' })).toBeTruthy();
+  });
+
+  it('장 이동 줄은 해금된 장만 눌러서 이어볼 수 있다', async () => {
+    setup({ situation: 'RATE_UP', allocation, reasons });
+    await screen.findByText('상황 1 / 2 · 금리가 오른 시장');
+
+    const steps = screen.getByRole('list', { name: '학습 단계' });
+    expect(
+      within(steps)
+        .getByRole('link', { name: '✓ Chapter 1' })
+        .getAttribute('href'),
+    ).toBe('/learning/chapters/1');
+    expect(
+      within(steps)
+        .getByRole('link', { name: 'Chapter 2' })
+        .getAttribute('href'),
+    ).toBe('/learning/chapters/2');
+    // Chapter 3은 아직 잠겨 있어 눌러도 홈으로 돌아가므로 링크로 두지 않는다.
+    expect(within(steps).queryByRole('link', { name: 'Chapter 3' })).toBeNull();
+    expect(within(steps).getByText('Chapter 3')).toBeTruthy();
   });
 
   it('새로고침해도 마지막 상황의 임시 저장으로 다시 계산한다', async () => {
@@ -350,7 +358,17 @@ describe('Chapter 2 배분 비교 결과', () => {
     );
     expect(readClearedSituations(7)).toEqual(['RATE_UP']);
     expect(completeChapter).not.toHaveBeenCalled();
-    expect(screen.getByText('배분 설정 화면')).toBeTruthy();
+    // 바로 뒤 상황을 주소로 열어 준다. 마친 상황을 다시 푼 뒤에도 같은 흐름이다.
+    expect(screen.getByLabelText('열린 상황').textContent).toBe('SLOWDOWN');
+  });
+
+  it('배분 다시 설정하기는 지금 본 상황으로 돌아간다', async () => {
+    setup({ situation: 'RATE_UP', allocation, reasons });
+
+    const links = await screen.findAllByRole('link', {
+      name: '배분 다시 설정하기',
+    });
+    expect(links[0].getAttribute('href')).toBe('/learning/chapters/2/RATE_UP');
   });
 
   it('마지막 상황을 마치면 일개미 팝업을 띄우고 Chapter 3을 연다', async () => {
@@ -379,7 +397,22 @@ describe('Chapter 2 배분 비교 결과', () => {
     expect(screen.getByText('Chapter 3 화면')).toBeTruthy();
   });
 
-  it('주식 100%면 플러스 기여가 없고, 상황이 아니라 배분 기준으로 설명한다', async () => {
+  it('이미 수료한 뒤 다시 풀면 팝업 없이 Chapter 3으로만 보낸다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
+    vi.mocked(calculateChapter2Allocation).mockResolvedValue(
+      result(situations[1]),
+    );
+    setup({ situation: 'SLOWDOWN', allocation, reasons });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chapter 3 열기' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(completeChapter).not.toHaveBeenCalled();
+    expect(screen.getByText('Chapter 3 화면')).toBeTruthy();
+  });
+
+  it('주식 100%면 플러스 기여를 없음으로 보여주고 0원 자산의 기여는 0이다', async () => {
     const allStock = { stock: 100, bond: 0, gold: 0, cash: 0 };
     const base = result(situations[0]);
     vi.mocked(calculateChapter2Allocation).mockResolvedValue({
@@ -389,13 +422,8 @@ describe('Chapter 2 배분 비교 결과', () => {
     setup({ situation: 'RATE_UP', allocation: allStock, reasons });
 
     const mineCard = await screen.findByRole('article', { name: '내 배분' });
-    expect(
-      within(mineCard).getByText(
-        '이 배분에서는 플러스로 기여한 자산이 없었어요. 비중을 둔 자산이 모두 내려갔어요.',
-      ),
-    ).toBeTruthy();
     expect(within(mineCard).getByText('없음')).toBeTruthy();
-    // 현금 수익률 +3%는 해설용으로 그대로 보이지만 비중이 0이라 기여는 0이다.
+    // 현금 수익률 +3%는 표에 그대로 보이지만 비중이 0이라 기여는 0이다.
     const cashRow = within(mineCard).getByRole('row', { name: /현금/ });
     expect(within(cashRow).getByText('+3.0%')).toBeTruthy();
     expect(within(cashRow).getByText('0.00%p')).toBeTruthy();

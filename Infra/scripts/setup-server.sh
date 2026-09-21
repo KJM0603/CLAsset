@@ -30,6 +30,8 @@ NODE_EXPORTER_TGZ_URL="https://github.com/prometheus/node_exporter/releases/down
 NODE_EXPORTER_SHA_URL="https://github.com/prometheus/node_exporter/releases/download/v${NODE_EXPORTER_VERSION}/sha256sums.txt"
 NODE_EXPORTER_BIN=/usr/local/bin/node_exporter
 NODE_EXPORTER_USER=node_exporter
+# 텍스트파일 수집기. 스크립트(backup-pull.sh)가 여기에 .prom 을 쓰면 node_exporter 가 지표로 내보낸다 (05 §17.7)
+NODE_EXPORTER_TEXTFILE_DIR=/var/lib/node_exporter/textfile
 DL_DIR=/home/ubuntu/downloads
 JAVA_HOME_DETECTED=""
 
@@ -554,6 +556,14 @@ install_node_exporter_binary() {
 # hadoop.service 와 달리 기동까지 여기서 한다. 지표만 읽는 가벼운 데몬이라 사람이 고를 일이 없다
 install_node_exporter_service() {
   local unit=/etc/systemd/system/node-exporter.service want before="" after
+  # 텍스트파일 수집기 디렉터리. ubuntu 가 쓰고 node_exporter 가 읽는다 (ProtectSystem=strict 여도 읽기는 된다)
+  if [ -d "$NODE_EXPORTER_TEXTFILE_DIR" ]; then
+    log "textfile dir: unchanged"
+  else
+    sudo install -d -m 755 -o root -g root "$(dirname "$NODE_EXPORTER_TEXTFILE_DIR")"
+    sudo install -d -m 750 -o ubuntu -g "$NODE_EXPORTER_USER" "$NODE_EXPORTER_TEXTFILE_DIR"
+    log "textfile dir: created $NODE_EXPORTER_TEXTFILE_DIR"
+  fi
   [ -f "$unit" ] && before=$(sudo sha256sum "$unit" | cut -d' ' -f1)
   want=$(mktemp)
   cat > "$want" <<EOF
@@ -569,7 +579,7 @@ User=$NODE_EXPORTER_USER
 Group=$NODE_EXPORTER_USER
 # 9100 은 모든 인터페이스에 연다. EC2 는 공인 IP 를 사설 IP 로 NAT 하므로 사설 IP 에
 # bind 해도 외부 차단 효과가 없다. 접근 제어는 UFW 가 맡는다 (05 런북)
-ExecStart=$NODE_EXPORTER_BIN --web.listen-address=:9100
+ExecStart=$NODE_EXPORTER_BIN --web.listen-address=:9100 --collector.textfile.directory=$NODE_EXPORTER_TEXTFILE_DIR
 Restart=on-failure
 RestartSec=5
 # /proc, /sys 를 읽기만 하는 프로세스다. 쓰기와 권한 상승을 막아 둔다

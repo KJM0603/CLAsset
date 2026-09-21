@@ -2,7 +2,7 @@ package com.classet.test.service;
 
 import com.classet.global.exception.BusinessException;
 import com.classet.global.exception.CommonErrorCode;
-import com.classet.test.asset.KnowledgeResult;
+import com.classet.test.asset.JourneySummaryRule;
 import com.classet.test.asset.KnowledgeRule;
 import com.classet.test.asset.QuestionData.Question;
 import com.classet.test.asset.TendencyResult;
@@ -11,10 +11,13 @@ import com.classet.test.dto.TestContentResponse;
 import com.classet.test.dto.TestResultRequest;
 import com.classet.test.dto.TestResultRequest.Answer;
 import com.classet.test.dto.TestResultResponse;
+import com.classet.test.exception.TestErrorCode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,31 +33,43 @@ public class TestService {
                 .map(question -> TestContentResponse.Question.builder()
                         .id(question.id())
                         .type(question.type())
+                        .scene(question.scene())
                         .situation(question.situation())
                         .question(question.question())
                         .responses(question.responses().stream()
                                 .map(response -> TestContentResponse.Choice.builder()
                                         .id(response.id())
                                         .text(response.text())
+                                        .pinnedLast(response.pinnedLast())
                                         .build())
                                 .toList())
                         .build())
                 .toList();
 
         return TestContentResponse.builder()
+                .contentVersion(dataStore.contentVersion())
                 .questions(questions)
                 .build();
     }
 
     public TestResultResponse calculateResult(TestResultRequest request) {
+        validateContentVersion(request);
         validateAnswers(request);
 
         CalculationResult calculation = calculate(request.getAnswers());
 
         TendencyResult tendency = findTendencyResult(calculation.tendencyScore());
-        KnowledgeResult knowledge = findKnowledgeResult(calculation.correctCount());
 
-        return buildResultResponse(calculation, tendency, knowledge);
+        return buildResultResponse(calculation, tendency);
+    }
+
+    private void validateContentVersion(TestResultRequest request) {
+        if (request == null || isBlank(request.getContentVersion())) {
+            throw invalidRequest();
+        }
+        if (!dataStore.contentVersion().equals(request.getContentVersion())) {
+            throw new BusinessException(TestErrorCode.CONTENT_VERSION_MISMATCH);
+        }
     }
 
     private void validateAnswers(TestResultRequest request) {
@@ -93,9 +108,11 @@ public class TestService {
         int tendencyScore = 0;
         int correctCount = 0;
         List<UnfamiliarConcept> unfamiliarConcepts = new ArrayList<>();
+        Map<String, String> selectedResponses = new LinkedHashMap<>();
 
         for (Answer answer : answers) {
             Question question = dataStore.questionMap().get(answer.getQuestionId());
+            selectedResponses.put(answer.getQuestionId(), answer.getResponseId());
 
             switch (question.type()) {
                 case TENDENCY -> {
@@ -120,7 +137,11 @@ public class TestService {
 
         unfamiliarConcepts.sort(Comparator.comparingInt(
                 concept -> dataStore.questionOrder(concept.questionId())));
-        return new CalculationResult(tendencyScore, correctCount, List.copyOf(unfamiliarConcepts));
+        return new CalculationResult(
+                tendencyScore,
+                correctCount,
+                List.copyOf(unfamiliarConcepts),
+                Map.copyOf(selectedResponses));
     }
 
     private TendencyResult findTendencyResult(int score) {
@@ -133,34 +154,21 @@ public class TestService {
         return matches.getFirst();
     }
 
-    private KnowledgeResult findKnowledgeResult(int correctCount) {
-        List<KnowledgeResult> matches = dataStore.knowledgeResults().stream()
-                .filter(result -> result.minCorrect() <= correctCount
-                        && correctCount <= result.maxCorrect())
-                .toList();
-        if (matches.size() != 1) {
-            throw new AssessmentDataException(
-                    "지식 정답 수에 대응하는 결과 구간이 없습니다: " + correctCount);
-        }
-        return matches.getFirst();
-    }
-
     private TestResultResponse buildResultResponse(
             CalculationResult calculation,
-            TendencyResult tendency,
-            KnowledgeResult knowledge
+            TendencyResult tendency
     ) {
         return TestResultResponse.builder()
+                .contentVersion(dataStore.contentVersion())
                 .tendency(TestResultResponse.Tendency.builder()
                         .type(tendency.type())
                         .name(tendency.name())
-                        .subtitle(tendency.subtitle())
                         .description(tendency.description())
                         .build())
+                .journeySummaries(dataStore.journeySummaryRules().stream()
+                        .map(rule -> toJourneySummary(rule, calculation.selectedResponses()))
+                        .toList())
                 .knowledge(TestResultResponse.Knowledge.builder()
-                        .level(knowledge.level())
-                        .text(knowledge.text())
-                        .description(knowledge.description())
                         .correctCount(calculation.correctCount())
                         .totalCount(dataStore.knowledgeQuestionCount())
                         .build())
@@ -175,6 +183,22 @@ public class TestService {
                 .build();
     }
 
+    private TestResultResponse.JourneySummary toJourneySummary(
+            JourneySummaryRule rule,
+            Map<String, String> selectedResponses
+    ) {
+        String responseId = selectedResponses.get(rule.questionId());
+        String text = rule.summaries().get(responseId);
+        if (text == null) {
+            throw new AssessmentDataException(
+                    "선택한 응답의 여정 요약을 찾을 수 없습니다: " + responseId);
+        }
+        return TestResultResponse.JourneySummary.builder()
+                .questionId(rule.questionId())
+                .text(text)
+                .build();
+    }
+
     private BusinessException invalidRequest() {
         return new BusinessException(CommonErrorCode.INVALID_REQUEST);
     }
@@ -186,7 +210,8 @@ public class TestService {
     private record CalculationResult(
             int tendencyScore,
             int correctCount,
-            List<UnfamiliarConcept> unfamiliarConcepts
+            List<UnfamiliarConcept> unfamiliarConcepts,
+            Map<String, String> selectedResponses
     ) {
     }
 

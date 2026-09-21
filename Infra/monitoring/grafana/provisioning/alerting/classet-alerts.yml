@@ -54,7 +54,7 @@ groups:
         execErrState: Error
         labels: { severity: critical }
         annotations:
-          summary: "{{ .Labels.job }} ({{ .Labels.instance }}) 가 2분 넘게 수집되지 않는다"
+          summary: "{{ .Labels.job }} ({{ .Labels.instance }}) 가 2분 넘게 수집되지 않고 있어요"
 
       # backend 5xx. 트래픽이 적어 비율만 보면 요청 1건 실패도 100% 가 되므로 5분 동안 3건 이상일 때만 본다
       - uid: classet-backend-5xx
@@ -86,7 +86,7 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "backend 5xx 가 최근 5분 동안 요청의 5% 이상이고 3건 이상이다"
+          summary: "backend 5xx 가 최근 5분 동안 요청의 5% 이상이고 3건 이상이에요"
 
       # 루트 파일시스템 여유 15% 미만. 데이터 서버는 HDFS 가 같은 디스크라 Spark 실행 중 사용량이 크게 는다(04 2026-09-15, 14일 실행 +46G)
       - uid: classet-disk-low
@@ -113,7 +113,35 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이다"
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 루트 디스크 여유가 15% 미만이에요"
+
+      # 오프사이트 백업(데이터 서버 backup-pull.sh, 05 §17.7)이 보관한 가장 새 덤프가 30시간 넘게 오래됨.
+      # 서비스 서버 04:30 백업이 빠졌든, 05:00 끌어오기가 실패했든 같은 증상이다. 지표가 아예 없으면(수집기 미설정·스크립트 미실행) 그것도 알린다
+      - uid: classet-backup-offsite-stale
+        title: 오프사이트 백업 오래됨
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: time() - classet_backup_offsite_newest_dump_mtime_seconds{server="data"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [108000] }
+        for: 30m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "데이터 서버의 오프사이트 DB 백업 사본이 30시간 넘게 갱신되지 않았어요 (서비스 서버 backup.log 와 데이터 서버 pull.log 를 확인해주세요)"
 
       # 사용 가능 메모리 10% 미만. 컨테이너 OOM kill 직전 신호
       - uid: classet-memory-low
@@ -140,4 +168,39 @@ groups:
         execErrState: Error
         labels: { severity: warning }
         annotations:
-          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이다"
+          summary: "{{ .Labels.server }} 서버({{ .Labels.instance }}) 사용 가능 메모리가 10% 미만이에요"
+
+      # 종목 가용성 조회가 원본 가격 fallback 으로 빠지고 있다 (AssetAvailabilityRepository).
+      # 파생 데이터가 STALE 이거나 거래일 서수 경계가 없으면 느린 경로로 돈다. 2026-09-17 배포 #110 이
+      # 이 상태로 7시간 돌았고 (요청 최대 132 초) 부하 측정을 하다 우연히 발견했다.
+      # 배포 잡 8a 단계가 배포 직후를 잡고, 이 규칙은 그 뒤로 계속 본다 — 8a 가 놓쳤거나 배포와 무관하게
+      # 파생 데이터가 무효화된 경우가 여기 걸린다. 복구는 사람이 한다 (Back/data-backfill/README.md).
+      #
+      # noDataState 는 OK 다. 이 카운터는 Micrometer 가 첫 fallback 때 등록하므로 정상일 때는 시계열이
+      # 아예 없다 (2026-09-20 운영 조회 결과 빈 벡터). Alerting 으로 두면 건강한 상태에서 영구히 울린다.
+      # reason 별로 따로 뜬다 (stale_metadata / missing_boundary_ordinal / 둘 다) — 복구 판단이 달라진다.
+      - uid: classet-asset-availability-fallback
+        title: 종목 가용성 fallback 사용
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum by (reason) (increase(classet_asset_availability_fallback_total[10m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "종목 가용성 조회가 원본 가격 fallback 으로 돌고 있어요 (원인 {{ .Labels.reason }}). 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행해주세요 (04 2026-09-17)"

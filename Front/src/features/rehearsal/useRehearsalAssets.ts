@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getRehearsalAssets } from './api';
-import { isValidDate } from './rehearsalForm';
+import { isValidDate, REHEARSAL_POLICY } from './rehearsalForm';
 import type { AssetResponse, AssetType } from './types';
 
 interface Query {
@@ -79,10 +79,16 @@ export function useAssetQueries(identity: string | null, fetch: AssetFetch) {
   };
 }
 
-/** 리허설은 사용자가 고른 시작일을 기준으로 조회한다. */
-export function useRehearsalAssets(startDate: string) {
+/** 전략 실험실은 사용자가 고른 전체 분석 기간을 기준으로 조회한다. */
+export function useRehearsalAssets(startDate: string, endDate: string) {
+  const periodIsValid =
+    isValidDate(startDate) &&
+    isValidDate(endDate) &&
+    startDate >= REHEARSAL_POLICY.supportStart &&
+    endDate <= REHEARSAL_POLICY.supportEnd &&
+    startDate <= endDate;
   return useAssetQueries(
-    isValidDate(startDate) ? startDate : null,
-    (type, signal) => getRehearsalAssets(type, startDate, signal),
+    periodIsValid ? `${startDate}:${endDate}` : null,
+    (type, signal) => getRehearsalAssets(type, startDate, endDate, signal),
   );
 }

@@ -1,12 +1,14 @@
 package com.classet.learning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.classet.learning.dto.Chapter3AssetQuery;
 import com.classet.learning.dto.Chapter3AssetResponse;
 import com.classet.learning.service.Chapter3AssetQueryService;
 import com.classet.marketdata.entity.AssetMasterType;
 import com.classet.marketdata.repository.AssetAvailabilityRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -76,6 +79,9 @@ class Chapter3AssetQueryIntegrationTest {
     @Autowired
     private AssetAvailabilityRepository availabilityRepository;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @BeforeEach
     void seedMarketData() {
         jdbc.batchUpdate(
@@ -105,6 +111,9 @@ class Chapter3AssetQueryIntegrationTest {
         insertPrices("005930", TRADING_DAYS);
         insertPrices("BOND_REP", TRADING_DAYS);
         insertPrices("GOLD_REP", TRADING_DAYS);
+
+        // 운영 반입과 동일하게 기초 데이터 적재 후 거래일 서수·연속 결측 구간을 한 번 파생한다.
+        jdbc.execute("SELECT refresh_asset_availability_metadata()");
     }
 
     @Test
@@ -142,6 +151,110 @@ class Chapter3AssetQueryIntegrationTest {
                 .containsExactly("069500", "111111");
     }
 
+    @Test
+    void longGapIsAllowedWhenRequestedPeriodOverlapsNoMoreThanTheMissingLimit() {
+        assertThat(availabilityRepository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF,
+                List.of("222222"),
+                LocalDate.of(2020, 2, 25),
+                LocalDate.of(2020, 3, 2),
+                5))
+                .extracting("code")
+                .containsExactly("222222");
+    }
+
+    @Test
+    void longGapIsAllowedWhenTheRequestedEndCutsTheGapWithinTheMissingLimit() {
+        assertThat(availabilityRepository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF,
+                List.of("222222"),
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 2, 25),
+                5))
+                .extracting("code")
+                .containsExactly("222222");
+    }
+
+    @Test
+    void staleMetadataFallsBackToCurrentPricesInsteadOfFailingOpen() {
+        double fallbackCountBefore = fallbackCount("stale_metadata");
+        jdbc.update("""
+                DELETE FROM daily_price
+                WHERE asset_id = '069500'
+                  AND trade_date BETWEEN DATE '2020-02-20' AND DATE '2020-02-27'
+                """);
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM asset_availability_metadata WHERE singleton", String.class))
+                .isEqualTo("STALE");
+        assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
+                .extracting(Chapter3AssetResponse::code)
+                .containsExactly("000001", "111111");
+        assertThat(fallbackCount("stale_metadata")).isEqualTo(fallbackCountBefore + 1);
+    }
+
+    @Test
+    void missingBoundaryOrdinalFallsBackInsteadOfReturningAnEmptyList() {
+        double fallbackCountBefore = fallbackCount("stale_metadata_and_missing_boundary");
+        jdbc.update("DELETE FROM trading_calendar_ordinal WHERE trade_date = DATE '2020-02-19'");
+
+        assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
+                .extracting(Chapter3AssetResponse::code)
+                .containsExactly("000001", "069500", "111111");
+        assertThat(fallbackCount("stale_metadata_and_missing_boundary"))
+                .isEqualTo(fallbackCountBefore + 1);
+    }
+
+    @Test
+    void readyAndStaleRoutesBothRequireAPriceSeedOnOrBeforeTheStart() {
+        jdbc.update("""
+                INSERT INTO asset_master
+                    (asset_id, type, name, symbol, data_start, data_end)
+                VALUES
+                    ('777777', 'ETF', '시드 없는 종목', '777777',
+                     DATE '2020-02-19', DATE '2020-03-23')
+                """);
+        insertPrices("777777", TRADING_DAYS.subList(3, TRADING_DAYS.size()));
+
+        // 파생 구간에 없는 잘못된 종목도 READY 경로의 seed 방어로 제외해야 한다.
+        jdbc.update("""
+                UPDATE asset_availability_metadata
+                SET status = 'READY', refreshed_at = CURRENT_TIMESTAMP
+                WHERE singleton
+                """);
+        assertThat(availabilityRepository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF,
+                List.of("777777"),
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23),
+                5)).isEmpty();
+
+        jdbc.update("""
+                UPDATE asset_availability_metadata
+                SET status = 'STALE', refreshed_at = NULL
+                WHERE singleton
+                """);
+        assertThat(availabilityRepository.findAvailableAcrossPeriod(
+                AssetMasterType.ETF,
+                List.of("777777"),
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23),
+                5)).isEmpty();
+    }
+
+    @Test
+    void representativeSeriesTypeIsRejectedByTheAvailabilityRepository() {
+        assertThatThrownBy(() -> availabilityRepository.findAvailableAcrossPeriod(
+                AssetMasterType.BOND_REP,
+                List.of("KTB-TR"),
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23),
+                5))
+                .isInstanceOf(InvalidDataAccessApiUsageException.class)
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ETF or STOCK");
+    }
+
     private List<LocalDate> withoutRange(int fromInclusive, int toInclusive) {
         List<LocalDate> dates = new ArrayList<>(TRADING_DAYS);
         dates.subList(fromInclusive, toInclusive + 1).clear();
@@ -155,5 +268,12 @@ class Chapter3AssetQueryIntegrationTest {
         jdbc.batchUpdate(
                 "INSERT INTO daily_price (asset_id, trade_date, close_adj) VALUES (?, ?, ?)",
                 rows);
+    }
+
+    private double fallbackCount(String reason) {
+        var counter = meterRegistry.find("classet.asset.availability.fallback")
+                .tag("reason", reason)
+                .counter();
+        return counter == null ? 0 : counter.count();
     }
 }

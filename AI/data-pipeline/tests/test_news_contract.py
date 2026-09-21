@@ -4,7 +4,7 @@ from classet_data.news_contract import (
     CONTRACT_FAMILY, REPAIR_INSTRUCTION, VERSION, contract, finalize_and_validate, prepare_model_payload, review_valid,
 )
 
-CONTENT = ('Tariffs announced on September 25, effective October 1. Officials said exporters were notified the same day. '
+CONTENT = ('South Korea announced tariffs on September 25, effective October 1. Officials said exporters were notified the same day. '
            'Markets fell 1.2 percent after the news.')
 
 
@@ -18,7 +18,7 @@ def base():
 
 def event_v28():
     raw = base()
-    raw['reportedFactDrafts'] = [{'text':'관세 부과를 발표했다.','evidence':[{'sourceId':'s','quote':'Tariffs announced on September 25, effective October 1.'}]}]
+    raw['reportedFactDrafts'] = [{'text':'한국이 관세 부과를 발표했다.','evidence':[{'sourceId':'s','quote':'South Korea announced tariffs on September 25, effective October 1.'}]}]
     return raw
 
 
@@ -34,17 +34,22 @@ class NewsContractV29Tests(unittest.TestCase):
                         'sources':[{'sourceId':'s','sourceType':'PRESS','publisher':'example.org','title':'Tariffs','url':'https://example.org/t',
                                     'publishedAt':'2025-09-25T23:28:00Z','language':'en','contentStatus':'AVAILABLE','content':CONTENT}]}
 
-    def test_default_family_is_v29_and_version_bumped(self):
-        self.assertEqual('v2.9', CONTRACT_FAMILY)
-        self.assertEqual('v2.9-pipeline.2', VERSION)  # .2 retires .1 caches that lack reasoningEffort labels
+    def test_default_family_is_v210_and_version_bumped(self):
+        self.assertEqual('v2.10', CONTRACT_FAMILY)
+        self.assertEqual('v2.10-pipeline.1', VERSION)  # the prompt is in the cache preimage, so this retires v2.9 extractions
         prompt, schema = contract()
         self.assertIn('문장 번호', prompt)
+        # v2.10 exists to name the field that holds the date.  v2.9 described the
+        # date rules only through dateBasis values and never mentioned
+        # eventStartDate, and the model filled the basis while leaving the date
+        # null in 13 of 23 first-pass failures.
+        self.assertIn('eventStartDate', prompt)
         self.assertEqual(['sourceId', 'sentenceIds'], schema['$defs']['evidenceStatements']['items']['properties']['evidence']['items']['required'])
         self.assertIn('sentence ids', REPAIR_INSTRUCTION)
 
     def test_model_payload_is_numbered_but_original_payload_is_untouched(self):
         prepared = prepare_model_payload(self.payload)
-        self.assertTrue(prepared['sources'][0]['content'].startswith('[1] Tariffs announced'))
+        self.assertTrue(prepared['sources'][0]['content'].startswith('[1] South Korea announced'))
         self.assertIn('\n[3] Markets fell', prepared['sources'][0]['content'])
         self.assertEqual(CONTENT, self.payload['sources'][0]['content'])
         self.assertNotIn('contentFormat', self.payload)
@@ -55,7 +60,7 @@ class NewsContractV29Tests(unittest.TestCase):
         out, errors = finalize_and_validate(self.payload, raw)
         self.assertEqual([], errors)
         quote = out['reportedFactDrafts'][0]['evidence'][0]['quote']
-        self.assertEqual('Tariffs announced on September 25, effective October 1.', quote)
+        self.assertEqual('South Korea announced tariffs on September 25, effective October 1.', quote)
         self.assertIn(quote, CONTENT)
         self.assertNotIn('sentenceIds', out['reportedFactDrafts'][0]['evidence'][0])
         self.assertEqual(original, raw)  # raw never edited in place
@@ -75,7 +80,7 @@ class NewsContractV29Tests(unittest.TestCase):
         out, errors = finalize_and_validate(self.payload, event_v29([3, 1, 1]))
         self.assertEqual([], errors)
         quotes = [item['quote'] for item in out['reportedFactDrafts'][0]['evidence']]
-        self.assertEqual(['Tariffs announced on September 25, effective October 1.', 'Markets fell 1.2 percent after the news.'], quotes)
+        self.assertEqual(['South Korea announced tariffs on September 25, effective October 1.', 'Markets fell 1.2 percent after the news.'], quotes)
         _, errors = finalize_and_validate(self.payload, event_v29([0]))  # below the schema minimum
         self.assertTrue(any('MODEL_SCHEMA' in e for e in errors))
 
@@ -125,7 +130,7 @@ class NewsContractV29Tests(unittest.TestCase):
 
     def test_publication_date_stands_in_only_for_a_dateless_article_and_is_flagged(self):
         payload = copy.deepcopy(self.payload)
-        payload['sources'][0]['content'] = 'The central bank held rates and said exporters were notified. Markets fell 1.2 percent after the news.'
+        payload['sources'][0]['content'] = 'The Bank of Korea held rates and said exporters were notified. Markets fell 1.2 percent after the news.'
         raw = event_v29([1]); raw['eventStartDate'] = None; raw['dateBasis'] = 'UNKNOWN'; raw['eventStatus'] = 'REALIZED'
         raw['reportedFactDrafts'][0]['text'] = '금리를 동결했다.'
         out, errors = finalize_and_validate(payload, raw)

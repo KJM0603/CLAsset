@@ -137,6 +137,13 @@ describe('Chapter 3 전략 확정', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('학습 화면 번호는 보여주지 않는다', async () => {
+    setup();
+
+    await screen.findByText('2020년 2월 18일 장 마감');
+    expect(screen.queryByText(/11 \/ 11/)).toBeNull();
+  });
+
   it('시나리오를 못 불러오면 다시 시도할 수 있다', async () => {
     const user = userEvent.setup();
     vi.mocked(getChapter3Scenario).mockRejectedValueOnce(
@@ -193,13 +200,22 @@ describe('Chapter 3 전략 확정', () => {
     const previous = () =>
       user.click(screen.getByRole('button', { name: '이전 상황 보기' }));
 
+    const track = () =>
+      screen.getByRole('article', { name: /번째/ }).firstElementChild!
+        .firstElementChild as HTMLElement;
+
     await screen.findByText('2020년 2월 18일 장 마감');
-    // 한 번에 한 장만 보인다.
-    expect(screen.queryByText(titles[1]!)).toBeNull();
+    // 세 장이 한 줄에 있지만 읽히는 건 지금 장 하나뿐이다.
+    expect(
+      screen.queryByRole('heading', { level: 3, name: titles[1]! }),
+    ).toBeNull();
     expect(shown()).toBe(titles[0]);
+    expect(track().style.transform).toBe('translateX(-0%)');
 
     await next();
     expect(shown()).toBe(titles[1]);
+    // 장이 바뀌면 줄 전체가 한 칸 밀린다.
+    expect(track().style.transform).toBe('translateX(-100%)');
     await next();
     expect(shown()).toBe(titles[2]);
     await next();
@@ -255,13 +271,14 @@ describe('Chapter 3 전략 확정', () => {
         '/learning/chapter3/SCENARIO_01/result',
       );
     });
-    expect(completeChapter).toHaveBeenCalledWith(3);
+    // 수료는 결과 화면의 "수료 완료" 버튼이 남긴다. 실행만으로는 수료가 아니다.
+    expect(completeChapter).not.toHaveBeenCalled();
     expect(
       window.sessionStorage.getItem('chapter3:SCENARIO_01:backtest-result'),
     ).toBe(JSON.stringify(mockChapter3Backtest));
   });
 
-  it('실행이 실패하면 Chapter 3을 수료로 기록하지 않는다', async () => {
+  it('실행이 실패하면 결과 화면으로 넘기지 않는다', async () => {
     vi.mocked(runChapter3Backtest).mockRejectedValue(new Error('실행 실패'));
     const user = userEvent.setup();
     setup();
@@ -275,6 +292,9 @@ describe('Chapter 3 전략 확정', () => {
     await user.click(runButton());
 
     expect(await screen.findByText('전략을 실행하지 못했어요')).toBeTruthy();
-    expect(completeChapter).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('현재 주소')).toBeNull();
+    expect(
+      window.sessionStorage.getItem('chapter3:SCENARIO_01:backtest-result'),
+    ).toBeNull();
   });
 });

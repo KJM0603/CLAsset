@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import DatePicker from '@/components/ui/DatePicker';
 import InlineFieldError from '@/components/ui/InlineFieldError';
 import Input from '@/components/ui/Input';
+import Pager, {
+  CARDS_PER_PAGE,
+  SortToggle,
+} from '@/components/ui/ListControls';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
@@ -17,6 +21,7 @@ import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
 import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
 import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
 import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
+import { chapter2Assets } from '@/features/learning/chapter2Draft';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
   EMPTY_LEARNING_STATUS,
@@ -31,6 +36,7 @@ import {
   formFromArchive,
   initialForm,
   isValidDate,
+  minimumEndDate,
   normalizeAmountInput,
   parseAmount,
   REHEARSAL_POLICY,
@@ -53,6 +59,27 @@ import type {
 } from '@/features/rehearsal/types';
 
 const money = new Intl.NumberFormat('ko-KR');
+
+/** 서버 목록은 저장 일시 역순이다. 기간·이름순만 화면에서 다시 정렬한다. */
+type ArchiveSortKey = 'saved' | 'period' | 'title';
+
+const archiveSortOptions: Array<{ key: ArchiveSortKey; label: string }> = [
+  { key: 'saved', label: '저장순' },
+  { key: 'period', label: '기간순' },
+  { key: 'title', label: '이름순' },
+];
+
+/** 기간순은 최근 시작한 전략부터, 이름순은 한글 사전 순이다. */
+function sortArchive(
+  items: ArchivePortfolioSummary[],
+  sort: ArchiveSortKey,
+): ArchivePortfolioSummary[] {
+  if (sort === 'period')
+    return [...items].sort((a, b) => b.startDate.localeCompare(a.startDate));
+  if (sort === 'title')
+    return [...items].sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+  return items;
+}
 const STAGE_CHARACTERS = [
   { name: '알', manual: stage1Manual, vault: stage1Vault },
   { name: '작은 개미', manual: stage2Manual, vault: stage2Vault },
@@ -70,12 +97,33 @@ function StepTitle({ number, children }: { number: number; children: string }) {
     </div>
   );
 }
+/** 주식은 종목으로 따로 고르므로 금액 칸은 채권·금·현금만 둔다. */
+const [, ...fixedAssets] = chapter2Assets;
+
+/**
+ * 결과 화면의 "다시 설정하기"가 실어 보낸 직전 설정.
+ * 만원 단위로 되돌릴 수 없는 값이면 빈 화면으로 시작한다(실행은 다시 하면 된다).
+ */
+function restoredForm(state: unknown) {
+  const portfolio = (state as { portfolio?: unknown } | null)?.portfolio;
+  if (typeof portfolio !== 'object' || portfolio === null) return null;
+  try {
+    return formFromArchive(portfolio as Parameters<typeof formFromArchive>[0]);
+  } catch {
+    return null;
+  }
+}
+
 export default function RehearsalPage() {
-  const [form, setForm] = useState(initialForm);
+  const { state: entryState } = useLocation();
+  const [restored] = useState(() => restoredForm(entryState));
+  const [form, setForm] = useState(() => restored ?? initialForm);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [source, setSource] = useState<'manual' | 'archive'>('manual');
+  const [source, setSource] = useState<'manual' | 'archive'>(
+    restored ? 'archive' : 'manual',
+  );
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveItems, setArchiveItems] = useState<ArchivePortfolioSummary[]>(
     [],
@@ -86,6 +134,8 @@ export default function RehearsalPage() {
   const [archiveError, setArchiveError] = useState('');
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
+  const [archiveSort, setArchiveSort] = useState<ArchiveSortKey>('saved');
+  const [archivePage, setArchivePage] = useState(1);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
   // 성장 단계는 홈 지도와 같은 기준(수료한 Chapter 수)이다.
   const { status: learningStatus } = useLearningStatus();
@@ -120,7 +170,7 @@ export default function RehearsalPage() {
   }, [archiveRetry]);
   const navigate = useNavigate();
   const stageCharacter = STAGE_CHARACTERS[stageNumber - 1];
-  const assets = useRehearsalAssets(form.startDate);
+  const assets = useRehearsalAssets(form.startDate, form.endDate);
   const validation = validateForm(form);
   const amountOf = (value: string) => parseAmount(value) ?? 0;
   const etfAmount = form.rows
@@ -130,6 +180,17 @@ export default function RehearsalPage() {
     .filter((row) => row.type === 'STOCK')
     .reduce((sum, row) => sum + amountOf(row.amountInput), 0);
   const totalAmount = validation.total;
+  const sortedArchive = sortArchive(archiveItems, archiveSort);
+  const archivePageCount = Math.max(
+    1,
+    Math.ceil(sortedArchive.length / CARDS_PER_PAGE),
+  );
+  // 정렬을 바꿔 쪽 수가 줄면 마지막 쪽을 본다.
+  const archiveCurrentPage = Math.min(archivePage, archivePageCount);
+  const shownArchive = sortedArchive.slice(
+    (archiveCurrentPage - 1) * CARDS_PER_PAGE,
+    archiveCurrentPage * CARDS_PER_PAGE,
+  );
   const ratio = (amount: number) =>
     totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
   // 도넛과 범례가 같은 순서로 쓰는 자산 구성. ETF·단일종목·채권·금·현금
@@ -156,17 +217,21 @@ export default function RehearsalPage() {
       color: assetChartColors.CASH,
     },
   ];
-  const unavailable = form.rows.some(
-    (row) =>
-      !(row.type === 'ETF' ? assets.etf : assets.stocks).items.some(
-        (asset) => asset.code === row.code,
-      ),
-  );
+  // 목록 조회 전에는 판정하지 않는다. 빈 배열을 "없는 종목"으로 읽으면 보관함에서
+  // 막 불러온 전략이 시작일 재조회 동안 잠깐 오류로 보인다.
+  const unavailable =
+    assets.ready &&
+    form.rows.some(
+      (row) =>
+        !(row.type === 'ETF' ? assets.etf : assets.stocks).items.some(
+          (asset) => asset.code === row.code,
+        ),
+    );
   const issueMessages = Array.from(
     new Set([
       ...Object.values(validation.errors),
       ...(unavailable
-        ? ['시작일에 투자할 수 없는 종목을 다시 선택해 주세요.']
+        ? ['선택한 기간에 사용할 수 없는 종목을 다시 선택해 주세요.']
         : []),
     ]),
   );
@@ -231,27 +296,48 @@ export default function RehearsalPage() {
       if (mounted.current) setArchiveLoadingId(null);
     }
   }
-  const field = (
-    key: 'bondAmount' | 'goldAmount' | 'cashAmount',
-    label: string,
-  ) => (
-    <Input
-      label={label}
-      type="text"
-      inputMode="numeric"
-      suffix="만원"
-      required
-      value={form[key]}
-      errorMessage={touched[key] ? validation.errors[key] : undefined}
-      onBlur={() => setTouched((previous) => ({ ...previous, [key]: true }))}
-      onChange={(event) =>
-        setForm((previous) => ({
-          ...previous,
-          [key]: normalizeAmountInput(event.target.value, previous[key]),
-        }))
-      }
-    />
-  );
+  // 자산 이름이 행 왼쪽에 있으니 입력칸 라벨은 읽히기만 하고 감춘다.
+  const field = (asset: (typeof fixedAssets)[number]) => {
+    const key = `${asset.key}Amount` as
+      'bondAmount' | 'goldAmount' | 'cashAmount';
+    return (
+      <div
+        key={asset.key}
+        className="grid items-start gap-3 rounded-control border border-border p-4 sm:grid-cols-[minmax(0,1fr)_12rem]"
+      >
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 font-bold text-text-1">
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-sm"
+              style={{ backgroundColor: asset.color }}
+            />
+            {asset.label}
+          </h3>
+          <p className="mt-1 text-body text-text-2">{asset.description}</p>
+        </div>
+        <Input
+          label={`${asset.label} 투자금`}
+          labelHidden
+          type="text"
+          inputMode="numeric"
+          suffix="만원"
+          required
+          value={form[key]}
+          errorMessage={touched[key] ? validation.errors[key] : undefined}
+          onBlur={() =>
+            setTouched((previous) => ({ ...previous, [key]: true }))
+          }
+          onChange={(event) =>
+            setForm((previous) => ({
+              ...previous,
+              [key]: normalizeAmountInput(event.target.value, previous[key]),
+            }))
+          }
+        />
+      </div>
+    );
+  };
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!canSubmit || lock.current) return;
@@ -294,8 +380,8 @@ export default function RehearsalPage() {
     return (
       <fieldset className="min-w-0 space-y-4">
         <legend className="mb-3 text-subtitle text-text-1">{label}</legend>
-        {!isValidDate(form.startDate) ? (
-          <p>시작일을 선택하면 종목을 조회해요.</p>
+        {!isValidDate(form.startDate) || !isValidDate(form.endDate) ? (
+          <p>시작일과 종료일을 선택하면 종목을 조회해요.</p>
         ) : query.status === 'loading' ? (
           <div className="flex items-center gap-2">
             <Spinner label={`${label} 종목 조회 중`} />
@@ -303,18 +389,24 @@ export default function RehearsalPage() {
           </div>
         ) : query.status === 'error' ? (
           <ErrorState
+            compact
             headingLevel={3}
             title={`${label} 조회 실패`}
             description={query.error}
             action={
-              <Button type="button" variant="secondary" onClick={assets.retry}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={assets.retry}
+              >
                 다시 조회
               </Button>
             }
           />
         ) : query.items.length === 0 ? (
           <p role="status">
-            선택한 시작일에 투자 가능한 {label} 종목이 없습니다. 다른 자산에
+            선택한 기간에 투자 가능한 {label} 종목이 없습니다. 다른 자산에
             배분할 수 있어요.
           </p>
         ) : null}
@@ -326,15 +418,16 @@ export default function RehearsalPage() {
               Boolean(row.code) &&
               !query.items.some((asset) => asset.code === row.code);
             const error = missing
-              ? '변경된 시작일에는 사용할 수 없습니다. 종목을 다시 선택하거나 행을 삭제해 주세요.'
+              ? '변경된 기간에는 사용할 수 없습니다. 종목을 다시 선택하거나 행을 삭제해 주세요.'
               : touched[`${row.id}-code`]
                 ? validation.errors[`${row.id}-code`]
                 : undefined;
             return (
               <div
                 key={row.id}
-                className="space-y-3 rounded-control border border-border p-4"
+                className="rounded-control border border-border p-4"
               >
+                {/* 삭제까지 한 줄에 둬야 행 높이가 다른 자산과 같아진다. */}
                 <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
                   <div className="min-w-0 py-1">
                     <div className="flex items-center gap-2">
@@ -380,21 +473,24 @@ export default function RehearsalPage() {
                         : undefined
                     }
                   />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-label={`${row.name || label} 배분 삭제`}
+                    size="sm"
+                    className="sm:mt-[30.5px]"
+                    onClick={() =>
+                      setForm((previous) => ({
+                        ...previous,
+                        rows: previous.rows.filter(
+                          (item) => item.id !== row.id,
+                        ),
+                      }))
+                    }
+                  >
+                    삭제
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-label={`${row.name || label} 배분 삭제`}
-                  size="sm"
-                  onClick={() =>
-                    setForm((previous) => ({
-                      ...previous,
-                      rows: previous.rows.filter((item) => item.id !== row.id),
-                    }))
-                  }
-                >
-                  삭제
-                </Button>
               </div>
             );
           })}
@@ -424,7 +520,7 @@ export default function RehearsalPage() {
     >
       <div className="space-y-2">
         <h1 id="rehearsal-title" className="text-display text-text-1">
-          과거 시장에서 내 전략을 리허설해보세요.
+          과거 시장에서 내 전략을 실험해보세요.
         </h1>
         <p className="text-text-3">
           기간과 자산 구성을 설정하면 수익률, 최대 낙폭, 주요 변동 구간을 확인할
@@ -435,7 +531,7 @@ export default function RehearsalPage() {
         {submitError && (
           <div className="mb-6">
             <ErrorState
-              title="리허설 결과를 계산하지 못했어요"
+              title="전략 실험실 결과를 계산하지 못했어요"
               description={`${submitError} 현재 입력한 설정은 그대로 유지되어 있어요.`}
               action={<Button type="submit">다시 실행하기</Button>}
             />
@@ -464,27 +560,29 @@ export default function RehearsalPage() {
               disabled={
                 archiveStatus !== 'success' || archiveItems.length === 0
               }
-              className={`flex min-h-52 flex-col items-center justify-center rounded-control border p-4 text-center disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-72 sm:p-5 ${source === 'archive' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
+              className={`flex min-h-32 items-center gap-4 rounded-control border p-4 text-left disabled:cursor-not-allowed disabled:opacity-60 sm:gap-5 sm:p-5 ${source === 'archive' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
               onClick={() => setArchiveOpen(true)}
             >
               <img
                 src={stageCharacter.vault}
                 alt={`${stageCharacter.name} 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림`}
-                className="mb-3 h-24 w-auto object-contain sm:mb-4 sm:h-32"
+                className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
-              <strong className="block text-subtitle">보관함 전략</strong>
-              <span className="mt-2 block text-caption text-text-3">
-                {archiveStatus === 'loading'
-                  ? '저장한 전략을 확인하는 중이에요.'
-                  : archiveItems.length > 0
-                    ? `저장한 전략 ${archiveItems.length}개`
-                    : '저장한 전략이 없어요.'}
+              <span className="min-w-0 break-keep">
+                <strong className="block text-subtitle">보관함 전략</strong>
+                <span className="mt-1 block text-caption text-text-3">
+                  {archiveStatus === 'loading'
+                    ? '저장한 전략을 확인하는 중이에요.'
+                    : archiveItems.length > 0
+                      ? `저장한 전략 ${archiveItems.length}개`
+                      : '저장한 전략이 없어요.'}
+                </span>
               </span>
             </button>
             <button
               type="button"
               aria-pressed={source === 'manual'}
-              className={`flex min-h-52 flex-col items-center justify-center rounded-control border p-4 text-center sm:min-h-72 sm:p-5 ${source === 'manual' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
+              className={`flex min-h-32 items-center gap-4 rounded-control border p-4 text-left sm:gap-5 sm:p-5 ${source === 'manual' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
               onClick={() => {
                 setSource('manual');
                 setForm(initialForm);
@@ -495,11 +593,13 @@ export default function RehearsalPage() {
               <img
                 src={stageCharacter.manual}
                 alt={`${stageCharacter.name} 캐릭터가 비중을 직접 나누는 그림`}
-                className="mb-3 h-24 w-auto object-contain sm:mb-4 sm:h-32"
+                className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
-              <strong className="block text-subtitle">직접 입력하기</strong>
-              <span className="mt-2 block text-caption text-text-3">
-                처음부터 직접 입력해요. 학습 이력이 없어도 괜찮아요.
+              <span className="min-w-0 break-keep">
+                <strong className="block text-subtitle">직접 입력하기</strong>
+                <span className="mt-1 block text-caption text-text-3">
+                  처음부터 직접 입력해요. 학습 이력이 없어도 괜찮아요.
+                </span>
               </span>
             </button>
           </div>
@@ -527,7 +627,7 @@ export default function RehearsalPage() {
           disabled={submitting}
           className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]"
         >
-          <legend className="sr-only">리허설 입력</legend>
+          <legend className="sr-only">전략 실험실 입력</legend>
           <div className="min-w-0 space-y-6">
             <Card className="space-y-4 p-5 sm:p-6">
               <StepTitle number={1}>분석 기간</StepTitle>
@@ -599,6 +699,38 @@ export default function RehearsalPage() {
                     </button>
                   );
                 })}
+                {/* 1·5·10년 사이 값은 이 두 버튼으로 한 해씩 맞춘다. */}
+                {[-1, 1].map((step) => {
+                  const endDate = addCalendarYears(form.endDate, step);
+                  const disabled =
+                    !endDate ||
+                    !isValidDate(form.startDate) ||
+                    endDate > REHEARSAL_POLICY.supportEnd ||
+                    endDate < minimumEndDate(form.startDate);
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={disabled}
+                      aria-label={
+                        step > 0
+                          ? '분석 기간 1년 늘리기'
+                          : '분석 기간 1년 줄이기'
+                      }
+                      onClick={() => {
+                        if (!endDate) return;
+                        setForm((previous) => ({ ...previous, endDate }));
+                        setTouched((previous) => ({
+                          ...previous,
+                          endDate: true,
+                        }));
+                      }}
+                      className="h-9 rounded-full border border-border bg-card px-4 text-caption font-semibold text-text-2 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:bg-surface-1 disabled:text-text-disabled"
+                    >
+                      {step > 0 ? '+1년' : '−1년'}
+                    </button>
+                  );
+                })}
               </div>
               <div className="rounded-control bg-surface-1 p-4 text-caption leading-relaxed text-text-2">
                 종목은 시작일 기준으로 조회하며, 종료일까지 계산 가능한지는
@@ -621,9 +753,7 @@ export default function RehearsalPage() {
                 <legend className="mb-3 text-subtitle text-text-1">
                   채권·금·현금
                 </legend>
-                {field('bondAmount', '채권 투자금')}
-                {field('goldAmount', '금 투자금')}
-                {field('cashAmount', '현금 투자금')}
+                {fixedAssets.map(field)}
               </fieldset>
             </Card>
             <Card className="space-y-5 p-5 sm:p-6">
@@ -738,7 +868,7 @@ export default function RehearsalPage() {
                 loading={submitting}
                 loadingLabel="백테스트 실행 중"
               >
-                리허설 실행하기
+                전략 실험실 실행하기
               </Button>
               <Button
                 type="button"
@@ -780,12 +910,12 @@ export default function RehearsalPage() {
             <Button
               type="submit"
               className="w-full"
-              aria-label="모바일 리허설 실행하기"
+              aria-label="모바일 전략 실험실 실행하기"
               disabled={!canSubmit}
               loading={submitting}
               loadingLabel="백테스트 실행 중"
             >
-              리허설 실행하기
+              전략 실험실 실행하기
             </Button>
           </div>
         </div>
@@ -813,50 +943,77 @@ export default function RehearsalPage() {
             <p className="mt-2 text-caption text-text-3">
               고른 전략의 설정은 모두 다시 수정할 수 있어요.
             </p>
+            {archiveItems.length > 1 && (
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+                <SortToggle
+                  options={archiveSortOptions}
+                  value={archiveSort}
+                  onChange={setArchiveSort}
+                />
+              </div>
+            )}
             <div className="mt-5 space-y-3">
-              {archiveItems.map((item) => (
+              {shownArchive.map((item) => (
                 <button
                   key={item.portfolioId}
                   type="button"
                   disabled={archiveLoadingId !== null}
-                  className="w-full rounded-control border border-border p-4 text-left hover:border-primary disabled:opacity-60"
+                  className="flex w-full items-center gap-4 rounded-control border border-border p-4 text-left hover:border-primary disabled:opacity-60"
                   onClick={() => void applyArchive(item.portfolioId)}
                 >
-                  <strong>{item.title}</strong>
-                  <span className="mt-1 block text-caption text-text-3">
-                    {item.startDate} – {item.endDate} ·{' '}
-                    {money.format(item.totalAmount)}원
-                  </span>
-                  <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
-                    <span className="text-text-3">
-                      누적 수익률{' '}
-                      <strong className="text-error-text">
-                        {percent(item.returnRate)}
-                      </strong>
+                  {/* 옆의 비중 문구가 같은 정보를 읽어 주므로 도넛은 장식이다. */}
+                  <DonutChart
+                    segments={item.assetRatios.map((ratio) => ({
+                      label: assetGroupNames[ratio.type],
+                      value: ratio.ratio * 100,
+                      color: assetChartColors[ratio.type],
+                    }))}
+                    size={72}
+                    thickness={14}
+                  />
+                  <span className="min-w-0 flex-1 break-keep">
+                    <strong>{item.title}</strong>
+                    <span className="mt-1 block text-caption text-text-3">
+                      {item.startDate} – {item.endDate} ·{' '}
+                      {money.format(item.totalAmount)}원
                     </span>
-                    <span className="text-text-3">
-                      최대 낙폭{' '}
-                      <strong className="text-primary-hover">
-                        {percent(item.maxDrawdown)}
-                      </strong>
+                    <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
+                      <span className="text-text-3">
+                        누적 수익률{' '}
+                        <strong className="text-error-text">
+                          {percent(item.returnRate)}
+                        </strong>
+                      </span>
+                      <span className="text-text-3">
+                        최대 낙폭{' '}
+                        <strong className="text-primary-hover">
+                          {percent(item.maxDrawdown)}
+                        </strong>
+                      </span>
                     </span>
-                  </span>
-                  <span className="mt-2 block text-caption text-text-3">
-                    {item.assetRatios
-                      .map(
-                        (ratio) =>
-                          `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
-                      )
-                      .join(' · ')}
-                  </span>
-                  {archiveLoadingId === item.portfolioId && (
-                    <span className="mt-2 block text-caption text-primary">
-                      전략을 불러오는 중이에요.
+                    <span className="mt-2 block text-caption text-text-3">
+                      {item.assetRatios
+                        .map(
+                          (ratio) =>
+                            `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
+                        )
+                        .join(' · ')}
                     </span>
-                  )}
+                    {archiveLoadingId === item.portfolioId && (
+                      <span className="mt-2 block text-caption text-primary">
+                        전략을 불러오는 중이에요.
+                      </span>
+                    )}
+                  </span>
                 </button>
               ))}
             </div>
+            <Pager
+              pageCount={archivePageCount}
+              current={archiveCurrentPage}
+              onChange={setArchivePage}
+              label="저장한 전략 쪽 이동"
+            />
             {archiveError && (
               <p className="mt-4 text-caption text-error-text" role="alert">
                 {archiveError}

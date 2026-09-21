@@ -172,7 +172,7 @@ Result는 계산에 사용한 데이터·정책 버전을 보존한다. 같은 �
 | Learning | `POST` | `/api/learning/chapters/{chapterId}/complete` | O | Chapter 수료 상태 저장 |
 | Learning | `PUT` | `/api/learning/chapters/{chapterId}/responses/{elementId}` | O | 확인 문제 답안 저장 및 갱신 |
 | Learning | `GET` | `/api/learning/status` | O | 전체 Chapter 수료 및 해금 상태 조회 |
-| Rehearsal | `GET` | `/api/rehearsal/asset?type={type}&startDate={startDate}` | O | 분석 시작일 기준 선택 가능한 ETF / 단일종목 조회 |
+| Rehearsal | `GET` | `/api/rehearsal/asset?type={type}&startDate={startDate}&endDate={endDate}` | O | 분석 기간 전체에 선택 가능한 ETF / 단일종목 조회 |
 | Rehearsal | `POST` | `/api/rehearsal/backtest` | O | 리허설 백테스트 실행 |
 | Result | `GET` | `/api/result/load?portfolioId={portfolioId}` | O | 실행 당시 Portfolio 설정 + Result + ResultInterval 조회 |
 | Result | `GET` | `/api/result/comparison?portfolioId={portfolioId}` | O | 같은 조건 비교 결과 조회 |
@@ -1759,9 +1759,9 @@ MATCHING:
 | 항목 | 값 |
 | --- | --- |
 | Method | `GET` |
-| Endpoint | `/api/rehearsal/asset?type={type}&startDate={startDate}` |
+| Endpoint | `/api/rehearsal/asset?type={type}&startDate={startDate}&endDate={endDate}` |
 | 인증 | 필요 |
-| 설명 | 사용자가 선택한 분석 시작일을 기준으로 투자 가능한 ETF 또는 단일종목 목록을 조회한다. |
+| 설명 | 사용자가 선택한 분석 기간 전체에서 투자 가능한 ETF 또는 단일종목 목록을 조회한다. |
 
 #### Query Parameter
 
@@ -1769,21 +1769,22 @@ MATCHING:
 | --- | --- | --- | --- |
 | `type` | String | O | `ETF` 또는 `STOCK` |
 | `startDate` | Date String | O | 요청 분석 시작일, `YYYY-MM-DD` |
+| `endDate` | Date String | O | 요청 분석 종료일, `YYYY-MM-DD` |
 
 #### Request Example
 
 ```
-GET /api/rehearsal/asset?type=ETF&startDate=2018-01-01
+GET /api/rehearsal/asset?type=ETF&startDate=2018-01-01&endDate=2020-12-31
 Authorization: Bearer {accessToken}
 ```
 
 #### 처리
 
-1. JWT 인증, `type`, 날짜 형식 및 지원 범위를 검증한다.
-2. 서비스 지원 종목 중 요청 `startDate`까지 상장된 종목을 대상으로 한다. 이후 상장 종목은 제외한다.
-3. 해당 과거 시점에 거래가 종료된 종목 등 시작 시점에 투자할 수 없는 종목은 제외한다. 현재의 상장 상태만으로 과거 거래 가능 여부를 판단하지 않는다.
-4. 계산 시작에 필요한 가격을 확보할 수 있는지 공통 데이터 검증 규칙으로 판정한다.
-5. 정해진 중립적 순서로 선택 가능한 전체 목록을 반환한다.
+1. JWT 인증, `type`, 날짜 형식·순서·지원 범위를 검증한다.
+2. `startDate`가 휴장일이면 이후 첫 거래일을 `actualStart`로, `endDate`가 휴장일이면 이전 마지막 거래일을 `actualEnd`로 사용한다.
+3. 종목의 실제 가격 범위가 `data_start ≤ actualStart` 이고 `data_end ≥ actualEnd`인 종목만 후보로 선정한다. 현재 상장 상태나 상장일만으로 과거 거래 가능 여부를 판단하지 않는다.
+4. KRX 거래일 축에서 전체 기간의 가격을 검증하고, 엔진 정책상 허용치를 초과하는 연속 결측이 있는 종목을 제외한다.
+5. 이름 오름차순, 동일 이름은 종목 코드 오름차순으로 선택 가능한 전체 목록을 반환한다.
 
 #### Response `200 OK`
 
@@ -1804,7 +1805,7 @@ Authorization: Bearer {accessToken}
 
 | Status | Code | 조건 |
 | --- | --- | --- |
-| `400` | `INVALID_REQUEST` | `type`·`startDate` 누락, 잘못된 유형·날짜 형식·지원 범위 |
+| `400` | `INVALID_REQUEST` | `type`·`startDate`·`endDate` 누락, 잘못된 유형·날짜 형식·순서·지원 범위, 요청 기간 내 거래일 없음 |
 | `401` | `UNAUTHORIZED` | JWT 누락·만료·위조 |
 
 ```json
@@ -1817,17 +1818,17 @@ Authorization: Bearer {accessToken}
 
 #### 프론트 연동 규칙
 
-- 시작일 선택 후 목록을 조회한다. 시작일 없이 호출하면 오류이며, 서버가 오늘이나 임의의 날짜를 대신 사용하지 않는다.
-- 시작일을 변경하면 목록을 다시 조회하고 기존 선택의 `code`가 새 목록에 있는지 확인한다.
+- 시작일과 종료일이 모두 선택된 후 목록을 조회한다. 둘 중 하나라도 없으면 오류이며, 서버가 오늘이나 임의의 날짜를 대신 사용하지 않는다.
+- 시작일 또는 종료일을 변경하면 목록을 다시 조회하고 기존 선택의 `code`가 새 목록에 있는지 확인한다.
 - 유효하지 않은 선택은 사용자에게 안내하고 재선택 전 실행을 막는다. 금액을 임의로 다른 종목에 배분하지 않는다.
 - 빠른 날짜 변경 시 가장 최근 날짜의 응답만 반영한다. 재조회 중이거나 실패한 경우 기존 선택의 유효성을 확정하지 않는다.
 
 #### 비고
 
-- 시작일 기준 종목 선택을 위한 조회이다. 전체 분석 기간의 계산 가능 여부는 `/api/rehearsal/backtest`에서 별도로 재검증한다.
+- 종목 선택 시점에 전체 분석 기간의 계산 가능 여부를 미리 검증하며, `/api/rehearsal/backtest`도 실행 시점에 동일한 기준으로 재검증한다.
 - 목록에는 페이지네이션을 두지 않는다. 선택 가능 목록과 정렬 기준의 구체적인 데이터 범위는 데이터 준비 과정에서 정한다.
-- 상장 여부는 요청 `startDate`를 기준으로 판정한다. 휴장일의 실제 평가 시작일, 거래정지·가격 결측 판정은 10.2의 계산 정책에서 확정한다.
-- 목록에 존재하더라도 종료일까지의 데이터가 불완전하면 백테스트 실행은 차단될 수 있다.
+- API는 `LocalDate`만 받으므로 장중·장 마감 시각은 판단하지 않는다. 요청일이 거래일이면 그날을 사용하고, 휴장일일 때만 거래일로 보정한다.
+- 거래일 보정과 거래정지·가격 결측 판정은 10.2의 계산 정책을 따른다.
 - 서버·의존 서비스 오류는 1.3의 공통 정책을 따른다.
 
 ---
@@ -1895,7 +1896,8 @@ Authorization: Bearer {accessToken}
 6. Result 생성. 4번에서 읽은 `financialDataVersion`, `calculationPolicyVersion`, `issueDataVersion`(없으면 `null`)을 Result에 기록한다(1.7).
 7. 주요 변동 구간을 ResultInterval로 생성
 8. 필요한 경우 같은 조건 비교용 자식 Portfolio와 각각의 Result 생성. 하나의 실행에서 만든 원본·비교 Result는 4번의 동일한 이슈 버전을 사용한다.
-9. 해당 실행의 일별 평가금액을 `GET /api/result/graph`에서 조회할 수 있도록 보관하거나 같은 실행 데이터로 재생성 가능한 경로 확보
+9. 원본 Result의 일별 평가금액은 `GET /api/result/graph` 조회용으로 저장한다. 비교 Result의 일별 값은 저장하지 않고,
+   그래프 요청 시 같은 실행 데이터와 계산 정책으로 재생성한다. 기존 비교 일별 값이 있으면 저장값을 우선 사용한다.
 10. 최초 결과 화면에 필요한 Portfolio + Result + ResultInterval 반환
 
 계산 완료 후 `200 OK`와 결과를 반환하는 동기 실행 계약이다. 그래프·이슈 조회를 별도의 계산 대기 상태로 제공하는 계약은 포함하지 않는다. 실행 응답에 경제 이슈는 포함하지 않으며 `GET /api/result/issues`로 별도 조회한다.
@@ -2341,7 +2343,13 @@ Authorization: Bearer {accessToken}
 #### 비고
 
 - 보관함 저장 여부와 관계없이 본인 Portfolio의 그래프를 조회할 수 있다. 비교용 Portfolio에도 같은 소유권 규칙을 적용한다.
-- 조회는 재실행이 아니며 새 Portfolio·Result를 만들지 않는다.
+- 조회는 새 Portfolio·Result를 만들지 않는다. 원본 Portfolio의 일별 값은 저장된 시계열을 사용하며,
+  저장된 일별 값이 없는 비교 Portfolio는 실행 당시 원본 종목 구성과 비교 자산군 배분으로 시계열만 재계산한다.
+- 기존 비교 Portfolio에 일별 값이 저장되어 있으면 저장값을 우선 사용한다. 일부 행만 남았거나 경계 날짜·최종 금액이
+  맞지 않는 시계열은 재계산으로 대체하지 않고 `RESULT_GRAPH_DATA_UNAVAILABLE`로 처리한다.
+- 비교 그래프 재계산은 저장된 금융 데이터·계산 정책 버전이 현재 제공자와 같을 때만 수행하며,
+  재계산한 실제 기간과 최종 평가금액이 저장된 Result와 다르면 제공하지 않는다.
+- 재계산한 일별 값은 DB에 새로 저장하지 않는다.
 - 재조회에도 해당 실행의 그래프를 재현할 수 있어야 한다. 시계열 보관 또는 실행 당시 데이터·계산 규칙을 고정한 재생성 방식을 데이터 설계에서 정한다.
 - 저장 위치는 테이블·파일 등 별도 데이터 설계에서 정한다. 이 API가 특정 저장 기술을 강제하지 않는다.
 - 그래프만 계산 대기 중인 비동기 상태는 현재 계약에 포함하지 않는다. 도입하려면 상태·오류·재조회 계약을 함께 개정한다.
@@ -3103,7 +3111,7 @@ ETF·단일종목의 `code` 식별 방식, 채권·금·현금의 금액 입력 
 | --- | --- |
 | 종목 식별 | ETF·단일종목 식별자를 문자열 `code`로 통일. 실행·결과·비교·보관함 예시에 적용 |
 | 자산 입력 | `etf`, `stocks` 배열 및 `bondAmount`, `goldAmount`, `cashAmount` 입력 구조 유지 |
-| 종목 조회 | 필수 `startDate`, 시작일 기준 선택 가능 목록, 빈 목록·오류·날짜 변경 후 재검증 규칙 추가 |
+| 종목 조회 | 필수 `startDate`·`endDate`, 전체 분석 기간 기준 선택 가능 목록, 빈 목록·오류·날짜 변경 후 재검증 규칙 추가 |
 | 결과 복원 | `/result/load`에 `portfolioId`·`portfolio` 추가. 백테스트 실행 응답과 같은 구조로 통합 |
 | 종목 표시 | 결과·비교·보관함의 ETF·STOCK 항목에 `code`와 실행 당시 `name` 반환 |
 | 그래프 | `GET /api/result/graph`와 전체 평가금액 시계열·소유권·오류 규칙 추가 |
@@ -3206,3 +3214,9 @@ v5 번호는 사용하지 않았다. AI 문서에서 참조하는 “API v4.1 §
 | 결과 응답 | 4.2 | 사용자가 선택한 네 장면의 `journeySummaries`를 추가하고 사용하지 않는 `subtitle`, 지식 `level/text/description`을 제거했다. |
 | 지식 결과 | 4.2 | KQ-01~04의 정답과 학습 Page ID를 확정하고, 5칸 표시 및 `familiar/unfamiliar` 이미지 분기를 `correctCount` 기준으로 정의했다. |
 | 저장 경계 | 4.2 | 서버 DB에는 응답과 결과를 저장하지 않으며, Frontend는 성공한 결과만 탭 범위 `sessionStorage`에 저장할 수 있도록 정했다. |
+
+### 11-11 v12 추가 개정 — 리허설 전체 기간 종목 조회 (S15P21A607-160)
+
+| 구분 | 절 | 반영 내용 |
+| --- | --- | --- |
+| Rehearsal 종목 조회 | 6.1 | `endDate`를 필수 Query Parameter로 추가하고, 시작일·종료일 거래일 보정 후 전체 기간의 가격 범위·연속 결측을 통과한 ETF·단일종목만 반환하도록 확장했다. |

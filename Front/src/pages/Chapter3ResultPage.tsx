@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import ValueLineChart from '@/components/ui/chart/ValueLineChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
+import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
 import { readChapter3Result } from '@/features/learning/chapter3Result';
-import { isChapterCompleted } from '@/features/learning/learningStatus';
+import {
+  isChapterCompleted,
+  isChapterUnlocked,
+} from '@/features/learning/learningStatus';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import AllocationList from '@/features/rehearsal/AllocationList';
 import { assetGroups } from '@/features/rehearsal/allocation';
@@ -18,28 +24,29 @@ import {
   valueTone,
 } from '@/features/rehearsal/format';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
-import queenAnt from '@/assets/landing/char-queen-v4.png';
 import queenAntPop from '@/assets/learning/char-queen-pop.png';
+import type { AssetGroup } from '@/features/rehearsal/types';
 import type { Chapter3BacktestResponse } from '@/features/learning/types';
 
 const shortDate = (date: string) => dottedDate(date).slice(5);
 
-function mix(
+function ratioOf(
   allocations: Chapter3BacktestResponse['comparisons'][number]['assetClassAllocations'],
+  type: AssetGroup,
 ) {
-  return assetGroups
-    .map(({ type }) => {
-      const ratio = allocations.find((item) => item.type === type)?.ratio ?? 0;
-      return `${assetGroupNames[type]} ${Math.round(ratio * 100)}%`;
-    })
-    .join(' · ');
+  return allocations.find((item) => item.type === type)?.ratio ?? 0;
 }
 
 export default function Chapter3ResultPage() {
   const { scenarioId = '' } = useParams();
-  const gate = useChapterGate((status) => isChapterCompleted(status, 3));
+  // 수료는 이 화면의 버튼으로 남기므로 진입 조건은 해금까지만 본다.
+  const gate = useChapterGate((status) => isChapterUnlocked(status, 3));
+  const { status, complete } = useLearningStatus();
   // 저장하지 않는 결과라 이 탭의 sessionStorage가 유일한 출처다.
   const [execution] = useState(() => readChapter3Result(scenarioId));
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const [completionOpen, setCompletionOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -55,10 +62,29 @@ export default function Chapter3ResultPage() {
   const startRatios = allocation.assetClassAllocations.map(
     ({ type, ratio }) => ({ type, ratio }),
   );
+  const completed = status ? isChapterCompleted(status, 3) : false;
+
+  // 서버에 수료가 남은 뒤에만 팝업을 띄운다. 이미 수료한 뒤 다시 와도 열지 않는다.
+  const finishChapter = async () => {
+    if (completing || completed) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      await complete(3);
+      setCompletionOpen(true);
+    } catch (error) {
+      setCompleteError(
+        error instanceof Error ? error.message : '수료를 저장하지 못했어요.',
+      );
+    } finally {
+      setCompleting(false);
+    }
+  };
 
   return (
-    <section className="pb-28 lg:pb-0">
-      <Badge>Chapter 3 · 학습 결과</Badge>
+    <section className="pb-28 text-text-1 lg:pb-0">
+      <ChapterBreadcrumb current={3} />
+      <Badge className="md:mt-5">Chapter 3 · 학습 결과</Badge>
       <h1
         ref={heading}
         tabIndex={-1}
@@ -98,7 +124,7 @@ export default function Chapter3ResultPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+      <div className="mt-6 space-y-4">
         <Card>
           <h2 className="text-subtitle text-text-1">일별 평가금액</h2>
           <p className="mt-1 text-caption text-text-3">
@@ -115,7 +141,8 @@ export default function Chapter3ResultPage() {
           </div>
         </Card>
 
-        <div className="space-y-4">
+        {/* 그래프 아래 세 카드는 같은 폭으로 나란히 읽는다. */}
+        <div className="grid items-start gap-4 md:grid-cols-3">
           <Card>
             <h2 className="text-subtitle text-text-1">전략 요약</h2>
             <dl className="mt-4 space-y-3 text-body">
@@ -166,16 +193,46 @@ export default function Chapter3ResultPage() {
           알 수 없었습니다. 더 나은 배분을 알려주는 것이 아니라 내 결과가 왜
           이렇게 나왔는지를 읽는 도구예요.
         </p>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {comparisons.map((comparison) => (
             <li
               key={comparison.comparisonType}
               className="rounded-panel border border-border bg-surface-1 p-4"
             >
               <h3 className="text-subtitle text-text-1">{comparison.name}</h3>
-              <p className="mt-1 text-caption text-text-3">
-                {mix(comparison.assetClassAllocations)}
-              </p>
+              <div className="mt-3 flex justify-center">
+                <DonutChart
+                  segments={assetGroups.map(({ type, color }) => ({
+                    label: assetGroupNames[type],
+                    value:
+                      ratioOf(comparison.assetClassAllocations, type) * 100,
+                    color,
+                  }))}
+                  size={128}
+                  thickness={22}
+                  label={`${comparison.name} 자산 배분`}
+                />
+              </div>
+              <dl className="mt-3 space-y-1.5 text-caption">
+                {assetGroups.map(({ type, color }) => (
+                  <div key={type} className="flex justify-between gap-3">
+                    <dt className="flex items-center gap-2 text-text-4">
+                      <span
+                        className="size-2.5 rounded-full"
+                        style={{ background: color }}
+                        aria-hidden="true"
+                      />
+                      {assetGroupNames[type]}
+                    </dt>
+                    <dd className="font-semibold text-text-2">
+                      {Math.round(
+                        ratioOf(comparison.assetClassAllocations, type) * 100,
+                      )}
+                      %
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-caption">
                 <div className="flex justify-between gap-3">
                   <dt className="text-text-4">최종 평가금액</dt>
@@ -210,76 +267,80 @@ export default function Chapter3ResultPage() {
         </p>
       </Card>
 
-      <Card className="mt-6 flex items-center gap-4">
-        <img
-          src={queenAnt}
-          alt="여왕개미 캐릭터"
-          className="h-14 w-auto shrink-0 md:hidden"
-        />
-        <div>
-          <h2 className="hidden text-subtitle text-text-1 md:block">
-            학습 완료
-          </h2>
-          <p className="text-body text-text-2 md:mt-2">
-            이 결과는 학습용이라 보관함에 저장되지 않아요. 이제 리허설에서
-            기간과 투자금을 직접 정해 같은 방식으로 해 볼 수 있어요.
-          </p>
-        </div>
-      </Card>
-
       <nav
         aria-label="Chapter 3 학습 결과 이동"
         className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:mt-6 lg:rounded-card lg:border"
       >
-        <div className="mx-auto flex max-w-[75rem] gap-3 lg:justify-end">
+        <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-end">
           <Link
             to="/home"
             className={buttonClassName({
               variant: 'secondary',
-              className: 'px-4',
+              className: 'order-2 px-4 sm:order-1',
             })}
           >
             홈으로 이동
           </Link>
-          <Link
-            to="/rehearsal"
-            className={buttonClassName({
-              className: 'min-w-0 flex-1 lg:flex-none',
-            })}
-          >
-            리허설로 이어가기
-          </Link>
+          {/* 수료 전에는 수료가, 수료 뒤에는 다음 단계가 이 자리의 주 행동이다. */}
+          {completed ? (
+            <Link
+              to="/rehearsal"
+              className={buttonClassName({ className: 'order-1 sm:order-2' })}
+            >
+              전략 실험실로 이동하기
+            </Link>
+          ) : (
+            <Button
+              className="order-1 sm:order-2"
+              loading={completing}
+              loadingLabel="수료 저장 중"
+              onClick={() => void finishChapter()}
+            >
+              Chapter 3 수료하기
+            </Button>
+          )}
         </div>
+        {completeError && (
+          <p
+            role="alert"
+            className="mx-auto mt-2 max-w-[75rem] text-caption text-error-text lg:text-right"
+          >
+            {completeError} 다시 시도해 주세요.
+          </p>
+        )}
       </nav>
 
-      <CompletionDialog startRatios={startRatios} />
+      {completionOpen && (
+        <CompletionDialog
+          startRatios={startRatios}
+          onClose={() => setCompletionOpen(false)}
+        />
+      )}
     </section>
   );
 }
 
-/** 수료 팝업은 이 화면에 처음 도착했을 때 한 번만 연다. */
+/** 수료 팝업은 "수료 완료"를 처음 누른 뒤 한 번만 연다. */
 function CompletionDialog({
   startRatios,
+  onClose,
 }: {
   startRatios: { type: (typeof assetGroups)[number]['type']; ratio: number }[];
+  onClose: () => void;
 }) {
-  const { status } = useLearningStatus();
-  const [open, setOpen] = useState(true);
-  if (!open || !status || !isChapterCompleted(status, 3)) return null;
   return (
     <ChapterCompletionDialog
-      badge="학습 전 과정 수료"
       image={queenAntPop}
       imageAlt="여왕개미 캐릭터"
       title={
         <>
-          Chapter 3까지 다 수료해서
+          짝짝짝 👏👏 모든 챕터를 수료해서
           {'\n'}여왕개미가 되었습니다!
         </>
       }
-      description="당시 정보만 보고 정한 전략을 과거 시장에서 실행해 결과까지 읽었어요. 이제 리허설에서 기간과 투자금을 직접 정해 볼 수 있어요."
+
       rows={[
-        { label: '마친 학습 화면', value: '11 / 11 화면' },
+        { label: '마친 Chapter', value: '3 / 3장' },
         {
           label: '확정한 전략',
           value: startRatios
@@ -289,11 +350,14 @@ function CompletionDialog({
             )
             .join(' · '),
         },
-        { label: '다음 단계', value: '리허설 · 기간과 투자금을 직접 정해요' },
+        {
+          label: '다음 단계',
+          value: '이제부턴 자유롭게 기간과 투자금을 정해요',
+        },
       ]}
-      primary={{ label: '리허설로 넘어가기', to: '/rehearsal' }}
+      primary={{ label: '전략 실험실로 넘어가기', to: '/rehearsal' }}
       secondary={{ label: '홈으로 이동', to: '/home' }}
-      onClose={() => setOpen(false)}
+      onClose={onClose}
     />
   );
 }

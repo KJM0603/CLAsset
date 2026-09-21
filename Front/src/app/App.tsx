@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router';
 import AppLayout from '@/components/layout/AppLayout';
+import DiagnosisLayout from '@/components/layout/DiagnosisLayout';
 import GuestOnlyRoute from '@/features/auth/GuestOnlyRoute';
 import AuthenticatedRoute from '@/features/auth/AuthenticatedRoute';
 import HomePage from '@/pages/HomePage';
@@ -28,12 +29,17 @@ const IssueDetailPage = lazy(() => import('@/pages/IssueDetailPage'));
 const MyPage = lazy(() => import('@/pages/MyPage'));
 const DiagnosisPage = lazy(() => import('@/pages/DiagnosisPage'));
 const DiagnosisResultPage = lazy(() => import('@/pages/DiagnosisResultPage'));
+const AuthContinuePage = lazy(() => import('@/pages/AuthContinuePage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 export default function App() {
   return (
     <Routes>
       <Route index element={<LandingPage />} />
+      <Route path="diagnosis" element={<DiagnosisLayout />}>
+        <Route index element={<DiagnosisPage />} />
+        <Route path="result" element={<DiagnosisResultPage />} />
+      </Route>
       <Route element={<AppLayout />}>
         <Route element={<AuthenticatedRoute />}>
           <Route path="home" element={<HomePage />} />
@@ -43,7 +49,7 @@ export default function App() {
             element={<LearningPage />}
           />
           <Route
-            path="learning/chapters/2"
+            path="learning/chapters/2/:situationCode?"
             element={<Chapter2AllocationPage />}
           />
           <Route
@@ -68,13 +74,12 @@ export default function App() {
             element={<IssueDetailPage />}
           />
           <Route path="mypage" element={<MyPage />} />
+          <Route path="auth/continue" element={<AuthContinuePage />} />
         </Route>
         <Route element={<GuestOnlyRoute />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />
         </Route>
-        <Route path="diagnosis" element={<DiagnosisPage />} />
-        <Route path="diagnosis/result" element={<DiagnosisResultPage />} />
         {import.meta.env.DEV && (
           <Route path="dev/ui" element={<UiDemoPage />} />
         )}

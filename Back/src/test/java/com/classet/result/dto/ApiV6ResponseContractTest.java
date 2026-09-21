@@ -4,6 +4,7 @@ import com.classet.archive.dto.ArchiveDeleteResponse;
 import com.classet.archive.dto.ArchiveDetailResponse;
 import com.classet.archive.dto.ArchiveListResponse;
 import com.classet.archive.dto.ArchiveLoadResponse;
+import com.classet.interpretation.dto.ResultInterpretationResponse;
 import com.classet.rehearsal.dto.AssetResponse;
 import com.classet.rehearsal.dto.BacktestRequest;
 import com.classet.rehearsal.dto.PortfolioAssetResponse;
@@ -53,7 +54,8 @@ class ApiV6ResponseContractTest {
                 Arguments.of("archive-load-response", ArchiveLoadResponse.class),
                 Arguments.of("archive-detail-response", ArchiveDetailResponse.class),
                 Arguments.of("archive-delete-response", ArchiveDeleteResponse.class),
-                Arguments.of("available-assets-response", AssetResponse[].class)
+                Arguments.of("available-assets-response", AssetResponse[].class),
+                Arguments.of("result-interpretation-response", ResultInterpretationResponse.class)
         );
     }
 

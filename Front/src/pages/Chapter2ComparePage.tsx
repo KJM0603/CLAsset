@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -23,10 +23,16 @@ import {
 import {
   isLastSituation,
   markSituationCleared,
+  nextSituation,
+  situationPath,
 } from '@/features/learning/chapter2Stage';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
-import { isChapterUnlocked } from '@/features/learning/learningStatus';
+import {
+  isChapterCompleted,
+  isChapterUnlocked,
+} from '@/features/learning/learningStatus';
 import type {
   Chapter2AssetType,
   Chapter2ComparisonType,
@@ -34,10 +40,10 @@ import type {
   Chapter2PracticeResult,
   Chapter2Situation,
 } from '@/features/learning/types';
-import littleAnt from '@/assets/learning/char-little-v2.png';
 import workerAntPop from '@/assets/learning/char-worker-pop.png';
 
-type PlanKey = Chapter2ComparisonType;
+/** 오른쪽 열에 놓을 수 있는 유형. 왼쪽은 항상 내 배분이라 MINE 은 빠진다. */
+type ComparisonPlanKey = Exclude<Chapter2ComparisonType, 'MINE'>;
 
 interface CompareState {
   situation?: unknown;
@@ -80,6 +86,13 @@ function percent(rate: number, digits = 1) {
 
 function percentPoint(rate: number, digits = 2) {
   return `${percent(rate, digits)}p`;
+}
+
+/** 오르면 빨강, 내리면 파랑. 0이면 물려받은 색을 그대로 둔다. */
+function valueColor(value: number) {
+  if (value > 0) return 'text-error-text';
+  if (value < 0) return 'text-primary-hover';
+  return '';
 }
 
 function tone(value: number) {
@@ -134,16 +147,9 @@ function writeLastSituation(userId: number | undefined, situation: string) {
   }
 }
 
-/** 선택되지 않은 카드는 자산을 회색 4단계로 구분한다. 도넛과 범례 점이 같은 색을 쓴다. */
-const inactiveColors = [
-  'var(--color-text-2)',
-  'var(--color-text-4)',
-  'var(--color-text-disabled)',
-  'var(--color-border-strong)',
-];
-
-function assetColor(index: number, active: boolean) {
-  return active ? chapter2Assets[index]!.color : inactiveColors[index]!;
+/** 도넛과 범례 점이 같은 색을 쓴다. */
+function assetColor(index: number) {
+  return chapter2Assets[index]!.color;
 }
 
 function mixLine(allocation: Chapter2Allocation) {
@@ -156,28 +162,11 @@ function ratioPercent(ratio: number) {
   return Math.round(ratio * 100);
 }
 
-/** 해설은 서버가 고른 기여 자산과 그 자산의 사슬 한 줄로 만든다. 프론트가 문구를 지어내지 않는다. */
 /**
  * topContribution·worstContribution 은 그 배분의 기여 기준이다. 비중이 0인 자산은
  * 반응표 수익률이 양수여도 기여가 0이라 빠진다(예: 주식 100%면 top 이 null).
  * 그래서 "이 상황에는 오른 자산이 없다"가 아니라 "이 배분에는 없다"로 읽어야 한다.
  */
-function expectedLine(plan: Chapter2Plan) {
-  const top = plan.topContribution;
-  if (!top)
-    return '이 배분에서는 플러스로 기여한 자산이 없었어요. 비중을 둔 자산이 모두 내려갔어요.';
-  const asset = plan.assets.find((item) => item.type === top.type);
-  return `${assetOf(top.type).label} ${ratioPercent(asset?.ratio ?? 0)}%가 ${percentPoint(top.contribution)}를 보탰어요 · ${asset?.chain ?? ''}`;
-}
-
-function tradeoffLine(plan: Chapter2Plan) {
-  const worst = plan.worstContribution;
-  if (!worst)
-    return `이 배분에서는 깎아내린 자산이 없었어요. 최대 낙폭은 ${percent(plan.maxDrawdown)}였어요.`;
-  const asset = plan.assets.find((item) => item.type === worst.type);
-  return `${assetOf(worst.type).label} ${ratioPercent(asset?.ratio ?? 0)}%가 ${percentPoint(worst.contribution)}로 가장 많이 깎았어요 · ${asset?.chain ?? ''}`;
-}
-
 function planStats(plan: Chapter2Plan, baseValue: number) {
   const top = plan.topContribution;
   const worst = plan.worstContribution;
@@ -201,12 +190,14 @@ function planStats(plan: Chapter2Plan, baseValue: number) {
       value: top
         ? `${assetOf(top.type).label} ${percentPoint(top.contribution)}`
         : '없음',
+      tone: top ? tone(top.contribution) : undefined,
     },
     {
       label: '가장 큰 하락 기여',
       value: worst
         ? `${assetOf(worst.type).label} ${percentPoint(worst.contribution)}`
         : '없음',
+      tone: worst ? tone(worst.contribution) : undefined,
     },
   ];
 }
@@ -215,46 +206,28 @@ function PlanCard({
   plan,
   baseValue,
   reasons,
-  active,
-  onSelect,
+  header,
 }: {
   plan: Chapter2Plan;
   baseValue: number;
   reasons?: string[];
-  active: boolean;
-  onSelect: () => void;
+  /** 열 머리. 오른쪽 열은 유형을 고르는 드롭다운이 이 자리에 온다. */
+  header: ReactNode;
 }) {
   const label = plan.name;
-  const titleId = `plan-${plan.comparisonType}-title`;
   return (
-    // 카드 안에 표·제목·목록이 들어가므로 루트를 버튼으로 두지 않는다. 선택은 아래 버튼이 맡는다.
     <article
-      aria-labelledby={titleId}
-      className={`flex h-full w-full flex-col gap-4 rounded-card bg-card p-5 text-left transition sm:p-7 ${active ? '-translate-y-1 border-[1.5px] border-primary shadow-lg' : 'border border-border lg:text-text-3'}`}
+      aria-label={label}
+      className="flex h-full w-full min-w-0 flex-col gap-4 rounded-card border border-border bg-card p-4 text-left sm:p-7"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2
-          id={titleId}
-          className={`rounded-md px-2.5 py-1 text-caption font-bold ${active ? 'bg-tint text-primary-hover' : 'bg-surface-2 text-text-3'}`}
-        >
-          {label}
-        </h2>
-        <button
-          type="button"
-          aria-pressed={active}
-          onClick={onSelect}
-          className={`min-h-touch rounded-md px-2.5 text-caption font-bold ${active ? 'text-primary-hover' : 'text-text-3 hover:text-text-1'}`}
-        >
-          {active ? '✓ 선택됨' : '이 배분 선택'}
-        </button>
-      </div>
+      <div className="flex min-h-touch items-center">{header}</div>
       <p className="font-bold text-text-1">{mixLine(plan.allocation)}</p>
-      <div className="flex items-center gap-5">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-5">
         <DonutChart
           segments={chapter2Assets.map((asset, index) => ({
             label: asset.label,
             value: plan.allocation[asset.key],
-            color: assetColor(index, active),
+            color: assetColor(index),
           }))}
           size={144}
           thickness={26}
@@ -266,7 +239,7 @@ function PlanCard({
               <dt className="flex flex-1 items-center gap-2 text-text-2">
                 <span
                   className="size-2.5 rounded-sm"
-                  style={{ backgroundColor: assetColor(index, active) }}
+                  style={{ backgroundColor: assetColor(index) }}
                 />
                 {asset.label}
               </dt>
@@ -322,10 +295,14 @@ function PlanCard({
                 <td className="p-2.5 text-right">
                   {ratioPercent(asset.ratio)}%
                 </td>
-                <td className="p-2.5 text-right">
+                <td
+                  className={`p-2.5 text-right ${valueColor(asset.returnRate)}`}
+                >
                   {percent(asset.returnRate)}
                 </td>
-                <td className="p-2.5 text-right font-bold">
+                <td
+                  className={`p-2.5 text-right font-bold ${valueColor(asset.contribution)}`}
+                >
                   {percentPoint(asset.contribution)}
                 </td>
               </tr>
@@ -335,18 +312,6 @@ function PlanCard({
         <p className="mt-2 text-caption text-text-4">
           비중이 0%인 자산도 이 상황에서 기대되는 방향을 참고로 보여줘요.
         </p>
-      </section>
-      <section className="w-full rounded-control bg-tint-weak p-3.5">
-        <h3 className="mb-1 text-caption font-bold text-primary-hover">
-          기대할 수 있었던 점
-        </h3>
-        <p className="text-sm leading-6 text-text-2">{expectedLine(plan)}</p>
-      </section>
-      <section className="w-full rounded-control bg-surface-1 p-3.5">
-        <h3 className="mb-1 text-caption font-bold text-text-3">
-          감수해야 했던 점
-        </h3>
-        <p className="text-sm leading-6 text-text-2">{tradeoffLine(plan)}</p>
       </section>
       {reasons && (
         <p className="w-full border-t border-surface-2 pt-3 text-caption leading-6 text-text-3">
@@ -362,9 +327,9 @@ export default function Chapter2ComparePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [selected, setSelected] = useState<PlanKey>('MINE');
+  const [selected, setSelected] = useState<ComparisonPlanKey>('CONSERVATIVE');
   const [completionOpen, setCompletionOpen] = useState(false);
-  const { complete } = useLearningStatus();
+  const { status, complete } = useLearningStatus();
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -382,17 +347,8 @@ export default function Chapter2ComparePage() {
     status: 'loading',
     situations: [],
   });
-  const cards = useRef<Partial<Record<PlanKey, HTMLDivElement | null>>>({});
 
   /** 탭이나 요약 목록에서 고르면 그 카드가 가로 목록 가운데로 온다. */
-  const select = (type: PlanKey) => {
-    setSelected(type);
-    cards.current[type]?.scrollIntoView?.({
-      behavior: 'smooth',
-      inline: 'center',
-      block: 'nearest',
-    });
-  };
   const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
 
   useEffect(() => {
@@ -440,6 +396,10 @@ export default function Chapter2ComparePage() {
   const result = query.result;
   const situation = result?.situation;
   const plans = result?.plans ?? [];
+  const mine = plans.find((plan) => plan.comparisonType === 'MINE');
+  // 오른쪽 열 후보는 서버가 준 순서(안정추구형 → 공격투자형)를 그대로 쓴다.
+  const others = plans.filter((plan) => plan.comparisonType !== 'MINE');
+  const other = others.find((plan) => plan.comparisonType === selected);
   const totalStages = query.situations.length;
   const last = situation
     ? isLastSituation(query.situations, situation.code)
@@ -447,13 +407,21 @@ export default function Chapter2ComparePage() {
   const stageLabel = situation
     ? `상황 ${situation.stage} / ${totalStages}`
     : '';
+  const completed = status ? isChapterCompleted(status, 2) : false;
 
   // 마지막 상황은 서버에 수료가 남아야 다음 장이 열린다. 저장이 끝난 뒤에만 팝업을 띄운다.
   const finishSituation = async () => {
     if (!situation || completing) return;
     markSituationCleared(session?.userId, situation.code);
     if (!last) {
-      void navigate('/learning/chapters/2');
+      // 마친 상황을 다시 푼 뒤에도 바로 뒤 상황으로 이어진다.
+      const next = nextSituation(query.situations, situation.code);
+      void navigate(situationPath(next?.code));
+      return;
+    }
+    if (completed) {
+      // 이미 수료한 뒤 다시 풀 때는 축하 팝업 없이 다음 장으로만 보낸다.
+      void navigate('/learning/chapters/3');
       return;
     }
     setCompleting(true);
@@ -472,21 +440,10 @@ export default function Chapter2ComparePage() {
 
   return (
     <section
-      className="mx-auto max-w-[75rem] space-y-6 pb-32 lg:pb-0"
+      className="mx-auto max-w-[75rem] space-y-6 pb-32 text-text-1 lg:pb-0"
       aria-labelledby="chapter2-compare-title"
     >
-      <ol
-        aria-label="학습 단계"
-        className="hidden items-center gap-3 text-caption font-semibold md:flex"
-      >
-        <li className="text-success-text">✓ Chapter 1</li>
-        <li aria-hidden="true" className="h-px w-5 bg-border" />
-        <li aria-current="step" className="text-primary-hover">
-          2 Chapter 2 · 배분 비교
-        </li>
-        <li aria-hidden="true" className="h-px w-5 bg-border" />
-        <li className="text-text-disabled">3 Chapter 3</li>
-      </ol>
+      <ChapterBreadcrumb current={2} />
       {situation && (
         <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
           <div className="flex items-center justify-between gap-3 text-caption">
@@ -555,7 +512,7 @@ export default function Chapter2ComparePage() {
                 다시 계산
               </Button>
               <Link
-                to="/learning/chapters/2"
+                to={situationPath(submitted.situation)}
                 className={buttonClassName({ variant: 'secondary' })}
               >
                 배분 다시 설정하기
@@ -567,126 +524,47 @@ export default function Chapter2ComparePage() {
 
       {result && situation && (
         <>
-          <Card className="flex items-center gap-5 border-warning-border bg-warning-bg p-4 sm:p-5">
-            <img
-              src={littleAnt}
-              alt="작은 개미 캐릭터"
-              className="hidden h-14 w-auto shrink-0 sm:block"
-            />
-            <p className="text-sm leading-7 text-warning-text sm:text-body">
-              안정추구형·위험중립형·적극투자형·공격투자형은 정답이나 추천이
-              아니라 다른 선택입니다. 다섯 배분 모두 같은 상황의 같은 반응표로
-              계산했고, 실제 시장 데이터가 아니라 &lsquo;{situation.title}
-              &rsquo;에서 일반적으로 기대되는 방향을 교육용 숫자로 옮긴
-              값입니다. Chapter 2는 금액이 아니라 비중과 전체 {result.baseValue}
-              원 기준으로만 봅니다.
-            </p>
-          </Card>
-
-          <div
-            role="tablist"
-            aria-label="비교할 배분"
-            className="flex gap-1 overflow-x-auto rounded-control bg-surface-2 p-1"
-          >
-            {plans.map((plan) => (
-              <button
-                key={plan.comparisonType}
-                type="button"
-                role="tab"
-                aria-selected={selected === plan.comparisonType}
-                onClick={() => select(plan.comparisonType)}
-                className={`min-h-touch flex-1 whitespace-nowrap rounded-md px-2 text-sm ${selected === plan.comparisonType ? 'bg-card font-bold text-text-1 shadow-sm' : 'text-text-3'}`}
-              >
-                {plan.name}
-              </button>
-            ))}
-          </div>
-          <p className="text-caption text-text-3">
-            카드를 옆으로 넘기며 비교해요. 누른 배분은 색으로 켜지고 나머지는
-            회색으로 물러나요. 지금 보고 있는 배분:{' '}
-            <strong className="text-primary-hover">
-              {plans.find((plan) => plan.comparisonType === selected)?.name}
-            </strong>
-          </p>
-
-          <div
-            className="-mx-[var(--page-gutter)] flex snap-x snap-mandatory items-stretch gap-5 overflow-x-auto px-[var(--page-gutter)] pb-2"
-            role="group"
-            aria-label="배분 카드 가로 목록"
-          >
-            {plans.map((plan) => (
-              <div
-                key={plan.comparisonType}
-                ref={(node) => {
-                  cards.current[plan.comparisonType] = node;
-                }}
-                className="w-[min(85vw,22rem)] shrink-0 snap-start"
-              >
+          {mine && (
+            <div className="grid grid-cols-2 items-start gap-3 sm:gap-5">
+              <PlanCard
+                plan={mine}
+                baseValue={result.baseValue}
+                reasons={submitted.reasons}
+                header={
+                  <h2 className="rounded-md bg-tint px-2.5 py-1 text-caption font-bold text-primary-hover">
+                    {mine.name}
+                  </h2>
+                }
+              />
+              {other && (
                 <PlanCard
-                  plan={plan}
+                  plan={other}
                   baseValue={result.baseValue}
-                  reasons={
-                    plan.comparisonType === 'MINE'
-                      ? submitted.reasons
-                      : undefined
-                  }
-                  active={selected === plan.comparisonType}
-                  onSelect={() => select(plan.comparisonType)}
-                />
-              </div>
-            ))}
-          </div>
-
-          <Card className="space-y-4 lg:hidden">
-            <h2 className="text-subtitle text-text-1">다섯 배분 한눈에 보기</h2>
-            <div className="space-y-2.5">
-              {plans.map((plan) => (
-                <button
-                  key={plan.comparisonType}
-                  type="button"
-                  onClick={() => select(plan.comparisonType)}
-                  className={`w-full rounded-control p-3.5 text-left ${selected === plan.comparisonType ? 'border-[1.5px] border-primary bg-tint-weak' : 'border border-border bg-card'}`}
-                >
-                  <span className="flex items-start justify-between gap-3">
-                    <strong
-                      className={
-                        selected === plan.comparisonType
-                          ? 'text-primary-hover'
-                          : 'text-text-1'
-                      }
-                    >
-                      {plan.name}
-                    </strong>
-                    <span className="text-right text-xs text-text-4">
-                      {mixLine(plan.allocation)}
-                    </span>
-                  </span>
-                  <span className="mt-2 flex gap-4 text-caption">
-                    <span className="flex-1 text-text-3">
-                      누적 수익률
-                      <strong
-                        className={`mt-0.5 block text-body ${plan.returnRate >= 0 ? 'text-error-text' : 'text-primary-hover'}`}
+                  header={
+                    <label className="block w-full">
+                      <span className="sr-only">비교할 배분 유형</span>
+                      <select
+                        value={selected}
+                        onChange={(event) =>
+                          setSelected(event.target.value as ComparisonPlanKey)
+                        }
+                        className="min-h-touch w-full rounded-control border border-border bg-card px-2 text-sm font-bold text-text-1 sm:px-3 sm:text-body"
                       >
-                        {percent(plan.returnRate)}
-                      </strong>
-                    </span>
-                    <span className="flex-1 text-text-3">
-                      최대 낙폭
-                      <strong className="mt-0.5 block text-body text-primary-hover">
-                        {percent(plan.maxDrawdown)}
-                      </strong>
-                    </span>
-                  </span>
-                </button>
-              ))}
+                        {others.map((plan) => (
+                          <option
+                            key={plan.comparisonType}
+                            value={plan.comparisonType}
+                          >
+                            {plan.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  }
+                />
+              )}
             </div>
-          </Card>
-
-          <p className="text-caption leading-6 text-text-4">
-            이 상황과 결과는 자산배분의 원리를 연습하기 위해 단순화한 교육용
-            예시입니다. 실제 과거 투자 결과나 미래 예측이 아닙니다. 반응표 버전{' '}
-            {result.modelVersion}
-          </p>
+          )}
         </>
       )}
 
@@ -694,9 +572,10 @@ export default function Chapter2ComparePage() {
         aria-label="Chapter 2 학습 이동"
         className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card p-3 lg:static lg:rounded-card lg:border"
       >
-        <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-end">
+        {/* 넓은 화면에서는 되돌아가기를 왼쪽 끝, 다음 단계를 오른쪽 끝에 둔다. */}
+        <div className="mx-auto flex max-w-[75rem] flex-col gap-2.5 sm:flex-row lg:justify-between">
           <Link
-            to="/learning/chapters/2"
+            to={situationPath(submitted.situation)}
             className={buttonClassName({
               variant: 'secondary',
               size: 'lg',
@@ -718,7 +597,9 @@ export default function Chapter2ComparePage() {
             {completing
               ? '수료 저장 중…'
               : last
-                ? 'Chapter 2 수료하고 Chapter 3 열기'
+                ? completed
+                  ? 'Chapter 3 열기'
+                  : 'Chapter 2 수료하고 Chapter 3 열기'
                 : '이 상황 마치고 다음 상황으로'}
           </button>
         </div>
@@ -734,25 +615,23 @@ export default function Chapter2ComparePage() {
 
       {completionOpen && (
         <ChapterCompletionDialog
-          badge="CHAPTER 2 수료"
           image={workerAntPop}
           imageAlt="일개미 캐릭터"
           title={
             <>
-              Chapter 2를 다 수료해서
+              👏축하합니다👏 {'\n'}Chapter 2를 수료해
               {'\n'}일개미가 되었습니다!
             </>
           }
-          description="교육용으로 단순화한 네 상황에서 자산 비중 합계를 100%로 만들고, 숫자 옆에 이유를 남겼어요."
+
           rows={[
-            { label: '마친 상황', value: `${totalStages} / ${totalStages}개` },
             {
-              label: '남긴 선택 이유',
-              value: `${submitted.reasons.length}개 · 언제든 고칠 수 있어요`,
+              label: '완료한 상황',
+              value: `${totalStages} / ${totalStages}개`,
             },
             {
               label: '다음 학습',
-              value: 'Chapter 3 · 실제 과거 시점에서 전략 확정',
+              value: '실제 과거 시점에서 전략 확정',
             },
           ]}
           primary={{

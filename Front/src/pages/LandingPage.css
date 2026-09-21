@@ -1,8 +1,21 @@
+/*
+ * 랜딩 페이지 스타일. 클래스는 landing- 접두사로 모아 둔다.
+ * 색은 tokens.css 값만 쓰고, 이 파일에서만 필요한 딥 톤과 곡선만 아래에 따로 둔다.
+ */
 .landing-page {
+  --landing-ink: #0e1a2b;
+  --landing-ink-2: #172740;
+  --landing-ink-text: #cbd6e6;
+  --landing-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --landing-shadow-sm: 0 0.125rem 0.5rem rgb(14 26 43 / 6%);
+  --landing-shadow-md: 0 1rem 2.5rem rgb(14 26 43 / 8%);
+  --landing-shadow-lg: 0 1.5rem 4rem rgb(14 26 43 / 16%);
+
   min-height: 100svh;
   overflow-x: clip;
   background: var(--color-card);
   color: var(--color-text-1);
+  word-break: keep-all;
 }
 
 .landing-page,
@@ -14,6 +27,17 @@
   text-decoration: none;
 }
 
+.landing-page h1,
+.landing-page h2,
+.landing-page h3 {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.landing-page p {
+  text-wrap: pretty;
+}
+
 .landing-container {
   width: 100%;
   max-width: 75rem;
@@ -21,35 +45,170 @@
   padding-inline: 1.5rem;
 }
 
+/* 스크롤 진입 연출. JS가 data-animate를 켜기 전에는 아무것도 숨기지 않는다. */
+.landing-page[data-animate='true'] [data-reveal] {
+  opacity: 0;
+  transform: translateY(1.25rem);
+}
+
+.landing-page[data-animate='true'] [data-reveal][data-revealed='true'] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 1s var(--landing-ease),
+    transform 1s var(--landing-ease);
+  transition-delay: calc(var(--index, 0) * 120ms);
+}
+
+.landing-cta {
+  font-size: 1.0625rem;
+  transition:
+    transform 0.35s var(--landing-ease),
+    box-shadow 0.35s var(--landing-ease),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.landing-cta:hover {
+  transform: translateY(-0.1875rem);
+  box-shadow: 0 0.75rem 1.75rem rgb(49 130 246 / 28%);
+}
+
+.landing-cta:active {
+  transform: scale(0.985);
+  box-shadow: none;
+}
+
+.landing-eyebrow {
+  display: inline-block;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  background: var(--color-tint);
+  color: var(--color-primary-hover);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.landing-eyebrow--inverse {
+  background: rgb(255 255 255 / 10%);
+  color: #9cc4fb;
+}
+
+.landing-section-heading {
+  max-width: 40rem;
+  margin-bottom: 3rem;
+}
+
+.landing-section-heading h2 {
+  margin-top: 1rem;
+  font-size: clamp(2rem, 3.8vw, 2.8125rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+
+/*
+ * 한 문단 안의 두 문장을 각자 한 덩이로 읽히게 한다. <br>과 달리 문장 안쪽 줄바꿈은
+ * 폭에 맡기므로, 좁은 화면에서도 글자 수에 맞춰 자연스럽게 접힌다.
+ */
+.landing-hero__note > span,
+.landing-lab__demo-note > span,
+.landing-final__inner > p > span,
+.landing-figure-note > span {
+  display: block;
+}
+
+.landing-section-heading p {
+  max-width: 34rem;
+  margin: 0.875rem 0 0;
+  color: var(--color-text-3);
+  font-size: 1.1875rem;
+  line-height: 1.65;
+}
+
+.landing-marker {
+  display: inline-flex;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.4375rem;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 자산을 나열한 토막. 가운뎃점에서 줄이 끊기면 다음 줄이 '·현금'처럼 점으로 시작한다.
+ * 네 자산은 한 덩이로 읽혀야 하고, 360px에서도 한 줄에 들어가 넘침을 만들지 않는다.
+ */
+.landing-nowrap {
+  white-space: nowrap;
+}
+
+/*
+ * 예시 그림에 붙는 표시. 작게 두되 본문과 대비가 무너지지 않도록 text-4까지만 내린다.
+ * 그림 위에 오면 제목처럼, 아래에 오면 각주처럼 읽히게 여백만 뒤집는다.
+ */
+.landing-figure-note {
+  margin: 1.75rem 0 0.625rem;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.landing-figure-note--after {
+  margin: 0.75rem 0 0;
+  font-weight: 400;
+}
+
+/* 표시가 그림을 이미 띄워 놨으므로 그림 자신의 윗여백은 거둔다. */
+.landing-figure-note + .landing-assets,
+.landing-figure-note + .landing-issue-mini,
+.landing-figure-note + .landing-vault,
+.landing-figure-note + .landing-lab__issue {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------------------ header */
+
 .landing-header {
   position: sticky;
-  z-index: 30;
+  z-index: 40;
   top: 0;
-  border-bottom: 1px solid var(--color-border);
-  background: rgb(255 255 255 / 92%);
-  backdrop-filter: saturate(180%) blur(8px);
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    backdrop-filter 0.3s ease;
+}
+
+.landing-header[data-scrolled='true'] {
+  border-bottom-color: var(--color-border);
+  background: rgb(255 255 255 / 82%);
+  backdrop-filter: saturate(180%) blur(12px);
 }
 
 .landing-header__inner {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
+  height: 4rem;
   align-items: center;
-  height: 3.75rem;
 }
 
 .landing-header__brand {
   display: inline-flex;
-  width: fit-content;
-  align-items: center;
-}
-
-.landing-logo {
-  display: inline-flex;
   height: 1.75rem;
   align-items: center;
+  width: fit-content;
 }
 
-.landing-logo img {
+.landing-header__logo {
   width: auto;
   height: 100%;
   object-fit: contain;
@@ -66,13 +225,14 @@
   align-items: center;
   padding-inline: 0.875rem;
   color: var(--color-text-3);
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
   white-space: nowrap;
   transition: color 0.2s ease;
 }
 
 .landing-header__nav a:hover {
-  color: var(--color-primary);
+  color: var(--color-primary-hover);
 }
 
 .landing-header__actions {
@@ -82,1475 +242,1283 @@
   gap: 0.25rem;
 }
 
-.landing-header__user {
-  color: var(--color-text-2);
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
+/* -------------------------------------------------------------------- hero */
 
-.landing-header__auth-button {
-  justify-self: end;
-}
-
+/* 스크럽 구간. 알이 제자리에서 뛰는 동안 히어로가 화면에 고정된다. */
 .landing-hero {
-  background: var(--color-surface-1);
+  height: 200svh;
+  margin-top: -4rem;
 }
 
+.landing-hero[data-scrub='false'] {
+  height: auto;
+}
+
+.landing-hero__sticky {
+  position: sticky;
+  top: 0;
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+  padding-top: 4rem;
+  background: var(--color-card);
+  isolation: isolate;
+}
+
+.landing-hero[data-scrub='false'] .landing-hero__sticky {
+  position: static;
+}
+
+/* 앰비언트 메시. 파랑 하나만 쓰고 채도를 낮춰 배경에 녹인다. */
+.landing-hero__sticky::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    radial-gradient(
+      44rem 32rem at 78% 18%,
+      rgb(49 130 246 / 14%),
+      transparent 62%
+    ),
+    radial-gradient(
+      34rem 28rem at 8% 6%,
+      rgb(139 188 247 / 18%),
+      transparent 60%
+    ),
+    radial-gradient(
+      50rem 30rem at 50% 108%,
+      rgb(232 243 255 / 90%),
+      transparent 70%
+    );
+  content: '';
+}
+
+.landing-hero__sticky::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.5'/></svg>");
+  content: '';
+  pointer-events: none;
+}
+
+/*
+ * 글 칸은 딱 필요한 만큼만 쓰고 남는 폭을 전부 지도에 준다. 30rem은 히어로 카피에서 가장
+ * 넓은 요소인 본문 단락의 max-width와 같은 값이다. 제목의 긴 줄("나만의 기준을 세우다.")과
+ * CTA 버튼 두 개가 여기 한 줄로 들어간다.
+ */
 .landing-hero__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 27.5rem;
+  width: 100%;
+  grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
   align-items: center;
-  gap: 4rem;
-  padding-block: 5.5rem 6rem;
+  gap: 1rem;
+  padding-block: 3rem 4rem;
 }
 
-.landing-eyebrow {
-  display: inline-block;
-  padding: 0.375rem 0.875rem;
-  border-radius: 0.5rem;
-  background: var(--color-tint);
-  color: var(--color-primary-hover);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
+/*
+ * 최대 크기는 긴 줄("나만의 기준을 세우다.")이 30rem 글 칸에 한 줄로 들어가는 값이다.
+ * 더 키우면 그 줄이 접혀 의미 단위로 나눈 두 줄이 세 줄이 되고, 지도에 줄 폭을 되돌려
+ * 받으려면 글 칸을 다시 넓혀야 한다. 좁은 화면에서는 vw가 먼저 걸려 자연스럽게 접힌다.
+ */
 .landing-hero__copy h1 {
-  margin: 1.25rem 0;
-  font-size: 3rem;
+  margin: 1.5rem 0 0;
+  font-size: clamp(2.5625rem, 6.1vw, 3.625rem);
   font-weight: 800;
-  letter-spacing: -0.075rem;
-  line-height: 1.25;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
 }
 
-.landing-hero__copy > p {
-  max-width: 32.5rem;
-  margin: 0;
+/*
+ * 폭은 히어로 글 칸(.landing-hero__inner의 첫 열)과 같은 30rem으로 묶어 둔다. 둘이 어긋나면
+ * 칸이 단락을 자르거나 단락이 칸을 넘어 지도 쪽으로 밀고 들어간다.
+ */
+.landing-hero__lead {
+  max-width: 30rem;
+  margin: 1.5rem 0 0;
   color: var(--color-text-2);
-  font-size: 1.125rem;
-  line-height: 1.65;
-  text-wrap: pretty;
+  font-size: 1.1875rem;
+  line-height: 1.7;
 }
 
 .landing-hero__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 2.25rem;
+  margin-top: 2.5rem;
 }
 
-.landing-hero__actions a {
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
+.landing-hero__note {
+  margin: 1rem 0 0;
+  color: var(--color-text-3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
-.landing-hero__actions a:hover {
-  transform: translateY(-0.1875rem);
-}
-
-.landing-hero__primary-action:hover {
-  box-shadow: 0 0.75rem 1.5rem rgb(49 130 246 / 30%);
-}
-
-.landing-hero-stage__visual {
+.landing-hero__visual {
   position: relative;
-  height: 19.5rem;
+  display: flex;
+  flex-direction: column;
+  /* 지도가 칸 폭을 채운 뒤 음수 마진으로 오른쪽 여백까지 끌어 쓴다. */
+  align-items: stretch;
 }
 
-.landing-hero-stage__shadow {
+.landing-hero__glow {
   position: absolute;
-  bottom: 1.375rem;
+  z-index: -1;
+  top: 50%;
   left: 50%;
-  width: 13.125rem;
-  height: 1.625rem;
-  transform: translateX(-50%);
+  width: 22rem;
+  height: 22rem;
   border-radius: 50%;
   background: radial-gradient(
-    ellipse at center,
-    rgb(25 31 40 / 9%),
-    rgb(25 31 40 / 0%) 70%
+    circle,
+    rgb(255 255 255 / 85%),
+    rgb(255 255 255 / 0%) 68%
   );
+  transform: translate(-50%, -60%);
 }
 
-.landing-hero-stage__character {
-  position: absolute;
-  bottom: 1.625rem;
-  left: 50%;
+/*
+ * 학습 여정 지도. 오른쪽 칸은 컨테이너에 걸려 489px로 고정이라 지도를 통째로 담으면
+ * 알이 31px밖에 안 된다. 칸보다 넓게 키워 1번 섬을 크게 보여 주고 나머지 여정은
+ * 화면 밖으로 이어 붙인다. 오른쪽 넘침은 .landing-page의 overflow-x: clip이 잘라 준다.
+ */
+/*
+ * ── 지도와 알 위치를 손보는 자리 ──────────────────────────────────────
+ * 지도를 옮기려면 --map-shift-x(오른쪽이 +) / --map-shift-y(아래가 +)를 쓴다. 자기 크기
+ * 대비 비율이라 화면 배율이 바뀌어도 같은 비율로 따라간다. 0이면 본문에 딱 맞는다.
+ * 지도 위 알의 자리와 크기는 아래 .landing-hero__nest의 --nest-x / --nest-y / --egg-h다.
+ * ────────────────────────────────────────────────────────────────
+ *
+ * 지도는 오른쪽 칸을 그대로 채운다. 그 칸의 오른쪽 모서리가 곧 본문 오른쪽 끝이라,
+ * 제목이 본문 왼쪽에 맞는 것과 대칭으로 지도의 오른쪽 모서리가 본문에 맞는다.
+ * 컨테이너 바깥까지 끌어 쓰면 잘리지는 않지만 지도만 본문 영역을 벗어나 정렬이 깨진다.
+ */
+.landing-hero__map {
+  /*
+   * 그림 좌우에 투명한 여백이 있어(오른쪽 3.95%) 상자를 맞추면 보이는 지도가 그만큼 안쪽에
+   * 남는다. 그 폭만큼 밀어 눈에 보이는 지도의 오른쪽 끝을 본문 오른쪽 끝에 맞춘다.
+   */
+  --map-shift-x: 3.95%;
+  --map-shift-y: 0%;
+
+  position: relative;
+  /*
+   * 레이아웃을 건드리지 않고 그림만 민다. translate는 transform과 마찬가지로 기준 상자를
+   * 만들지만, 날아가는 알은 이 안이 아니라 페이지 맨 바깥에 fixed로 있어 영향을 받지 않는다.
+   */
+  translate: var(--map-shift-x) var(--map-shift-y);
+  container-type: inline-size;
+}
+
+.landing-hero__map img {
   display: block;
-  width: auto;
-  opacity: 0;
-  transform: translateX(-50%) translateY(0.875rem) scale(0.88);
-  transition:
-    opacity 0.55s ease,
-    transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1);
+  width: 100%;
+  height: auto;
 }
 
-.landing-hero-stage__character[data-stage='0'] {
-  height: 7.0625rem;
-}
+/*
+ * 1번 섬 발판 위 알이 서는 자리. 그림에서 직접 잰 값이다. 베이스 지도의 발판 고리는
+ * 1671×941 기준 (328, 772)에 있고, 알이 박힌 지도에서 알의 발밑은 고리 중심보다
+ * 조금 위에 있었다. 알이 발판에서 어긋나면 --nest-x(좌우)와 --nest-y(위아래)만 고치면 된다.
+ *
+ * 크기를 cqw로 잡아 지도가 커지든 작아지든 같은 비율을 지킨다. --egg-h를 지도가 아니라
+ * 이 상자에 선언해야 cqw가 지도 폭을 기준으로 풀린다. 컨테이너 단위는 자기 자신이 아니라
+ * 조상 컨테이너를 보기 때문이다. 그 값이 안쪽 알에도 그대로 상속된다.
+ */
+.landing-hero__nest {
+  --nest-x: 19.6%;
+  --nest-y: 19%;
+  --egg-h: 6.4cqw;
 
-.landing-hero-stage__character[data-stage='1'] {
-  height: 9.1875rem;
-}
-
-.landing-hero-stage__character[data-stage='2'] {
-  height: 11rem;
-}
-
-.landing-hero-stage__character[data-stage='3'] {
-  height: 13.125rem;
-}
-
-.landing-hero-stage__character[data-active='true'] {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0) scale(1);
-}
-
-.landing-hero-stage__chip {
   position: absolute;
-  padding: 0.4375rem 0.75rem;
-  border: 1px solid var(--color-tint-border);
-  border-radius: 0.5625rem;
-  background: var(--color-card);
-  box-shadow: 0 0.25rem 0.75rem rgb(25 31 40 / 5%);
-  color: var(--color-primary-hover);
-  font-size: 0.78125rem;
-  font-weight: 600;
+  bottom: var(--nest-y);
+  left: var(--nest-x);
+  height: var(--egg-h);
+  transform: translateX(-50%);
+  aspect-ratio: 268 / 355;
 }
 
-.landing-hero-stage__chip--etf {
-  top: 0.25rem;
-  left: 0;
-}
-
-.landing-hero-stage__chip--diversify {
-  top: 3.75rem;
-  right: 0;
-}
-
-.landing-hero-stage__chip--allocation {
-  top: 8.875rem;
-  left: 0;
-}
-
-.landing-hero-stage__chip--rebalance {
-  top: 12.875rem;
-  right: 0;
-}
-
-.landing-hero-stage__chip--drawdown {
+/*
+ * 비행이 서지 않을 때 지도 위에 그냥 서 있는 알. 날아가는 알과 발밑이 같은 자리라
+ * 바뀌는 순간에 튀지 않는다. 크기는 발판에서 상속받은 --egg-h를 JSX가 인라인으로 넘긴다.
+ */
+.landing-hero__egg {
+  position: absolute;
   bottom: 0;
-  left: 0.375rem;
-  border-color: var(--color-border);
-  color: var(--color-text-2);
+  left: 50%;
 }
 
-.landing-hero-stage__progress {
-  margin-top: 1.25rem;
-  padding: 1.125rem 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.875rem;
-  background: var(--color-card);
+/*
+ * 뷰포트에 고정해 두고 좌표만 옮긴다. 레이아웃에는 영향을 주지 않는다.
+ * 이 알은 .landing-page 바로 아래에 있다. 조상 어디에도 transform·translate·filter를
+ * 걸면 안 된다. 그 순간 fixed의 기준이 그 요소로 바뀌어 알이 페이지 안에 갇힌다.
+ */
+.landing-flying-egg {
+  position: fixed;
+  z-index: 45;
+  top: 0;
+  left: 0;
+  will-change: transform;
 }
 
-.landing-hero-stage__segments {
+/* ---------------------------------------------------------------- features */
+
+.landing-features {
+  padding-block: 6rem 7rem;
+  background: var(--color-surface-1);
+}
+
+/* 한 장씩 좌우에서 들어온다. 사이를 넉넉히 띄워야 한 화면에 두 장이 같이 걸리지 않는다. */
+.landing-zigzag {
   display: flex;
-  gap: 0.375rem;
-}
-
-.landing-hero-stage__segments span {
-  flex: 1;
-  height: 0.25rem;
-  border-radius: 0.125rem;
-  background: var(--color-border);
-  transition: background-color 0.5s ease;
-}
-
-.landing-hero-stage__segments span[data-complete='true'] {
-  background: var(--color-primary);
-}
-
-.landing-hero-stage__progress p {
-  margin: 0.875rem 0 0;
-  color: var(--color-text-2);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.landing-learning {
-  scroll-margin-top: 4.5rem;
-  padding-block: 6.5rem 2.5rem;
-}
-
-.landing-section-heading {
-  margin-bottom: 2.5rem;
-  text-align: center;
-}
-
-.landing-section-heading h2 {
-  margin: 0 0 0.75rem;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.0375rem;
-}
-
-.landing-section-heading p {
-  margin: 0;
-  color: var(--color-text-3);
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-.learning-flow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 3.5rem;
-}
-
-.learning-step {
-  display: contents;
-}
-
-.learning-step__copy {
-  grid-column: 1;
-  display: flex;
-  min-height: 82vh;
   flex-direction: column;
-  justify-content: center;
+  gap: 5vh;
 }
 
-.learning-step__copy[data-step='0'] {
-  grid-row: 1;
+/* 카드 틀 없이 내용만 두고 아래를 선 하나로 끊는다. 마지막 장에는 선을 두지 않는다. */
+.landing-zigzag__card {
+  width: 72%;
+  padding-block: 2.5rem 3rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.learning-step__copy[data-step='1'] {
-  grid-row: 2;
+.landing-zigzag__card:last-child {
+  border-bottom: 0;
 }
 
-.learning-step__copy[data-step='2'] {
-  grid-row: 3;
+.landing-zigzag__card[data-side='left'] {
+  --from: -1;
 }
 
-.learning-step__label {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.landing-zigzag__card[data-side='right'] {
+  --from: 1;
+
+  margin-left: auto;
 }
 
-.learning-step__label > span {
-  display: flex;
-  width: 2.375rem;
-  height: 2.375rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.75rem;
-  background: var(--color-surface-2);
-  color: var(--color-text-4);
-  font-size: 0.9375rem;
-  font-weight: 800;
-  transition:
-    color 0.4s ease,
-    background-color 0.4s ease;
-}
-
-.learning-step__label > strong {
-  color: var(--color-text-disabled);
-  font-size: 0.8125rem;
-  letter-spacing: 0.025rem;
-  transition: color 0.4s ease;
-}
-
-.learning-step__copy h3 {
-  margin: 1.25rem 0 0.75rem;
-  color: var(--color-text-disabled);
-  font-size: 1.875rem;
-  font-weight: 800;
-  letter-spacing: -0.0375rem;
-  line-height: 1.35;
-  transition: color 0.4s ease;
-}
-
-.learning-step__copy > p {
-  max-width: 26.25rem;
-  margin: 0;
-  color: var(--color-border-strong);
-  font-size: 1.0625rem;
-  line-height: 1.7;
-  transition: color 0.4s ease;
-}
-
-.learning-step__copy[data-active='true'] .learning-step__label > span {
-  background: var(--color-primary);
-  color: var(--color-card);
-}
-
-.learning-step__copy[data-active='true'] .learning-step__label > strong {
-  color: var(--color-primary-hover);
-}
-
-.learning-step__copy[data-active='true'] h3 {
-  color: var(--color-text-1);
-}
-
-.learning-step__copy[data-active='true'] > p {
-  color: var(--color-text-2);
-}
-
-.learning-preview {
-  position: sticky;
-  top: 5.75rem;
-  grid-column: 2;
-  grid-row: 1 / 4;
-  align-self: start;
-  height: 32.5rem;
+/* 좌우에서 들어오는 카드만 가로로 움직인다. 나머지 요소는 기본 세로 등장 그대로다. */
+.landing-page[data-animate='true'] .landing-zigzag__card[data-reveal-center] {
   opacity: 0;
-  pointer-events: none;
-  transform: translateY(1.125rem);
-  transition:
-    opacity 0.5s ease,
-    transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateX(calc(var(--from) * 5rem));
 }
 
-.learning-preview[data-active='true'] {
-  z-index: 1;
+.landing-page[data-animate='true']
+  .landing-zigzag__card[data-reveal-center][data-revealed='true'] {
   opacity: 1;
-  pointer-events: auto;
   transform: none;
-}
-
-.learning-preview__panel {
-  height: 100%;
-  padding: 1.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.25rem;
-  background: var(--color-surface-1);
-}
-
-.learning-preview__heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.9375rem;
-}
-
-.learning-preview__heading > span {
-  padding: 0.3125rem 0.625rem;
-  border-radius: 0.4375rem;
-  background: var(--color-tint);
-  color: var(--color-primary-hover);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.learning-preview__title {
-  font-size: 0.9375rem;
-}
-
-.learning-preview__note {
-  margin: 0;
-  color: var(--color-text-4);
-  font-size: 0.78125rem;
-  line-height: 1.6;
-}
-
-.learning-concepts__list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 1.375rem;
-}
-
-.learning-concepts__list article {
-  padding: 1.25rem 1.375rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.875rem;
-  background: var(--color-card);
-}
-
-.learning-concepts__list article > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.9375rem;
-}
-
-.learning-concepts__list article > div > span {
-  color: var(--color-text-4);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.learning-concepts__list article > div > .learning-concepts__complete {
-  color: var(--color-primary-hover);
-}
-
-.learning-concepts__list article > p {
-  margin: 0.5rem 0 0;
-  color: var(--color-text-3);
-  font-size: 0.84375rem;
-  line-height: 1.6;
-}
-
-.learning-concepts__locked {
-  opacity: 0.6;
-}
-
-.learning-concepts__progress {
-  display: block;
-  height: 0.3125rem;
-  margin-top: 0.875rem;
-  overflow: hidden;
-  border-radius: 0.1875rem;
-  background: var(--color-surface-3);
-}
-
-.learning-concepts__progress > span {
-  display: block;
-  width: 62%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-primary);
-}
-
-.learning-allocation__summary {
-  display: flex;
-  align-items: center;
-  gap: 1.625rem;
-  margin-top: 1.375rem;
-}
-
-.learning-allocation__donut {
-  flex: none;
-}
-
-.learning-allocation__legend {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.6875rem;
-}
-
-.learning-allocation__legend > div {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-}
-
-.learning-allocation__legend > div > span:first-child {
-  width: 0.625rem;
-  height: 0.625rem;
-  flex: none;
-  border-radius: 0.1875rem;
-}
-
-.learning-allocation__legend > div > span:nth-child(2) {
-  flex: 1;
-  color: var(--color-text-2);
-  font-size: 0.875rem;
-}
-
-.learning-allocation__legend strong {
-  font-size: 0.9375rem;
-}
-
-.learning-allocation__bars {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-top: 1.5rem;
-  padding: 1.375rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.875rem;
-  background: var(--color-card);
-}
-
-.learning-allocation__bars > div > p {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 0.625rem;
-  color: var(--color-text-3);
-  font-size: 0.84375rem;
-}
-
-.learning-allocation__bars > div > p strong {
-  color: var(--color-text-1);
-}
-
-.learning-allocation__track {
-  position: relative;
-  display: block;
-  height: 0.375rem;
-  border-radius: 0.1875rem;
-  background: var(--color-surface-3);
-}
-
-.learning-allocation__track > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-}
-
-.learning-result__heading > span {
-  padding: 0;
-  background: transparent;
-  color: var(--color-text-3);
-  font-weight: 400;
-}
-
-.learning-result > svg {
-  display: block;
-  margin-top: 1.375rem;
-}
-
-.learning-result > svg line:not(.learning-result__baseline) {
-  stroke: var(--color-surface-3);
-}
-
-.learning-result__drawdown {
-  fill: var(--color-tint);
-  stroke: var(--color-primary);
-  stroke-width: 1.2;
-}
-
-.learning-result__baseline {
-  stroke: var(--color-text-4);
-  stroke-dasharray: 5 4;
-}
-
-.learning-result polyline {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
-}
-
-.learning-result circle {
-  fill: var(--color-primary);
-}
-
-.learning-result__metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.625rem;
-  margin: 1.5rem 0 1.125rem;
-}
-
-.learning-result__metrics > div {
-  padding: 1rem;
-  border-radius: 0.75rem;
-  background: var(--color-card);
-}
-
-.learning-result__metrics dt {
-  color: var(--color-text-3);
-  font-size: 0.75rem;
-}
-
-.learning-result__metrics dd {
-  margin: 0.3125rem 0 0;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.learning-result__metrics .learning-result__return {
-  color: var(--color-error-text);
-}
-
-.learning-result__metrics .learning-result__mdd {
-  color: var(--color-primary-hover);
-}
-
-.landing-rehearsal {
-  scroll-margin-top: 3.75rem;
-  padding-block: 6.5rem;
-  background: var(--color-surface-1);
-}
-
-.landing-rehearsal__inner {
-  display: grid;
-  grid-template-columns: 25rem minmax(0, 1fr);
-  align-items: center;
-  gap: 4rem;
-}
-
-.landing-rehearsal__copy h2 {
-  margin: 1.25rem 0 1rem;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.0375rem;
-  line-height: 1.35;
-}
-
-.landing-rehearsal__copy > p {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: 1rem;
-  line-height: 1.7;
-  text-wrap: pretty;
-}
-
-.landing-rehearsal__copy > p + p {
-  margin-top: 1.25rem;
-  font-size: 0.875rem;
-}
-
-.rehearsal-preview {
-  padding: 1.75rem 2rem 1.875rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.25rem;
-  background: var(--color-card);
-}
-
-.rehearsal-tabs {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.25rem;
-  border-radius: 0.75rem;
-  background: var(--color-surface-2);
-}
-
-.rehearsal-tabs button {
-  flex: 1;
-  height: 2.5rem;
-  border: 0;
-  border-radius: 0.5625rem;
-  background: transparent;
-  color: var(--color-text-3);
-  font-family: inherit;
-  font-size: 0.90625rem;
-  font-weight: 600;
-  white-space: nowrap;
   transition:
-    color 0.25s ease,
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
+    opacity 1.1s var(--landing-ease),
+    transform 1.5s var(--landing-ease);
 }
 
-.rehearsal-tabs button[aria-pressed='true'] {
-  background: var(--color-card);
-  box-shadow: 0 0.125rem 0.375rem rgb(25 31 40 / 8%);
-  color: var(--color-text-1);
+.landing-zigzag__label {
+  color: var(--color-primary-hover);
+  font-size: 0.9375rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.rehearsal-allocation {
+.landing-zigzag__card h3 {
+  margin-top: 0.625rem;
+  font-size: clamp(1.4375rem, 2.3vw, 1.8125rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.landing-zigzag__card > p {
+  max-width: 34rem;
+  margin: 0.875rem 0 0;
+  color: var(--color-text-3);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.landing-issue-mini {
+  margin-top: 1.75rem;
+  padding: 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-card);
+}
+
+.landing-issue-mini__head {
   display: flex;
-  align-items: center;
-  gap: 1.75rem;
-  margin-top: 1.375rem;
+  align-items: flex-start;
+  gap: 0.625rem;
 }
 
-.rehearsal-allocation__donut {
-  flex: none;
+.landing-issue-mini__head strong {
+  display: block;
+  color: var(--color-text-1);
+  font-size: 1.0625rem;
+  line-height: 1.4;
 }
 
-.rehearsal-allocation__donut circle {
-  transition:
-    stroke-dasharray 0.6s cubic-bezier(0.22, 0.61, 0.36, 1),
-    stroke-dashoffset 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+.landing-issue-mini__head span {
+  color: var(--color-text-4);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.rehearsal-allocation__bars {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.rehearsal-allocation__bars > div {
-  display: grid;
-  grid-template-columns: 0.625rem 2.25rem minmax(0, 1fr) 2.75rem;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.rehearsal-allocation__bars > div > span:first-child {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 0.1875rem;
-}
-
-.rehearsal-allocation__bars > div > span:nth-child(2) {
+.landing-issue-mini p {
+  margin: 0.75rem 0 0;
   color: var(--color-text-2);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.landing-issue-mini__source {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--color-text-4);
   font-size: 0.875rem;
 }
 
-.rehearsal-allocation__bars strong {
-  text-align: right;
-  font-size: 0.90625rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.rehearsal-allocation__track {
-  height: 0.375rem;
-  overflow: hidden;
-  border-radius: 0.1875rem;
-  background: var(--color-surface-3);
-}
-
-.rehearsal-allocation__track > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  transition: width 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-.rehearsal-chart__heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 1.875rem;
-  font-size: 0.9375rem;
-}
-
-.rehearsal-chart__heading > div {
-  display: flex;
-  gap: 0.875rem;
-  color: var(--color-text-3);
-  font-size: 0.75rem;
-}
-
-.rehearsal-chart__heading > div > span {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.rehearsal-chart__heading i {
-  display: inline-block;
-  width: 0.875rem;
-  height: 0.1875rem;
-  border-radius: 0.125rem;
-  background: var(--color-primary);
-}
-
-.rehearsal-chart__heading span:last-child i {
-  height: 0.875rem;
-  border: 1.5px solid var(--color-primary);
-  border-radius: 0.25rem;
-  background: var(--color-tint);
-}
-
-.rehearsal-chart {
-  display: block;
-  margin-top: 0.875rem;
-}
-
-.rehearsal-chart > line:not(.rehearsal-chart__baseline) {
-  stroke: var(--color-surface-3);
-}
-
-.rehearsal-chart__drawdown {
-  fill: var(--color-tint);
-  stroke: var(--color-primary);
-  stroke-width: 1.2;
-  transition:
-    x 0.6s ease,
-    width 0.6s ease;
-}
-
-.rehearsal-chart__baseline {
-  stroke: var(--color-text-4);
-  stroke-dasharray: 5 4;
-}
-
-.rehearsal-chart polyline {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
-  transition: points 0.6s ease;
-}
-
-.rehearsal-chart text {
-  fill: var(--color-text-4);
-  font-size: 0.625rem;
-}
-
-.rehearsal-metrics {
+/*
+ * 자산 아이콘 넉 장. 비교의 대상이 무엇인지만 보여 준다. 고정된 비중을 함께 적으면
+ * 특정 배분이 기준인 것처럼 읽혀, 숫자는 바꿔 볼 수 있는 실험실 데모에만 둔다.
+ */
+.landing-assets {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  margin: 1.375rem 0 0;
-}
-
-.rehearsal-metrics > div {
-  padding: 1rem 1.125rem;
-  border-radius: 0.75rem;
-  background: var(--color-surface-1);
-}
-
-.rehearsal-metrics dt {
-  color: var(--color-text-3);
-  font-size: 0.75rem;
-}
-
-.rehearsal-metrics dd {
-  margin: 0.3125rem 0 0;
-  font-size: 1.0625rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.rehearsal-metrics__return {
-  color: var(--color-error-text);
-}
-
-.rehearsal-metrics__mdd {
-  color: var(--color-primary-hover);
-}
-
-.landing-growth {
-  scroll-margin-top: 3.75rem;
-  padding-block: 6.5rem;
-  background: var(--color-card);
-}
-
-.landing-growth .landing-section-heading {
-  margin-bottom: 2.75rem;
-}
-
-.growth-rail {
-  position: relative;
-  height: 1.25rem;
-  margin-bottom: 1.625rem;
-}
-
-.growth-rail__track,
-.growth-rail__fill {
-  position: absolute;
-  top: 0.5625rem;
-  right: 12.5%;
-  left: 12.5%;
-  height: 0.1875rem;
-  border-radius: 0.125rem;
-}
-
-.growth-rail__track {
-  background: var(--color-surface-3);
-}
-
-.growth-rail__fill {
-  background: var(--color-progress-sub);
-}
-
-.growth-rail i {
-  position: absolute;
-  top: 0.1875rem;
-  width: 0.9375rem;
-  height: 0.9375rem;
-  margin-left: -0.4375rem;
-  border: 3px solid var(--color-tint-border);
-  border-radius: 50%;
-  background: var(--color-card);
-  transition:
-    border-color 0.4s ease,
-    transform 0.4s ease;
-}
-
-.growth-cards {
-  display: grid;
+  margin: 1.75rem 0 0;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin: 0;
   padding: 0;
+  gap: 1rem;
   list-style: none;
 }
 
-.growth-cards li {
+.landing-assets li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.875rem;
-  padding: 1.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1.125rem;
-  background: var(--color-surface-1);
-  transition:
-    transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+  padding: 1rem 0.5rem;
+  border-radius: var(--radius-panel);
+  background: var(--color-card);
+  gap: 0.25rem;
 }
 
-.growth-cards li:hover {
-  border-color: var(--color-tint-border);
-  box-shadow: 0 0.875rem 1.875rem rgb(25 31 40 / 7%);
-  transform: translateY(-0.375rem);
+.landing-assets img {
+  width: auto;
+  height: 4.5rem;
+  object-fit: contain;
 }
 
-.growth-card__image {
+.landing-assets span {
+  margin-top: 0.5rem;
+  color: var(--color-text-2);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* 보관함에 쌓인 전략. 뒤로 갈수록 조금씩 밀려 카드가 겹쳐 보인다. */
+.landing-vault {
+  position: relative;
+  margin-top: 1.75rem;
+  padding-left: 1.5rem;
+}
+
+.landing-vault__card {
   display: flex;
-  height: 11.25rem;
+  align-items: center;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-card);
+  box-shadow: var(--landing-shadow-sm);
+  gap: 0.75rem;
+  transform: translateX(calc(var(--index) * -0.75rem));
+}
+
+.landing-vault__card + .landing-vault__card {
+  margin-top: -0.375rem;
+}
+
+.landing-vault__card strong {
+  flex: 1;
+  font-size: 1.0625rem;
+}
+
+.landing-vault__up,
+.landing-vault__down {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-vault__up {
+  color: var(--color-success-text);
+}
+
+.landing-vault__down {
+  color: var(--color-error-text);
+}
+
+/* ---------------------------------------------------------------- learning */
+
+.landing-learning {
+  padding-block: 6rem;
+  background: var(--color-card);
+}
+
+/*
+ * 네 단계를 가로로 늘어놓는다. 아래를 가로지르는 레일이 진행 방향을 만들고,
+ * 개미 크기가 커지는 것이 그 자체로 설명이 된다.
+ */
+.landing-rail {
+  position: relative;
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  padding: 0;
+  gap: 1.5rem;
+  list-style: none;
+}
+
+.landing-rail::before {
+  position: absolute;
+  bottom: 8.25rem;
+  left: 6%;
+  width: 88%;
+  height: 2px;
+  transform-origin: left center;
+  background: linear-gradient(
+    to right,
+    var(--color-border-strong),
+    var(--color-primary)
+  );
+  content: '';
+}
+
+/*
+ * 네 단계는 키가 서로 달라 각자 감시하면 큰 것부터 화면에 걸려 순서가 뒤집힌다.
+ * 그래서 레일 전체가 한 번에 발동하고, 알에서 여왕개미까지는 지연으로 차례를 만든다.
+ * 선은 같은 시간 동안 왼쪽에서 오른쪽으로 뻗고, 동그라미는 선이 닿는 때에 맞춰 나타난다.
+ */
+.landing-page[data-animate='true'] .landing-rail[data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+.landing-page[data-animate='true'] .landing-rail[data-reveal]::before {
+  transform: scaleX(0);
+}
+
+/*
+ * 화면에 들어온 것만으로는 부족하고 알이 자리에 앉아야 비로소 풀린다. 알이 아직 내려오는
+ * 중인데 개미부터 자라면 여정의 시작이 어디였는지가 지워진다.
+ */
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal][data-revealed='true']:not(
+    [data-waiting='true']
+  )::before {
+  transform: scaleX(1);
+  transition: transform 2.2s linear;
+}
+
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal]
+  .landing-rail__step {
+  opacity: 0;
+  transform: translateY(1.5rem);
+}
+
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal][data-revealed='true']:not([data-waiting='true'])
+  .landing-rail__step {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s var(--landing-ease),
+    transform 0.7s var(--landing-ease);
+  transition-delay: calc(var(--index) * 0.55s);
+}
+
+/*
+ * 알 칸은 날아온 알이 그 자리에 정확히 앉으므로 같이 밀려 올라오면 안 된다. 자리는 늘
+ * 차지하고 있어야 착지 지점이 움직이지 않으니, 옮기지 않고 그림만 켜고 끈다.
+ */
+.landing-page[data-animate='true']
+  .landing-rail[data-reveal]
+  .landing-rail__step--egg {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.landing-rail[data-waiting='true'] .landing-rail__step--egg img {
+  opacity: 0;
+}
+
+.landing-rail__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.landing-rail__art {
+  display: flex;
+  height: var(--art);
   align-items: flex-end;
   justify-content: center;
 }
 
-.growth-card__image img {
+.landing-rail__art img {
   width: auto;
-  max-height: 100%;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.growth-cards li:nth-child(1) .growth-card__image img {
-  height: 6.0625rem;
-}
-.growth-cards li:nth-child(2) .growth-card__image img {
-  height: 7.875rem;
-}
-.growth-cards li:nth-child(3) .growth-card__image img {
-  height: 9.375rem;
-}
-.growth-cards li:nth-child(4) .growth-card__image img {
-  height: 11.1875rem;
-}
-
-.growth-cards li > span {
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.375rem;
-  background: var(--color-tint);
-  color: var(--color-primary-hover);
-  font-size: 0.75rem;
-  font-weight: 600;
+/* 레일 위에 올라타는 표시. 배경색 링으로 선을 끊어 준다. */
+.landing-rail__dot,
+.landing-rail__number {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.25rem;
+  border-radius: 999px;
+  box-shadow: 0 0 0 0.375rem var(--color-card);
 }
 
-.growth-cards li > strong {
+.landing-rail__dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: 2rem;
+  background: var(--color-border-strong);
+}
+
+.landing-rail__number {
+  background: var(--color-primary);
+  color: #fff;
   font-size: 1.0625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.growth-cards li > p {
-  margin: 0;
-  color: var(--color-text-3);
+/* 캐릭터 이름만 남은 줄. 자간은 'STAGE 1' 같은 영문 라벨에 맞춘 값이라 걷어낸다. */
+.landing-rail__stage {
+  margin-top: 1.125rem;
+  color: var(--color-text-4);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/*
+ * 챕터와 캐릭터 이름을 한 줄에 둔다. 윗여백은 알 칸의 이름 줄과 같은 값이라,
+ * 네 칸이 같은 높이에서 라벨을 시작하고 그림도 나란히 선다.
+ */
+.landing-rail__chapter {
+  margin-top: 1.125rem;
+  color: var(--color-primary-hover);
   font-size: 0.875rem;
-  line-height: 1.6;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* 자간은 'CHAPTER 1' 쪽에만 맞는 값이라 한글 이름에서는 되돌린다. */
+.landing-rail__chapter span {
+  letter-spacing: normal;
+}
+
+.landing-rail__step h3 {
+  margin-top: 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.landing-rail__step p {
+  margin: 0.375rem 0 0;
+  color: var(--color-text-3);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+/*
+ * 캐릭터 안내. 레일을 다 본 뒤에 읽는 보조 문구라 크기와 대비를 본문 아래에 둔다.
+ * 다만 각주로 묻히지 않게 text-3까지만 내리고, 두 줄 사이에 위계를 한 번 더 준다.
+ */
+.landing-rail-note {
+  margin-top: 3rem;
   text-align: center;
 }
 
-.landing-final-cta {
-  background: var(--color-tint);
+.landing-rail-note p {
+  margin: 0;
+  color: var(--color-text-3);
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
-.landing-final-cta__inner {
+.landing-rail-note .landing-rail-note__sub {
+  margin-top: 0.25rem;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+}
+
+/* --------------------------------------------------------------------- lab */
+
+.landing-lab {
+  position: relative;
+  padding-block: 6.5rem;
+  background: var(--landing-ink);
+  color: #fff;
+}
+
+.landing-lab::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    46rem 26rem at 20% 0%,
+    rgb(49 130 246 / 22%),
+    transparent 62%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.landing-lab__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 3rem;
+}
+
+.landing-lab__copy {
+  position: sticky;
+  top: 6rem;
+}
+
+.landing-lab__copy h2 {
+  margin-top: 1.25rem;
+  font-size: clamp(2rem, 3.4vw, 2.6875rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.32;
+}
+
+.landing-lab__copy p {
+  margin: 1.25rem 0 0;
+  color: var(--landing-ink-text);
+  font-size: 1.125rem;
+  line-height: 1.75;
+}
+
+/*
+ * 실험실에서 실제로 밟는 세 단계. 카드로 키우면 오른쪽 데모 패널과 무게가 맞부딪히므로
+ * 번호와 한 줄 설명만 남긴다.
+ */
+.landing-lab__steps {
+  display: grid;
+  margin: 2rem 0 0;
+  padding: 0;
+  gap: 1.125rem;
+  counter-reset: lab-step;
+  list-style: none;
+}
+
+.landing-lab__steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.75rem;
+  counter-increment: lab-step;
+}
+
+.landing-lab__steps li::before {
   display: flex;
+  width: 1.625rem;
+  height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  color: #9cc4fb;
+  content: counter(lab-step);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* baseline 정렬에서 원이 글자 기준선에 매달리지 않도록 자기 상자 안에서 센터를 잡는다. */
+  grid-row: span 2;
+  transform: translateY(0.1875rem);
+}
+
+.landing-lab__steps strong {
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.landing-lab__steps span {
+  grid-column: 2;
+  color: var(--landing-ink-text);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* .landing-lab__copy p 보다 앞서야 해서 부모까지 함께 적는다. */
+.landing-lab__copy .landing-lab__access {
+  margin: 1.5rem 0 0;
+  color: rgb(203 214 230 / 78%);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+/* 어두운 배경 위에 흰 카드를 띄운다. 차트 컴포넌트가 밝은 표면을 전제로 한다. */
+.landing-lab__panel {
+  padding: 1.75rem;
+  border-radius: var(--radius-modal);
+  background: var(--color-card);
+  box-shadow: var(--landing-shadow-lg);
+  color: var(--color-text-1);
+}
+
+/*
+ * 패널이 무엇인지 먼저 밝힌다. 왼쪽 글은 서비스가 실제로 하는 일을 말하고,
+ * 이 패널은 손으로 만져 보는 미리보기라는 것을 여기서 갈라 준다.
+ */
+.landing-lab__panel-intro {
+  margin-bottom: 1.25rem;
+}
+
+.landing-lab__panel-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.landing-lab__panel-desc {
+  margin: 0.375rem 0 0;
+  color: var(--color-text-3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.landing-lab__head {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 3rem;
-  padding-block: 5rem;
+  gap: 0.75rem;
 }
 
-.landing-final-cta__copy {
+.landing-lab__period {
+  color: var(--color-text-4);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-tabs {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  gap: 0.25rem;
+}
+
+.landing-tabs button {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-3);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.landing-tabs button:hover {
+  color: var(--color-text-1);
+}
+
+.landing-tabs button[aria-pressed='true'] {
+  background: var(--color-card);
+  color: var(--color-primary-hover);
+  box-shadow: var(--landing-shadow-sm);
+}
+
+.landing-lab__summary {
+  margin: 1rem 0 0;
+  color: var(--color-text-3);
+  font-size: 1.0625rem;
+}
+
+.landing-lab__allocation {
   display: flex;
   align-items: center;
-  gap: 1.75rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-1);
+  gap: 1.5rem;
 }
 
-.landing-final-cta__copy img {
-  width: auto;
-  height: 6.5rem;
-  flex: none;
-}
-
-.landing-final-cta__copy h2 {
-  margin: 0 0 0.625rem;
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.03125rem;
-}
-
-.landing-final-cta__copy p {
+.landing-lab__allocation ul {
+  display: grid;
   margin: 0;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  gap: 0.625rem 1.25rem;
+  list-style: none;
+}
+
+.landing-lab__allocation li {
+  display: flex;
+  align-items: center;
   color: var(--color-text-2);
+  font-size: 1.0625rem;
+  gap: 0.5rem;
+}
+
+.landing-lab__allocation li > span:first-child {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 999px;
+}
+
+.landing-lab__allocation strong {
+  margin-left: auto;
+  color: var(--color-text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 차트를 받아오는 동안 자리만 지킨다. 크기는 차트가 자리 잡을 값과 같게 둔다. */
+.landing-lab__donut-placeholder {
+  display: block;
+  width: 7.5rem;
+  height: 7.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+}
+
+.landing-lab__chart-placeholder {
+  aspect-ratio: 760 / 260;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-1);
+}
+
+.landing-metrics {
+  display: grid;
+  margin: 0.5rem 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.landing-metrics > div {
+  padding: 1rem;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-1);
+  text-align: center;
+}
+
+.landing-metrics dt {
+  color: var(--color-text-4);
   font-size: 0.9375rem;
 }
 
-.landing-final-cta__button {
-  padding-inline: 2rem;
+.landing-metrics dd {
+  margin: 0.375rem 0 0;
+  font-size: 1.4375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
-.landing-footer {
-  border-top: 1px solid var(--color-border);
+.landing-metrics__up {
+  color: var(--color-success-text);
+}
+
+.landing-metrics__down {
+  color: var(--color-error-text);
+}
+
+/* 지표 바로 아래에서 예시임을 밝힌다. 수치를 읽은 그 자리에서 읽혀야 의미가 있다. */
+.landing-lab__demo-note {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.landing-lab__issue {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-error-bg);
+}
+
+.landing-lab__issue-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.landing-lab__issue-head strong {
+  display: block;
+  font-size: 1.125rem;
+}
+
+.landing-lab__issue-head span {
+  color: var(--color-text-3);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-lab__issue-fact {
+  margin: 0.875rem 0 0;
+  color: var(--color-text-1);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+.landing-lab__issue-meta {
+  display: grid;
+  margin: 1rem 0 0;
+  gap: 0.5rem;
+}
+
+.landing-lab__issue-meta > div {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.landing-lab__issue-meta dt {
+  width: 5.5rem;
+  flex-shrink: 0;
+  color: var(--color-text-4);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.landing-lab__issue-meta dd {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.landing-lab__issue-source {
+  display: inline-block;
+  margin-top: 1rem;
+  color: var(--color-text-4);
+  font-size: 0.875rem;
+}
+
+/* ------------------------------------------------------------------- facts */
+
+.landing-facts {
+  padding-block: 4rem;
   background: var(--color-card);
+}
+
+/* 항목이 셋이라 3열로 나눈다. 4열로 두면 마지막 칸이 비어 균형이 깨진다. */
+.landing-facts__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem 2rem;
+}
+
+.landing-facts__grid > div {
+  padding-left: 1.25rem;
+  border-left: 2px solid var(--color-tint-border);
+}
+
+.landing-facts strong {
+  display: flex;
+  align-items: baseline;
+  color: var(--color-primary-hover);
+  font-size: 2.5625rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  gap: 0.375rem;
+  letter-spacing: -0.03em;
+}
+
+.landing-facts strong span {
+  color: var(--color-text-1);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.landing-facts p {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-3);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------------ final */
+
+.landing-final {
+  position: relative;
+  padding-block: 6rem;
+  background: var(--landing-ink);
+  color: #fff;
+  isolation: isolate;
+}
+
+.landing-final::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(
+    38rem 22rem at 50% 12%,
+    rgb(49 130 246 / 28%),
+    transparent 66%
+  );
+  content: '';
+}
+
+.landing-final__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.landing-final__art {
+  width: auto;
+  height: 6.5rem;
+}
+
+.landing-final h2 {
+  margin-top: 1.75rem;
+  font-size: clamp(2rem, 4.1vw, 2.8125rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.32;
+}
+
+.landing-final p {
+  margin: 1rem 0 0;
+  color: var(--landing-ink-text);
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+.landing-final__inner > p > span + span {
+  margin-top: 0.25rem;
+}
+
+.landing-final__button {
+  margin-top: 2.25rem;
+  padding-inline: 2.5rem;
+  font-size: 1.1875rem;
+}
+
+/* 버튼 바로 아래 안내. 어두운 배경이라 흰색 투명도로 대비를 맞춘다. */
+.landing-final .landing-final__note {
+  margin-top: 0.875rem;
+  color: rgb(203 214 230 / 80%);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------- footer */
+
+.landing-footer {
+  padding-block: 2.5rem;
+  background: var(--landing-ink-2);
+  color: var(--landing-ink-text);
 }
 
 .landing-footer__inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 3rem;
-  padding-block: 3rem 3.5rem;
-}
-
-.landing-footer .landing-logo {
-  height: 1.5625rem;
+  gap: 1.5rem;
 }
 
 .landing-footer__inner p {
+  max-width: 24rem;
   margin: 0.875rem 0 0;
-  color: var(--color-text-3);
-  font-size: 0.875rem;
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
-.landing-footer__policies {
-  display: flex;
-  gap: 1.75rem;
-  color: var(--color-text-2);
-  font-size: 0.875rem;
+.landing-footer__disclaimer {
+  max-width: 26rem;
+  color: rgb(203 214 230 / 70%);
+  font-size: 0.9375rem;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 64rem) {
+  .landing-zigzag__card {
+    width: 84%;
+  }
+
+  .landing-rail {
+    gap: 1rem;
+  }
+
+  .landing-lab__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .landing-lab__copy {
+    position: static;
+  }
 }
 
 @media (max-width: 60rem) {
-  .landing-container {
-    padding-inline: 1.25rem;
-  }
-
-  .landing-header__inner {
-    display: flex;
-    justify-content: space-between;
-    height: 3.25rem;
-  }
-
   .landing-header__nav {
     display: none;
   }
 
-  .landing-logo {
-    height: 1.375rem;
-  }
-
-  .landing-header__actions a,
-  .landing-header__actions button {
-    min-height: 2.25rem;
-    padding-inline: 0.875rem;
-    border-radius: 0.625rem;
-    font-size: 0.84375rem;
-  }
-
-  .landing-header__user {
-    display: none;
-  }
-
   .landing-hero__inner {
-    display: block;
-    padding-block: 2.25rem 2.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    padding-block: 2.5rem 3rem;
   }
 
-  .landing-hero__copy h1 {
-    margin: 1rem 0 0.875rem;
-    font-size: 1.8125rem;
-    letter-spacing: -0.05625rem;
-    line-height: 1.3;
+  /* 한 줄로 접히면 스크럽 구간도 짧게 잡아야 손가락이 덜 힘들다. */
+  .landing-hero {
+    height: 160svh;
   }
 
-  .landing-hero__copy > p {
-    font-size: 0.96875rem;
-  }
-
-  .landing-eyebrow {
-    padding: 0.375rem 0.75rem;
-    font-size: 0.78125rem;
-  }
-
-  .landing-hero-stage {
-    margin-top: 2rem;
-  }
-
-  .landing-hero-stage__visual {
+  .landing-hero__glow {
+    width: 15rem;
     height: 15rem;
-  }
-
-  .landing-hero-stage__character {
-    display: none;
-  }
-
-  .landing-hero-stage__character[data-stage='3'] {
-    bottom: 1.375rem;
-    display: block;
-    height: 12.5rem;
-    opacity: 1;
-    transform: translateX(-50%);
-  }
-
-  .landing-hero-stage__shadow {
-    bottom: 1.125rem;
-    width: 11.25rem;
-    height: 1.375rem;
-  }
-
-  .landing-hero-stage__chip {
-    padding: 0.375rem 0.6875rem;
-    font-size: 0.75rem;
-  }
-
-  .landing-hero-stage__chip--etf {
-    top: 0.375rem;
-  }
-
-  .landing-hero-stage__chip--diversify {
-    top: 4rem;
-  }
-
-  .landing-hero-stage__chip--allocation {
-    top: 8.25rem;
-  }
-
-  .landing-hero-stage__chip--rebalance {
-    display: none;
-  }
-
-  .landing-hero-stage__chip--drawdown {
-    right: 0.25rem;
-    bottom: 0;
-    left: auto;
-  }
-
-  .landing-hero-stage__progress {
-    margin-top: 1.125rem;
-    padding: 1rem 1.125rem;
-  }
-
-  .landing-hero-stage__segments span {
-    background: var(--color-primary);
-  }
-
-  .landing-hero-stage__progress p {
-    margin-top: 0.75rem;
-  }
-
-  .landing-hero__actions {
-    display: grid;
-    gap: 0.625rem;
-    margin-top: 1.5rem;
-  }
-
-  .landing-hero__actions a {
-    width: 100%;
-  }
-
-  .landing-learning {
-    padding-block: 3.5rem;
-  }
-
-  .landing-section-heading {
-    margin-bottom: 1.75rem;
-    text-align: left;
-  }
-
-  .landing-section-heading h2 {
-    margin-bottom: 0.625rem;
-    font-size: 1.5625rem;
-    letter-spacing: -0.03125rem;
-  }
-
-  .landing-section-heading p {
-    font-size: 0.9375rem;
-  }
-
-  .learning-flow {
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-  }
-
-  .learning-step {
-    display: block;
-    padding: 1.375rem 1.25rem;
-    border: 1px solid var(--color-border);
-    border-radius: 1.125rem;
-    background: var(--color-surface-1);
-  }
-
-  .learning-step__copy {
-    display: block;
-    min-height: 0;
-  }
-
-  .learning-step__label {
-    gap: 0.625rem;
-  }
-
-  .learning-step__label > span {
-    width: 2.125rem;
-    height: 2.125rem;
-    border-radius: 0.6875rem;
-    background: var(--color-primary);
-    color: var(--color-card);
-    font-size: 0.875rem;
-  }
-
-  .learning-step__label > strong {
-    color: var(--color-primary-hover);
-    font-size: 0.78125rem;
-  }
-
-  .learning-step__copy h3 {
-    margin: 0.875rem 0 0.5rem;
-    color: var(--color-text-1);
-    font-size: 1.375rem;
-    letter-spacing: -0.025rem;
-  }
-
-  .learning-step__copy > p {
-    color: var(--color-text-2);
-    font-size: 0.9375rem;
-  }
-
-  .learning-preview {
-    position: static;
-    height: auto;
-    margin-top: 1.125rem;
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-  }
-
-  .learning-preview__panel {
-    height: auto;
-    padding: 1.125rem;
-    border-radius: 0.75rem;
-    background: var(--color-card);
-  }
-
-  .learning-concepts__list article {
-    padding: 1rem 1.125rem;
-  }
-
-  .learning-allocation__summary {
-    flex-direction: column;
-    gap: 1.125rem;
-  }
-
-  .learning-allocation__donut {
-    width: 10rem;
-    height: 10rem;
-  }
-
-  .learning-allocation__legend {
-    display: grid;
-    width: 100%;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.625rem 1rem;
-  }
-
-  .learning-allocation__bars {
-    display: none;
-  }
-
-  .learning-result__metrics {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.625rem;
-    margin-top: 1.125rem;
-  }
-
-  .learning-result__metrics > div:first-child {
-    grid-column: 1 / 3;
-  }
-
-  .learning-result__metrics > div {
-    background: var(--color-surface-1);
-  }
-
-  .landing-rehearsal {
-    padding-block: 3.5rem;
-  }
-
-  .landing-rehearsal__inner {
-    display: block;
-  }
-
-  .landing-rehearsal__copy h2 {
-    margin: 1rem 0 0.75rem;
-    font-size: 1.5625rem;
-    letter-spacing: -0.03125rem;
-  }
-
-  .landing-rehearsal__copy > p {
-    font-size: 0.9375rem;
-  }
-
-  .landing-rehearsal__copy > p + p {
-    margin-top: 0.875rem;
-    font-size: 0.84375rem;
-  }
-
-  .rehearsal-preview {
-    margin-top: 1.375rem;
-    padding: 1.25rem;
-    border-radius: 1.125rem;
-  }
-
-  .rehearsal-tabs {
-    gap: 0.375rem;
-  }
-
-  .rehearsal-tabs button {
-    height: 2.75rem;
-    font-size: 0.875rem;
-  }
-
-  .rehearsal-allocation {
-    display: block;
-    margin-top: 1.25rem;
-  }
-
-  .rehearsal-allocation__donut {
-    display: none;
-  }
-
-  .rehearsal-allocation__bars {
-    gap: 0.75rem;
-  }
-
-  .rehearsal-allocation__bars > div {
-    grid-template-columns: 0.625rem 2.125rem minmax(0, 1fr) 2.5rem;
-    gap: 0.625rem;
-  }
-
-  .rehearsal-chart__heading {
-    display: block;
-    margin-top: 1.375rem;
-  }
-
-  .rehearsal-chart__heading > div {
-    margin-top: 0.5rem;
-  }
-
-  .rehearsal-metrics {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.625rem;
-    margin-top: 1.125rem;
-  }
-
-  .rehearsal-metrics > div:first-child {
-    grid-column: 1 / 3;
-  }
-
-  .rehearsal-metrics > div {
-    padding: 0.875rem 1rem;
-  }
-
-  .landing-growth {
-    padding-block: 3.5rem;
-  }
-
-  .landing-growth .landing-section-heading {
-    margin-bottom: 1.625rem;
-  }
-
-  .growth-rail {
-    display: none;
-  }
-
-  .growth-cards {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-  }
-
-  .growth-cards li {
-    gap: 0.625rem;
-    padding: 1.125rem 0.875rem;
-    opacity: 1;
-    transform: none;
-  }
-
-  .growth-cards li:hover {
-    box-shadow: none;
-    transform: none;
-  }
-
-  .growth-card__image {
-    height: 6.5rem;
-  }
-  .growth-cards li:nth-child(1) .growth-card__image img {
-    height: 3.875rem;
-  }
-  .growth-cards li:nth-child(2) .growth-card__image img {
-    height: 5rem;
-  }
-  .growth-cards li:nth-child(3) .growth-card__image img {
-    height: 5.9375rem;
-  }
-  .growth-cards li:nth-child(4) .growth-card__image img {
-    height: 6.5rem;
-  }
-
-  .growth-cards li > span {
-    padding: 0.25rem 0.5625rem;
-    font-size: 0.71875rem;
-  }
-
-  .growth-cards li > strong {
-    font-size: 0.9375rem;
-  }
-
-  .growth-cards li > p {
-    font-size: 0.8125rem;
-    line-height: 1.5;
-  }
-
-  .landing-final-cta__inner {
-    display: block;
-    padding-block: 2.75rem;
-  }
-
-  .landing-final-cta__copy {
-    gap: 1.125rem;
-  }
-  .landing-final-cta__copy img {
-    height: 5.25rem;
-  }
-
-  .landing-final-cta__copy h2 {
-    margin-bottom: 0.5rem;
-    font-size: 1.3125rem;
-    line-height: 1.4;
-  }
-
-  .landing-final-cta__copy p {
-    font-size: 0.875rem;
-  }
-
-  .landing-final-cta__button {
-    width: 100%;
-    margin-top: 1.375rem;
-  }
-
-  .landing-footer__inner {
-    display: block;
-    padding-block: 2rem 2.5rem;
-  }
-
-  .landing-footer .landing-logo {
-    height: 1.375rem;
-  }
-
-  .landing-footer__inner p {
-    margin-top: 0.75rem;
-    font-size: 0.84375rem;
-    line-height: 1.6;
-  }
-
-  .landing-footer__policies {
-    gap: 1.25rem;
-    margin-top: 1.25rem;
-    font-size: 0.84375rem;
   }
 }
 
-@media (min-width: 48rem) and (max-width: 60rem) {
-  .landing-header .landing-container {
-    padding-inline: 1.5rem;
+@media (max-width: 48rem) {
+  .landing-container {
+    padding-inline: 1.25rem;
   }
 
-  .landing-header__inner {
+  .landing-features,
+  .landing-learning,
+  .landing-final {
+    padding-block: 4rem;
+  }
+
+  .landing-lab {
+    padding-block: 4.5rem;
+  }
+
+  .landing-lab__panel {
+    padding: 1.25rem;
+  }
+
+  .landing-lab__allocation {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .landing-lab__allocation ul {
+    width: 100%;
+  }
+
+  /* 좁은 폭에서 760/260 비율은 너무 납작해 음영 구간이 읽히지 않는다. */
+  .landing-lab__panel figure {
+    aspect-ratio: 4 / 3;
+  }
+
+  .landing-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-metrics > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .landing-metrics dd {
+    margin: 0;
+  }
+
+  /* 좁은 폭에서는 좌우 어긋남이 안 보인다. 그냥 세로로 쌓고 아래에서 올라오게 둔다. */
+  .landing-zigzag {
+    gap: 2.5rem;
+  }
+
+  .landing-zigzag__card,
+  .landing-zigzag__card[data-side='right'] {
+    width: 100%;
+    padding: 1.5rem;
+    margin-left: 0;
+  }
+
+  .landing-page[data-animate='true'] .landing-zigzag__card[data-reveal-center] {
+    transform: translateY(1.25rem);
+  }
+
+  .landing-assets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing-assets img {
     height: 3.75rem;
   }
 
-  .landing-header .landing-logo {
-    height: 1.75rem;
+  /* 가로 레일은 2×2로 접는다. 레일 선은 열이 끊기므로 숨긴다. */
+  .landing-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 2.5rem;
+  }
+
+  .landing-rail::before {
+    display: none;
+  }
+
+  .landing-rail__art {
+    height: calc(var(--art) * 0.7);
+  }
+
+  /* 두 문장짜리 안내가 좁은 폭에서 한 줄씩 붙어 읽히도록 사이를 벌린다. */
+  .landing-lab__demo-note > span + span,
+  .landing-figure-note > span + span,
+  .landing-hero__note > span + span {
+    margin-top: 0.125rem;
+  }
+
+  .landing-rail-note {
+    margin-top: 2.25rem;
+  }
+
+  .landing-lab__issue-meta > div {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .landing-lab__issue-meta dt {
+    width: auto;
+  }
+}
+
+/*
+ * 구성 요약은 항목이 셋이라 2열로 접으면 마지막 칸이 빈다. 3열을 태블릿까지 끌고 가다가
+ * 한 칸이 좁아 읽기 어려워지는 폭에서 곧장 1열로 떨어뜨린다.
+ */
+@media (max-width: 34rem) {
+  .landing-facts__grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1558,6 +1526,9 @@
   .landing-page *,
   .landing-page *::before,
   .landing-page *::after {
+    animation-duration: 0.01ms !important;
+    /* 기간만 줄이면 무한 반복이 0.01ms 루프로 계속 돈다. 횟수도 같이 끊는다. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

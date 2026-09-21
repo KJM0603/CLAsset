@@ -11,9 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
   getChapter1Content,
+  getChapter2Situations,
   getLearningProgress,
   getLearningStatus,
 } from '@/features/learning/api';
+import { mockChapter2Situations } from '@/mocks/data/chapter2';
 import { LearningStatusProvider } from '@/features/learning/LearningStatusProvider';
 import { mockLearningContent } from '@/mocks/data/learning';
 import { learningStatusOf } from '@/mocks/handlers/learning';
@@ -33,6 +35,7 @@ beforeEach(() => {
     pageId: null,
   });
   vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([]));
+  vi.mocked(getChapter2Situations).mockResolvedValue(mockChapter2Situations);
 });
 
 afterEach(() => {
@@ -131,7 +134,7 @@ describe('LearningOverviewPage', () => {
     }
   });
 
-  it('Chapter 1 응답 묶음 수를 표시한다', async () => {
+  it('Chapter 1 응답한 확인 문제 수를 표시한다', async () => {
     const content: typeof mockLearningContent = JSON.parse(
       JSON.stringify(mockLearningContent),
     );
@@ -142,18 +145,33 @@ describe('LearningOverviewPage', () => {
     vi.mocked(getChapter1Content).mockResolvedValue(content);
     setup();
 
-    expect(await screen.findByText('1 / 7 묶음')).toBeTruthy();
+    expect(await screen.findByText('1 / 7 문제')).toBeTruthy();
     expect(screen.getByText('1. 돈의 가치·물가·금리')).toBeTruthy();
   });
 
   it('수료 상태에 따라 다음 챕터와 캐릭터 단계를 연다', async () => {
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+    localStorage.setItem(
+      'classet.learning.chapter2-cleared.7',
+      JSON.stringify(['RATE_UP']),
+    );
     setup();
 
     expect(await screen.findByAltText('작은 개미 캐릭터')).toBeTruthy();
     expect(
       screen.getAllByRole('link', { name: 'Chapter 2 시작하기' }),
     ).toHaveLength(2);
+    // Chapter 1 묶음 칩처럼 상황 칩이 나오고, 마친 상황은 ✓로 표시하며 각 상황 주소로 간다.
+    const first = await screen.findByRole('link', {
+      name: /1\. 금리가 오른 시장/,
+    });
+    expect(first.getAttribute('href')).toBe('/learning/chapters/2/RATE_UP');
+    expect(first.textContent).toContain('✓');
+    expect(
+      screen
+        .getByRole('link', { name: /2\. 경기가 식는 시장/ })
+        .getAttribute('href'),
+    ).toBe('/learning/chapters/2/SLOWDOWN');
     cleanup();
 
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
@@ -162,6 +180,22 @@ describe('LearningOverviewPage', () => {
     expect(
       screen.getAllByRole('link', { name: 'Chapter 3 시작하기' }),
     ).toHaveLength(2);
+  });
+
+  it('Chapter 3까지 수료하면 수료 상태와 여왕개미 단계를 보여준다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2, 3]));
+    setup();
+
+    expect(await screen.findByAltText('여왕개미 캐릭터')).toBeTruthy();
+    expect(screen.getByText('현재 단계 · 여왕개미')).toBeTruthy();
+    expect(screen.getByText('학습 전 과정 수료')).toBeTruthy();
+    expect(screen.getAllByText('수료')).toHaveLength(3);
+    expect(
+      screen.getAllByRole('link', { name: '전략 실험실로 이어가기' }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole('link', { name: 'Chapter 3 시작하기' }),
+    ).toBeNull();
   });
 
   it('학습 상태 조회에 실패하면 안내와 함께 다시 시도할 수 있다', async () => {

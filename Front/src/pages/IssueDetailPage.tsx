@@ -179,10 +179,10 @@ export default function IssueDetailPage() {
       <EmptyState
         headingLevel={1}
         title="확인할 경제 이슈가 없어요"
-        description="리허설 결과 화면의 이슈 카드에서 상세로 들어와 주세요."
+        description="전략 실험실 결과 화면의 이슈 카드에서 상세로 들어와 주세요."
         action={
           <Link to="/rehearsal" className={buttonClassName()}>
-            리허설 실행하기
+            전략 실험실 실행하기
           </Link>
         }
       />

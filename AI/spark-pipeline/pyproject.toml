@@ -19,3 +19,6 @@ testpaths = ["tests"]
 
 [tool.setuptools]
 packages = ["classet_spark", "classet_spark.jobs", "classet_spark.verify"]
+
+[tool.setuptools.package-data]
+classet_spark = ["policy_data/*.json"]

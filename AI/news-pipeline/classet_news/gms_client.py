@@ -53,6 +53,8 @@ class GMSClient:
         self.reasoning_effort = reasoning_effort
         self.timeout_seconds = timeout_seconds
         self.last_usage: dict[str, Any] | None = None
+        # Provider response id, kept even when the body fails to parse: an unusable reply can still be billed.
+        self.last_response_id: str | None = None
 
     def complete_json(
         self,
@@ -95,6 +97,7 @@ class GMSClient:
         if self.reasoning_effort is not None:
             request_body["reasoning_effort"] = self.reasoning_effort
         self.last_usage = None
+        self.last_response_id = None
         try:
             response = httpx.post(
                 self.settings.chat_completions_url,
@@ -121,6 +124,8 @@ class GMSClient:
             # Preserve provider usage before parsing the generated content.
             usage = payload.get("usage") if isinstance(payload, dict) else None
             self.last_usage = usage if isinstance(usage, dict) else None
+            response_id = payload.get("id") if isinstance(payload, dict) else None
+            self.last_response_id = response_id if isinstance(response_id, str) else None
             choice = payload["choices"][0]
             finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
             message = choice["message"]

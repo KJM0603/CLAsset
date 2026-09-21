@@ -487,7 +487,13 @@ export async function handleRehearsalRequest(
   if (target === 'asset') {
     const type = url.searchParams.get('type');
     const startDate = url.searchParams.get('startDate') ?? '';
-    if ((type !== 'ETF' && type !== 'STOCK') || !isValidDate(startDate))
+    const endDate = url.searchParams.get('endDate') ?? '';
+    if (
+      (type !== 'ETF' && type !== 'STOCK') ||
+      !isValidDate(startDate) ||
+      !isValidDate(endDate) ||
+      startDate > endDate
+    )
       return fail();
     return Response.json(
       scenario === 'rehearsal-asset-empty'

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import LearningText from './LearningText';
 import type { LearningElement, LearningPage } from './types';
 import LearningQuestion, { type LearningAnswers } from './LearningQuestion';
 
@@ -32,10 +33,24 @@ export default function LearningContent({
   page,
   ...answerProps
 }: { page: LearningPage } & AnswerProps) {
+  // 핵심 문장은 페이지에서 가장 먼저 읽히도록 제목 바로 아래로 올린다.
+  const keyMessages = page.elements.filter(
+    (element) => element.type === 'KEY_MESSAGE',
+  );
+  const rest = page.elements.filter(
+    (element) => element.type !== 'KEY_MESSAGE',
+  );
   return (
     <div className="space-y-6">
+      {keyMessages.map((element, index) => (
+        <ContentElement
+          key={`${page.pageId}-key-${index}`}
+          element={element}
+          {...answerProps}
+        />
+      ))}
       {page.image && <LearningImage key={page.image.src} image={page.image} />}
-      {page.elements.map((element, index) => (
+      {rest.map((element, index) => (
         <ContentElement
           key={`${page.pageId}-${index}`}
           element={element}
@@ -80,7 +95,7 @@ function ContentElement({
                 <tr key={i} className="border-t border-border">
                   {row.map((cell, j) => (
                     <td key={j} className="p-3 align-top">
-                      {cell}
+                      <LearningText text={cell} />
                     </td>
                   ))}
                 </tr>
@@ -95,7 +110,9 @@ function ContentElement({
           {element.title && <h2 className="text-subtitle">{element.title}</h2>}
           <ul className="list-disc space-y-2 pl-5">
             {element.items.map((item, i) => (
-              <li key={i}>{item}</li>
+              <li key={i}>
+                <LearningText text={item} />
+              </li>
             ))}
           </ul>
         </section>
@@ -108,11 +125,10 @@ function ContentElement({
       );
     case 'KEY_MESSAGE':
       return (
-        <aside className="space-y-2 rounded-control border border-tint-border bg-tint p-5">
-          <h2 className="text-caption font-bold text-primary-hover">
-            핵심 문장
-          </h2>
-          <p className="font-semibold text-on-tint">{element.text}</p>
+        <aside className="rounded-control border border-tint-border bg-tint p-5">
+          <p className="text-lg font-semibold text-primary-hover">
+            {element.text}
+          </p>
         </aside>
       );
     case 'NOTICE':
@@ -128,7 +144,9 @@ function ContentElement({
       return (
         <section className="space-y-2">
           {element.title && <h2 className="text-subtitle">{element.title}</h2>}
-          <p className="whitespace-pre-line leading-relaxed">{element.text}</p>
+          <p className="whitespace-pre-line leading-relaxed">
+            <LearningText text={element.text} />
+          </p>
         </section>
       );
     default:

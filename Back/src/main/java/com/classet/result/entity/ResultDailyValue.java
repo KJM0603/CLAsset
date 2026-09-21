@@ -13,9 +13,9 @@ import java.time.LocalDate;
 
 /**
  * 일별 자산곡선 (V3 result_daily_value). 엔진 {@code BacktestResult.dates[i]} + {@code Rounding.won(dailyValues[i])}.
- * 비교 자식 Result도 같은 테이블에 저장한다.
+ * 원본 Result의 시계열만 저장하며 비교 자식의 그래프는 조회 시 재계산한다.
  *
- * <p><b>실행 1건당 최대 약 2,800행 × Result 4개 = 11,200행.</b> 반드시 배치 인서트로 넣는다
+ * <p><b>실행 1건당 최대 약 2,800행.</b> 반드시 배치 인서트로 넣는다
  * ({@code hibernate.jdbc.batch_size} + {@code order_inserts}). {@link Persistable} 구현이 없으면
  * {@code saveAll}이 행마다 SELECT를 먼저 날려 배치가 무의미해진다.
  *

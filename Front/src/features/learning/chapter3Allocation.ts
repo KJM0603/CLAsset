@@ -13,7 +13,7 @@ export type FixedAmounts = Record<'bond' | 'gold' | 'cash', string>;
 const won = (manwon: number) => manwon * REHEARSAL_POLICY.wonPerManwon;
 
 /**
- * Chapter 3 배분 검증. 기간과 총액은 시나리오가 소유하므로 리허설의 폼 규칙
+ * Chapter 3 배분 검증. 기간과 총액은 시나리오가 소유하므로 전략 실험실의 폼 규칙
  * (최소 1년, 지원 기간)을 쓰지 않고 시나리오의 allocationRules만 따른다.
  * 서버가 같은 규칙을 다시 검증하므로 여기서는 화면 안내를 만드는 것이 목적이다.
  */

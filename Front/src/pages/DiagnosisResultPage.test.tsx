@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { clearAuthSession, saveAuthSession } from '@/features/auth/session';
+import {
+  consumeTestResult,
+  readTestResult,
+  writeTestResult,
+} from '@/features/diagnosis/resultSession';
+import { readDiagnosisSignupIntent } from '@/features/diagnosis/signupIntent';
 import type {
-  KnowledgeLevel,
   TendencyType,
   TestResultResponse,
 } from '@/features/diagnosis/types';
@@ -14,15 +19,15 @@ import { mockTestResult } from '@/mocks/data/test';
 import DiagnosisResultPage from '@/pages/DiagnosisResultPage';
 
 const tendencyNames: Record<TendencyType, string> = {
-  TURTLE: '거북이',
-  HAMSTER: '햄스터',
-  APE: '유인원',
-  BULL: '황소',
+  CONSERVATIVE: '안정추구형 거북이',
+  MODERATE: '위험중립형 햄스터',
+  GROWTH: '적극투자형 유인원',
+  AGGRESSIVE: '공격투자형 황소',
 };
 
 function resultFor(
   type: TendencyType,
-  level: KnowledgeLevel,
+  correctCount: number,
 ): TestResultResponse {
   return {
     ...mockTestResult,
@@ -31,8 +36,20 @@ function resultFor(
       type,
       name: tendencyNames[type],
     },
-    knowledge: { ...mockTestResult.knowledge, level },
+    knowledge: { ...mockTestResult.knowledge, correctCount },
+    unfamiliarConcepts:
+      correctCount === 4 ? [] : mockTestResult.unfamiliarConcepts,
   };
+}
+
+function SignupProbe() {
+  const { state } = useLocation();
+  return (
+    <p>
+      회원가입 작업:
+      {readDiagnosisSignupIntent(state)?.action ?? '없음'}
+    </p>
+  );
 }
 
 function setup(result?: unknown) {
@@ -45,32 +62,44 @@ function setup(result?: unknown) {
       ]}
     >
       <AuthProvider>
-        <DiagnosisResultPage />
+        <Routes>
+          <Route path="/diagnosis/result" element={<DiagnosisResultPage />} />
+          <Route path="/diagnosis" element={<p>테스트 시작 화면</p>} />
+          <Route path="/signup" element={<SignupProbe />} />
+          <Route path="/auth/continue" element={<SignupProbe />} />
+        </Routes>
       </AuthProvider>
     </MemoryRouter>,
   );
 }
 
-beforeEach(() => clearAuthSession());
+beforeEach(() => {
+  clearAuthSession();
+  window.sessionStorage.clear();
+  vi.stubGlobal('scrollTo', vi.fn());
+});
+
 afterEach(() => {
   cleanup();
   clearAuthSession();
+  window.sessionStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe('DiagnosisResultPage', () => {
   it.each([
-    ['APE', 'LOW', 'ape-unfamiliar.png'],
-    ['APE', 'MIDDLE', 'ape-familiar.png'],
-    ['HAMSTER', 'LOW', 'hamster-unfamiliar.png'],
-    ['HAMSTER', 'HIGH', 'hamster-familiar.png'],
-    ['BULL', 'LOW', 'bull-unfamiliar.png'],
-    ['BULL', 'HIGH', 'bull-familiar.png'],
-    ['TURTLE', 'LOW', 'turtle-unfamiliar.png'],
-    ['TURTLE', 'MIDDLE', 'turtle-familiar.png'],
+    ['GROWTH', 2, 'ape-unfamiliar.png'],
+    ['GROWTH', 3, 'ape-familiar.png'],
+    ['MODERATE', 0, 'hamster-unfamiliar.png'],
+    ['MODERATE', 4, 'hamster-familiar.png'],
+    ['AGGRESSIVE', 1, 'bull-unfamiliar.png'],
+    ['AGGRESSIVE', 3, 'bull-familiar.png'],
+    ['CONSERVATIVE', 2, 'turtle-unfamiliar.png'],
+    ['CONSERVATIVE', 4, 'turtle-familiar.png'],
   ] as const)(
-    '%s와 %s 조합에 맞는 결과 이미지를 표시한다',
-    (type, level, filename) => {
-      setup(resultFor(type, level));
+    '%s와 정답 %s개 조합에 맞는 결과 이미지를 표시한다',
+    (type, correctCount, filename) => {
+      setup(resultFor(type, correctCount));
 
       const image = screen.getByRole('img', {
         name: new RegExp(tendencyNames[type]),
@@ -79,55 +108,65 @@ describe('DiagnosisResultPage', () => {
     },
   );
 
-  it('API 문구, 지식 결과, 낯선 개념과 비회원 CTA를 표시한다', () => {
+  it('성향, 여정, 5칸 지식 결과와 학습 안내를 표시한다', () => {
     setup(mockTestResult);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: '햄스터' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: '위험중립형 햄스터',
+      }),
     ).toBeTruthy();
     expect(screen.getByText(mockTestResult.tendency.description)).toBeTruthy();
-    expect(screen.getByText('절반쯤 익숙해요')).toBeTruthy();
+    for (const summary of mockTestResult.journeySummaries) {
+      expect(screen.getByText(summary.text)).toBeTruthy();
+    }
+    expect(screen.getByText('2 / 4개 익숙해요')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
-      '4문항 중 2문항 정답',
+      '5칸 중 3칸',
     );
-    expect(screen.getAllByText('가입 후 학습하기 →')).toHaveLength(2);
-    expect(
-      screen
-        .getByRole('link', { name: '회원가입하고 시작하기' })
-        .getAttribute('href'),
-    ).toBe('/signup');
-    expect(
-      screen
-        .getByRole('link', { name: '다시 테스트하기' })
-        .getAttribute('href'),
-    ).toBe('/diagnosis');
+    expect(document.body.textContent).toContain(
+      '실제 투자 적합성 진단이나 상품 추천이 아닙니다.',
+    );
   });
 
-  it('회원에게 개념별 학습 페이지와 Chapter 1 시작 경로를 제공한다', () => {
-    saveAuthSession({ userId: 1, nickname: '회원', accessToken: 'token' });
+  it('오답이 있으면 회원가입 후 Chapter 1 학습 작업을 전달한다', () => {
     setup(mockTestResult);
 
-    expect(
-      screen
-        .getByText('수익률과 최대 낙폭은 다른 얘기')
-        .closest('a')
-        ?.getAttribute('href'),
-    ).toBe('/learning/chapters/1/C1-29');
-    expect(
-      screen.getByRole('link', { name: '학습 시작하기' }).getAttribute('href'),
-    ).toBe('/learning/chapters/1/C1-01');
+    fireEvent.click(screen.getByRole('link', { name: '가입 후 학습하기' }));
+    expect(screen.getByText('회원가입 작업:START_LEARNING')).toBeTruthy();
   });
 
-  it('낯선 개념이 없으면 완료 안내를 표시한다', () => {
-    setup({ ...mockTestResult, unfamiliarConcepts: [] });
+  it('4문항을 모두 맞히면 회원가입 후 Chapter 1 수료 작업을 전달한다', () => {
+    setup(resultFor('MODERATE', 4));
 
     expect(
-      screen.getByText('이번 테스트에서는 낯선 개념이 없었어요.'),
+      screen.getByText('이번에 다룬 네 가지 내용이 모두 익숙해요.'),
     ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('link', { name: '회원가입하고 시작하기' }),
+    );
+    expect(screen.getByText('회원가입 작업:COMPLETE_CHAPTER_1')).toBeTruthy();
   });
 
-  it('결과 없이 직접 접근하면 테스트 시작 경로를 제공한다', () => {
+  /*
+   * 결과는 테스트를 끝낸 이동으로만 열린다. 저장값이 남아 있어도 주소만으로는 열리지 않는다.
+   * 새로고침은 history state가 살아남아 state 있는 진입이 되므로 위 케이스들이 덮는다.
+   */
+  it('주소로 바로 들어오면 저장값이 있어도 테스트 시작 화면으로 보낸다', () => {
+    writeTestResult(mockTestResult);
     setup();
+
+    expect(screen.getByText('테스트 시작 화면')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('다 쓴 결과는 뒤로 가기로 되살아나도 보여 주지 않는다', () => {
+    // 뒤로 가기로 돌아온 history state에는 결과가 그대로 남아 있다.
+    const fullScore = resultFor('MODERATE', 4);
+    writeTestResult(fullScore);
+    consumeTestResult();
+    setup(fullScore);
 
     expect(
       screen.getByRole('heading', {
@@ -135,11 +174,25 @@ describe('DiagnosisResultPage', () => {
         name: '확인할 테스트 결과가 없어요',
       }),
     ).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: '테스트 시작하기' })
-        .getAttribute('href'),
-    ).toBe('/diagnosis');
+    // 되살려 저장하지도 않는다.
+    expect(readTestResult()).toBeNull();
+  });
+
+  it('다시 하기를 선택하면 저장 결과를 삭제한다', () => {
+    writeTestResult(mockTestResult);
+    setup(mockTestResult);
+
+    fireEvent.click(screen.getByRole('link', { name: '다시 하기' }));
+    expect(readTestResult()).toBeNull();
+    expect(screen.getByText('테스트 시작 화면')).toBeTruthy();
+  });
+
+  it('로그인 사용자는 회원가입 없이 인증 후 처리 화면으로 이동한다', () => {
+    saveAuthSession({ userId: 1, nickname: '회원', accessToken: 'token' });
+    setup(mockTestResult);
+
+    fireEvent.click(screen.getByRole('link', { name: '학습 시작하기' }));
+    expect(screen.getByText('회원가입 작업:START_LEARNING')).toBeTruthy();
   });
 
   it('지원하지 않는 결과 상태는 다시 테스트하도록 안내한다', () => {
@@ -154,10 +207,5 @@ describe('DiagnosisResultPage', () => {
         name: '테스트 결과를 표시하지 못했어요',
       }),
     ).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: '다시 테스트하기' })
-        .getAttribute('href'),
-    ).toBe('/diagnosis');
   });
 });

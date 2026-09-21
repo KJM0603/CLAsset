@@ -7,8 +7,8 @@
 
 # Classet API 명세서 v11
 
-> 기준: API 명세서 v10.3의 요청·응답 구조를 유지하면서, 이슈의 확인된 사실별로 검증된 출처 원문을 열 수 있는 공개 링크 계약을 추가했다. 링크는 데이터 반입 시 검증한 해당 사실의 출처에만 한정하며, 기사 본문·인용문·모델 원문·내부 경로는 계속 반환하지 않는다.
-`CLAsset API 명세서 v10.3`의 문서 구조와 표기 방식을 유지하면서 이슈 출처 링크 관련 변경사항만 정리한다.
+> 기준: API 명세서 v10.3의 구조를 유지하면서, 이슈의 확인된 사실별 공개 출처 링크 계약과 리허설 전체 기간 종목 조회 계약을 반영했다. 출처 링크는 데이터 반입 시 검증한 해당 사실의 출처에만 한정하며, 기사 본문·인용문·모델 원문·내부 경로는 계속 반환하지 않는다.
+`CLAsset API 명세서 v10.3`의 문서 구조와 표기 방식을 유지하면서 위 변경사항을 정리한다.
 >
 >
 > 범위: **Auth / Test / Learning Chapter 1·3 / Rehearsal / Result / Archive / Issue, 7.5·9.3 사실별 출처 링크 신설**
@@ -174,7 +174,7 @@ Result는 계산에 사용한 데이터·정책 버전을 보존한다. 같은 �
 | Learning | `POST` | `/api/learning/chapters/{chapterId}/complete` | O | Chapter 수료 상태 저장 |
 | Learning | `PUT` | `/api/learning/chapters/{chapterId}/responses/{elementId}` | O | 확인 문제 답안 저장 및 갱신 |
 | Learning | `GET` | `/api/learning/status` | O | 전체 Chapter 수료 및 해금 상태 조회 |
-| Rehearsal | `GET` | `/api/rehearsal/asset?type={type}&startDate={startDate}` | O | 분석 시작일 기준 선택 가능한 ETF / 단일종목 조회 |
+| Rehearsal | `GET` | `/api/rehearsal/asset?type={type}&startDate={startDate}&endDate={endDate}` | O | 분석 기간 전체에 선택 가능한 ETF / 단일종목 조회 |
 | Rehearsal | `POST` | `/api/rehearsal/backtest` | O | 리허설 백테스트 실행 |
 | Result | `GET` | `/api/result/load?portfolioId={portfolioId}` | O | 실행 당시 Portfolio 설정 + Result + ResultInterval 조회 |
 | Result | `GET` | `/api/result/comparison?portfolioId={portfolioId}` | O | 같은 조건 비교 결과 조회 |
@@ -1606,9 +1606,9 @@ MATCHING:
 | 항목 | 값 |
 | --- | --- |
 | Method | `GET` |
-| Endpoint | `/api/rehearsal/asset?type={type}&startDate={startDate}` |
+| Endpoint | `/api/rehearsal/asset?type={type}&startDate={startDate}&endDate={endDate}` |
 | 인증 | 필요 |
-| 설명 | 사용자가 선택한 분석 시작일을 기준으로 투자 가능한 ETF 또는 단일종목 목록을 조회한다. |
+| 설명 | 사용자가 선택한 분석 기간 전체에서 투자 가능한 ETF 또는 단일종목 목록을 조회한다. |
 
 #### Query Parameter
 
@@ -1616,21 +1616,22 @@ MATCHING:
 | --- | --- | --- | --- |
 | `type` | String | O | `ETF` 또는 `STOCK` |
 | `startDate` | Date String | O | 요청 분석 시작일, `YYYY-MM-DD` |
+| `endDate` | Date String | O | 요청 분석 종료일, `YYYY-MM-DD` |
 
 #### Request Example
 
 ```
-GET /api/rehearsal/asset?type=ETF&startDate=2018-01-01
+GET /api/rehearsal/asset?type=ETF&startDate=2018-01-01&endDate=2020-12-31
 Authorization: Bearer {accessToken}
 ```
 
 #### 처리
 
-1. JWT 인증, `type`, 날짜 형식 및 지원 범위를 검증한다.
-2. 서비스 지원 종목 중 요청 `startDate`까지 상장된 종목을 대상으로 한다. 이후 상장 종목은 제외한다.
-3. 해당 과거 시점에 거래가 종료된 종목 등 시작 시점에 투자할 수 없는 종목은 제외한다. 현재의 상장 상태만으로 과거 거래 가능 여부를 판단하지 않는다.
-4. 계산 시작에 필요한 가격을 확보할 수 있는지 공통 데이터 검증 규칙으로 판정한다.
-5. 정해진 중립적 순서로 선택 가능한 전체 목록을 반환한다.
+1. JWT 인증, `type`, 날짜 형식·순서·지원 범위를 검증한다.
+2. `startDate`가 휴장일이면 이후 첫 거래일을 `actualStart`로, `endDate`가 휴장일이면 이전 마지막 거래일을 `actualEnd`로 사용한다.
+3. 종목의 실제 가격 범위가 `data_start ≤ actualStart` 이고 `data_end ≥ actualEnd`인 종목만 후보로 선정한다. 현재 상장 상태나 상장일만으로 과거 거래 가능 여부를 판단하지 않는다.
+4. KRX 거래일 축에서 전체 기간의 가격을 검증하고, 엔진 정책상 허용치를 초과하는 연속 결측이 있는 종목을 제외한다.
+5. 이름 오름차순, 동일 이름은 종목 코드 오름차순으로 선택 가능한 전체 목록을 반환한다.
 
 #### Response `200 OK`
 
@@ -1651,7 +1652,7 @@ Authorization: Bearer {accessToken}
 
 | Status | Code | 조건 |
 | --- | --- | --- |
-| `400` | `INVALID_REQUEST` | `type`·`startDate` 누락, 잘못된 유형·날짜 형식·지원 범위 |
+| `400` | `INVALID_REQUEST` | `type`·`startDate`·`endDate` 누락, 잘못된 유형·날짜 형식·순서·지원 범위, 요청 기간 내 거래일 없음 |
 | `401` | `UNAUTHORIZED` | JWT 누락·만료·위조 |
 
 ```json
@@ -1664,17 +1665,17 @@ Authorization: Bearer {accessToken}
 
 #### 프론트 연동 규칙
 
-- 시작일 선택 후 목록을 조회한다. 시작일 없이 호출하면 오류이며, 서버가 오늘이나 임의의 날짜를 대신 사용하지 않는다.
-- 시작일을 변경하면 목록을 다시 조회하고 기존 선택의 `code`가 새 목록에 있는지 확인한다.
+- 시작일과 종료일이 모두 선택된 후 목록을 조회한다. 둘 중 하나라도 없으면 오류이며, 서버가 오늘이나 임의의 날짜를 대신 사용하지 않는다.
+- 시작일 또는 종료일을 변경하면 목록을 다시 조회하고 기존 선택의 `code`가 새 목록에 있는지 확인한다.
 - 유효하지 않은 선택은 사용자에게 안내하고 재선택 전 실행을 막는다. 금액을 임의로 다른 종목에 배분하지 않는다.
 - 빠른 날짜 변경 시 가장 최근 날짜의 응답만 반영한다. 재조회 중이거나 실패한 경우 기존 선택의 유효성을 확정하지 않는다.
 
 #### 비고
 
-- 시작일 기준 종목 선택을 위한 조회이다. 전체 분석 기간의 계산 가능 여부는 `/api/rehearsal/backtest`에서 별도로 재검증한다.
+- 종목 선택 시점에 전체 분석 기간의 계산 가능 여부를 미리 검증하며, `/api/rehearsal/backtest`도 실행 시점에 동일한 기준으로 재검증한다.
 - 목록에는 페이지네이션을 두지 않는다. 선택 가능 목록과 정렬 기준의 구체적인 데이터 범위는 데이터 준비 과정에서 정한다.
-- 상장 여부는 요청 `startDate`를 기준으로 판정한다. 휴장일의 실제 평가 시작일, 거래정지·가격 결측 판정은 10.2의 계산 정책에서 확정한다.
-- 목록에 존재하더라도 종료일까지의 데이터가 불완전하면 백테스트 실행은 차단될 수 있다.
+- API는 `LocalDate`만 받으므로 장중·장 마감 시각은 판단하지 않는다. 요청일이 거래일이면 그날을 사용하고, 휴장일일 때만 거래일로 보정한다.
+- 거래일 보정과 거래정지·가격 결측 판정은 10.2의 계산 정책을 따른다.
 - 서버·의존 서비스 오류는 1.3의 공통 정책을 따른다.
 
 ---
@@ -3025,6 +3026,7 @@ v5 번호는 사용하지 않았다. AI 문서에서 참조하는 “API v4.1 §
 
 | 구분 | 절 | 반영 내용 |
 | --- | --- | --- |
+| Rehearsal 종목 조회 | 6.1 | `endDate`를 필수 Query Parameter로 추가하고, 시작일·종료일 거래일 보정 후 전체 기간의 가격 범위·연속 결측을 통과한 ETF·단일종목만 반환하도록 확장했다. |
 | 공개 출처 링크 | 1.8 | 확인된 사실과 검증된 출처의 공개 경계를 확정했다. 사실별 `factSourceLinks`만 반환하고, 내부 `sourceId`·`sourceIds`, 기사 본문·인용문·모델 원문·내부 경로는 계속 비공개다. |
 | Result 확장 | 7.5 | 구간별 이슈 응답에 `factSourceLinks[]`를 추가했다. 기존 `confirmedFacts: string[]`는 유지하므로 응답 구조는 추가적(additive) 변경이다. |
 | Issue 상세 확장 | 9.3 | 이슈 상세 응답에도 동일한 사실별 링크를 추가했다. 한 사실에 연결된 복수 출처를 모두 반환하며, 임의의 대표 출처를 만들지 않는다. |

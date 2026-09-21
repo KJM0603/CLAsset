@@ -19,6 +19,11 @@ def _public_issue(issue: dict[str, Any]) -> dict[str, Any]:
             "url": source["url"],
             "publishedAt": source["publishedAt"],
             "sourceType": source["sourceType"],
+            # Carried into the public issue on purpose.  A body recovered from
+            # an archive is not the same evidence as one fetched from the
+            # publisher, and a reader who cannot see the difference cannot
+            # judge it.  Absent for an ordinary live fetch.
+            **({"retrieval": source["retrieval"]} if source.get("retrieval") else {}),
         }
         for source in issue["sources"]
     ]
@@ -29,11 +34,27 @@ def _public_issue(issue: dict[str, Any]) -> dict[str, Any]:
         }
         for fact in issue["confirmedFacts"]
     ]
+    features = (issue.get("selection") or {}).get("features") or {}
+    ranking = {
+        key: features[key]
+        for key in ("publisherCount", "articleCount", "burstEvidence")
+        if features.get(key) is not None
+    }
     return {
         "issueId": issue["issueId"],
         "title": issue["title"],
+        # Needed by the interval query to tell an event apart from a report of
+        # the market's own move.  Omitted when the draft predates the field, in
+        # which case the issue is simply never filtered on it.
+        **({"eventType": issue["eventType"]} if issue.get("eventType") else {}),
         "eventStartDate": issue["eventStartDate"],
         "eventEndDate": issue["eventEndDate"],
+        # How large the event was, as measured upstream: independent publishers
+        # covering it, articles written, and whether coverage actually spiked.
+        # The reader-facing order depends on this, so it travels with the issue
+        # rather than being recomputed from anything the screen has on hand.
+        # Absent for issues produced before this field existed.
+        **({"ranking": ranking} if ranking else {}),
         "confirmedFacts": confirmed_facts,
         "sources": sources,
         "macroVariables": issue["macroVariables"],

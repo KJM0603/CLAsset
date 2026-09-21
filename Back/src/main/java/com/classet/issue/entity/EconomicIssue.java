@@ -51,6 +51,22 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
     @Column(name = "score", nullable = false)
     private BigDecimal score;
 
+    /**
+     * 사건 규모. 구간 화면의 상위 3건을 고르는 정렬 키다.
+     *
+     * <p>{@code score}는 추출 신뢰도이지 사건의 크기가 아니며, 2020년 발행 26건에서
+     * 서로 다른 값이 다섯 개뿐이라 동률이 지배적이었다. 이 셋을 갖지 않는 기존
+     * 데이터셋이 있으므로 null 을 허용하고, 그때는 옛 정렬로 되돌아간다.
+     */
+    @Column(name = "publisher_count")
+    private Integer publisherCount;
+
+    @Column(name = "article_count")
+    private Integer articleCount;
+
+    @Column(name = "burst_evidence", length = 30)
+    private String burstEvidence;
+
     @Column(name = "publication_status", nullable = false, length = 20)
     private String publicationStatus;
 
@@ -122,6 +138,33 @@ public class EconomicIssue implements Persistable<EconomicIssueId> {
         this.relatedAssets = relatedAssets;
         this.possibleImpactPaths = possibleImpactPaths;
         this.uncertainties = uncertainties;
+    }
+
+    /** Ranking 을 함께 받는 생성자. 이 값이 없는 전달 파일은 위 생성자를 쓴다. */
+    public EconomicIssue(EconomicIssueId id, String title, String eventType, LocalDate eventStartDate,
+                         LocalDate eventEndDate, String eventScope, BigDecimal score, String publicationStatus,
+                         String extractorVersion, boolean semanticReviewPassed, String verificationMethod,
+                         String confirmedFacts, String sources, String macroVariables, String affectedIndustries,
+                         String relatedAssets, String possibleImpactPaths, String uncertainties,
+                         Integer publisherCount, Integer articleCount, String burstEvidence) {
+        this(id, title, eventType, eventStartDate, eventEndDate, eventScope, score, publicationStatus,
+             extractorVersion, semanticReviewPassed, verificationMethod, confirmedFacts, sources,
+             macroVariables, affectedIndustries, relatedAssets, possibleImpactPaths, uncertainties);
+        this.publisherCount = publisherCount;
+        this.articleCount = articleCount;
+        this.burstEvidence = burstEvidence;
+    }
+
+    public Integer getPublisherCount() {
+        return publisherCount;
+    }
+
+    public Integer getArticleCount() {
+        return articleCount;
+    }
+
+    public String getBurstEvidence() {
+        return burstEvidence;
     }
 
     @Override

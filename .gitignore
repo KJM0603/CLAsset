@@ -61,6 +61,8 @@ AI/requirements.lock.tmp
 # secrets and server-only files
 *.pem
 .htpasswd
+# 봉인 평가셋 원문은 정답 유출을 막기 위해 저장소에 넣지 않는다.
+AI/**/holdout.private*.jsonl
 
 # personal AI tool config
 CLAUDE.md

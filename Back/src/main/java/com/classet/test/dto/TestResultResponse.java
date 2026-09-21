@@ -8,7 +8,9 @@ import lombok.Getter;
 @Builder
 public class TestResultResponse {
 
+    private final String contentVersion;
     private final Tendency tendency;
+    private final List<JourneySummary> journeySummaries;
     private final Knowledge knowledge;
     private final List<UnfamiliarConcept> unfamiliarConcepts;
 
@@ -18,17 +20,21 @@ public class TestResultResponse {
 
         private final String type;
         private final String name;
-        private final String subtitle;
         private final String description;
+    }
+
+    @Getter
+    @Builder
+    public static class JourneySummary {
+
+        private final String questionId;
+        private final String text;
     }
 
     @Getter
     @Builder
     public static class Knowledge {
 
-        private final String level;
-        private final String text;
-        private final String description;
         private final int correctCount;
         private final int totalCount;
     }

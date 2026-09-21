@@ -14,8 +14,15 @@ import {
 } from '@/features/learning/chapter1Answers';
 import {
   getChapter1Content,
+  getChapter2Situations,
   getLearningProgress,
 } from '@/features/learning/api';
+import {
+  currentSituation,
+  readClearedSituations,
+  situationPath,
+} from '@/features/learning/chapter2Stage';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
   EMPTY_LEARNING_STATUS,
@@ -24,11 +31,13 @@ import {
 } from '@/features/learning/learningStatus';
 import { flattenPages, learningPath } from '@/features/learning/learningFlow';
 import type {
+  Chapter2Situation,
   ChapterContentResponse,
   LearningProgress,
 } from '@/features/learning/types';
 import eggImage from '@/assets/landing/char-egg-v3.png';
 import littleAntImage from '@/assets/landing/char-little-v2.png';
+import queenAntImage from '@/assets/landing/char-queen-v4.png';
 import workerAntImage from '@/assets/landing/char-worker-v2.png';
 
 /** 진도 API가 늦어도 전체 화면 진입을 계속 막지 않는 최대 시간. */
@@ -113,6 +122,26 @@ export default function LearningOverviewPage() {
   >();
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const { session } = useAuth();
+  // Chapter 2 상황 목록. Chapter 1 카드의 묶음 칩처럼 상황을 바로 골라 들어가는 데 쓴다.
+  const [situations, setSituations] = useState<Chapter2Situation[]>([]);
+  const chapter2Unlocked = isChapterCompleted(
+    serverStatus ?? EMPTY_LEARNING_STATUS,
+    1,
+  );
+
+  useEffect(() => {
+    if (!chapter2Unlocked) return;
+    const controller = new AbortController();
+    getChapter2Situations(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setSituations(items);
+      })
+      .catch(() => {
+        // 상황 목록은 부가 정보다. 실패해도 시작 버튼으로 진입할 수 있으니 칩만 생략한다.
+      });
+    return () => controller.abort();
+  }, [chapter2Unlocked, retry]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -195,7 +224,10 @@ export default function LearningOverviewPage() {
   const status = serverStatus ?? EMPTY_LEARNING_STATUS;
   const chapter1Completed = isChapterCompleted(status, 1);
   const chapter2Completed = isChapterCompleted(status, 2);
+  const chapter3Completed = isChapterCompleted(status, 3);
   const completedCount = completedChapterCount(status);
+  const clearedSituations = readClearedSituations(session?.userId);
+  const currentCode = currentSituation(situations, clearedSituations)?.code;
   const pages = flattenPages(content);
   const answers = answersFromContent(content);
   const answerProgress = getChapter1AnswerProgress(content, answers);
@@ -210,31 +242,40 @@ export default function LearningOverviewPage() {
     progress === null
       ? '/learning/chapters/1'
       : learningPath(currentPage.page.pageId);
-  const stage = chapter2Completed
-    ? { name: '일개미', image: workerAntImage, alt: '일개미 캐릭터' }
-    : chapter1Completed
-      ? { name: '작은 개미', image: littleAntImage, alt: '작은 개미 캐릭터' }
-      : { name: '알', image: eggImage, alt: '알 캐릭터' };
-  const next = chapter2Completed
+  const stage = chapter3Completed
+    ? { name: '여왕개미', image: queenAntImage, alt: '여왕개미 캐릭터' }
+    : chapter2Completed
+      ? { name: '일개미', image: workerAntImage, alt: '일개미 캐릭터' }
+      : chapter1Completed
+        ? { name: '작은 개미', image: littleAntImage, alt: '작은 개미 캐릭터' }
+        : { name: '알', image: eggImage, alt: '알 캐릭터' };
+  const next = chapter3Completed
     ? {
-        label: 'Chapter 3 시작 가능',
-        detail: '과거 상황에서 전략 확정',
-        action: 'Chapter 3 시작하기',
-        path: '/learning/chapters/3',
+        label: '학습 전 과정 수료',
+        detail: '전략 실험실 · 기간과 투자금을 직접 정해요',
+        action: '전략 실험실로 이어가기',
+        path: '/rehearsal',
       }
-    : chapter1Completed
+    : chapter2Completed
       ? {
-          label: 'Chapter 2 시작 가능',
-          detail: '단순화된 시장에서 네 자산 배분',
-          action: 'Chapter 2 시작하기',
-          path: '/learning/chapters/2',
+          label: 'Chapter 3 시작 가능',
+          detail: '과거 상황에서 전략 확정',
+          action: 'Chapter 3 시작하기',
+          path: '/learning/chapters/3',
         }
-      : {
-          label: chapter1Started ? 'Chapter 1 진행 중' : 'Chapter 1 시작 전',
-          detail: `${currentPage.bundle.title} · ${currentPage.page.title}`,
-          action: chapter1Started ? '이어서 학습하기' : '학습 시작하기',
-          path: chapter1Path,
-        };
+      : chapter1Completed
+        ? {
+            label: 'Chapter 2 시작 가능',
+            detail: '단순화된 시장에서 네 자산 배분',
+            action: 'Chapter 2 시작하기',
+            path: '/learning/chapters/2',
+          }
+        : {
+            label: chapter1Started ? 'Chapter 1 진행 중' : 'Chapter 1 시작 전',
+            detail: `${currentPage.bundle.title} · ${currentPage.page.title}`,
+            action: chapter1Started ? '이어서 학습하기' : '학습 시작하기',
+            path: chapter1Path,
+          };
 
   return (
     <section
@@ -247,7 +288,7 @@ export default function LearningOverviewPage() {
             나의 투자 학습
           </h1>
           <p className="mt-2 text-body text-text-3">
-            개념을 배우고, 직접 배분하고, 과거 상황에서 전략을 만들어보세요.
+            개념을 배우고, 직접 배분하고, 과거 상황에서 전략을 만들어요.
           </p>
         </div>
         <div className="col-start-2 row-start-1 flex size-22 shrink-0 items-end justify-center overflow-hidden rounded-full bg-tint md:row-span-2 md:size-38">
@@ -266,7 +307,7 @@ export default function LearningOverviewPage() {
             <Progress
               value={completedCount}
               max={3}
-              label="전체 학습 진행률 · 완료한 챕터"
+              label="전체 학습 진행률"
               aria-valuetext={`3개 챕터 중 ${completedCount}개 완료`}
             />
             <p className="mt-2.5 text-caption text-text-3">
@@ -288,15 +329,12 @@ export default function LearningOverviewPage() {
       <div>
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
           <h2 className="text-title text-text-1">학습 과정</h2>
-          <p className="text-caption text-text-3">
-            Chapter 1 → 2 → 3 순서로 이어져요
-          </p>
         </div>
         <ol>
           <ChapterCard
             number={1}
-            title="투자 판단에 필요한 기초 언어"
-            description="돈의 가치에서 시작해 금리·채권, 네 자산, 투자 전 질문, ETF, 분산, 최대 낙폭까지 일곱 묶음으로 이어져요."
+            title={content.title}
+            description="돈의 가치부터 시작해 금리·채권, 네 가지 자산, 투자 전 질문, ETF, 분산, 최대 낙폭까지 학습해요."
             status={
               chapter1Completed
                 ? '수료'
@@ -312,10 +350,10 @@ export default function LearningOverviewPage() {
                   value={answerProgress.completed}
                   max={answerProgress.total}
                   label="확인 문제 응답"
-                  aria-valuetext={`${answerProgress.total}개 묶음 중 ${answerProgress.completed}개 응답`}
+                  aria-valuetext={`${answerProgress.total}개 확인 문제 중 ${answerProgress.completed}개 응답`}
                 />
                 <p className="text-caption text-text-3">
-                  {answerProgress.completed} / {answerProgress.total} 묶음
+                  {answerProgress.completed} / {answerProgress.total} 문제
                 </p>
                 <Link
                   to={chapter1Path}
@@ -358,8 +396,8 @@ export default function LearningOverviewPage() {
 
           <ChapterCard
             number={2}
-            title="단순화된 시장에서 네 자산 배분"
-            description="교육용으로 단순화한 상황을 읽고, 주식·채권·금·현금 비중 합계를 100%로 만들고 선택 이유를 남겨요."
+            title="단순화된 시장에서 네 가지 자산 배분"
+            description="간단한 상황을 읽고, 주식·채권·금·현금 비중 합계를 100%로 만들어요."
             status={
               chapter2Completed
                 ? '수료'
@@ -397,19 +435,56 @@ export default function LearningOverviewPage() {
           >
             {!chapter1Completed && (
               <p className="rounded-control bg-surface-1 p-3 text-caption text-text-2">
-                Chapter 1의 일곱 확인 문제에 각각 한 번 이상 응답하면 열려요.
-                정답 여부는 조건이 아니에요.
+                Chapter 1의 일곱 확인 문제를 모두 맞히면 열려요.
               </p>
+            )}
+            {chapter1Completed && situations.length > 0 && (
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                {situations.map((situation) => {
+                  const done = clearedSituations.includes(situation.code);
+                  const current = currentCode === situation.code && !done;
+                  return (
+                    <Link
+                      key={situation.code}
+                      to={situationPath(situation.code)}
+                      className={`inline-flex min-h-touch items-center gap-2 rounded-control border px-3.5 text-caption sm:rounded-full ${
+                        done
+                          ? 'border-success-border bg-success-bg text-success-text'
+                          : current
+                            ? 'border-primary bg-tint-weak font-semibold text-primary-hover'
+                            : 'border-border bg-card text-text-3'
+                      }`}
+                    >
+                      <span aria-hidden="true">
+                        {done ? '✓' : current ? '●' : '○'}
+                      </span>
+                      {situation.stage}. {situation.title}
+                    </Link>
+                  );
+                })}
+              </div>
             )}
           </ChapterCard>
 
           <ChapterCard
             number={3}
-            title="과거 상황에서 전략 확정"
-            description="당시 확인할 수 있었던 정보만 보고 자산 비중과 종목을 선택한 뒤, 과거 결과를 학습용으로 확인해요."
-            status={chapter2Completed ? '시작 가능' : '잠김'}
-            statusVariant={chapter2Completed ? 'progress' : 'locked'}
-            active={chapter2Completed}
+            title="과거 상황에서 전략 설정"
+            description="당시 확인할 수 있었던 정보만 보고 자산 비중과 종목을 선택한 뒤, 과거 결과를 확인해요."
+            status={
+              chapter3Completed
+                ? '수료'
+                : chapter2Completed
+                  ? '시작 가능'
+                  : '잠김'
+            }
+            statusVariant={
+              chapter3Completed
+                ? 'complete'
+                : chapter2Completed
+                  ? 'progress'
+                  : 'locked'
+            }
+            active={chapter2Completed && !chapter3Completed}
             last
             action={
               chapter2Completed ? (
@@ -417,7 +492,7 @@ export default function LearningOverviewPage() {
                   to="/learning/chapters/3"
                   className={buttonClassName({ className: 'w-full' })}
                 >
-                  Chapter 3 시작하기
+                  {chapter3Completed ? '다시 학습하기' : 'Chapter 3 시작하기'}
                 </Link>
               ) : (
                 <span
@@ -433,16 +508,12 @@ export default function LearningOverviewPage() {
           >
             {!chapter2Completed && (
               <p className="rounded-control bg-surface-1 p-3 text-caption text-text-2">
-                Chapter 2의 배분 결과까지 확인하면 열려요.
+                Chapter 2의 배분 결과를 확인하면 열려요.
               </p>
             )}
           </ChapterCard>
         </ol>
       </div>
-
-      <p className="text-center text-caption text-text-3">
-        캐릭터 단계와 학습 진행은 투자 성과나 금융지식 수준을 평가하지 않아요.
-      </p>
     </section>
   );
 }

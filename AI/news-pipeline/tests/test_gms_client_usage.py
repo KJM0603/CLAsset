@@ -124,6 +124,24 @@ class GMSResponseErrorDiagnosticsTests(unittest.TestCase):
         self.assertEqual("GMS_OUTPUT_TRUNCATED", caught.exception.code)
         self.assertEqual('{"partial": tru', caught.exception.content_preview)
 
+    def test_response_id_is_kept_for_valid_and_unparseable_replies(self):
+        ok = {"id": "chatcmpl-ok", "choices": [{"finish_reason": "stop", "message": {"content": '{"a": 1}'}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with_raw(ok)):
+            client = GMSClient(FakeSettings())
+            client.complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertEqual("chatcmpl-ok", client.last_response_id)
+        broken = {"id": "chatcmpl-broken", "choices": [{"finish_reason": "length", "message": {"content": ""}}], "usage": {"prompt_tokens": 1, "completion_tokens": 300}}
+        with patch("classet_news.gms_client.httpx.post", return_value=response_with_raw(broken)):
+            with self.assertRaises(GMSResponseError):
+                client.complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertEqual("chatcmpl-broken", client.last_response_id)  # billed reply keeps its id
+        self.assertEqual({"prompt_tokens": 1, "completion_tokens": 300}, client.last_usage)
+        import httpx
+        with patch("classet_news.gms_client.httpx.post", side_effect=httpx.ReadTimeout("slow")):
+            with self.assertRaises(GMSResponseError):
+                client.complete_json_with_usage(developer_prompt="p", user_payload={}, output_schema={"type": "object"})
+        self.assertIsNone(client.last_response_id)  # nothing was read, nothing to reconcile
+
     def test_transport_errors_are_not_classified_as_invalid_json(self):
         import httpx
         for exc, code in ((httpx.ReadTimeout("slow"), "GMS_TRANSPORT_TIMEOUT"), (httpx.ConnectError("refused"), "GMS_TRANSPORT_ERROR")):

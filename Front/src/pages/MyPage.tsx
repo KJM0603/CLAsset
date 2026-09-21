@@ -6,6 +6,10 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import InlineFieldError from '@/components/ui/InlineFieldError';
+import Pager, {
+  CARDS_PER_PAGE,
+  SortToggle,
+} from '@/components/ui/ListControls';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { assetGroups } from '@/features/rehearsal/allocation';
@@ -51,22 +55,19 @@ function StrategyCard({
   item: ArchivePortfolioSummary;
   onDelete: () => void;
 }) {
-  const mix = assetGroups
-    .map(
-      ({ type }) =>
-        `${assetGroupNames[type]} ${Math.round(ratioOf(item, type) * 100)}`,
-    )
-    .join(' · ');
   return (
-    <Card className="flex flex-col gap-5 md:flex-row md:items-start md:gap-6">
+    <Card className="flex flex-col gap-5 md:flex-row md:items-center md:gap-6">
       <div className="min-w-0 flex-1">
-        <h3 className="text-subtitle text-text-1">{item.title}</h3>
-        <p className="mt-1.5 text-caption text-text-3">
-          분석 기간 {dottedDate(item.startDate)} – {dottedDate(item.endDate)} ·
-          초기 투자금 {manwon(item.totalAmount)}
-        </p>
-        <div className="mt-4 grid gap-5 md:grid-cols-2 md:gap-7">
-          <div className="flex items-center gap-4">
+        {/* 제목과 기간을 한 줄에 둬 카드 높이를 줄인다. */}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className="text-subtitle text-text-1">{item.title}</h3>
+          <p className="text-caption text-text-3">
+            분석 기간 {dottedDate(item.startDate)} – {dottedDate(item.endDate)}{' '}
+            · 초기 투자금 {manwon(item.totalAmount)}
+          </p>
+        </div>
+        <div className="mt-3 grid gap-5 md:grid-cols-2 md:gap-7">
+          <div className="flex items-center justify-center gap-5">
             <DonutChart
               segments={assetGroups.map(({ type, color }) => ({
                 label: assetGroupNames[type],
@@ -76,7 +77,22 @@ function StrategyCard({
               size={96}
               thickness={18}
             />
-            <p className="text-body font-semibold text-text-1">{mix}</p>
+            {/* 어느 색이 어느 자산인지 알 수 있게 색 점을 함께 둔다. */}
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
+              {assetGroups.map(({ type, color }) => (
+                <div key={type} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: color }}
+                  />
+                  <dt className="text-text-2">{assetGroupNames[type]}</dt>
+                  <dd className="font-semibold text-text-1">
+                    {Math.round(ratioOf(item, type) * 100)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
           <dl className="flex gap-6">
             <div>
@@ -189,6 +205,7 @@ export default function MyPage() {
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
   const [sort, setSort] = useState<SortKey>('saved');
+  const [page, setPage] = useState(1);
   const [deletion, setDeletion] = useState<DeleteState | null>(null);
 
   useEffect(() => {
@@ -247,14 +264,18 @@ export default function MyPage() {
     sort === 'return'
       ? [...items].sort((a, b) => b.returnRate - a.returnRate)
       : items;
+  const pageCount = Math.max(1, Math.ceil(sorted.length / CARDS_PER_PAGE));
+  // 목록이 줄어 지금 페이지가 사라지면 마지막 페이지를 본다.
+  const current = Math.min(page, pageCount);
+  const shown = sorted.slice(
+    (current - 1) * CARDS_PER_PAGE,
+    current * CARDS_PER_PAGE,
+  );
 
   return (
     <section className="flex flex-col gap-8">
       <div>
-        <h1 className="text-display text-text-1">마이 포트폴리오 보관함</h1>
-        <p className="mt-2 text-body text-text-3">
-          리허설 결과에서 이름을 붙여 저장한 전략을 확인할 수 있어요.
-        </p>
+        <h1 className="text-display text-text-1">마이 포트폴리오</h1>
       </div>
       {status === 'loading' ? (
         <Card
@@ -285,7 +306,7 @@ export default function MyPage() {
             </span>
           }
           title="저장한 전략이 아직 없어요"
-          description="리허설을 실행한 뒤 결과 화면에서 이 전략 저장을 누르면 설정과 결과, 같은 조건 비교가 한 세트로 이곳에 들어와요."
+          description="전략 실험실에서 전략을 실행한 뒤 저장하면 설정과 결과, 비교가 이곳에 들어와요."
           action={
             <Link to="/rehearsal" className={buttonClassName()}>
               전략 설정하러 가기
@@ -299,38 +320,11 @@ export default function MyPage() {
               <h2 className="text-title text-text-1">
                 저장한 전략 {items.length}개
               </h2>
-              <p className="mt-1 text-caption text-text-3">
-                각 전략은 그 기간에 그렇게 나온 결과예요. 수익률이 높은 전략에
-                정답 표시를 하지 않아요.
-              </p>
             </div>
-            <div
-              role="group"
-              aria-label="정렬"
-              className="flex items-center gap-2"
-            >
-              <span className="hidden text-caption text-text-4 sm:inline">
-                정렬
-              </span>
-              {sortOptions.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={sort === option.key}
-                  onClick={() => setSort(option.key)}
-                  className={`min-h-10 rounded-control border px-3.5 text-caption transition-colors ${
-                    sort === option.key
-                      ? 'border-primary bg-tint-weak font-semibold text-primary-hover'
-                      : 'border-border bg-card text-text-3 hover:bg-surface-1'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <SortToggle options={sortOptions} value={sort} onChange={setSort} />
           </div>
           <ul className="mt-4 flex flex-col gap-3 md:gap-4">
-            {sorted.map((item) => (
+            {shown.map((item) => (
               <li key={item.portfolioId}>
                 <StrategyCard
                   item={item}
@@ -341,6 +335,12 @@ export default function MyPage() {
               </li>
             ))}
           </ul>
+          <Pager
+            pageCount={pageCount}
+            current={current}
+            onChange={setPage}
+            label="보관함 쪽 이동"
+          />
         </div>
       )}
       {deletion && (

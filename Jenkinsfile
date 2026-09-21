@@ -31,17 +31,34 @@ def saveRecord(Map rec) {
 }
 
 // Mattermost 알림. 값(webhook URL)은 withCredentials 가 로그에서 가린다. 전송 실패는 배포 결과를 바꾸지 않는다
+// 승인 대기를 팀 채널에 알린다. notify() 는 실패 문구·복구 정보 위주라 재사용하지 않는다.
+// 이 알림이 없으면 배포가 30 분 기다리다 ABORTED 로 끝나고, 병합한 사람은 그때서야 안다.
+def notifyAwait() {
+  def msg = ":hourglass_flowing_sand: **배포 승인을 기다리고 있어요** :hourglass_flowing_sand: 30분 안에 승인하지 않으면 중단돼요\n" +
+            "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
+            "선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인지 확인하고 눌러주세요 (04 2026-09-17)\n" +
+            ":point_right: ${env.BUILD_URL}input"
+  writeFile file: 'mattermost-await.json', text: groovy.json.JsonOutput.toJson([text: msg])
+  withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
+    sh '''#!/bin/bash
+      set +x
+      curl -fsS -o /dev/null --max-time 10 -X POST -H 'Content-Type: application/json' -d @mattermost-await.json "$MM_URL" \
+        || echo "Mattermost 전송 실패 (무시)"
+    '''
+  }
+}
+
 def notify(String level) {
   // 첫 줄은 눈에 띄게, 나머지 줄은 복구에 필요한 정보 (빌드 태그·실패 단계·이전 버전·로그 링크)
   def head = [
-    FAILURE:  ':rotating_light::rotating_light: **서버 폭발! 대참사!** :rotating_light::rotating_light: 배포 실패',
-    UNSTABLE: ':warning: **배포는 됐는데 경고가 있음** :warning: 확인 필요',
-    ABORTED:  ':octagonal_sign: **배포 중단됨** :octagonal_sign: 누가 멈췄거나 시간 초과',
+    FAILURE:  ':rotating_light::rotating_light: **서버 폭발! 대참사예요!** :rotating_light::rotating_light: 배포에 실패했어요',
+    UNSTABLE: ':warning: **배포는 됐는데 경고가 있어요** :warning: 확인 부탁드려요',
+    ABORTED:  ':octagonal_sign: **배포가 중단됐어요** :octagonal_sign: 누가 멈췄거나 시간이 초과됐어요',
   ][level] ?: ":bell: **${level}**"
   def msg = "${head}\n" +
             "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
-            "터진 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
-            "살아 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백: 05 §14.3)\n" +
+            "문제가 난 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
+            "되돌릴 수 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백 방법은 05 §14.3)\n" +
             ":mag: ${env.BUILD_URL}console"
   writeFile file: 'mattermost.json', text: groovy.json.JsonOutput.toJson([text: msg])
   withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
@@ -158,7 +175,12 @@ pipeline {
           env.NGINX_CHANGED = (!all && files.any { it.startsWith('Infra/nginx/') }) ? 'true' : 'false'
           def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') || it == 'Infra/docker-compose.monitoring.yml' || it.startsWith('Infra/monitoring/') }
           if (manual) { echo "수동 반영 필요 (파이프라인이 다루지 않음): ${manual.join(', ')} → 05 §13.3 / §14.6 / 모니터링은 §15" }
-          echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED}"
+          // 6a 가 멈추는 조건. 선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 실제로 필요할 수 있는 변경만 고른다.
+          // 마이그레이션 파일은 위 diff 에 들어 있고, data-backfill 은 배포 대상이 아니라 제외돼 있어 따로 본다.
+          // 이전 배포 기준이 없으면(all) 판단할 근거가 없으니 묻는다. 2026-09-17 배포 #110 은 flyway 10→11 이라 이 조건에 걸린다
+          def backfillChanged = prevExists ? sh(script: "git -C \"\$REPO\" diff --name-only ${prev} HEAD -- Back/data-backfill", returnStdout: true).trim() : ''
+          env.RISKY_CHANGED = (all || backfillChanged || files.any { it.startsWith('Back/src/main/resources/db/') }) ? 'true' : 'false'
+          echo "BE_CHANGED=${env.BE_CHANGED} FE_CHANGED=${env.FE_CHANGED} NGINX_CHANGED=${env.NGINX_CHANGED} RISKY_CHANGED=${env.RISKY_CHANGED}"
 
           // 운영 변경 전 상태를 먼저 기록한다. 8·9단계가 실패해도 이 기록이 수동 롤백의 입력이 된다
           env.PREV_BE_TAG = sh(script: 'grep "^BACKEND_TAG=" "$INFRA/.env" | cut -d= -f2', returnStdout: true).trim()
@@ -170,7 +192,7 @@ pipeline {
           record.source_sha = env.SHA_FULL
           record.build_tag = env.BUILD_TAG_ID
           record.status = 'started'
-          record.changed = [backend: env.BE_CHANGED, frontend: env.FE_CHANGED, nginx: env.NGINX_CHANGED]
+          record.changed = [backend: env.BE_CHANGED, frontend: env.FE_CHANGED, nginx: env.NGINX_CHANGED, risky: env.RISKY_CHANGED]
           record.prev = [backend_tag: env.PREV_BE_TAG, frontend_dir: env.PREV_FE, flyway: env.PREV_FLYWAY]
           saveRecord(record)
           echo "이전 상태: BE ${env.PREV_BE_TAG} / FE ${env.PREV_FE} / flyway ${env.PREV_FLYWAY}"
@@ -378,6 +400,56 @@ pipeline {
         always {
           archiveArtifacts artifacts: 'trivy/**', allowEmptyArchive: true
         }
+        // 다음 단계가 승인 대기다. 여기서 알려야 병합한 사람이 바로 누르러 간다.
+        // 스캔이 깨진 빌드에는 보내지 않는다 (어차피 승인 단계까지 못 간다)
+        success {
+          script {
+            if (env.RISKY_CHANGED == 'true') {
+              // 6a 는 input 지시자라 승인 전에는 steps 가 돌지 않는다. 그래서 타임아웃 ABORTED 알림이
+              // 마지막으로 steps 가 돈 단계(3 환경변수 검증)를 가리켰다 (2026-09-21 빌드 #147). 여기서 미리 바꾼다
+              env.FAILED_STAGE = '6a 배포 승인'
+              notifyAwait()
+            }
+          }
+        }
+      }
+    }
+
+    // 병합은 "내 작업을 합친다"는 행위고 배포는 "지금 사용자에게 내보낸다"는 행위다. dev push 자동 배포는
+    // 둘을 한 동작으로 묶어 버려 배포를 결정하는 자리가 없다. 2026-09-17 배포 #110 이 그래서 나갔다 —
+    // 선행 작업이 필요한 변경인데 병합하는 사람 머릿속에 그 질문이 뜰 자리가 없었다.
+    //
+    // 다만 BE 가 바뀔 때마다 물으면 대부분 "필요 없음"이라 반사적으로 누르게 되고, 그러면 절차가 문서에만
+    // 있던 9/17 과 같은 상태로 돌아간다. 그래서 선행 작업이 실제로 필요할 수 있는 변경 — 마이그레이션이나
+    // data-backfill 이 바뀐 배포(2단계 RISKY_CHANGED) — 에서만 멈춘다. #110 은 flyway 10→11 이라 걸리고,
+    // 코드만 바뀐 배포는 그대로 나간 뒤 8a 와 fallback 알림이 뒤를 본다.
+    //
+    // input 은 "지시자"다 (steps 안의 input 스텝이 아니다). 선언형에서 지시자는 스테이지의 agent 를
+    // 할당하기 전에 멈추므로 대기 동안 실행기를 잡지 않는다. 실행기가 2 개뿐이라 이게 중요하다 —
+    // 스텝으로 넣으면 승인 대기가 MR 검증 잡(classet-verify)의 실행기를 물고 있게 된다.
+    //
+    // when 에 beforeInput true 를 둔다. 없으면 when 보다 input 이 먼저 평가돼 FE·문서만 바뀐 배포에서도
+    // 승인을 묻는다. 실제로 멈추는 것은 RISKY_CHANGED=true 인 배포뿐이다.
+    //
+    // 30 분 안에 아무도 안 누르면 ABORTED 로 끝난다 (post 의 aborted 가 Mattermost 로 알린다).
+    // 시간 초과 시 자동 통과는 두지 않는다 — 그러면 이 단계를 둔 이유가 없어진다.
+    stage('6a 배포 승인') {
+      when {
+        beforeInput true
+        environment name: 'RISKY_CHANGED', value: 'true'
+      }
+      options { timeout(time: 30, unit: 'MINUTES') }
+      input {
+        message '이 커밋을 운영에 배포한다. 선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인가? 필요하면 배포 직후 실행할 준비가 됐는가? (Back/data-backfill/README.md)'
+        ok '배포한다'
+        submitterParameter 'DEPLOY_APPROVER'
+      }
+      steps {
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          env.APPROVER = env.DEPLOY_APPROVER ?: '(미상)'
+          echo "배포 승인: ${env.APPROVER}"
+        }
       }
     }
 
@@ -440,6 +512,47 @@ pipeline {
       }
     }
 
+    // 헬스체크는 "떴는가"만 본다. 이 단계는 "뜬 것이 제대로 된 경로로 도는가"를 본다.
+    // 2026-09-17 배포 #110 은 헬스체크를 통과했지만 배포 뒤 관리자 psql 로 돌려야 할
+    // refresh-asset-availability.sql 이 실행되지 않아 종목 가용성 조회가 7시간 동안
+    // 원본 가격 fallback 으로 돌았다 (요청 최대 132 초). 부하 측정을 하다 우연히 발견했다.
+    //
+    // 경고 모드다. 4단계와 같은 이유로 배포를 막지 않는다 — 팀 전체가 쓰는 dev 배포 경로라
+    // 처음부터 차단으로 걸면 배포가 멈춘다. 차단으로 바꿀지는 몇 번 돌려 보고 정한다.
+    // 선행 작업은 사람이 관리자 psql 로 하는 것이라 자동 복구도 하지 않는다.
+    //
+    // asset_missing_streak 은 게이트 조건에 넣지 않는다. 결측 구간이 없으면 0 행이 정상이다
+    // (04 2026-09-17 사후 확인 "서수 2,842·결측 0행", 2026-09-20 운영 실측 READY|2842|0).
+    stage('8a 준비 상태 확인') {
+      when { environment name: 'BE_CHANGED', value: 'true' }
+      steps {
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          // 166·483 행과 같은 방식으로 붙는다. 값이 아니라 status 와 행 수만 읽는다.
+          // -tA 기본 구분자가 | 라 한 줄로 받는다 (예: READY|2842|0).
+          // 판정은 셸에서 끝낸다 — 이 파일이 이미 쓰고 있는 Groovy 메서드(.trim·.startsWith)만 쓰려는 것이다.
+          def verdict = sh(script: '''
+            cd "$INFRA"
+            row=$($COMPOSE exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select status, (select count(*) from trading_calendar_ordinal), (select count(*) from asset_missing_streak) from asset_availability_metadata where singleton"' 2>/dev/null)
+            status=$(echo "$row" | cut -d"|" -f1)
+            ord=$(echo "$row" | cut -d"|" -f2)
+            streak=$(echo "$row" | cut -d"|" -f3)
+            if [ "$status" = READY ] && [ -n "$ord" ] && [ "$ord" != 0 ]; then
+              echo "OK status=$status ordinal=$ord streak=$streak"
+            else
+              echo "NG status=${status:-NONE} ordinal=${ord:-0} streak=${streak:-?}"
+            fi
+          ''', returnStdout: true).trim()
+          if (verdict.startsWith('OK')) {
+            echo "준비 상태 정상 — ${verdict}"
+          } else {
+            env.WARNINGS = "${env.WARNINGS ?: ''}준비 상태 미완(${verdict}); "
+            unstable("종목 가용성 파생 데이터가 준비되지 않았다 [${verdict}]. 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행한다 (Back/data-backfill/README.md, 04 2026-09-17). 배포는 계속")
+          }
+        }
+      }
+    }
+
     stage('9 프론트 배포') {
       when { environment name: 'FE_CHANGED', value: 'true' }
       steps {
@@ -485,6 +598,8 @@ pipeline {
           record.frontend = [dir: feDir, index_sha256: feHash]
           record.flyway_after = flywayAfter
           record.env_hash = env.ENV_HASH
+          // 누가 배포를 승인했나 (6a). FE·문서만 바뀐 배포는 승인 단계를 건너뛰므로 null 이다
+          record.approved_by = env.APPROVER
           record.checks = [db_integration: 'skipped']
           // 6단계 스캔 결과. 다음 빌드가 이 값을 기준으로 "CRITICAL 이 늘었는지"를 본다.
           // 스캔이 돌지 않았으면(BE 변경 없음) 넣지 않는다 — 넣으면 기준이 0 으로 리셋된다

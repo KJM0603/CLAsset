@@ -161,6 +161,35 @@ export async function handleTestRequest(
       );
     }
 
+    if (
+      typeof body.contentVersion !== 'string' ||
+      body.contentVersion.trim() === ''
+    ) {
+      return errorResponse(
+        400,
+        'INVALID_REQUEST',
+        '테스트 콘텐츠 버전을 확인해 주세요.',
+        [
+          {
+            field: 'contentVersion',
+            value: body.contentVersion,
+            reason: 'INVALID_CONTENT_VERSION',
+          },
+        ],
+      );
+    }
+
+    if (
+      scenario === 'test-version-mismatch' ||
+      body.contentVersion !== mockTestContent.contentVersion
+    ) {
+      return errorResponse(
+        409,
+        'TEST_CONTENT_VERSION_MISMATCH',
+        '테스트가 업데이트되었습니다. 처음부터 다시 진행해 주세요.',
+      );
+    }
+
     if (!Array.isArray(body.answers)) {
       return errorResponse(
         400,

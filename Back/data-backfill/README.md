@@ -1,6 +1,6 @@
 # data-backfill
 
-클라셋 가격 데이터 백필 파이프라인. **계산 정책 v1.1 §8 데이터 계약**(asset_master · daily_price · trading_calendar · cash_rate)을 CSV로 산출하고, 인수 조건을 검증한다.
+클라셋 가격 데이터 백필 파이프라인. **계산 정책 v1.1 §8 데이터 계약**(asset_master · daily_price · trading_calendar · cash_rate)을 CSV로 산출하고, 인수 조건을 검증한다. DB 반입 시 거래일 서수와 종목별 연속 결측 구간을 파생해 종목 목록 조회에서 대량의 가격 행을 매번 스캔하지 않는다.
 
 지원 기간 끝(2026-07-31)이 과거 고정이라 **1회 실행으로 끝**이다 (매일 증분 배치 없음). 재실행하면 같은 산출물이 나온다(데이터 버전 스탬프 포함).
 
@@ -46,6 +46,12 @@ API가 막히면 백필이 자동으로 이 시드를 사용한다. **KRX 계정
 - `validation_report.md` — 인수 조건 검증 결과 (오류/경고)
 - `version.json` — financialDataVersion 등 (API 명세 v3.2 §1.7 대응) + 계약 CSV 4종의 SHA-256 (`files`). 반입 게이트가 서비스 EC2에서 `sha256sum`으로 재계산해 대조한다 — 같은 버전인데 지문이 다르면 적재 거절
 
+`trading_calendar_ordinal`과 `asset_missing_streak`은 CSV 산출물이 아니다. **`load/load-prices.sql`은 Flyway V11 이상이 적용된 DB에서만 실행한다.** 스크립트가 4개 CSV를 적재한 뒤 `refresh_asset_availability_metadata()`를 호출해 같은 트랜잭션 안에서 재생성한다. 원본 또는 파생 테이블이 바뀌면 상태가 `STALE`이 되어 API가 원본 가격 검증으로 돌아가며, refresh가 정상 완료된 뒤에만 `READY` 고속 경로를 사용한다.
+
+API가 원본 가격 fallback을 사용하면 `[asset-availability]` WARN을 5분에 한 번까지 기록하고 `classet_asset_availability_fallback_total{reason=...}` Prometheus 카운터를 증가시킨다. `stale_metadata`, `missing_boundary_ordinal`, `stale_metadata_and_missing_boundary` 원인별로 운영 알림을 구성한다.
+
+기존 가격 데이터가 있는 V10 운영 DB의 최초 V11 배포에서는 전체 CSV를 다시 적재하지 않는다. 애플리케이션 배포로 V11 스키마를 먼저 적용한 뒤 관리자 psql에서 `load/refresh-asset-availability.sql`을 한 번 실행하고 `load/verify-prices.sql`과 `load/benchmark-asset-availability.sql`을 순서대로 실행한다. V11 적용 직후부터 refresh 완료 전까지는 기존 원본 가격 기반 조회가 정확성을 보장한다.
+
 ## 검증 항목 (계산 정책 §8 인수 조건)
 
 1. 삼성전자 2018-05 분할(50:1) 경계 수익률 ±15% 이내 — 수정주가 스모크
@@ -56,6 +62,11 @@ API가 막히면 백필이 자동으로 이 시드를 사용한다. **KRX 계정
 6. Chapter 3 고정 비교 종목 5개(삼성전자 `005930`, 삼성바이오로직스 `207940`,
    신한지주 `055550`, 카카오 `035720`, LG화학 `051910`)가 모두 `STOCK`이며
    `2020-02-19`~`2020-03-23` 기간을 포함하는지 `load/verify-prices.sql`로 확인
+7. 거래일 서수가 1부터 빈틈없이 증가하고, 연속 결측 행의 서수 구간 길이와 `missing_trading_days`가 일치하는지 검증
+
+## 종목 가용성 성능 검증
+
+서버 실데이터 반입 후 `load/benchmark-asset-availability.sql`을 실행한다. `EXPLAIN (ANALYZE, BUFFERS)` 결과에서 `daily_price` 전체 Seq Scan, 후보 종목×거래일 정렬, `external merge` 디스크 spill이 없어야 한다. 전체 기간 STOCK·ETF와 3년·1년 구간을 warm 상태에서 각각 3회 이상 측정해 MR에 기록한다.
 
 ## 참고
 

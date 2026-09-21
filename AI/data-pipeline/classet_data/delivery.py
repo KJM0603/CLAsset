@@ -115,6 +115,13 @@ def handoff_snapshot(draft, published_snapshot):
             'eventEndDate': published['eventEndDate'],
             'eventScope': source['eventScope'],
             'score': score,
+            # How large the event was, as measured upstream.  ``score`` is the
+            # extraction confidence and must not stand in for it: across the
+            # 2020 year it took only five distinct values, two of which covered
+            # 73% of the issues, so ordering by it falls through to the issue
+            # id -- a hash -- and the screen showed a two-publisher story above
+            # the month's only confirmed burst.
+            **({'ranking': published['ranking']} if published.get('ranking') else {}),
             'confirmedFacts': published['confirmedFacts'],
             'sources': published['sources'],
             'macroVariables': published['macroVariables'],

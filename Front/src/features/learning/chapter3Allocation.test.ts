@@ -29,7 +29,7 @@ describe('Chapter 3 배분 검증', () => {
   });
 
   it('기간이 1개월이어도 막지 않는다', () => {
-    // 리허설의 최소 1년 규칙은 Chapter 3에 적용되지 않는다. 기간을 아예 보지 않는다.
+    // 전략 실험실의 최소 1년 규칙은 Chapter 3에 적용되지 않는다. 기간을 아예 보지 않는다.
     const result = validateChapter3Allocation(
       [row('600')],
       { bond: '400', gold: '0', cash: '0' },

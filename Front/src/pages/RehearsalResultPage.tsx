@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import Badge from '@/components/ui/Badge';
@@ -7,8 +13,8 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
+import DonutChart from '@/components/ui/chart/DonutChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import AllocationList from '@/features/rehearsal/AllocationList';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
@@ -36,6 +42,7 @@ import {
   eventTypeName,
 } from '@/features/rehearsal/issueLabels';
 import type {
+  AssetGroup,
   ExecutionResultResponse,
   IntervalType,
   MatchedEconomicIssue,
@@ -220,6 +227,28 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
   );
 }
 
+/**
+ * 아직 완성되지 않은 구역을 덮어 둔다. 안쪽은 inert로 빼 키보드·보조기기에도 닿지 않는다.
+ * 기능이 끝나면 이 래퍼만 벗기면 된다.
+ */
+function ComingSoon({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative">
+      <div inert aria-hidden="true" className="select-none opacity-60">
+        {children}
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center bg-card/55 p-6">
+        <p
+          role="status"
+          className="rounded-control border border-border bg-card px-5 py-3 text-center text-body font-bold text-text-2 shadow-sm"
+        >
+          이 기능은 추후 패치 예정입니다.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 interface IssuesSectionProps {
   response: ResultIssuesResponse;
   detailState: unknown;
@@ -370,6 +399,52 @@ function IntervalSection({
         </ol>
       )}
     </Card>
+  );
+}
+
+/** 비중을 도넛과 값으로 함께 보여 준다. 도넛만 두면 작은 비중을 읽을 수 없다. */
+function AllocationDonut({
+  ratios,
+  label,
+}: {
+  ratios: Array<{ type: AssetGroup; ratio: number }>;
+  label: string;
+}) {
+  const rows = assetGroups.map(({ type, color }) => ({
+    type,
+    color,
+    ratio: ratios.find((item) => item.type === type)?.ratio ?? 0,
+  }));
+  return (
+    <div className="flex w-full items-center gap-4">
+      <DonutChart
+        segments={rows.map(({ type, color, ratio }) => ({
+          label: assetGroupNames[type],
+          value: ratio * 100,
+          color,
+        }))}
+        size={104}
+        thickness={18}
+        label={label}
+      />
+      <dl className="min-w-0 flex-1 space-y-1.5 text-caption">
+        {rows.map(({ type, color, ratio }) => (
+          <div key={type} className="flex items-center justify-between gap-2">
+            <dt className="flex items-center gap-1.5 text-text-2">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full"
+                style={{ background: color }}
+              />
+              {assetGroupNames[type]}
+            </dt>
+            <dd className="font-semibold text-text-1">
+              {(ratio * 100).toFixed(1)}%
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -562,10 +637,10 @@ function RehearsalResultPageContent({
     return () => controller.abort();
   }, [execution, issuesRetry, portfolioId]);
 
-  const resultName = '리허설 결과';
+  const resultName = '전략 실험실 결과';
   const setupLink = (
     <Link to="/rehearsal" className={buttonClassName()}>
-      리허설 설정으로
+      전략 실험실 설정으로
     </Link>
   );
 
@@ -574,7 +649,7 @@ function RehearsalResultPageContent({
       <EmptyState
         headingLevel={1}
         title={`확인할 ${resultName}가 없어요`}
-        description="올바른 결과 주소인지 확인하거나 리허설을 다시 설정해 주세요."
+        description="올바른 결과 주소인지 확인하거나 전략 실험실을 다시 설정해 주세요."
         action={setupLink}
       />
     );
@@ -732,7 +807,9 @@ function RehearsalResultPageContent({
     <section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-caption font-semibold text-primary">리허설 결과</p>
+          <p className="text-caption font-semibold text-primary">
+            전략 실험실 결과
+          </p>
           <h1 className="mt-1 text-display text-text-1">
             과거 시장에서의 전략 결과예요.
           </h1>
@@ -751,8 +828,10 @@ function RehearsalResultPageContent({
               이 전략 저장하기
             </Button>
           )}
+          {/* 방금 실행한 설정을 실어 보내 전략 실험실이 그대로 채워진 채 열린다. */}
           <Link
             to="/rehearsal"
+            state={{ portfolio: execution.portfolio }}
             className={buttonClassName({ variant: 'secondary' })}
           >
             다시 설정하기
@@ -783,7 +862,7 @@ function RehearsalResultPageContent({
         </Card>
       </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+      <div className="mt-6 space-y-6">
         <Card>
           {graphLoading && (
             <div
@@ -821,12 +900,13 @@ function RehearsalResultPageContent({
           )}
         </Card>
 
-        <div className="space-y-4">
+        {/* 요약과 비중 둘을 한 줄에 나란히, 같은 높이로 둔다. */}
+        <div className="grid gap-4 lg:grid-cols-3">
           <Card>
             <h2 className="text-subtitle text-text-1">전략 요약</h2>
-            <dl className="mt-4 space-y-3 text-body">
+            <dl className="mt-4 space-y-4 text-lg">
               <div>
-                <dt className="text-caption text-text-3">요청 기간</dt>
+                <dt className="text-body text-text-3">요청 기간</dt>
                 <dd className="mt-0.5 text-text-1">
                   {dottedDate(execution.portfolio.startDate)} ~{' '}
                   {dottedDate(execution.portfolio.endDate)}
@@ -834,7 +914,7 @@ function RehearsalResultPageContent({
               </div>
               {actualPeriodDiffers && (
                 <div>
-                  <dt className="text-caption text-text-3">실제 적용 기간</dt>
+                  <dt className="text-body text-text-3">실제 적용 기간</dt>
                   <dd className="mt-0.5 text-text-1">
                     {dottedDate(execution.result.actualStartDate)} ~{' '}
                     {dottedDate(execution.result.actualEndDate)}
@@ -857,16 +937,21 @@ function RehearsalResultPageContent({
               </div>
             </dl>
           </Card>
-          <Card>
+
+          {/* 요약 카드가 더 길어 남는 높이만큼 도넛을 가운데로 내린다. */}
+          <Card className="flex flex-col">
             <h2 className="text-subtitle text-text-1">시작 자산 비중</h2>
-            <div className="mt-4">
-              <AllocationList ratios={startRatios} />
+            <div className="mt-4 flex flex-1 items-center">
+              <AllocationDonut ratios={startRatios} label="시작 자산 비중" />
             </div>
           </Card>
-          <Card>
+          <Card className="flex flex-col">
             <h2 className="text-subtitle text-text-1">최종 자산 비중</h2>
-            <div className="mt-4">
-              <AllocationList ratios={execution.result.endAssetRatios} />
+            <div className="mt-4 flex flex-1 items-center">
+              <AllocationDonut
+                ratios={execution.result.endAssetRatios}
+                label="최종 자산 비중"
+              />
             </div>
           </Card>
         </div>
@@ -915,32 +1000,36 @@ function RehearsalResultPageContent({
         </p>
       </Card>
 
-      {issuesLoading && (
-        <Card className="mt-6 flex items-center gap-3" role="status">
-          <Spinner />
-          <p className="text-body text-text-2">
-            구간별 경제 이슈를 불러오고 있어요.
-          </p>
-        </Card>
-      )}
-      {!issuesLoading && issuesError && (
-        <ErrorState
-          className="mt-6"
-          title="경제 이슈를 불러오지 못했어요"
-          description={issuesError}
-          action={
-            <Button onClick={reloadIssues}>경제 이슈 다시 불러오기</Button>
-          }
-        />
-      )}
-      {!issuesLoading && !issuesError && issues && (
-        <IssuesSection
-          response={issues}
-          detailState={{
-            execution,
-            backTo: `/rehearsal/result/${portfolioId}`,
-          }}
-        />
+      {(issuesLoading || issuesError || issues) && (
+        <ComingSoon>
+          {issuesLoading && (
+            <Card className="mt-6 flex items-center gap-3" role="status">
+              <Spinner />
+              <p className="text-body text-text-2">
+                구간별 경제 이슈를 불러오고 있어요.
+              </p>
+            </Card>
+          )}
+          {!issuesLoading && issuesError && (
+            <ErrorState
+              className="mt-6"
+              title="경제 이슈를 불러오지 못했어요"
+              description={issuesError}
+              action={
+                <Button onClick={reloadIssues}>경제 이슈 다시 불러오기</Button>
+              }
+            />
+          )}
+          {!issuesLoading && !issuesError && issues && (
+            <IssuesSection
+              response={issues}
+              detailState={{
+                execution,
+                backTo: `/rehearsal/result/${portfolioId}`,
+              }}
+            />
+          )}
+        </ComingSoon>
       )}
 
       {save?.open && (

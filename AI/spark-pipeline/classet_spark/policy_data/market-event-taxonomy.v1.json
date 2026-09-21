@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "market-event-taxonomy.v1",
+  "registryVersion": "market-event-taxonomy.v1-draft.1",
+  "status": "DRAFT",
+  "categories": [
+    {
+      "id": "RATES_LIQUIDITY",
+      "labelKo": "금리·유동성",
+      "description": "기준금리, 채권금리, 유동성 공급과 긴축 변화"
+    },
+    {
+      "id": "FX_CURRENCY",
+      "labelKo": "환율·통화",
+      "description": "원화와 주요 통화의 가치 및 외환시장 정책 변화"
+    },
+    {
+      "id": "TRADE_EXPORT",
+      "labelKo": "무역·수출",
+      "description": "수출입, 관세, 통상 규제와 공급망 변화"
+    },
+    {
+      "id": "CORPORATE_GOVERNANCE",
+      "labelKo": "기업지배구조",
+      "description": "상법, 주주권, 이사회, 자사주 및 지배구조 제도 변화"
+    },
+    {
+      "id": "FISCAL_TAX",
+      "labelKo": "재정·조세",
+      "description": "정부 지출, 세제, 추경과 재정건전성 변화"
+    },
+    {
+      "id": "MARKET_REGULATION_STRESS",
+      "labelKo": "시장규제·금융불안",
+      "description": "자본시장 규제, 금융기관 부실과 시장 안정 조치"
+    },
+    {
+      "id": "MACRO_GROWTH",
+      "labelKo": "거시경제·성장",
+      "description": "성장률, 물가, 고용, 소비와 경기 국면 변화"
+    },
+    {
+      "id": "ENERGY_COMMODITY",
+      "labelKo": "에너지·원자재",
+      "description": "원유, 가스, 전력 및 산업 원자재 가격과 공급 변화"
+    },
+    {
+      "id": "HEALTH_ACTIVITY",
+      "labelKo": "보건·경제활동",
+      "description": "감염병과 방역 조치가 생산, 소비, 이동에 미치는 변화"
+    },
+    {
+      "id": "GEOPOLITICAL_RISK",
+      "labelKo": "지정학·정치위험",
+      "description": "전쟁, 외교 갈등, 국내 정치 충격과 안보 위험"
+    }
+  ]
+}

@@ -149,6 +149,9 @@ class ClassetApplicationTest {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '5' AND success",
                 Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '11' AND success",
+                Integer.class)).isEqualTo(1);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT pg_get_userbyid(relowner) FROM pg_class "
@@ -158,13 +161,14 @@ class ClassetApplicationTest {
 
     @Test
     void schemaContainsExactlyTheAgreedTables() {
-        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5 + V6 경제 이슈 3
+        // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5 + V6 경제 이슈 3 + V11 파생 메타데이터 3
         assertThat(jdbcTemplate.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
                         + "AND tablename <> 'flyway_schema_history'", String.class))
                 .containsExactlyInAnyOrder(
                         "users", "learning_progress", "portfolio", "stock_asset", "result",
                         "asset_master", "daily_price", "trading_calendar", "cash_rate", "data_version",
+                        "trading_calendar_ordinal", "asset_missing_streak", "asset_availability_metadata",
                         "result_interval", "result_interval_type", "result_interval_asset",
                         "result_asset_ratio", "result_daily_value",
                         "issue_dataset_version", "economic_issue", "issue_import_attempt",
@@ -191,6 +195,22 @@ class ClassetApplicationTest {
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'cash_rate'", String.class))
                 .containsExactlyInAnyOrder("rate_date", "annual_rate");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'trading_calendar_ordinal'", String.class))
+                .containsExactlyInAnyOrder("trade_date", "trade_seq");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'asset_missing_streak'", String.class))
+                .containsExactlyInAnyOrder(
+                        "asset_id", "start_trade_seq", "end_trade_seq", "missing_trading_days");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns "
+                        + "WHERE table_schema = 'public' AND table_name = 'asset_availability_metadata'", String.class))
+                .containsExactlyInAnyOrder("singleton", "status", "refreshed_at");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM asset_availability_metadata WHERE singleton", String.class))
+                .isEqualTo("STALE");
     }
 
     @Test

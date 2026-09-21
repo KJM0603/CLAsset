@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
   act,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,13 +106,13 @@ async function fill() {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false),
   );
 }
-describe('리허설 실행 화면', () => {
+describe('전략 실험실 실행 화면', () => {
   it('학습 단계에 맞는 보관함·직접 입력 캐릭터를 표시한다', async () => {
     setup([], stock, [1, 2, 3]);
     expect(
@@ -133,7 +134,7 @@ describe('리허설 실행 화면', () => {
         }),
     );
     await fill();
-    const button = screen.getByRole('button', { name: '리허설 실행하기' });
+    const button = screen.getByRole('button', { name: '전략 실험실 실행하기' });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(runBacktest).toHaveBeenCalledTimes(1);
@@ -143,11 +144,38 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen
-          .getByText('리허설 입력')
+          .getByText('전략 실험실 입력')
           .closest('fieldset') as HTMLFieldSetElement
       ).disabled,
     ).toBe(true);
     await act(async () => finish(execution));
+  });
+  it('±1년 버튼으로 종료일을 한 해씩 옮기고 최소 기간을 지킨다', async () => {
+    setup();
+    selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2021-01-01');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '분석 기간 1년 늘리기' }),
+    );
+    expect(
+      screen.getByRole('button', { name: /종료일.*2022.01.01/ }),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '분석 기간 1년 줄이기' }),
+    );
+    expect(
+      screen.getByRole('button', { name: /종료일.*2021.01.01/ }),
+    ).toBeTruthy();
+    // 여기서 한 해 더 줄이면 최소 분석 기간 1년을 깨뜨리므로 막는다.
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '분석 기간 1년 줄이기',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
   });
   it('날짜를 A → B → A로 되돌려도 새 조회를 기다린다', async () => {
     setup();
@@ -160,7 +188,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -170,7 +198,7 @@ describe('리허설 실행 화면', () => {
     setup();
     await fill();
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
     expect(runBacktest).toHaveBeenCalledWith(
@@ -190,7 +218,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -205,7 +233,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -237,10 +265,13 @@ describe('리허설 실행 화면', () => {
       ).value,
     ).toBe('1000');
   });
-  it('시작일에서 빠른 기간을 계산하고 종목을 다시 조회하지 않는다', async () => {
+  it('두 날짜가 갖춰진 뒤 조회하고 종료일이 바뀌면 다시 조회한다', async () => {
     setup();
     selectDate('시작일', '2020-02-29');
-    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(2));
+    expect(getRehearsalAssets).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText('시작일과 종료일을 선택하면 종목을 조회해요.'),
+    ).toHaveLength(2);
     expect(
       (screen.getByRole('button', { name: '10년' }) as HTMLButtonElement)
         .disabled,
@@ -249,17 +280,31 @@ describe('리허설 실행 화면', () => {
     expect(
       screen.getByRole('button', { name: /종료일 2021\.02\.28/ }),
     ).toBeTruthy();
-    expect(getRehearsalAssets).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(2));
+    expect(getRehearsalAssets).toHaveBeenCalledWith(
+      'ETF',
+      '2020-02-29',
+      '2021-02-28',
+      expect.any(AbortSignal),
+    );
+    selectDate('종료일', '2022-02-28');
+    await waitFor(() => expect(getRehearsalAssets).toHaveBeenCalledTimes(4));
+    expect(getRehearsalAssets).toHaveBeenCalledWith(
+      'STOCK',
+      '2020-02-29',
+      '2022-02-28',
+      expect.any(AbortSignal),
+    );
   });
   it('실패 후 입력을 보존하고 수동 재시도한다', async () => {
     setup();
     vi.mocked(runBacktest).mockRejectedValueOnce(new Error('일시 오류'));
     await fill();
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(
-      await screen.findByText('리허설 결과를 계산하지 못했어요'),
+      await screen.findByText('전략 실험실 결과를 계산하지 못했어요'),
     ).toBeTruthy();
     expect(
       (
@@ -269,19 +314,20 @@ describe('리허설 실행 화면', () => {
       ).value,
     ).toBe('10');
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(await screen.findByText('결과 /rehearsal/result/7 7')).toBeTruthy();
   });
   it('이전 날짜의 늦은 응답이 최신 목록을 덮지 않는다', async () => {
     setup();
     const old: Array<(value: AssetResponse[]) => void> = [];
-    vi.mocked(getRehearsalAssets).mockImplementation((_type, date) =>
-      date === '2020-01-01'
+    vi.mocked(getRehearsalAssets).mockImplementation((_type, startDate) =>
+      startDate === '2020-01-01'
         ? new Promise((resolve) => old.push(resolve))
         : Promise.resolve(stock),
     );
     selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2025-01-01');
     expect(screen.getByLabelText('ETF 종목 조회 중')).toBeTruthy();
     selectDate('시작일', '2022-01-01');
     await waitFor(() =>
@@ -310,12 +356,12 @@ describe('리허설 실행 화면', () => {
     vi.mocked(getRehearsalAssets).mockResolvedValue([]);
     selectDate('시작일', '2019-01-01');
     expect(
-      await screen.findByText(/변경된 시작일에는 사용할 수 없습니다/),
+      await screen.findByText(/변경된 기간에는 사용할 수 없습니다/),
     ).toBeTruthy();
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -325,7 +371,7 @@ describe('리허설 실행 화면', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: '리허설 실행하기',
+          name: '전략 실험실 실행하기',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
@@ -334,6 +380,7 @@ describe('리허설 실행 화면', () => {
     setup();
     vi.mocked(getRehearsalAssets).mockRejectedValueOnce(new Error('조회 오류'));
     selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2025-01-01');
     await userEvent.click(
       await screen.findByRole('button', { name: '다시 조회' }),
     );
@@ -377,6 +424,7 @@ describe('리허설 실행 화면', () => {
   it('종목명과 코드로 검색해 여러 종목 중 하나를 선택한다', async () => {
     setup([], [...stock, { code: '323410', name: '카카오뱅크' }]);
     selectDate('시작일', '2022-01-01');
+    selectDate('종료일', '2025-01-01');
     await userEvent.click(
       await screen.findByRole('button', { name: '단일종목 추가' }),
     );
@@ -406,7 +454,7 @@ describe('리허설 실행 화면', () => {
     );
     await fill();
     await userEvent.click(
-      screen.getByRole('button', { name: '리허설 실행하기' }),
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
     );
     expect(
       await screen.findByText(/자동으로 다시 실행하지 않습니다/),
@@ -420,9 +468,10 @@ describe('리허설 실행 화면', () => {
   it('모바일 하단 실행 버튼과 전체 화면 종목 선택기를 제공한다', async () => {
     setup();
     expect(
-      screen.getByRole('button', { name: '모바일 리허설 실행하기' }),
+      screen.getByRole('button', { name: '모바일 전략 실험실 실행하기' }),
     ).toBeTruthy();
     selectDate('시작일', '2020-01-01');
+    selectDate('종료일', '2025-01-01');
     await userEvent.click(
       await screen.findByRole('button', { name: 'ETF 추가' }),
     );
@@ -456,4 +505,80 @@ it('보관함 목록에 저장 전략의 성과와 자산 비중을 함께 보�
   expect(card.textContent).toContain('+32.0%');
   expect(card.textContent).toContain('−18.6%');
   expect(card.textContent).toContain('주식 40% · 채권 30% · 금 20% · 현금 10%');
+});
+
+/** 저장순(서버 순서)대로 넷을 준다. 기간·이름 정렬은 이 순서와 모두 달라진다. */
+function archiveOf(
+  entries: Array<{ id: number; title: string; startDate: string }>,
+): ArchivePortfolioSummary[] {
+  return entries.map(({ id, title, startDate }) => ({
+    portfolioId: id,
+    title,
+    startDate,
+    endDate: '2025-01-01',
+    totalAmount: 10_000_000,
+    assetRatios: [
+      { type: 'STOCK', ratio: 0.4 },
+      { type: 'BOND', ratio: 0.3 },
+      { type: 'GOLD', ratio: 0.2 },
+      { type: 'CASH', ratio: 0.1 },
+    ],
+    returnRate: 0.1,
+    maxDrawdown: -0.1,
+  }));
+}
+
+const fourStrategies = archiveOf([
+  { id: 1, title: '다 전략', startDate: '2018-01-01' },
+  { id: 2, title: '가 전략', startDate: '2021-01-01' },
+  { id: 3, title: '나 전략', startDate: '2019-01-01' },
+  { id: 4, title: '라 전략', startDate: '2022-01-01' },
+]);
+
+/** 모달에 보이는 전략 카드 제목만 화면 순서대로 읽는다. */
+function shownTitles() {
+  const dialog = screen.getByRole('dialog', { name: '저장한 전략 목록' });
+  return [...dialog.querySelectorAll('strong')]
+    .map((node) => node.textContent)
+    .filter((text) => text?.endsWith('전략'));
+}
+
+async function openArchive(portfolios: ArchivePortfolioSummary[]) {
+  setup(portfolios);
+  await userEvent.click(
+    await screen.findByRole('button', { name: /보관함 전략/ }),
+  );
+  await screen.findByRole('dialog', { name: '저장한 전략 목록' });
+}
+
+it('저장한 전략이 셋을 넘으면 모달에서 쪽을 나눠 보여준다', async () => {
+  await openArchive(fourStrategies);
+
+  expect(shownTitles()).toEqual(['다 전략', '가 전략', '나 전략']);
+  await userEvent.click(
+    within(
+      screen.getByRole('navigation', { name: '저장한 전략 쪽 이동' }),
+    ).getByRole('button', { name: '2' }),
+  );
+  expect(shownTitles()).toEqual(['라 전략']);
+});
+
+it('모달에서 기간순·이름순으로 다시 정렬한다', async () => {
+  await openArchive(fourStrategies);
+
+  // 기간순은 최근 시작한 전략부터.
+  await userEvent.click(screen.getByRole('button', { name: '기간순' }));
+  expect(shownTitles()).toEqual(['라 전략', '가 전략', '나 전략']);
+
+  await userEvent.click(screen.getByRole('button', { name: '이름순' }));
+  expect(shownTitles()).toEqual(['가 전략', '나 전략', '다 전략']);
+});
+
+it('전략이 셋 이하면 쪽 이동 없이 목록만 보여준다', async () => {
+  await openArchive(fourStrategies.slice(0, 3));
+
+  expect(shownTitles()).toHaveLength(3);
+  expect(
+    screen.queryByRole('navigation', { name: '저장한 전략 쪽 이동' }),
+  ).toBeNull();
 });

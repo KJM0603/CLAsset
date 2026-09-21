@@ -14,11 +14,11 @@ interface CompletionAction {
 }
 
 interface ChapterCompletionDialogProps {
-  badge: string;
+  badge?: string;
   image: string;
   imageAlt: string;
   title: ReactNode;
-  description: string;
+  description?: string;
   rows: { label: string; value: string }[];
   primary: CompletionAction;
   secondary: CompletionAction;
@@ -134,9 +134,11 @@ export default function ChapterCompletionDialog({
           >
             ✕
           </button>
-          <span className="rounded-full border border-tint-border bg-card px-3 py-1.5 text-caption font-bold text-primary-hover">
-            {badge}
-          </span>
+          {badge && (
+            <span className="rounded-full border border-tint-border bg-card px-3 py-1.5 text-caption font-bold text-primary-hover">
+              {badge}
+            </span>
+          )}
           <img
             src={image}
             alt={imageAlt}
@@ -150,9 +152,11 @@ export default function ChapterCompletionDialog({
           >
             {title}
           </h2>
-          <p className="mt-2 text-center text-sm leading-7 text-text-2">
-            {description}
-          </p>
+          {description && (
+            <p className="mt-2 text-center text-sm leading-7 text-text-2">
+              {description}
+            </p>
+          )}
           <dl className="mt-5 overflow-hidden rounded-panel border border-border text-caption sm:text-sm">
             {rows.map((row) => (
               <div

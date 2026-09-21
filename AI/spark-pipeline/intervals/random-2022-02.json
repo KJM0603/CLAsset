@@ -1,0 +1,11 @@
+{
+  "intervals": [
+    {
+      "id": "random-2022-02",
+      "label": "무작위 검증 2022년 2월",
+      "start": "2022-02-21",
+      "end": "2022-02-28",
+      "randomSample": {"size": 50, "seed": 20220217, "pool": "PUBLISHABLE_UNION"}
+    }
+  ]
+}

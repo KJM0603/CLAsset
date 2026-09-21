@@ -1,0 +1,250 @@
+{
+  "schemaVersion": "market-lexicon.v1",
+  "registryVersion": "market-lexicon.v1-draft.1",
+  "taxonomyVersion": "market-event-taxonomy.v1-draft.1",
+  "status": "DRAFT",
+  "entries": [
+    {
+      "id": "rates-ko-policy-rate",
+      "term": "기준금리",
+      "category": "RATES_LIQUIDITY",
+      "aliases": ["금리 인상", "금리 인하", "통화정책회의"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "한국은행 통화정책 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "rates-en-policy-rate",
+      "term": "policy rate",
+      "category": "RATES_LIQUIDITY",
+      "aliases": ["interest rate", "rate hike", "rate cut", "liquidity injection"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "central bank policy terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "fx-ko-won-dollar",
+      "term": "원달러 환율",
+      "category": "FX_CURRENCY",
+      "aliases": ["원화 약세", "원화 강세", "외환시장"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "국내 외환시장 보도 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "fx-en-korean-won",
+      "term": "korean won",
+      "category": "FX_CURRENCY",
+      "aliases": ["won weakens", "won strengthens", "foreign exchange intervention"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "international FX reporting terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "trade-ko-export-control",
+      "term": "수출 규제",
+      "category": "TRADE_EXPORT",
+      "aliases": ["수출 통제", "수출 제한", "무역 분쟁", "관세 인상"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "산업통상자원부 통상 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "trade-en-export-control",
+      "term": "export controls",
+      "category": "TRADE_EXPORT",
+      "aliases": ["trade restrictions", "tariff hike", "supply chain disruption"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "international trade policy terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "governance-ko-commercial-act",
+      "term": "상법 개정",
+      "category": "CORPORATE_GOVERNANCE",
+      "aliases": ["상법개정안", "이사의 충실의무", "집중투표제", "감사위원 분리선출"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "국회 의안정보 및 법무부 상법 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "governance-ko-shareholder",
+      "term": "지배구조 개선",
+      "category": "CORPORATE_GOVERNANCE",
+      "aliases": ["주주가치 제고", "소액주주 보호", "자사주 소각", "밸류업 프로그램"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "금융위원회 기업 밸류업 및 지배구조 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "governance-en-shareholder-rights",
+      "term": "shareholder rights",
+      "category": "CORPORATE_GOVERNANCE",
+      "aliases": ["corporate governance reform", "fiduciary duty", "treasury share cancellation"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "corporate governance reporting terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "fiscal-ko-supplementary-budget",
+      "term": "추가경정예산",
+      "category": "FISCAL_TAX",
+      "aliases": ["추경", "재정 지출", "세제 개편", "법인세"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "기획재정부 재정·조세 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "fiscal-en-stimulus",
+      "term": "fiscal stimulus",
+      "category": "FISCAL_TAX",
+      "aliases": ["supplementary budget", "tax reform", "government spending"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "public finance reporting terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "stress-ko-market-stability",
+      "term": "시장안정조치",
+      "category": "MARKET_REGULATION_STRESS",
+      "aliases": ["공매도 금지", "유동성 위기", "부동산 PF", "금융불안"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "금융위원회 시장안정 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "stress-en-financial-stress",
+      "term": "financial stress",
+      "category": "MARKET_REGULATION_STRESS",
+      "aliases": ["market stabilization", "short selling ban", "credit crunch"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "financial stability reporting terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "macro-ko-growth-inflation",
+      "term": "경제성장률",
+      "category": "MACRO_GROWTH",
+      "aliases": ["GDP 성장률", "소비자물가", "경기 침체", "고용률"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "통계청 및 한국은행 거시지표 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "macro-en-growth-inflation",
+      "term": "economic growth",
+      "category": "MACRO_GROWTH",
+      "aliases": ["GDP growth", "consumer inflation", "economic slowdown", "employment rate"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "macroeconomic indicator terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "energy-ko-oil-materials",
+      "term": "국제유가",
+      "category": "ENERGY_COMMODITY",
+      "aliases": ["원유 가격", "천연가스 가격", "원자재 가격", "전력요금"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "에너지·원자재 시장 보도 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "energy-en-oil-commodity",
+      "term": "oil prices",
+      "category": "ENERGY_COMMODITY",
+      "aliases": ["natural gas prices", "commodity shock", "energy supply disruption"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "energy market reporting terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "health-ko-pandemic",
+      "term": "감염병 확산",
+      "category": "HEALTH_ACTIVITY",
+      "aliases": ["사회적 거리두기", "영업 제한", "입국 제한", "공급망 마비"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "질병관리청 방역 및 경제활동 관련 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "health-en-pandemic",
+      "term": "pandemic restrictions",
+      "category": "HEALTH_ACTIVITY",
+      "aliases": ["social distancing", "business shutdown", "travel restrictions"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "OFFICIAL_VOCABULARY", "reference": "public health and economic activity terminology"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "geopolitical-ko-security",
+      "term": "지정학적 위험",
+      "category": "GEOPOLITICAL_RISK",
+      "aliases": ["군사 충돌", "전쟁 발발", "북한 도발", "외교 갈등"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "국내 시장 지정학 위험 보도 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "geopolitical-ko-political-shock",
+      "term": "정치적 불확실성",
+      "category": "GEOPOLITICAL_RISK",
+      "aliases": ["비상계엄", "탄핵 정국", "정권 교체", "헌정 위기"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "ko",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "국내 정치위험 시장 보도 용어"},
+      "status": "DRAFT"
+    },
+    {
+      "id": "geopolitical-en-risk",
+      "term": "geopolitical risk",
+      "category": "GEOPOLITICAL_RISK",
+      "aliases": ["military conflict", "political turmoil", "martial law", "constitutional crisis"],
+      "validFrom": null,
+      "validTo": null,
+      "language": "en",
+      "provenance": {"kind": "MARKET_VOCABULARY", "reference": "international political risk reporting terminology"},
+      "status": "DRAFT"
+    }
+  ]
+}

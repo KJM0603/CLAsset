@@ -5,7 +5,10 @@ import Progress from '@/components/ui/Progress';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import Button from '@/components/ui/Button';
 import ErrorState from '@/components/ui/ErrorState';
-import { getLearningProgress } from '@/features/learning/api';
+import {
+  getChapter1Content,
+  getLearningProgress,
+} from '@/features/learning/api';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
   EMPTY_LEARNING_STATUS,
@@ -14,10 +17,10 @@ import {
   isChapterUnlocked,
 } from '@/features/learning/learningStatus';
 import type { LearningStatus } from '@/features/learning/types';
-import mapEgg from '@/assets/home/world-map-egg-v2.png';
-import mapLittleAnt from '@/assets/home/world-map-little-ant-v2.png';
-import mapQueenAnt from '@/assets/home/world-map-queen-ant-v2.png';
-import mapWorkerAnt from '@/assets/home/world-map-worker-ant-v2.png';
+import mapEgg from '@/assets/home/world-map-egg.png';
+import mapLittleAnt from '@/assets/home/world-map-little-ant.png';
+import mapQueenAnt from '@/assets/home/world-map-queen-ant.png';
+import mapWorkerAnt from '@/assets/home/world-map-worker-ant.png';
 import styles from './HomePage.module.css';
 
 /**
@@ -85,7 +88,7 @@ const chapters = [
     name: '기초 언어',
     title: '투자 판단에 필요한 기초 언어',
     description:
-      '돈의 가치·금리·채권과 네 자산, ETF, 분산, 최대 낙폭을 일곱 묶음으로 이해해요.',
+      '돈의 가치·금리·채권과 네 자산, ETF, 분산, 최대 낙폭을 차례로 이해해요.',
     left: '20%',
     top: '51%',
     note: '',
@@ -114,7 +117,7 @@ const chapters = [
 
 const rehearsal = {
   id: 0,
-  name: '리허설',
+  name: '전략 실험실',
   title: '과거 시장에서 내 전략 확인',
   description: '기간과 자산 구성을 정하면 수익률과 최대 낙폭을 함께 확인해요.',
   left: '81.5%',
@@ -129,6 +132,8 @@ interface SpotProps {
   /** Chapter 1에서 이어서 볼 묶음 번호. 학습 이력이 없으면 null */
   resumeBundle: number | null;
   status: LearningStatus;
+  /** 서버가 준 Chapter 1 제목. 조회 전이거나 실패하면 기본 문구를 쓴다. */
+  chapter1Title?: string;
 }
 
 function chapterPath(chapter: MapSpot) {
@@ -137,12 +142,17 @@ function chapterPath(chapter: MapSpot) {
   return `/learning/chapters/${chapter.id}`;
 }
 
-/** 리허설은 잠기지 않고, Chapter는 서버가 준 해금 값만 따른다. */
+/** 전략 실험실은 잠기지 않고, Chapter는 서버가 준 해금 값만 따른다. */
 function isLocked(chapter: MapSpot, status: LearningStatus) {
   return chapter.id !== 0 && !isChapterUnlocked(status, chapter.id);
 }
 
-function ChapterContent({ chapter, resumeBundle, status }: SpotProps) {
+function ChapterContent({
+  chapter,
+  resumeBundle,
+  status,
+  chapter1Title,
+}: SpotProps) {
   const resuming = chapter.id === 1 && resumeBundle !== null;
   const locked = isLocked(chapter, status);
   const completed = chapter.id !== 0 && isChapterCompleted(status, chapter.id);
@@ -150,7 +160,7 @@ function ChapterContent({ chapter, resumeBundle, status }: SpotProps) {
     <>
       <div className="flex items-center justify-between gap-3">
         <span className={styles.kind}>
-          {chapter.id === 0 ? '리허설' : `CHAPTER ${chapter.id}`}
+          {chapter.id === 0 ? '전략 실험실' : `CHAPTER ${chapter.id}`}
         </span>
         <span className={styles.badge}>
           {locked
@@ -164,13 +174,15 @@ function ChapterContent({ chapter, resumeBundle, status }: SpotProps) {
                   : '시작 가능'}
         </span>
       </div>
-      <h2 className={styles.title}>{chapter.title}</h2>
+      <h2 className={styles.title}>
+        {chapter.id === 1 && chapter1Title ? chapter1Title : chapter.title}
+      </h2>
       <p className={styles.description}>{chapter.description}</p>
       {resuming && (
         <Progress
           value={resumeBundle}
           max={CHAPTER1_BUNDLES}
-          label={`묶음 ${resumeBundle} / ${CHAPTER1_BUNDLES}`}
+          label={`${resumeBundle} / ${CHAPTER1_BUNDLES} 진행`}
           showValue={false}
         />
       )}
@@ -181,7 +193,7 @@ function ChapterContent({ chapter, resumeBundle, status }: SpotProps) {
       ) : (
         <Link to={chapterPath(chapter)} className={styles.cta}>
           {chapter.id === 0
-            ? '리허설 시작하기'
+            ? '전략 실험실 시작하기'
             : completed
               ? '다시 학습하기'
               : resuming
@@ -193,7 +205,12 @@ function ChapterContent({ chapter, resumeBundle, status }: SpotProps) {
   );
 }
 
-function MapMarker({ chapter, resumeBundle, status }: SpotProps) {
+function MapMarker({
+  chapter,
+  resumeBundle,
+  status,
+  chapter1Title,
+}: SpotProps) {
   return (
     <div
       className={styles.marker}
@@ -213,6 +230,7 @@ function MapMarker({ chapter, resumeBundle, status }: SpotProps) {
             chapter={chapter}
             resumeBundle={resumeBundle}
             status={status}
+            chapter1Title={chapter1Title}
           />
         </div>
       </div>
@@ -234,6 +252,17 @@ export default function HomePage() {
   const [resumeBundle, setResumeBundle] = useState<number | null>(() =>
     readCachedBundle(userId),
   );
+  const [chapter1Title, setChapter1Title] = useState<string>();
+  useEffect(() => {
+    const controller = new AbortController();
+    // 제목은 부가 정보라 실패하면 기본 문구를 그대로 쓴다.
+    getChapter1Content(controller.signal)
+      .then((content) => {
+        if (!controller.signal.aborted) setChapter1Title(content.title);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     // 진도는 부가 정보라 실패하면 마지막으로 확인한 화면을 그대로 보여준다.
@@ -255,13 +284,6 @@ export default function HomePage() {
             {session?.nickname.trim() || '회원'}님, 투자 공부를{' '}
             {resumeBundle === null ? '시작해볼까요?' : '이어가볼까요?'}
           </h1>
-
-          <p className="hidden text-caption text-text-3 lg:block">
-            단계 표시에 마우스를 올리면 자세히 볼 수 있어요.
-          </p>
-          <p className="text-caption text-text-3">
-            리허설은 학습을 마치지 않아도 언제든 시작할 수 있어요.
-          </p>
         </div>
         <Link
           to="/learning"
@@ -281,8 +303,8 @@ export default function HomePage() {
         <img
           src={stageMap.src}
           alt={`${stageMap.name} 단계의 학습 지도`}
-          width={1340}
-          height={754}
+          width={1672}
+          height={941}
           className="w-full"
         />
         <div className="hidden lg:block">
@@ -292,6 +314,7 @@ export default function HomePage() {
               chapter={spot}
               resumeBundle={resumeBundle}
               status={status}
+              chapter1Title={chapter1Title}
             />
           ))}
         </div>
@@ -307,6 +330,7 @@ export default function HomePage() {
               chapter={chapter}
               resumeBundle={resumeBundle}
               status={status}
+              chapter1Title={chapter1Title}
             />
           </article>
         ))}
@@ -317,7 +341,7 @@ export default function HomePage() {
       >
         <div className="space-y-2">
           <p className="text-caption font-bold text-primary-hover">
-            리허설 · 언제든 시작 가능
+            전략 실험실 · 언제든 시작 가능
           </p>
           <h2 id="home-rehearsal-title" className="text-title text-text-1">
             내 전략을 과거 시장에서 확인해보세요
@@ -326,15 +350,15 @@ export default function HomePage() {
             수익률뿐 아니라 최대 낙폭과 주요 시장 변동도 함께 확인할 수 있어요.
           </p>
           <p className="text-caption text-text-3">
-            리허설은 수익을 예측하거나 종목을 추천하지 않아요. 과거 데이터로 내
-            전략을 연습하는 학습 기능이에요.
+            전략 실험실은 수익을 예측하거나 종목을 추천하지 않아요. 과거
+            데이터로 내 전략을 연습하는 학습 기능이에요.
           </p>
         </div>
         <Link
           to="/rehearsal"
           className={buttonClassName({ size: 'lg', className: 'shrink-0' })}
         >
-          리허설 시작하기
+          전략 실험실 시작하기
         </Link>
       </section>
       <p className="text-center text-caption text-text-3">
