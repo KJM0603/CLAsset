@@ -84,3 +84,46 @@ it('고른 기간만 눌린 상태로 둔다', async () => {
   );
   expect(pressed).toEqual(['5년']);
 });
+
+/** 종료일 기준으로 연수만큼만 남긴 데이터 */
+function spanning(years: number) {
+  const from = 2020 - years;
+  const made = points.filter((point) => point.date >= `${from}-12-31`);
+  return {
+    ...graph,
+    actualStartDate: made[0]!.date,
+    points: made,
+  };
+}
+
+it('데이터 기간보다 넓은 버튼은 내린다', () => {
+  // 2017년 초부터 2020년 말까지, 4년이 채 되지 않는다.
+  render(
+    <ResultValueChart
+      graph={spanning(4)}
+      intervals={[]}
+      initialAmount={10_000_000}
+    />,
+  );
+
+  expect(screen.getByRole('button', { name: '전체' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '1년' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '3년' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '5년' })).toBeNull();
+});
+
+it('1년치 결과에서는 기간 묶음을 아예 보여주지 않는다', () => {
+  // 눌러도 화면이 그대로인 버튼만 남으면 묶음이 버튼처럼 보이기만 한다.
+  render(
+    <ResultValueChart
+      graph={spanning(1)}
+      intervals={[]}
+      initialAmount={10_000_000}
+    />,
+  );
+
+  expect(screen.queryByLabelText('그래프 조회 기간')).toBeNull();
+  expect(screen.queryByRole('button', { name: '전체' })).toBeNull();
+  // 그래프는 그대로 그린다.
+  expect(drawnPoints()).toBeGreaterThan(1);
+});
