@@ -66,6 +66,21 @@ services:
     networks:
       - classet-net
 
+  blackbox:
+    image: prom/blackbox-exporter:v0.28.0
+    restart: unless-stopped
+    # 사용자처럼 공인 주소로 사이트에 들어가 보는 확인용 (S15P21A607-208, 05 §15.9). 위 수집 대상은 전부 classet-net 안쪽이라
+    # nginx·인증서·바깥 경로가 고장 나도 모른다. 도메인이 공인 IP 로 풀리므로 요청은 서버 밖으로 나갔다가 nginx 로 들어온다
+    # (nginx 로그의 출발 주소가 공인 IP, 2026-09-21 실측). 포트를 열지 않는다 — /probe 는 받은 주소 어디로든 대신 접속하므로
+    # 밖에 열면 남의 요청 발판이 된다. Prometheus 가 classet-net 안에서 blackbox:9115 로 부른다
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    logging: *default-logging
+    networks:
+      - classet-net
+
 volumes:
   prometheus_data:
   grafana_data:

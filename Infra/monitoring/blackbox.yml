@@ -1,0 +1,15 @@
+# Blackbox exporter 모듈 (S15P21A607-208, 05 §15.9). docker-compose.monitoring.yml 이 ro 마운트한다. 레포가 정본.
+# Prometheus 가 1분마다 blackbox:9115/probe?module=https_2xx&target=<주소> 를 부르면, blackbox 가 사용자처럼 그 주소에
+# HTTPS 로 접속해 보고 성공 여부·응답 코드·걸린 시간·인증서 만료 시각을 지표로 돌려준다 (prometheus.yml blackbox job).
+
+modules:
+  https_2xx:
+    prober: http
+    # 평소 응답은 0.02초 안팎이다. 5초 넘게 걸리면 사용자에게도 멈춘 것과 같다
+    timeout: 5s
+    http:
+      # 도메인에는 A 레코드(IPv4)만 있다. 기본값(IPv6 먼저)은 헛조회만 늘린다
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      # HTTPS 가 아니면 실패로 친다. 인증서 만료 지표(probe_ssl_earliest_cert_expiry)도 HTTPS 에서만 나온다
+      fail_if_not_ssl: true
