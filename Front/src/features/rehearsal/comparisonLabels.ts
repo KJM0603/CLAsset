@@ -16,6 +16,10 @@ export const comparisonLabels: Record<
     name: '가장 적게 바꿔서 나보다 나은 배분',
     note: '수익률과 낙폭이 모두 내 것 이상인 배분 중 내 비중에서 가장 조금 움직인 배분이에요.',
   },
+  REBALANCING_TOGGLE: {
+    name: '같은 배분, 리밸런싱만 다르게',
+    note: '내 배분·기간·종목은 그대로 두고 리밸런싱만 바꿨을 때예요.',
+  },
   // v1.1 이전 실행이 저장한 비교 결과 표시용
   MAX_RETURN: {
     name: '가장 많이 올랐던 배분',

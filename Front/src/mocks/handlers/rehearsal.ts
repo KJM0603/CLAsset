@@ -6,10 +6,15 @@ import type {
   BacktestRequest,
   ExecutionResultResponse,
   ResultComparisonResponse,
+  RebalancingPolicy,
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
-import { isValidDate, validateForm } from '@/features/rehearsal/rehearsalForm';
+import {
+  isValidDate,
+  REBALANCING_OPTIONS,
+  validateForm,
+} from '@/features/rehearsal/rehearsalForm';
 import type { MockScenario } from '@/mocks/scenario';
 
 const assets: Record<AssetType, Array<AssetResponse & { since: string }>> = {
@@ -35,6 +40,8 @@ const archive: ArchiveLoadResponse = {
     { type: 'GOLD', amount: 2_000_000 },
     { type: 'CASH', amount: 1_000_000 },
   ],
+  // 불러오기 복원 시연용. 결과 화면 목(mockExecutionResult)은 없음이다.
+  rebalancing: 'QUARTERLY',
 };
 const archiveList: ArchiveListResponse = {
   portfolios: [
@@ -100,6 +107,7 @@ export const mockExecutionResult: ExecutionResultResponse = {
       { type: 'GOLD', amount: 2_000_000 },
       { type: 'CASH', amount: 1_000_000 },
     ],
+    rebalancing: 'NONE',
   },
   result: {
     actualStartDate: '2020-01-02',
@@ -107,6 +115,8 @@ export const mockExecutionResult: ExecutionResultResponse = {
     finalValue: 11_000_000,
     returnRate: 0.1,
     maxDrawdown: -0.2,
+    rebalanceCount: 0,
+    rebalanceTurnover: 0,
     endAssetRatios: [
       { type: 'STOCK', ratio: 0.45 },
       { type: 'BOND', ratio: 0.28 },
@@ -115,7 +125,7 @@ export const mockExecutionResult: ExecutionResultResponse = {
     ],
     versions: {
       financialDataVersion: 'fixture-financial.v1',
-      calculationPolicyVersion: 'BUY_AND_HOLD_V1',
+      calculationPolicyVersion: 'calc-policy-v1.3',
       issueDataVersion: 'fixture-handoff.v2',
     },
   },
@@ -158,6 +168,7 @@ export const mockResultGraph: ResultGraphResponse = {
     { date: '2020-08-03', value: 10_620_000 },
     { date: '2020-12-30', value: 11_000_000 },
   ],
+  rebalanceDates: [],
 };
 
 /** 비교용 자식 Portfolio. 원본과 같은 기간·투자금에서 네 자산 비중만 다르다. */
@@ -177,6 +188,7 @@ export const mockResultComparison: ResultComparisonResponse = {
           { type: 'GOLD', amount: 1_000_000 },
           { type: 'CASH', amount: 0 },
         ],
+        rebalancing: 'NONE',
       },
       result: {
         resultId: 901,
@@ -185,6 +197,8 @@ export const mockResultComparison: ResultComparisonResponse = {
         finalValue: 11_840_000,
         returnRate: 0.184,
         maxDrawdown: -0.327,
+        rebalanceCount: 0,
+        rebalanceTurnover: 0,
         endAssetRatios: [
           { type: 'STOCK', ratio: 0.91 },
           { type: 'BOND', ratio: 0 },
@@ -206,6 +220,7 @@ export const mockResultComparison: ResultComparisonResponse = {
           { type: 'GOLD', amount: 1_000_000 },
           { type: 'CASH', amount: 6_000_000 },
         ],
+        rebalancing: 'NONE',
       },
       result: {
         resultId: 902,
@@ -214,6 +229,8 @@ export const mockResultComparison: ResultComparisonResponse = {
         finalValue: 10_260_000,
         returnRate: 0.026,
         maxDrawdown: -0.032,
+        rebalanceCount: 0,
+        rebalanceTurnover: 0,
         endAssetRatios: [
           { type: 'STOCK', ratio: 0 },
           { type: 'BOND', ratio: 0.3 },
@@ -223,11 +240,49 @@ export const mockResultComparison: ResultComparisonResponse = {
       },
       intervals: [],
     },
+    {
+      // 같은 배분, 리밸런싱만 다르게: 원본(없음)과 비중은 같고 정책만 분기
+      comparisonType: 'REBALANCING_TOGGLE',
+      portfolio: {
+        portfolioId: 903,
+        totalAmount: 10_000_000,
+        startDate: '2020-01-01',
+        endDate: '2020-12-31',
+        assets: [
+          { type: 'ETF', code: '069500', name: 'KODEX 200', amount: 4_000_000 },
+          { type: 'BOND', amount: 3_000_000 },
+          { type: 'GOLD', amount: 2_000_000 },
+          { type: 'CASH', amount: 1_000_000 },
+        ],
+        rebalancing: 'QUARTERLY',
+      },
+      result: {
+        resultId: 903,
+        actualStartDate: '2020-01-02',
+        actualEndDate: '2020-12-30',
+        finalValue: 10_850_000,
+        returnRate: 0.085,
+        maxDrawdown: -0.17,
+        rebalanceCount: 3,
+        rebalanceTurnover: 900_000,
+        endAssetRatios: [
+          { type: 'STOCK', ratio: 0.42 },
+          { type: 'BOND', ratio: 0.3 },
+          { type: 'GOLD', ratio: 0.19 },
+          { type: 'CASH', ratio: 0.09 },
+        ],
+      },
+      intervals: [],
+    },
   ],
 };
 
 /** 비교 곡선은 원본과 다르게만 보이면 되므로 자산별로 배율 하나만 준다. */
-const comparisonSwing: Record<number, number> = { 901: 1.6, 902: 0.2 };
+const comparisonSwing: Record<number, number> = {
+  901: 1.6,
+  902: 0.2,
+  903: 0.8,
+};
 
 const comparisonGraphs: ResultGraphResponse[] =
   mockResultComparison.comparisons.map(({ portfolio, result }) => ({
@@ -236,6 +291,10 @@ const comparisonGraphs: ResultGraphResponse[] =
     currency: 'KRW',
     actualStartDate: result.actualStartDate,
     actualEndDate: result.actualEndDate,
+    rebalanceDates:
+      portfolio.rebalancing === 'QUARTERLY'
+        ? ['2020-04-02', '2020-07-02', '2020-10-05']
+        : [],
     points: mockResultGraph.points.map((point, index, points) => ({
       date: point.date,
       value:
@@ -591,9 +650,18 @@ export async function handleRehearsalRequest(
       (a) => !a || typeof a.code !== 'string',
     ) ||
     typeof body.startDate !== 'string' ||
-    typeof body.endDate !== 'string'
+    typeof body.endDate !== 'string' ||
+    // 서버는 목록 밖 정책 문자열을 역직렬화 단계에서 400으로 거절한다. 생략은 없음이다.
+    (body.rebalancing !== undefined &&
+      !REBALANCING_OPTIONS.some((option) => option.value === body.rebalancing))
   )
     return fail();
+  const rebalancing: RebalancingPolicy = body.rebalancing ?? 'NONE';
+  const rebalanceDates = mockRebalanceDates(
+    body.startDate,
+    body.endDate,
+    rebalancing,
+  );
   const toManwon = (amount: number) => String(amount / 10_000);
   const rows = (['ETF', 'STOCK'] as const).flatMap((type) =>
     (type === 'ETF' ? body.etf : body.stocks).map((a, i) => ({
@@ -614,6 +682,7 @@ export async function handleRehearsalRequest(
       goldAmount: toManwon(body.goldAmount),
       cashAmount: toManwon(body.cashAmount),
       rows,
+      rebalancing,
     }).valid
   )
     return fail();
@@ -648,6 +717,7 @@ export async function handleRehearsalRequest(
         { type: 'GOLD', amount: body.goldAmount },
         { type: 'CASH', amount: body.cashAmount },
       ],
+      rebalancing,
     },
     result: {
       actualStartDate: body.startDate,
@@ -655,6 +725,11 @@ export async function handleRehearsalRequest(
       finalValue: body.totalAmount,
       returnRate: 0,
       maxDrawdown: 0,
+      rebalanceCount: rebalanceDates.length,
+      // 시연용 근사: 실행마다 총액의 5%를 사고팔았다고 본다.
+      rebalanceTurnover: Math.round(
+        body.totalAmount * 0.05 * rebalanceDates.length,
+      ),
       endAssetRatios: [
         {
           type: 'STOCK',
@@ -670,7 +745,7 @@ export async function handleRehearsalRequest(
       ],
       versions: {
         financialDataVersion: 'fixture-financial.v1',
-        calculationPolicyVersion: 'BUY_AND_HOLD_V1',
+        calculationPolicyVersion: 'calc-policy-v1.3',
         issueDataVersion: 'fixture-handoff.v2',
       },
     },
@@ -687,6 +762,31 @@ export async function handleRehearsalRequest(
       { date: result.result.actualStartDate, value: body.totalAmount },
       { date: result.result.actualEndDate, value: result.result.finalValue },
     ],
+    rebalanceDates,
   });
   return Response.json(result);
+}
+
+/**
+ * 리밸런싱 실행일 근사(계산 정책 v1.3 §4-2): 시작일 + k×주기(개월), 종료일 미만.
+ * 실제 엔진은 그 날 이상인 첫 거래일로 맞추지만 목은 달력일 그대로 쓴다.
+ */
+function mockRebalanceDates(
+  startDate: string,
+  endDate: string,
+  rebalancing: RebalancingPolicy,
+) {
+  const months =
+    rebalancing === 'QUARTERLY' ? 3 : rebalancing === 'ANNUAL' ? 12 : 0;
+  if (months === 0) return [];
+  const dates: string[] = [];
+  const start = new Date(`${startDate}T00:00:00Z`);
+  for (let k = 1; ; k += 1) {
+    const target = new Date(start);
+    target.setUTCMonth(start.getUTCMonth() + k * months);
+    const iso = target.toISOString().slice(0, 10);
+    if (iso >= endDate) break;
+    dates.push(iso);
+  }
+  return dates;
 }
