@@ -1,9 +1,11 @@
+import { useState } from 'react';
 // 테스트에서 이 경로만 스텁으로 바꾼다(vite.config.ts). jsdom은 ApexCharts를 그릴 수 없다.
 import ApexChart from '@/components/ui/chart/ApexChart';
 import {
   buildValueChartOptions,
   type ValueInterval,
   type ValuePoint,
+  type ValueZoomWindow,
 } from './valueChartOptions';
 
 export type { ValueInterval, ValuePoint };
@@ -18,6 +20,8 @@ interface ValueLineChartProps {
   intervals?: ValueInterval[];
   /** 마우스나 방향키로 가리킨 지점이 바뀔 때. 상호작용이 끝나도 호출하지 않는다. */
   onActiveChange?: (point: ValuePoint) => void;
+  /** 휠과 드래그로 x축을 확대할 수 있게 한다. 손가락으로 쓰는 기기에서는 켜지 않는다. */
+  zoomable?: boolean;
   /** 스크린 리더가 읽을 요약 */
   label: string;
   seriesLabel?: string;
@@ -40,12 +44,26 @@ export default function ValueLineChart({
   overlay,
   intervals = [],
   onActiveChange,
+  zoomable = false,
   label,
   seriesLabel = '내 전략',
   className = 'aspect-[760/288]',
   formatValue = defaultFormatValue,
   formatDate = defaultFormatDate,
 }: ValueLineChartProps) {
+  // 데이터가 바뀌면 이전 확대 구간은 가리키는 곳이 없다. 어느 데이터의 구간인지 함께 담아 둔다.
+  const [zoom, setZoom] = useState<{
+    points: ValuePoint[];
+    window: ValueZoomWindow | null;
+  }>({ points, window: null });
+  const zoomWindow = zoom.points === points ? zoom.window : null;
+
+  // 드래그 확대는 막을 수 없으므로 손가락으로 쓰는 기기에서는 확대를 통째로 끈다.
+  const canZoom =
+    zoomable &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
   const options = buildValueChartOptions({
     points,
     baseline,
@@ -55,10 +73,13 @@ export default function ValueLineChart({
     formatValue,
     formatDate,
     onActive: onActiveChange,
+    zoomable: canZoom,
+    onZoom: (window) => setZoom({ points, window }),
   });
 
-  const firstDate = points[0]?.date;
-  const lastDate = points[points.length - 1]?.date;
+  // 확대 중이면 보이는 구간의 양 끝을 적는다.
+  const firstDate = points[zoomWindow?.from ?? 0]?.date;
+  const lastDate = points[zoomWindow?.to ?? points.length - 1]?.date;
 
   return (
     <figure aria-label={label} className={`relative m-0 w-full ${className}`}>

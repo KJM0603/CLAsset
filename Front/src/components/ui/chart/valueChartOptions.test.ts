@@ -187,3 +187,41 @@ it('툴팁에 날짜와 금액을 남기고 가리킨 지점을 알린다', () =
   callTooltip(options, 2);
   expect(onActive).toHaveBeenCalledTimes(2);
 });
+
+it('확대를 켜면 휠은 켜고 손가락 확대와 축 재계산은 끈다', () => {
+  const on = buildValueChartOptions({ ...base, zoomable: true });
+  const off = buildValueChartOptions(base);
+
+  expect(off.chart?.zoom).toEqual({ enabled: false });
+  expect(on.chart?.zoom).toMatchObject({
+    enabled: true,
+    type: 'x',
+    // 툴바를 숨기면 기본값 'auto'가 휠을 끈다.
+    allowMouseWheelZoom: true,
+    // 세로 스크롤을 지키려면 손가락 확대는 꺼야 한다.
+    pinch: false,
+    // 축을 다시 잡으면 기준선이 화면 밖으로 나간다.
+    autoScaleYaxis: false,
+    resetControl: true,
+  });
+});
+
+it('확대 구간을 인덱스로 알리고 전체로 돌아오면 null을 알린다', () => {
+  const onZoom = vi.fn();
+  const options = buildValueChartOptions({ ...base, zoomable: true, onZoom });
+  const zoomed = options.chart?.events?.zoomed as (
+    chart: unknown,
+    opts: { xaxis: { min: number; max: number } },
+  ) => void;
+
+  zoomed(null, { xaxis: { min: 0.7, max: 1.4 } });
+  expect(onZoom).toHaveBeenLastCalledWith({ from: 1, to: 2 });
+
+  // 한 점까지 좁혀도 최소 한 칸은 남긴다.
+  zoomed(null, { xaxis: { min: 1, max: 1 } });
+  expect(onZoom).toHaveBeenLastCalledWith({ from: 1, to: 2 });
+
+  // 되돌리기도 같은 이벤트로 온다.
+  zoomed(null, { xaxis: { min: 0, max: 2 } });
+  expect(onZoom).toHaveBeenLastCalledWith(null);
+});

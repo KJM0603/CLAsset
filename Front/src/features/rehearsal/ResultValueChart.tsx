@@ -140,6 +140,7 @@ export default function ResultValueChart({
         }
         intervals={chartIntervals}
         onActiveChange={setActive}
+        zoomable
         label={
           overlay
             ? `일별 평가금액 그래프. 내 전략과 ${overlay.label}을 함께 보여줍니다. 좌우 방향키로 날짜를 이동할 수 있습니다.`

@@ -31,6 +31,16 @@ export interface ValueChartInput {
    * 툴팁만 갱신하므로, 마우스와 방향키를 함께 받는 경로는 이곳뿐이다.
    */
   onActive?: (point: ValuePoint) => void;
+  /** 휠과 드래그로 x축을 확대할 수 있게 한다. 되돌리기 컨트롤이 함께 붙는다. */
+  zoomable?: boolean;
+  /** 확대 구간이 바뀔 때. 전체로 돌아오면 null */
+  onZoom?: (window: ValueZoomWindow | null) => void;
+}
+
+export interface ValueZoomWindow {
+  /** 거래일 인덱스 */
+  from: number;
+  to: number;
 }
 
 interface Series {
@@ -97,6 +107,8 @@ export function buildValueChartOptions({
   formatValue,
   formatDate,
   onActive,
+  zoomable = false,
+  onZoom,
 }: ValueChartInput): ApexOptions {
   const dates = points.map((point) => point.date);
   const mainData = points.map((point) => point.value);
@@ -164,7 +176,35 @@ export function buildValueChartOptions({
       parentHeightOffset: 0,
       animations: { enabled: false },
       toolbar: { show: false },
-      zoom: { enabled: false },
+      zoom: zoomable
+        ? {
+            enabled: true,
+            type: 'x',
+            // 툴바를 숨기면 기본값 'auto'가 휠 확대를 끈다. 되돌리기를 따로 주므로 켜 준다.
+            allowMouseWheelZoom: true,
+            // 두 손가락 확대는 세로 스크롤과 싸운다.
+            pinch: false,
+            // 축을 다시 잡으면 확대 구간에 따라 기준선이 화면 밖으로 나간다.
+            autoScaleYaxis: false,
+            // 확대된 뒤 ApexCharts가 되돌리기 컨트롤을 띄운다. Escape로도 풀린다.
+            resetControl: true,
+            zoomedArea: {
+              fill: { color: primary, opacity: 0.12 },
+              stroke: { color: primary, opacity: 0.4, width: 1 },
+            },
+          }
+        : { enabled: false },
+      events: {
+        zoomed: (_chart, options) => {
+          const last = dates.length - 1;
+          const rawFrom = options?.xaxis?.min ?? 0;
+          const rawTo = options?.xaxis?.max ?? last;
+          const from = Math.max(0, Math.min(Math.round(rawFrom), last));
+          // 한 점까지 좁혀지면 날짜 행이 같은 날짜를 두 번 적는다. 최소 한 칸은 남긴다.
+          const to = Math.min(last, Math.max(Math.round(rawTo), from + 1));
+          onZoom?.(from <= 0 && to >= last ? null : { from, to });
+        },
+      },
       // 축과 범례 자리를 비워 두지 않는다. 눈금은 숨기고 날짜는 컴포넌트가 적는다.
       sparkline: { enabled: true },
     },

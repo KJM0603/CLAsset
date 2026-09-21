@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { chartProbe } from '@/test/chartProbe';
 import ValueLineChart from './ValueLineChart';
 
@@ -75,4 +75,20 @@ it('가리킨 지점을 부모에게 알린다', () => {
     date: '2020-06-30',
     value: 1_100_000,
   });
+});
+
+it('확대하면 아래 날짜를 보이는 구간으로 바꾼다', () => {
+  render(<ValueLineChart points={points} zoomable label="확대 그래프" />);
+
+  expect(screen.getByText('2020.01.02')).toBeTruthy();
+
+  // 차트가 알려 주는 확대 구간을 그대로 흘려 넣는다.
+  const zoomed = chartProbe.options?.chart?.events?.zoomed as (
+    chart: unknown,
+    opts: { xaxis: { min: number; max: number } },
+  ) => void;
+  act(() => zoomed(null, { xaxis: { min: 1, max: 2 } }));
+
+  expect(screen.getByText('2020.06.30')).toBeTruthy();
+  expect(screen.queryByText('2020.01.02')).toBeNull();
 });
