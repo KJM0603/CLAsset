@@ -50,6 +50,7 @@ export function currentSituation(
   );
 }
 
+/** 목록 순서상 마지막 상황인지. 수료 판단이 아니라 이미 수료한 사람의 나갈 문에만 쓴다. */
 export function isLastSituation(situations: Chapter2Situation[], code: string) {
   return situations[situations.length - 1]?.code === code;
 }

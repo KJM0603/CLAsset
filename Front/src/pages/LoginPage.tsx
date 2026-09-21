@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -7,6 +7,11 @@ import InlineFieldError from '@/components/ui/InlineFieldError';
 import AuthCard from '@/features/auth/AuthCard';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { login } from '@/features/auth/api';
+import { readRedirectAfterLogin } from '@/features/auth/redirectAfterLogin';
+import {
+  clearSessionExpired,
+  wasSessionExpired,
+} from '@/features/auth/session';
 
 interface LoginValues {
   email: string;
@@ -43,7 +48,13 @@ function loginValuesFrom(form: HTMLFormElement): LoginValues {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { authenticate } = useAuth();
+  // 보호된 화면에서 밀려왔으면 그 자리로, 그냥 로그인하러 왔으면 홈으로 보낸다.
+  const redirectTo = readRedirectAfterLogin(state) ?? '/home';
+  // 읽기와 지우기를 나눈다. 초기화 함수에서 같이 지우면 StrictMode의 두 번째 호출이 빈손이 된다.
+  const [sessionExpired] = useState(wasSessionExpired);
+  useEffect(clearSessionExpired, []);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -73,7 +84,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       authenticate(await login(values));
-      void navigate('/home', { replace: true });
+      void navigate(redirectTo, { replace: true });
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -101,6 +112,15 @@ export default function LoginPage() {
         </>
       }
     >
+      {sessionExpired && (
+        <p
+          role="status"
+          className="mb-5 rounded-control border border-warning-border bg-warning-bg p-3 text-caption text-warning-text"
+        >
+          로그인 시간이 지나 자동으로 로그아웃됐어요. 다시 로그인하면 하던
+          곳으로 돌아갑니다.
+        </p>
+      )}
       <form className="space-y-5" noValidate onSubmit={handleSubmit}>
         <Input
           id="login-email"

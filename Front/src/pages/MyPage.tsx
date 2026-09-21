@@ -11,6 +11,7 @@ import Pager, {
   SortToggle,
 } from '@/components/ui/ListControls';
 import Spinner from '@/components/ui/Spinner';
+import useModalDialog from '@/components/ui/useModalDialog';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { assetGroups } from '@/features/rehearsal/allocation';
 import {
@@ -142,17 +143,22 @@ function DeleteStrategyDialog({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  // 삭제 중에는 닫지 않는다. 배경 클릭으로 닫는 규칙과 같게 맞춘다.
+  const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
+    useModalDialog<HTMLDivElement>(() => {
+      if (!state.deleting) onClose();
+    });
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !state.deleting) onClose();
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !state.deleting) onClose();
-      }}
     >
       <div
+        ref={dialogRef}
+        onKeyDown={onDialogKeyDown}
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-strategy-title"

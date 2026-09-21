@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import InlineFieldError from '@/components/ui/InlineFieldError';
+import useModalDialog from '@/components/ui/useModalDialog';
 
 /** 보관함에서 전략을 알아볼 수 있을 만큼만 받는다. 서버 상한(255자)보다 짧다. */
 const STRATEGY_TITLE_MAX = 30;
@@ -29,6 +30,11 @@ export default function SaveStrategyDialog({
 }: SaveStrategyDialogProps) {
   const [title, setTitle] = useState('');
   const canSave = title.trim().length > 0;
+  // 저장 중에는 닫지 않는다. 배경 클릭으로 닫는 규칙과 같게 맞춘다.
+  const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
+    useModalDialog<HTMLFormElement>(() => {
+      if (!saving) onClose();
+    });
 
   return (
     <div
@@ -38,6 +44,8 @@ export default function SaveStrategyDialog({
       }}
     >
       <form
+        ref={dialogRef}
+        onKeyDown={onDialogKeyDown}
         role="dialog"
         aria-modal="true"
         aria-labelledby="save-strategy-title"

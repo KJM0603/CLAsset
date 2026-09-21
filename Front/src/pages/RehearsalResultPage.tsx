@@ -972,36 +972,32 @@ function RehearsalResultPageContent({
         </p>
       </Card>
 
-      {(issuesLoading || issuesError || issues) && (
-        <>
-          {issuesLoading && (
-            <Card className="mt-6 flex items-center gap-3" role="status">
-              <Spinner />
-              <p className="text-body text-text-2">
-                구간별 경제 이슈를 불러오고 있어요.
-              </p>
-            </Card>
-          )}
-          {!issuesLoading && issuesError && (
-            <ErrorState
-              className="mt-6"
-              title="경제 이슈를 불러오지 못했어요"
-              description={issuesError}
-              action={
-                <Button onClick={reloadIssues}>경제 이슈 다시 불러오기</Button>
-              }
-            />
-          )}
-          {!issuesLoading && !issuesError && issues && (
-            <IssuesSection
-              response={issues}
-              detailState={{
-                execution,
-                backTo: `/rehearsal/result/${portfolioId}`,
-              }}
-            />
-          )}
-        </>
+      {issuesLoading && (
+        <Card className="mt-6 flex items-center gap-3" role="status">
+          <Spinner />
+          <p className="text-body text-text-2">
+            구간별 경제 이슈를 불러오고 있어요.
+          </p>
+        </Card>
+      )}
+      {!issuesLoading && issuesError && (
+        <ErrorState
+          className="mt-6"
+          title="경제 이슈를 불러오지 못했어요"
+          description={issuesError}
+          action={
+            <Button onClick={reloadIssues}>경제 이슈 다시 불러오기</Button>
+          }
+        />
+      )}
+      {!issuesLoading && !issuesError && issues && (
+        <IssuesSection
+          response={issues}
+          detailState={{
+            execution,
+            backTo: `/rehearsal/result/${portfolioId}`,
+          }}
+        />
       )}
 
       {save?.open && (
