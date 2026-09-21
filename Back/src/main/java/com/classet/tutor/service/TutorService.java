@@ -110,7 +110,7 @@ public class TutorService {
         try {
             completion = llmClient.complete(promptFactory.developerPrompt(), promptFactory.userPayload(context),
                     promptFactory.outputSchema(context));
-            TutorModelOutput output = parse(completion.content());
+            TutorModelOutput output = validator.withUsableChips(parse(completion.content()));
             if (TutorModelOutput.ADVICE_REQUEST.equals(output.userClaimType())) {
                 logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_REDIRECT, started, completion, List.of("ADVICE_MODEL"));
                 return templates.redirect(turnId, context, notice);
@@ -137,9 +137,10 @@ public class TutorService {
         String limit = output.limit() == null || output.limit().isBlank()
                 ? context.scope().limits().getFirst()
                 : output.limit();
-        String resolvedNotice = notice == null && TutorModelOutput.CAUSAL_GUESS.equals(output.userClaimType())
-                ? CAUSAL_NOTICE
-                : notice;
+        // 선택지만 누른 턴에는 짐작이라고 볼 글이 없으므로 모델의 분류를 받지 않는다
+        boolean modelSawGuess = context.message() != null
+                && TutorModelOutput.CAUSAL_GUESS.equals(output.userClaimType());
+        String resolvedNotice = notice == null && modelSawGuess ? CAUSAL_NOTICE : notice;
         return new TutorTurnResponse(turnId, TutorTurnResponse.Source.LLM, context.scope().scopeId(),
                 distinct(output.factRefs()), distinct(output.issueRefs()),
                 new TutorTurnResponse.Explanation(output.feedback(), output.explanation(), limit,
