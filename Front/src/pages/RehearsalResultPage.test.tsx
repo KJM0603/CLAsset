@@ -354,6 +354,48 @@ it('같은 조건 비교를 카드로 보여주고 내 비중과의 차이를 �
   expect(screen.getByText(/주식 −40\.0%p/)).toBeTruthy();
   expect(screen.getByText('+18.4%')).toBeTruthy();
   expect(screen.getByText('−32.7%')).toBeTruthy();
+  // 토글 비교는 비중이 같으므로 리밸런싱 차이를 읽어 준다.
+  expect(screen.getByText('같은 배분, 리밸런싱만 다르게')).toBeTruthy();
+  expect(screen.getByText('리밸런싱 없음 → 분기 · 3회 실행')).toBeTruthy();
+});
+
+it('리밸런싱 없음이면 상단 카드와 요약에 없음으로 표시한다', async () => {
+  renderPage();
+
+  expect(await screen.findByText('1,100만원')).toBeTruthy();
+  expect(screen.getByText('매수 후 보유')).toBeTruthy();
+  expect(screen.getByText('시작 자산 비중')).toBeTruthy();
+  // 리밸런싱 없음: 라벨 "없음"이 상단 카드와 전략 요약 두 곳에 나온다.
+  expect(screen.getAllByText('없음').length).toBeGreaterThanOrEqual(2);
+});
+
+it('리밸런싱이 있으면 횟수·매매금액·그래프 마커·목표 비중으로 표시한다', async () => {
+  vi.mocked(loadRehearsalResult).mockResolvedValue({
+    ...mockExecutionResult,
+    portfolio: { ...mockExecutionResult.portfolio, rebalancing: 'QUARTERLY' },
+    result: {
+      ...mockExecutionResult.result,
+      rebalanceCount: 4,
+      rebalanceTurnover: 1_200_000,
+    },
+  });
+  vi.mocked(getResultGraph).mockResolvedValue({
+    ...mockResultGraph,
+    rebalanceDates: ['2020-04-02', '2020-07-02'],
+  });
+  renderPage();
+
+  expect(await screen.findByText('분기 · 4회')).toBeTruthy();
+  expect(
+    screen.getByText('누적 매매 120만원 · 처음 비중으로 4번 되돌렸어요'),
+  ).toBeTruthy();
+  expect(screen.getByText('목표 자산 비중')).toBeTruthy();
+  const chart = await screen.findByRole('figure', {
+    name: /일별 평가금액 그래프/,
+  });
+  // 시작금 기준선 1개 + 리밸런싱 마커 2개
+  expect(chart.querySelectorAll('.recharts-reference-line')).toHaveLength(3);
+  expect(screen.getByText('리밸런싱 실행일 2회')).toBeTruthy();
 });
 
 const comparisonGraph = {

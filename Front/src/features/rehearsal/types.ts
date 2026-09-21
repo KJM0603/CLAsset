@@ -1,4 +1,6 @@
 export type AssetType = 'ETF' | 'STOCK';
+/** 정기 리밸런싱 정책 (계산 정책 v1.3). 없음·분기(3개월)·연(12개월). 서버 enum과 이름이 같다. */
+export type RebalancingPolicy = 'NONE' | 'QUARTERLY' | 'ANNUAL';
 export interface AssetResponse {
   code: string;
   name: string;
@@ -16,6 +18,7 @@ export interface BacktestRequest {
   bondAmount: number;
   goldAmount: number;
   cashAmount: number;
+  rebalancing: RebalancingPolicy;
 }
 export interface ArchivePortfolioSummary {
   portfolioId: number;
@@ -42,6 +45,8 @@ export interface ArchiveLoadResponse {
       | { type: 'BOND' | 'GOLD' | 'CASH' }
     ) & { amount: number }
   >;
+  /** v1.3 이전 저장 응답에는 없을 수 있다. 없으면 리밸런싱 없음으로 읽는다. */
+  rebalancing?: RebalancingPolicy | null;
 }
 /** 보관함 제외는 soft delete라 Portfolio는 남고 노출 상태만 false가 된다. */
 export interface ArchiveDeleteResponse {
@@ -63,6 +68,8 @@ export interface ExecutionResultResponse {
         | { type: 'BOND' | 'GOLD' | 'CASH' }
       ) & { amount: number }
     >;
+    /** 실행 당시 리밸런싱 정책. v1.3 이전 결과에는 없다. */
+    rebalancing?: RebalancingPolicy | null;
   };
   result: {
     actualStartDate: string;
@@ -76,6 +83,10 @@ export interface ExecutionResultResponse {
       calculationPolicyVersion: string;
       issueDataVersion: string | null;
     };
+    /** 리밸런싱 실행 횟수. v1.3 이전 결과는 null, 없음 정책은 0. */
+    rebalanceCount?: number | null;
+    /** 누적 매매금액(원). v1.3 이전 결과는 null. */
+    rebalanceTurnover?: number | null;
   };
   intervals: Array<{
     intervalId: number;
@@ -103,6 +114,8 @@ export interface ResultGraphResponse {
     date: string;
     value: number;
   }>;
+  /** 리밸런싱이 실행된 거래일(YYYY-MM-DD). 없음 정책이면 빈 배열, v1.3 이전 응답에는 없다. */
+  rebalanceDates?: string[];
 }
 
 export interface PossibleImpactPath {
@@ -194,8 +207,20 @@ export type PortfolioAsset = (
   | { type: 'BOND' | 'GOLD' | 'CASH' }
 ) & { amount: number };
 
-/** 시스템이 만든 비교 전략의 종류. SAVED는 사용자의 저장 전략이다. */
-export type ComparisonType = 'MAX_RETURN' | 'MIN_MDD' | 'MDD_DEFENSE' | 'SAVED';
+/**
+ * 시스템이 만든 비교 전략의 종류. SAVED는 사용자의 저장 전략이다.
+ * v1.2: 사용자 기준선 제약 비교 3종, v1.3: 같은 배분에 리밸런싱만 다른 REBALANCING_TOGGLE.
+ * MAX_RETURN·MIN_MDD·MDD_DEFENSE는 v1.1 이전 실행이 저장한 결과에서만 온다.
+ */
+export type ComparisonType =
+  | 'SAME_RISK_MAX_RETURN'
+  | 'SAME_RETURN_MIN_RISK'
+  | 'NEAREST_BETTER'
+  | 'REBALANCING_TOGGLE'
+  | 'MAX_RETURN'
+  | 'MIN_MDD'
+  | 'MDD_DEFENSE'
+  | 'SAVED';
 
 export interface ResultComparison {
   comparisonType: ComparisonType;
@@ -205,6 +230,8 @@ export interface ResultComparison {
     startDate: string;
     endDate: string;
     assets: PortfolioAsset[];
+    /** 비교 자식의 정책. 격자 3종은 원본과 같고 REBALANCING_TOGGLE은 반대다. */
+    rebalancing?: RebalancingPolicy | null;
   };
   result: {
     resultId: number;
@@ -214,6 +241,8 @@ export interface ResultComparison {
     returnRate: number;
     maxDrawdown: number;
     endAssetRatios: Array<{ type: AssetGroup; ratio: number }>;
+    rebalanceCount?: number | null;
+    rebalanceTurnover?: number | null;
   };
   intervals: ExecutionResultResponse['intervals'];
 }

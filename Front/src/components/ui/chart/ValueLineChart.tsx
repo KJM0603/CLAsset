@@ -24,6 +24,13 @@ export interface ValueInterval {
   color: string;
 }
 
+/** 날짜 한 개를 세로 점선으로 표시하는 마커(예: 리밸런싱 실행일). 그래프에 없는 날짜는 다음 거래일로 맞춘다. */
+export interface ValueMarker {
+  /** YYYY-MM-DD */
+  date: string;
+  label?: string;
+}
+
 interface ValueLineChartProps {
   points: ValuePoint[];
   /** 시작 금액처럼 늘 보여야 하는 기준선. 축 범위에 포함된다. */
@@ -32,6 +39,8 @@ interface ValueLineChartProps {
   overlay?: { label: string; points: ValuePoint[] };
   /** 음영으로 표시할 구간. 순서대로 1부터 번호를 붙인다. */
   intervals?: ValueInterval[];
+  /** 세로 점선 마커. 축 범위 밖은 그리지 않는다. */
+  markers?: ValueMarker[];
   /** 마우스나 방향키로 가리킨 지점이 바뀔 때. 상호작용이 끝나도 호출하지 않는다. */
   onActiveChange?: (point: ValuePoint) => void;
   /** 스크린 리더가 읽을 요약 */
@@ -86,6 +95,7 @@ export default function ValueLineChart({
   baseline,
   overlay,
   intervals = [],
+  markers = [],
   onActiveChange,
   label,
   seriesLabel = '내 전략',
@@ -157,6 +167,19 @@ export default function ValueLineChart({
             strokeDasharray="6 5"
           />
         )}
+        {markers.map((marker) => {
+          const snapped = dates.find((date) => date >= marker.date);
+          if (!snapped) return null;
+          return (
+            <ReferenceLine
+              key={`marker-${marker.date}`}
+              x={snapped}
+              stroke="var(--color-text-4)"
+              strokeDasharray="2 4"
+              className="recharts-value-marker"
+            />
+          );
+        })}
         <Tooltip
           formatter={(value) => formatValue(Number(value))}
           labelFormatter={(value) => formatDate(String(value))}

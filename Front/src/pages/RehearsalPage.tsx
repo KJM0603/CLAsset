@@ -39,7 +39,10 @@ import {
   minimumEndDate,
   normalizeAmountInput,
   parseAmount,
+  REBALANCING_OPTIONS,
   REHEARSAL_POLICY,
+  rebalancingDescription,
+  rebalancingLabel,
   toBacktestRequest,
   validateForm,
   type AllocationRow,
@@ -56,6 +59,7 @@ import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type {
   ArchivePortfolioSummary,
   AssetType,
+  RebalancingPolicy,
 } from '@/features/rehearsal/types';
 
 const money = new Intl.NumberFormat('ko-KR');
@@ -97,6 +101,45 @@ function StepTitle({ number, children }: { number: number; children: string }) {
     </div>
   );
 }
+/**
+ * 리밸런싱 주기 선택 칩. 빠른 기간 설정 칩과 같은 모양이고, 배타 선택이라 radio 의미론을 쓴다.
+ * 선택 스타일은 aria-checked가 아니라 aria-pressed 변형 클래스에 있어 두 속성을 함께 둔다.
+ */
+function RebalancingChips({
+  value,
+  onChange,
+}: {
+  value: RebalancingPolicy;
+  onChange: (value: RebalancingPolicy) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="리밸런싱 주기"
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className="mr-1 text-caption text-text-3">리밸런싱 주기</span>
+      {REBALANCING_OPTIONS.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className="h-9 rounded-full border border-border bg-card px-4 text-caption font-semibold text-text-2 transition-colors hover:border-primary hover:text-primary aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-hover"
+        >
+          {option.label}
+        </button>
+      ))}
+      <span className="text-caption text-text-3">
+        정한 주기마다 오른 자산을 팔고 떨어진 자산을 사서 처음 비중으로
+        되돌려요.
+      </span>
+    </div>
+  );
+}
+
 /** 주식은 종목으로 따로 고르므로 금액 칸은 채권·금·현금만 둔다. */
 const [, ...fixedAssets] = chapter2Assets;
 
@@ -732,6 +775,12 @@ export default function RehearsalPage() {
                   );
                 })}
               </div>
+              <RebalancingChips
+                value={form.rebalancing}
+                onChange={(rebalancing) =>
+                  setForm((previous) => ({ ...previous, rebalancing }))
+                }
+              />
               <div className="rounded-control bg-surface-1 p-4 text-caption leading-relaxed text-text-2">
                 종목은 시작일 기준으로 조회하며, 종료일까지 계산 가능한지는
                 실행할 때 다시 확인해요.
@@ -757,19 +806,33 @@ export default function RehearsalPage() {
               </fieldset>
             </Card>
             <Card className="space-y-5 p-5 sm:p-6">
-              <StepTitle number={3}>고정 운용 조건</StepTitle>
+              <StepTitle number={3}>운용 조건</StepTitle>
               <p className="text-caption text-text-3">
-                이 조건은 변경할 수 없어요.
+                투자 방식과 운용 방식은 고정이고, 리밸런싱은 1단계에서 고른
+                값이에요.
               </p>
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
-                  ['투자 방식', '시작일 일시 투자'],
-                  ['운용 방식', '매수 후 보유'],
-                  ['리밸런싱', '없음'],
-                ].map(([label, value]) => (
+                  { label: '투자 방식', value: '시작일 일시 투자' },
+                  { label: '운용 방식', value: '매수 후 보유' },
+                  {
+                    label: '리밸런싱',
+                    value: rebalancingLabel(form.rebalancing),
+                    // 선택값이 바뀌면 한 줄 설명도 같은 칸 안에서 따라 바뀐다.
+                    description: rebalancingDescription(form.rebalancing),
+                  },
+                ].map(({ label, value, description }) => (
                   <div key={label} className="rounded-control bg-surface-1 p-4">
                     <p className="text-caption text-text-3">{label}</p>
                     <p className="mt-1 font-semibold text-text-1">{value}</p>
+                    {description && (
+                      <p
+                        className="mt-2 text-caption leading-relaxed text-text-3"
+                        aria-live="polite"
+                      >
+                        {description}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -831,7 +894,7 @@ export default function RehearsalPage() {
                   <strong className="text-right">
                     일시 투자 · 매수 후 보유
                     <br />
-                    리밸런싱 없음
+                    리밸런싱 {rebalancingLabel(form.rebalancing)}
                   </strong>
                 </div>
                 {validation.errors.sum && (
