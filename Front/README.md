@@ -125,6 +125,24 @@ await fetch('/api/test/result', {
 
 종목 목록은 현재 소규모 목 데이터 기준 네이티브 select를 사용합니다. 실제 지원 종목 규모 확정 후 검색 UI 필요성을 확인합니다. 금액/최소 기간/지원 기간 정책은 서버가 최종 검증하며, 프론트는 정수·날짜·합계·종목 유효성을 검증합니다. 실행 POST는 자동 재시도하지 않습니다. 응답 유실 시 중복 실행 방지 정책은 백엔드 연동 시 확정해야 합니다.
 
+### 결과 해석·AI 튜터 목
+
+결과 화면의 "결과 해석"은 `GET /api/result/interpretation`, "AI 튜터"는 `POST /api/tutor/turns`를 씁니다. 해석은 결과 화면이 열릴 때 한 번만 조회해 해석 섹션과 튜터가 같이 씁니다. 해석 섹션은 "전체 기간 해석 보기"나 구간 카드로 펼치고 "해석 접기"로 다시 접습니다.
+
+AI 튜터는 `capabilities.tutorAvailable`이 켜져 있을 때 화면 오른쪽 아래에 떠 있는 런처(말풍선 버튼)로 나타나고, 누르면 채팅 창이 열립니다. `sm` 이상에서는 뒤의 결과 화면을 계속 쓸 수 있는 비모달 패널이고 모바일에서는 전체 화면 시트입니다. 해석 섹션의 "AI 챗봇과 같이 읽어 보기"는 보고 있는 범위로 같은 창을 엽니다. 창을 닫거나 범위를 바꿔도 범위별 대화는 결과 화면을 떠날 때까지 남고, 창 안의 학습·사건 링크는 새 탭으로 엽니다.
+
+목 해석은 목 실행 결과(구간 ID 1·2)로 만들고 `capabilities.tutorAvailable`을 켜 둡니다. 목 튜터는 실제 AI를 부르지 않고 `Q.EXPECTATION → Q.CHECK → Q.SUMMARY → Q.FREE` 흐름을 정해진 문장으로 재현하며, "사도 돼요?" 같은 조언 요청에는 `TEMPLATE_REDIRECT`로 답합니다.
+
+| `/rehearsal/result/1?mockScenario=` 값 | 재현 상태                        |
+| -------------------------------------- | -------------------------------- |
+| `result-interpretation-delay`          | 해석 조회 2초 지연               |
+| `result-interpretation-error`          | 해석 조회 `500`                  |
+| `tutor-delay`                          | 튜터 답 2초 지연                 |
+| `tutor-fallback`                       | 준비된 설명(`TEMPLATE_FALLBACK`) |
+| `tutor-disabled`                       | 튜터 `404 TUTOR_DISABLED`        |
+| `tutor-rate-limited`                   | 튜터 `429 TUTOR_RATE_LIMITED`    |
+| `tutor-busy`                           | 튜터 `503 TUTOR_BUSY`            |
+
 ## 공통 UI 데모
 
 개발 서버를 실행한 뒤 http://localhost:5173/dev/ui 에서 공통 UI 컴포넌트의 variant와 상태를 확인할 수 있습니다.

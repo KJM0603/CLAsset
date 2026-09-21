@@ -252,6 +252,11 @@ const comparisonGraphs: ResultGraphResponse[] =
 const executionResults = new Map([
   [mockExecutionResult.portfolioId, mockExecutionResult],
 ]);
+
+/** 목 모드에서 실행한 결과. 결과 해석·튜터 목이 같은 결과로 응답한다. */
+export function findMockExecutionResult(portfolioId: number) {
+  return executionResults.get(portfolioId) ?? null;
+}
 const resultGraphs = new Map([
   [mockResultGraph.portfolioId, mockResultGraph],
   ...comparisonGraphs.map(
