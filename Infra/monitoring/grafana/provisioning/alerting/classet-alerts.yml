@@ -204,3 +204,63 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "종목 가용성 조회가 원본 가격 fallback 으로 돌고 있어요 (원인 {{ .Labels.reason }}). 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행해주세요 (04 2026-09-17)"
+
+      # 바깥 경로 확인 (S15P21A607-208, 05 §15.9). blackbox 가 사용자처럼 공인 주소로 사이트에 들어가 본 결과다.
+      # 맨 위 "수집 대상 응답 없음" 은 backend 를 nginx 없이 직접 보므로 nginx·인증서·바깥 경로 고장을 못 잡는다. 그 빈틈을 이 규칙이 맡는다.
+      # 1분마다 한 번 보므로 2분은 연속 세 번 실패다. 배포 중 backend 교체(수십 초)나 nginx reload 는 걸리지 않는다.
+      # noDataState 는 OK 다. blackbox 컨테이너가 죽어 지표가 끊기면 "수집 대상 응답 없음"(job blackbox)이 이미 울린다
+      - uid: classet-site-probe-failed
+        title: 사이트 바깥 접속 실패
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: probe_success{job="blackbox"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ .Labels.instance }} 에 공인 주소로 2분 넘게 접속이 안 돼요. nginx 컨테이너와 인증서를, API 주소면 backend 도 확인해주세요 (05 §15.9)"
+
+      # 사이트 인증서 만료 임박 (S15P21A607-208). certbot.timer 가 만료 30일 전부터 하루 2번 갱신하고 deploy hook 이 nginx 를 reload 한다(05 §11).
+      # 21일 남았다면 9일 넘게 갱신이 안 됐거나, 갱신은 됐는데 nginx 가 새 인증서를 안 읽은 것이다. blackbox 가 실제로 받은 인증서를 보므로 둘 다 잡힌다.
+      # Let's Encrypt 만료 안내 메일은 2025-06-04 에 끝났다. 만료 전에 오는 알림은 이것뿐이다.
+      # 대상 두 개가 같은 인증서라 둘 다 뜨지만 같은 묶음(alertname)이라 한 번에 온다. 접속 자체가 실패하면 지표가 없어 위 규칙이 알린다
+      - uid: classet-tls-cert-expiring
+        title: 사이트 인증서 만료 임박
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: (probe_ssl_earliest_cert_expiry{job="blackbox"} - time()) / 86400
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [21] }
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "사이트 인증서가 21일 안에 만료돼요. 자동 갱신(만료 30일 전부터)이 안 됐거나 nginx 가 새 인증서를 안 읽었어요. 서비스 서버에서 journalctl -u certbot 과 journalctl -t certbot-deploy-hook 을 확인해주세요 (05 §11)"
