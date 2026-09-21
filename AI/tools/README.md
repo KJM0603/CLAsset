@@ -10,6 +10,41 @@ RUN_GMS=1 bash AI/tools/run-month.sh 2020-06  # 위 + GMS 추출까지
 각 단계는 멱등하다. 중간에 죽어도 같은 명령을 다시 실행하면 이미 끝난 단계는
 건너뛴다. 단계별 소요시간은 `$BASE/timings.json` 에 쌓인다.
 
+GMS 단계는 `GMS_CAMPAIGN_DIR` 하나에 `active.lock` 을 잡고 돈다. 같은 캠페인을
+쓰는 실행 두 개를 동시에 올리면 뒤의 것은 호출 0건(`GMS_BUDGET_EXCEEDED`)으로
+지나가고 빈 스냅샷을 남긴다. 여러 달은 반드시 순차로 돌린다.
+
+## 여러 달을 한 묶음으로 (export)
+
+서비스는 종류당 한 버전만 활성화하고 통째로 교체하므로 새 묶음은 이전 기간을
+전부 담은 누적 버전이어야 한다. 월별 `gms/drafts.json` 을 합쳐 기존
+`export-issues` 에 넣는다. 크레딧은 들지 않는다.
+
+```bash
+cd ~/classet-data
+D=""; for k in $(seq 0 98); do m=$(date -d "2018-05-01 +$k month" +%Y-%m); D="$D rehearsal-$m/gms/drafts.json"; done
+PY=/home/ubuntu/venv/bin/python
+export PYTHONPATH=~/S15P21A607/AI/data-pipeline:~/S15P21A607/AI/news-pipeline
+
+$PY -m classet_data.merge_drafts --draft $D --version issues-2026.07.31-1 \
+    --output merged/issues-2026.07.31-1.draft.json --expect-months 2018-05 2026-07
+$PY -m classet_data.delivery export-issues --draft merged/issues-2026.07.31-1.draft.json \
+    --destination outgoing --start 2018-05-01 --end 2026-07-31 --discovery GDELT
+$PY -m classet_data.delivery validate --bundle outgoing/issues-2026.07.31-1
+```
+
+- `--expect-months` 에 든 달이 하나라도 없으면 병합이 실패한다. Spring 은 `coverage`
+  안의 구간을 `COVERED` 로 응답하므로 빠진 달은 "뉴스가 없던 달"로 잘못 읽힌다.
+  발행 0건인 달도 `drafts.json` 이 있으면 통과한다.
+- 같은 `issueId` 가 두 달에 다른 내용으로 있으면 실패한다(`ISSUE_ID_CONTENT_CONFLICT`).
+  한 달 안의 중복(같은 통신 기사가 URL 둘로 잡힌 경우)은 월별 발행기와 같이 첫
+  사본을 남기고 보고서에 적는다.
+- `--output` 이 이미 있으면 그 `generatedAt` 을 그대로 쓴다. 버전은 불변이라 재실행에
+  새 시각이 붙으면 `IMMUTABLE_VERSION_CONFLICT` 가 난다. 내용을 고쳤으면 `-2` 처럼
+  새 버전으로 낸다.
+- 보고서(`*.report.json`)에 입력별 SHA-256, 중복·충돌·거절 이슈와 사유, 추출기
+  버전 목록, `ranking` 보유 건수가 남는다. 발행 전 이 파일을 읽고 넘긴다.
+
 ## 기본값이 왜 이 값인가
 
 기본값은 전부 실측에서 나왔다. 바꾸기 전에 근거를 같이 본다.

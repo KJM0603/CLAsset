@@ -4,7 +4,7 @@
 //  - 여기서는 실패가 배포가 아니라 **병합**을 막는다. 차단 모드다. 배포 잡 4단계는 경고 모드로 남긴다 —
 //    배포 경로를 막으면 팀 전체가 멈추지만, 병합을 막는 것은 그 MR 하나만 멈춘다.
 //  - 서버 클론(/home/ubuntu/S15P21A607)과 운영 컨테이너를 건드리지 않는다. 전용 워크스페이스에서만 돈다.
-//  - 검사 대상은 MR 소스 브랜치다. 병합 결과가 아니다 (05 §19.5 한계).
+//  - 검사 대상은 MR 소스 브랜치다. 병합 결과가 아니다 (05 §19.6 한계). 마이그레이션 번호만은 dev 와 직접 비교한다 (2b).
 //
 // 이 파일은 Jenkins 가 dev 의 것을 읽는다 (잡 정의: Infra/jenkins/casc.yaml 의 branch('*/dev')).
 // 일부러 그렇게 뒀다 — MR 이 자기를 검사하는 파이프라인을 고쳐서 검사를 건너뛸 수 없어야 한다. 수정도 dev 병합 뒤에 반영된다.
@@ -83,8 +83,66 @@ pipeline {
       }
     }
 
+    stage('2a 실행 권한') {
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // Infra/ 의 .sh 는 cron·certbot·ssh 가 경로로 바로 실행한다. 실행 비트(100755) 없이 들어가면 그 자리에서 exit 126 이다
+        // (04 2026-09-20 오프사이트 백업 cron). Windows 는 core.fileMode=false 라 새 파일이 100644 로 커밋되기 쉽다.
+        // 2단계와 같은 기준으로 이 MR 이 추가·수정한 파일만 본다. Infra/ 밖의 .sh 는 실행 방식이 달라 보지 않는다
+        sh '''
+          files=$(git diff --name-only --diff-filter=AMR "origin/$TARGET...HEAD" -- 'Infra/*.sh')
+          bad=$(for f in $files; do git ls-files -s -- "$f" | awk '$1 != "100755" {print $4}'; done)
+          if [ -n "$bad" ]; then
+            echo "실행 권한(100755) 없이 커밋된 스크립트:"
+            echo "$bad"
+            echo "고치는 법: git update-index --chmod=+x <파일> 로 바꿔 커밋한다"
+            exit 1
+          fi
+          echo "Infra/ .sh 실행 권한 확인: ${files:-바뀐 파일 없음}"
+        '''
+      }
+    }
+
+    stage('2b 마이그레이션 번호') {
+      steps {
+        script { env.FAILED_STAGE = env.STAGE_NAME }
+        // 이 MR 이 새로 들인 마이그레이션(추가·이름 변경)은 dev 의 마지막 번호보다 커야 하고 서로 겹치면 안 된다.
+        // 같으면 버전 중복으로, 작으면 순서 위반으로 Flyway 가 운영 기동을 거부한다 (04 2026-09-21 #153).
+        // 이 잡은 병합 결과가 아니라 소스 브랜치를 검사해서(05 §19.6), 브랜치를 딴 뒤 dev 에 같은 번호가 먼저 들어온 경우는
+        // 테스트가 통과한다. 그래서 dev 의 번호와 직접 비교한다. V1_1 은 Flyway 처럼 1.1 로 읽는다
+        sh '''
+          M=Back/src/main/resources/db/migration
+          ver() { v=${1##*/}; v=${v#V}; v=${v%%__*}; echo "$v" | tr _ .; }
+          added=""
+          for p in $(git diff --name-only --diff-filter=AR "origin/$TARGET...HEAD" -- "$M/"); do
+            case "${p##*/}" in V*__*.sql) added="$added ${p##*/}" ;; esac
+          done
+          if [ -z "$added" ]; then
+            echo "이 MR 이 추가한 마이그레이션 없음"
+            exit 0
+          fi
+          max=$(for p in $(git ls-tree --name-only "origin/$TARGET" "$M/"); do case "${p##*/}" in V*__*.sql) ver "$p" ;; esac; done | sort -V | tail -1)
+          low=""
+          for f in $added; do
+            v=$(ver "$f")
+            if [ -n "$max" ] && [ "$({ echo "$v"; echo "$max"; } | sort -V | tail -1)" = "$max" ]; then low="$low $f"; fi
+          done
+          dup=$(for f in $added; do ver "$f"; done | sort | uniq -d)
+          if [ -n "$low" ] || [ -n "$dup" ]; then
+            echo "마이그레이션 번호가 겹치거나 순서가 맞지 않다. 병합하면 배포에서 백엔드가 기동하지 못한다"
+            if [ -n "$low" ]; then echo "  dev 의 마지막 번호(V$max) 이하:$low"; fi
+            if [ -n "$dup" ]; then echo "  이 MR 안에서 같은 번호: $dup"; fi
+            echo "고치는 법: dev 를 받은 뒤 마지막 번호 다음으로 파일 이름을 바꾼다 (git mv)"
+            exit 1
+          fi
+          echo "마이그레이션 번호 확인: dev 마지막 V$max, 이 MR 이 추가:$added"
+        '''
+      }
+    }
+
+    // BE·FE 를 차례로 돈다. 동시에 돌리면 FE 테스트가 CPU 를 못 받아 시간 초과로 깨질 수 있다 (배포 잡 4단계와 같은 이유, 04 2026-09-21)
     stage('3 검증') {
-      parallel {
+      stages {
         stage('BE 테스트') {
           when { environment name: 'BE_CHANGED', value: 'true' }
           steps {

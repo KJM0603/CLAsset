@@ -211,6 +211,10 @@ def source_from_archive(candidate: dict, output: Path, *, not_after: datetime) -
 
 
 def to_draft(source: dict, output: dict, *, translated_title: str | None = None, selection_extra: dict | None = None, requested_range: dict | None = None) -> dict:
+    # The model may name one channel twice (2025-08: ["TRADE", "TRADE"]).  The handoff
+    # schema requires unique macroVariables, so a duplicate would reject the whole
+    # month at export.  Keep first occurrences; order is part of the public record.
+    output = {**output, "economicChannels": list(dict.fromkeys(output["economicChannels"]))}
     # Stable event identity across runs and representative-article URL variants.
     story_key = digest((output["eventStartDate"] + "|" + output["eventType"] + "|" + normalize_title(source["title"])).encode())
     facts = []

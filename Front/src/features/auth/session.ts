@@ -79,3 +79,23 @@ export function clearAuthSession(
     // 저장소 접근 실패가 로그아웃 처리를 막지 않게 한다.
   }
 }
+
+/*
+ * 로그인 시간이 지나 끊겼다는 표시. 로그인 화면이 한 번 읽고 지운다.
+ * 이 탭에서만 쓰고 끝나는 값이라 저장소에 남기지 않는다. 남기면 새로고침한 뒤나
+ * 다른 탭에서 엉뚱하게 뜨고, 저장소가 막힌 브라우저 예외 처리까지 따라붙는다.
+ */
+let sessionExpired = false;
+
+/** 401로 세션을 지울 때만 부른다. 로그아웃 버튼으로 나갈 때는 안내할 것이 없다. */
+export function markSessionExpired() {
+  sessionExpired = true;
+}
+
+export function wasSessionExpired() {
+  return sessionExpired;
+}
+
+export function clearSessionExpired() {
+  sessionExpired = false;
+}
