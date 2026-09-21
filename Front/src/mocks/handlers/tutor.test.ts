@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TutorTurnResponse } from '@/features/tutor/types';
 import { handleMockRequest } from '@/mocks/handlers';
+import { mockResultIssues } from '@/mocks/handlers/rehearsal';
 
 const post = (body: unknown, pageSearch = '') =>
   handleMockRequest(
@@ -20,6 +21,12 @@ async function turn(body: unknown, pageSearch = '') {
 
 const base = { portfolioId: 1, scopeId: 'I1', prior: [] };
 
+/** 목 튜터는 그 구간에 맞춰진 목 경제 이슈를 모두 가리킨다. */
+const intervalIssueIds = (intervalId: number) =>
+  mockResultIssues.intervals
+    .find((interval) => interval.intervalId === intervalId)!
+    .issues.map((issue) => issue.issueId);
+
 describe('AI 튜터 목 API', () => {
   it('예상 → 확인 → 정리 → 자유 질문 순서로 대화를 이어 간다', async () => {
     const first = await turn({
@@ -31,7 +38,7 @@ describe('AI 튜터 목 API', () => {
       source: 'LLM',
       scopeId: 'I1',
       factIds: ['I1.RETURN'],
-      issueIds: [202003110001],
+      issueIds: intervalIssueIds(1),
       explanation: { conceptIds: ['C.MDD_DEFINITION'] },
       next: { id: 'Q.CHECK' },
     });
