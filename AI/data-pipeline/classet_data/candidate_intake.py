@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 import uuid
 
+from .delivery import DeliveryError, safe_url
 from .major_news_gate import (DEFAULT_MIN_ARTICLES, DEFAULT_MIN_PUBLISHERS,
                               validate_limits, volume_rejection)
 
@@ -205,11 +206,21 @@ def _source_options(record: dict[str, Any], denied_domains: set[str]) -> tuple[l
     _require(isinstance(options, list), "INTAKE_EXPORT_INVALID")
     kept = []
     mismatch = False
+    unsafe = False
     for option in options:
         _require(isinstance(option, dict), "INTAKE_EXPORT_INVALID")
         canonical = option.get("canonicalUrl")
         raw_url = option.get("url")
         _require(isinstance(canonical, str) and isinstance(raw_url, str), "INTAKE_EXPORT_INVALID")
+        # The handoff validator and the Spring importer refuse URLs whose query names
+        # look like credentials (``?key=`` is an article id on some sites).  Such a
+        # source can never be published, so it must not reach GMS and spend credits.
+        try:
+            safe_url(canonical)
+            safe_url(raw_url)
+        except DeliveryError:
+            unsafe = True
+            continue
         try:
             host, domain = _host(canonical), _domain(option.get("domain"))
         except CandidateIntakeError:
@@ -230,6 +241,8 @@ def _source_options(record: dict[str, Any], denied_domains: set[str]) -> tuple[l
         return kept, None
     if mismatch:
         return [], "SOURCE_DOMAIN_MISMATCH"
+    if unsafe:
+        return [], "UNSAFE_SOURCE_URL"
     return [], "SOURCE_OPTIONS_TRUNCATED_AFTER_DENY" if record.get("sourceOptionsTruncated") else "DENIED_DOMAIN"
 
 
