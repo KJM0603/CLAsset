@@ -3,7 +3,7 @@ import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import AllocationList from './AllocationList';
 import { allocationRatios } from './allocation';
-import { comparisonLabels } from './comparisonLabels';
+import { comparisonLabel } from './comparisonLabels';
 import { manwon, percent } from './format';
 import { assetGroupNames } from './issueLabels';
 import type { AssetGroup, ResultComparison } from './types';
@@ -45,7 +45,7 @@ function ComparisonCard({
   overlaid,
   onToggleOverlay,
 }: ComparisonCardProps) {
-  const { name, note } = comparisonLabels[comparison.comparisonType];
+  const { name, note } = comparisonLabel(comparison.comparisonType);
   const ratios = allocationRatios(comparison.portfolio);
   return (
     <article className="flex w-80 shrink-0 snap-start flex-col rounded-panel border border-border bg-surface-1 p-5">
