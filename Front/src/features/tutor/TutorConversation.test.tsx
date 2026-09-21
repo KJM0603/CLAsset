@@ -8,7 +8,7 @@ import { mockResultInterpretation } from '@/mocks/handlers/interpretation';
 import { mockResultIssues } from '@/mocks/handlers/rehearsal';
 import { textContentIs } from '@/test/textContent';
 import { postTutorTurn } from './api';
-import TutorPanel from './TutorPanel';
+import TutorConversation from './TutorConversation';
 import type { TutorTurnResponse } from './types';
 
 vi.mock('./api');
@@ -22,6 +22,7 @@ const scope = mockResultInterpretation.intervals[0]!;
 const PRIVACY_NOTICE =
   '입력한 내용은 답변을 만들기 위해 외부 AI(SSAFY GMS)로 전송돼요. 개인정보는 적지 마세요. AI 답변은 틀릴 수 있고 투자 조언이 아니에요.';
 const CHECK_QUESTION = '이 설명에서 새롭게 알게 된 점은 무엇인가요?';
+const PENDING_TEXT = '챗봇이 답을 준비하고 있어요.';
 
 function reply(overrides: Partial<TutorTurnResponse> = {}): TutorTurnResponse {
   return {
@@ -50,17 +51,17 @@ function reply(overrides: Partial<TutorTurnResponse> = {}): TutorTurnResponse {
 function renderPanel() {
   render(
     <MemoryRouter>
-      <TutorPanel
+      <TutorConversation
+        visible
         portfolioId={1}
         scope={scope}
         concepts={mockResultInterpretation.concepts}
         misconceptions={mockResultInterpretation.misconceptions}
         issues={mockResultIssues}
-        issueDetailState={null}
       />
     </MemoryRouter>,
   );
-  return screen.getByRole('region', { name: 'AI 튜터' });
+  return screen.getByRole('region', { name: '구간 1 대화' });
 }
 
 const chipGroup = (panel: HTMLElement) =>
@@ -142,19 +143,18 @@ it('칩을 고르면 Q.EXPECTATION과 choiceId로 묻고, 답을 이미 가진 �
       ),
     ),
   ).toBeTruthy();
+  // 개념·오해 카드는 제목만 접힌 채로, 사건은 한 줄로 보여준다.
   expect(
-    within(panel).getByRole('heading', {
-      name: '다른 자산이 버티면 전체 하락이 줄 수 있어요',
+    within(panel).getByRole('button', {
+      name: '개념 · 다른 자산이 버티면 전체 하락이 줄 수 있어요',
     }),
   ).toBeTruthy();
   expect(
-    within(panel).getByText(
-      '“금은 위기 때 반드시 오른다”라고 생각하기 쉬워요.',
-    ),
+    within(panel).getByRole('button', {
+      name: '흔한 오해 · 금은 위기 때 반드시 오른다',
+    }),
   ).toBeTruthy();
-  expect(
-    within(panel).getByRole('heading', { name: 'WHO의 코로나19 팬데믹 선언' }),
-  ).toBeTruthy();
+  expect(within(panel).getByText('WHO의 코로나19 팬데믹 선언')).toBeTruthy();
   expect(within(panel).getByText(CHECK_QUESTION)).toBeTruthy();
   expect(
     within(chipGroup(panel)!)
@@ -174,9 +174,7 @@ it('답을 기다리는 동안 대기 표시를 보여주고 칩과 보내기를
 
   await clickChip(panel, '잘 모르겠어요');
 
-  expect(within(panel).getByRole('status').textContent).toBe(
-    '튜터가 답을 준비하고 있어요.',
-  );
+  expect(within(panel).getByText(PENDING_TEXT)).toBeTruthy();
   expect(chipGroup(panel)).toBeNull();
   await userEvent.type(within(panel).getByRole('textbox'), '질문');
   expect(
@@ -186,7 +184,7 @@ it('답을 기다리는 동안 대기 표시를 보여주고 칩과 보내기를
 
   resolve(reply());
   expect(await within(panel).findByText(CHECK_QUESTION)).toBeTruthy();
-  expect(within(panel).queryByRole('status')).toBeNull();
+  expect(within(panel).queryByText(PENDING_TEXT)).toBeNull();
 });
 
 it('직접 쓴 답은 글자 수를 세고 다음 질문 ID와 message로 보낸다', async () => {
@@ -247,36 +245,36 @@ it.each([
   [
     404,
     'TUTOR_DISABLED',
-    'AI 튜터를 지금은 사용할 수 없어요. 위의 결과 해석은 그대로 볼 수 있어요.',
+    'AI 챗봇을 지금은 사용할 수 없어요. 위의 결과 해석은 그대로 볼 수 있어요.',
     true,
   ],
   [
     429,
     'TUTOR_RATE_LIMITED',
-    'AI 튜터 사용 한도에 닿았어요. 잠시 뒤 다시 시도해 주세요.',
+    'AI 챗봇 사용 한도에 닿았어요. 잠시 뒤 다시 시도해 주세요.',
     false,
   ],
   [
     503,
     'TUTOR_BUSY',
-    'AI 튜터가 다른 질문을 처리하고 있어요. 잠시 뒤 다시 시도해 주세요.',
+    'AI 챗봇이 다른 질문을 처리하고 있어요. 잠시 뒤 다시 시도해 주세요.',
     false,
   ],
   [
     0,
     'NETWORK_ERROR',
-    '튜터의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    '챗봇의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
     false,
   ],
   // 같은 404여도 튜터가 꺼진 것이 아니면 입력을 잠그지 않는다.
   [
     404,
     'RESULT_NOT_FOUND',
-    '튜터의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    '챗봇의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
     false,
   ],
 ])(
-  '튜터 오류 %s(%s)는 패널 안에서만 알린다',
+  '튜터 오류 %s(%s)는 대화 안에서만 알린다',
   async (status, code, message, locked) => {
     vi.mocked(postTutorTurn).mockRejectedValue(
       new ApiError({ status, code, message: '서버 문구' }),
@@ -288,7 +286,7 @@ it.each([
     expect((await within(panel).findByRole('alert')).textContent).toBe(message);
     // 보내지 못한 답은 대화에 남기지 않는다.
     expect(
-      within(panel).queryByText('튜터가 답을 준비하고 있어요.'),
+      within(panel).queryByText('챗봇이 답을 준비하고 있어요.'),
     ).toBeNull();
     expect(
       (within(panel).getByRole('textbox') as HTMLTextAreaElement).disabled,
@@ -383,4 +381,84 @@ it('Enter를 누르면 쓴 답을 보낸다', async () => {
   await userEvent.type(within(panel).getByRole('textbox'), '질문이에요{Enter}');
 
   expect(requestAt(0)).toMatchObject({ message: '질문이에요' });
+});
+
+it('개념·오해 카드는 접힌 채로 나오고, 펼치면 본문·한계와 새 탭으로 여는 학습 링크가 보인다', async () => {
+  vi.mocked(postTutorTurn).mockResolvedValue(reply());
+  const panel = renderPanel();
+  await clickChip(panel, '예상과 달랐어요');
+
+  const concept = await within(panel).findByRole('button', {
+    name: '개념 · 다른 자산이 버티면 전체 하락이 줄 수 있어요',
+  });
+  expect(concept.getAttribute('aria-expanded')).toBe('false');
+  expect(within(panel).queryByText(/분산은 수익 보장이 아니라/)).toBeNull();
+  expect(within(panel).queryByRole('link', { name: /다시 보기/ })).toBeNull();
+
+  await userEvent.click(concept);
+
+  expect(concept.getAttribute('aria-expanded')).toBe('true');
+  expect(within(panel).getByText(/분산은 수익 보장이 아니라/)).toBeTruthy();
+  expect(
+    within(panel).getByText(
+      '한계 · 이번 구간에서 버틴 자산이 다음 하락에서도 버틴다는 보장은 없어요.',
+    ),
+  ).toBeTruthy();
+  // 채팅 창에서 화면을 떠나면 대화가 사라지므로 학습 링크는 새 탭으로 연다.
+  const link = within(panel).getByRole('link', {
+    name: 'Chapter 1 · 집중과 분산 다시 보기',
+  });
+  expect(link.getAttribute('href')).toBe('/learning/chapters/1/C1-24');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+
+  await userEvent.click(
+    within(panel).getByRole('button', {
+      name: '흔한 오해 · 금은 위기 때 반드시 오른다',
+    }),
+  );
+  expect(within(panel).getByText(/금도 함께 떨어질 수 있어요/)).toBeTruthy();
+
+  await userEvent.click(concept);
+  expect(concept.getAttribute('aria-expanded')).toBe('false');
+  expect(within(panel).queryByText(/분산은 수익 보장이 아니라/)).toBeNull();
+});
+
+it('사건 상세도 대화가 사라지지 않게 새 탭으로 연다', async () => {
+  vi.mocked(postTutorTurn).mockResolvedValue(reply());
+  const panel = renderPanel();
+  await clickChip(panel, '예상과 달랐어요');
+
+  const detail = await within(panel).findByRole('link', {
+    name: 'WHO의 코로나19 팬데믹 선언 상세 보기',
+  });
+  expect(detail.getAttribute('href')).toBe(
+    '/rehearsal/result/1/issues/202003110001?issueDataVersion=fixture-handoff.v2',
+  );
+  expect(detail.getAttribute('target')).toBe('_blank');
+  expect(detail.getAttribute('rel')).toBe('noopener noreferrer');
+});
+
+it.each([
+  ['목록에 다 들어오면 맨 아래로', 900, 700],
+  ['목록보다 길면 방금 보낸 말부터 보이게', 500, 488],
+])('새 답이 오면 대화 목록을 내린다: %s', async (_, answerTop, expected) => {
+  vi.mocked(postTutorTurn).mockResolvedValue(reply());
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(
+    answerTop,
+  );
+  const panel = renderPanel();
+  const list = panel.querySelector('ol')!.parentElement!;
+  Object.defineProperty(list, 'scrollHeight', { value: 1000 });
+  Object.defineProperty(list, 'clientHeight', { value: 300 });
+  const scrollTo = vi.fn();
+  list.scrollTo = scrollTo;
+
+  await clickChip(panel, '예상과 달랐어요');
+  await within(panel).findByText(CHECK_QUESTION);
+
+  // 보내는 중 표시가 생겼을 때 한 번, 답이 왔을 때 한 번.
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: expected });
+  vi.restoreAllMocks();
 });

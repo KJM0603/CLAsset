@@ -11,9 +11,11 @@ import DonutChart from '@/components/ui/chart/DonutChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import InterpretationSection from '@/features/interpretation/InterpretationSection';
 import {
+  OVERVIEW_SCOPE_ID,
   intervalScopeId,
   moveToInterpretation,
 } from '@/features/interpretation/model';
+import { useResultInterpretation } from '@/features/interpretation/useResultInterpretation';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
@@ -49,6 +51,8 @@ import type {
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
+import TutorWidget from '@/features/tutor/TutorWidget';
+import { useTutorWindow } from '@/features/tutor/useTutorWindow';
 
 function validGraph(
   graph: ResultGraphResponse,
@@ -479,8 +483,14 @@ function RehearsalResultPageContent({
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [comparisonRetry, setComparisonRetry] = useState(0);
-  // 결과 해석에서 보고 있는 범위(P, I1~I3). 처음 열기 전에는 null이고 해석도 조회하지 않는다.
+  // 결과 해석에서 보고 있는 범위(P, I1~I3). 접혀 있으면 null이다.
   const [selectedScopeId, setSelectedScopeId] = useState<string | null>(null);
+  // 해석은 결과를 받은 뒤 한 번만 조회해 해석 섹션과 떠 있는 AI 튜터가 같이 쓴다.
+  const interpretation = useResultInterpretation(
+    portfolioId,
+    execution !== null,
+  );
+  const tutor = useTutorWindow();
   // 겹쳐 보기는 비교 Portfolio의 그래프를 따로 조회한다. 화면에 머무는 동안만 유지한다.
   const [overlay, setOverlay] = useState<OverlayState | null>(null);
   const overlayRequest = useRef<AbortController | null>(null);
@@ -963,6 +973,8 @@ function RehearsalResultPageContent({
         portfolioId={portfolioId}
         selectedScopeId={selectedScopeId}
         onSelectScope={setSelectedScopeId}
+        interpretation={interpretation}
+        onOpenTutor={tutor.openAt}
         issues={issues}
         issuesLoading={issuesLoading}
         issuesError={issuesError}
@@ -1040,6 +1052,14 @@ function RehearsalResultPageContent({
           }}
         />
       )}
+
+      <TutorWidget
+        state={interpretation.state}
+        tutor={tutor}
+        fallbackScopeId={selectedScopeId ?? OVERVIEW_SCOPE_ID}
+        portfolioId={portfolioId}
+        issues={issues}
+      />
 
       {save?.open && (
         <SaveStrategyDialog

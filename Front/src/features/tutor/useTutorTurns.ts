@@ -44,7 +44,7 @@ const FREE_QUESTION: TutorQuestionView = {
 };
 
 /**
- * 튜터 오류는 패널 안에서만 알린다. 결과 해석 섹션은 그대로 둔다.
+ * 튜터 오류는 채팅 창 안에서만 알린다. 결과 해석 섹션은 그대로 둔다.
  * 상태 코드가 아니라 오류 코드로 가른다. 결과가 없을 때도 404가 오므로, 튜터가 꺼진 경우만 입력을 잠근다.
  */
 export function tutorErrorOf(cause: unknown): TutorError {
@@ -53,25 +53,25 @@ export function tutorErrorOf(cause: unknown): TutorError {
     return {
       kind: 'disabled',
       message:
-        'AI 튜터를 지금은 사용할 수 없어요. 위의 결과 해석은 그대로 볼 수 있어요.',
+        'AI 챗봇을 지금은 사용할 수 없어요. 위의 결과 해석은 그대로 볼 수 있어요.',
     };
   }
   if (code === 'TUTOR_RATE_LIMITED') {
     return {
       kind: 'rate-limited',
-      message: 'AI 튜터 사용 한도에 닿았어요. 잠시 뒤 다시 시도해 주세요.',
+      message: 'AI 챗봇 사용 한도에 닿았어요. 잠시 뒤 다시 시도해 주세요.',
     };
   }
   if (code === 'TUTOR_BUSY') {
     return {
       kind: 'busy',
       message:
-        'AI 튜터가 다른 질문을 처리하고 있어요. 잠시 뒤 다시 시도해 주세요.',
+        'AI 챗봇이 다른 질문을 처리하고 있어요. 잠시 뒤 다시 시도해 주세요.',
     };
   }
   return {
     kind: 'failed',
-    message: '튜터의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    message: '챗봇의 답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   };
 }
 
@@ -119,7 +119,7 @@ function currentQuestion(
 
 /**
  * 튜터 대화 상태. 서버는 대화를 저장하지 않으므로 질문 ID와 직전 문답을 화면이 들고 있다가 보낸다.
- * 범위가 바뀌면 패널을 새로 만들어 대화를 비운다.
+ * 범위마다 대화 컴포넌트가 하나씩 이 훅을 쓰고, 채팅 창이 그 컴포넌트를 숨긴 채 마운트해 두어 대화를 지킨다.
  */
 export function useTutorTurns(portfolioId: number, scope: InterpretationScope) {
   const [exchanges, setExchanges] = useState<TutorExchange[]>([]);

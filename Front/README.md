@@ -127,7 +127,11 @@ await fetch('/api/test/result', {
 
 ### 결과 해석·AI 튜터 목
 
-결과 화면의 "결과 해석"은 `GET /api/result/interpretation`, 그 안의 "AI 튜터"는 `POST /api/tutor/turns`를 씁니다. 목 해석은 목 실행 결과(구간 ID 1·2)로 만들고 `capabilities.tutorAvailable`을 켜 둡니다. 목 튜터는 실제 AI를 부르지 않고 `Q.EXPECTATION → Q.CHECK → Q.SUMMARY → Q.FREE` 흐름을 정해진 문장으로 재현하며, "사도 돼요?" 같은 조언 요청에는 `TEMPLATE_REDIRECT`로 답합니다.
+결과 화면의 "결과 해석"은 `GET /api/result/interpretation`, "AI 튜터"는 `POST /api/tutor/turns`를 씁니다. 해석은 결과 화면이 열릴 때 한 번만 조회해 해석 섹션과 튜터가 같이 씁니다. 해석 섹션은 "전체 기간 해석 보기"나 구간 카드로 펼치고 "해석 접기"로 다시 접습니다.
+
+AI 튜터는 `capabilities.tutorAvailable`이 켜져 있을 때 화면 오른쪽 아래에 떠 있는 런처(말풍선 버튼)로 나타나고, 누르면 채팅 창이 열립니다. `sm` 이상에서는 뒤의 결과 화면을 계속 쓸 수 있는 비모달 패널이고 모바일에서는 전체 화면 시트입니다. 해석 섹션의 "AI 챗봇과 같이 읽어 보기"는 보고 있는 범위로 같은 창을 엽니다. 창을 닫거나 범위를 바꿔도 범위별 대화는 결과 화면을 떠날 때까지 남고, 창 안의 학습·사건 링크는 새 탭으로 엽니다.
+
+목 해석은 목 실행 결과(구간 ID 1·2)로 만들고 `capabilities.tutorAvailable`을 켜 둡니다. 목 튜터는 실제 AI를 부르지 않고 `Q.EXPECTATION → Q.CHECK → Q.SUMMARY → Q.FREE` 흐름을 정해진 문장으로 재현하며, "사도 돼요?" 같은 조언 요청에는 `TEMPLATE_REDIRECT`로 답합니다.
 
 | `/rehearsal/result/1?mockScenario=` 값 | 재현 상태                        |
 | -------------------------------------- | -------------------------------- |

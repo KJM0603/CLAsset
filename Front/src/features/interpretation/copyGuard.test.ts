@@ -22,7 +22,13 @@ it('결과 해석·AI 튜터 고정 문구에 채점·추천·없는 지표 표�
     expect.arrayContaining([
       './InterpretationSection.tsx',
       './ReflectionQuestion.tsx',
-      '../tutor/TutorPanel.tsx',
+      './ScopeButtons.tsx',
+      '../tutor/TutorComposer.tsx',
+      '../tutor/TutorConversation.tsx',
+      '../tutor/TutorLauncher.tsx',
+      '../tutor/TutorReply.tsx',
+      '../tutor/TutorWidget.tsx',
+      '../tutor/TutorWindow.tsx',
     ]),
   );
   for (const [file, source] of Object.entries(sources)) {

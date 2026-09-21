@@ -9,8 +9,11 @@ import type { Concept, LearningRef, Misconception } from './types';
  */
 export function LearningRefLink({
   learningRef,
+  newTab = false,
 }: {
   learningRef: LearningRef | null;
+  /** 튜터 채팅 창처럼 화면을 떠나면 대화가 사라지는 자리에서는 새 탭으로 연다. */
+  newTab?: boolean;
 }) {
   if (!learningRef) return null;
   if (learningRef.chapterId !== 1 || !learningRef.pageId) {
@@ -24,6 +27,7 @@ export function LearningRefLink({
     <Link
       to={learningPath(learningRef.pageId)}
       state={{ skipProgressSave: true }}
+      {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className="mt-2 inline-flex min-h-touch items-center text-caption font-semibold text-primary-hover underline-offset-2 hover:underline"
     >
       {learningRef.label} 다시 보기
@@ -35,8 +39,6 @@ interface ConceptCardProps {
   concept: Concept;
   /** 쉬운 설명을 먼저 보여준다. "잘 모르겠어요"를 골랐을 때 쓴다. */
   easierFirst?: boolean;
-  /** 튜터 대화처럼 좁은 자리에서는 한계 문장을 빼고 짧게 보여준다. */
-  compact?: boolean;
   /** 이 설명을 고른 이유처럼 카드 아래에 붙일 내용 */
   children?: ReactNode;
 }
@@ -44,13 +46,10 @@ interface ConceptCardProps {
 export function ConceptCard({
   concept,
   easierFirst = false,
-  compact = false,
   children,
 }: ConceptCardProps) {
   return (
-    <article
-      className={`rounded-panel border border-border bg-surface-1 ${compact ? 'p-3' : 'p-4'}`}
-    >
+    <article className="rounded-panel border border-border bg-surface-1 p-4">
       <h4 className="text-body font-semibold text-text-1">{concept.title}</h4>
       {easierFirst ? (
         <>
@@ -66,9 +65,7 @@ export function ConceptCard({
       ) : (
         <p className="mt-2 text-body text-text-2">{concept.body}</p>
       )}
-      {!compact && (
-        <p className="mt-2 text-caption text-text-4">한계 · {concept.limit}</p>
-      )}
+      <p className="mt-2 text-caption text-text-4">한계 · {concept.limit}</p>
       {children}
       <LearningRefLink learningRef={concept.learningRef} />
     </article>

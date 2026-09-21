@@ -9,9 +9,9 @@ import { mockResultIssues } from '@/mocks/handlers/rehearsal';
 import { getResultInterpretation } from './api';
 import InterpretationSection from './InterpretationSection';
 import ReflectionQuestion from './ReflectionQuestion';
+import { useResultInterpretation } from './useResultInterpretation';
 
 vi.mock('./api');
-vi.mock('@/features/tutor/api');
 
 afterEach(() => {
   cleanup();
@@ -36,12 +36,15 @@ function QuestionHarness({ onSelect }: { onSelect: (id: string) => void }) {
 }
 
 function SectionHarness({ scopeId }: { scopeId: string }) {
+  const interpretation = useResultInterpretation(1, true);
   return (
     <MemoryRouter>
       <InterpretationSection
         portfolioId={1}
         selectedScopeId={scopeId}
         onSelectScope={() => {}}
+        interpretation={interpretation}
+        onOpenTutor={() => {}}
         issues={mockResultIssues}
         issuesLoading={false}
         issuesError={null}

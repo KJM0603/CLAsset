@@ -13,9 +13,10 @@ type Settled =
   | { key: string; outcome: 'error'; error: string };
 
 /**
- * 결과 해석을 사용자가 처음 열 때 한 번만 조회한다.
+ * 결과 해석을 open이 처음 true가 될 때 한 번만 조회한다. 결과 화면은 실행 결과를 받은 뒤에 열고,
+ * 받은 상태를 해석 섹션과 떠 있는 AI 튜터에 같이 내려 준다.
  *
- * 해석 묶음에 전체 기간과 모든 구간이 들어 있어 범위를 바꾸거나 섹션을 다시 열어도 조회하지 않는다.
+ * 해석 묶음에 전체 기간과 모든 구간이 들어 있어 범위를 바꾸거나 섹션을 접었다 펴도 조회하지 않는다.
  * 실패했을 때만 retry로 다시 부르고, 화면을 떠나면 진행 중인 요청을 취소한다.
  */
 export function useResultInterpretation(portfolioId: number, open: boolean) {

@@ -5,15 +5,14 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { ResultIssuesResponse } from '@/features/rehearsal/types';
-import { postTutorTurn } from '@/features/tutor/api';
 import { mockResultInterpretation } from '@/mocks/handlers/interpretation';
 import { mockResultIssues } from '@/mocks/handlers/rehearsal';
 import { textContentIs } from '@/test/textContent';
 import { getResultInterpretation } from './api';
 import InterpretationSection from './InterpretationSection';
+import { useResultInterpretation } from './useResultInterpretation';
 
 vi.mock('./api');
-vi.mock('@/features/tutor/api');
 
 beforeEach(() => {
   vi.mocked(getResultInterpretation).mockResolvedValue(
@@ -45,11 +44,15 @@ function Harness({
   issues = mockResultIssues,
 }: HarnessProps) {
   const [scopeId, setScopeId] = useState<string | null>(initialScopeId);
+  // 해석은 결과 화면이 한 번 조회해 넘겨 준다.
+  const interpretation = useResultInterpretation(1, true);
   return (
     <InterpretationSection
       portfolioId={1}
       selectedScopeId={scopeId}
       onSelectScope={setScopeId}
+      interpretation={interpretation}
+      onOpenTutor={onOpenTutor}
       issues={issues}
       issuesLoading={false}
       issuesError={null}
@@ -72,15 +75,18 @@ function renderSection(props: HarnessProps = {}) {
   );
 }
 
+const onOpenTutor = vi.fn();
+
 const findLayer = (name: string) => screen.findByRole('region', { name });
 const OVERVIEW_QUESTION = '이 전략의 전체 결과는 예상했던 것과 비슷했나요?';
 const PAST_RESULT = '과거 결과는 미래를 예측하거나 보장하지 않아요.';
 
-it('열기 전에는 조회하지 않고, 처음 열 때 한 번만 조회한다', async () => {
+it('접힌 상태에서는 해석 내용을 보여주지 않고, 열면 넘겨받은 해석을 보여준다', async () => {
   renderSection();
 
   expect(screen.getByRole('region', { name: '결과 해석' })).toBeTruthy();
-  expect(getResultInterpretation).not.toHaveBeenCalled();
+  expect(screen.queryByRole('group', { name: '해석 범위' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '해석 접기' })).toBeNull();
 
   await userEvent.click(
     screen.getByRole('button', { name: '전체 기간 해석 보기' }),
@@ -88,13 +94,37 @@ it('열기 전에는 조회하지 않고, 처음 열 때 한 번만 조회한다
 
   expect(await findLayer('계산으로 확인한 사실')).toBeTruthy();
   expect(getResultInterpretation).toHaveBeenCalledTimes(1);
-  expect(getResultInterpretation).toHaveBeenCalledWith(
-    1,
-    expect.any(AbortSignal),
-  );
 });
 
-it('핵심 수치를 먼저 크게 보여주고 성찰 질문, 세 층, AI 튜터, 고정 문구 순서로 둔다', async () => {
+it.each([0, 1])(
+  '해석 접기(%s번째 버튼)를 누르면 접힌 처음 상태로 돌아가고 다시 여는 버튼으로 포커스를 옮긴다',
+  async (index) => {
+    renderSection({ initialScopeId: 'I1' });
+    await findLayer('계산으로 확인한 사실');
+
+    // 내용이 길어 제목 줄과 맨 아래에 하나씩 둔다.
+    const collapse = screen.getAllByRole('button', { name: '해석 접기' });
+    expect(collapse).toHaveLength(2);
+    await userEvent.click(collapse[index]!);
+
+    expect(
+      screen.queryByRole('region', { name: '계산으로 확인한 사실' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: '해석 접기' })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: '전체 기간 해석 보기' }),
+    );
+
+    // 다시 펴도 받은 해석을 그대로 쓴다.
+    await userEvent.click(
+      screen.getByRole('button', { name: '전체 기간 해석 보기' }),
+    );
+    expect(await findLayer('계산으로 확인한 사실')).toBeTruthy();
+    expect(getResultInterpretation).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('핵심 수치를 먼저 크게 보여주고 성찰 질문, 세 층, AI 챗봇 안내, 고정 문구 순서로 둔다', async () => {
   renderSection({ initialScopeId: 'P' });
   const facts = await findLayer('계산으로 확인한 사실');
 
@@ -112,19 +142,26 @@ it('핵심 수치를 먼저 크게 보여주고 성찰 질문, 세 층, AI 튜�
     '계산으로 확인한 사실',
     '출처로 확인한 사건',
     '가능한 설명과 한계',
-    'AI 튜터',
   ]);
   const question = screen.getByRole('heading', { name: OVERVIEW_QUESTION });
   expect(
     keyFact.compareDocumentPosition(question) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  const notice = screen.getByText(PAST_RESULT);
+  // 튜터는 떠 있는 채팅 창에 있고, 섹션에는 그 창을 여는 안내만 둔다.
+  const invite = screen.getByRole('button', {
+    name: 'AI 챗봇과 같이 읽어 보기',
+  });
   expect(
     screen
-      .getByRole('region', { name: 'AI 튜터' })
-      .compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
+      .getByRole('region', { name: '가능한 설명과 한계' })
+      .compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+  expect(
+    invite.compareDocumentPosition(screen.getByText(PAST_RESULT)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
 
   // 전체 기간 사실은 모두 보여주고 반올림 안내를 붙인다.
   expect(within(facts).getAllByRole('listitem')).toHaveLength(
@@ -263,7 +300,7 @@ it('해석 조회에 실패하면 섹션 안에서 다시 시도한다', async (
   expect(getResultInterpretation).toHaveBeenCalledTimes(2);
 });
 
-it('튜터를 켤 수 없으면 AI 튜터 패널을 보여주지 않는다', async () => {
+it('튜터를 켤 수 없으면 AI 챗봇 안내를 보여주지 않는다', async () => {
   vi.mocked(getResultInterpretation).mockResolvedValue({
     ...mockResultInterpretation,
     capabilities: { tutorAvailable: false },
@@ -271,52 +308,26 @@ it('튜터를 켤 수 없으면 AI 튜터 패널을 보여주지 않는다', asy
   renderSection({ initialScopeId: 'P' });
 
   expect(await findLayer('가능한 설명과 한계')).toBeTruthy();
-  expect(screen.queryByRole('region', { name: 'AI 튜터' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'AI 챗봇과 같이 읽어 보기' }),
+  ).toBeNull();
 });
 
-it('범위를 바꾸면 튜터 대화를 처음부터 다시 시작한다', async () => {
-  vi.mocked(postTutorTurn).mockResolvedValue({
-    turnId: 'turn-1',
-    source: 'LLM',
-    scopeId: 'P',
-    factIds: [],
-    issueIds: [],
-    explanation: {
-      feedback: '괜찮아요. 쉬운 말로 먼저 풀어 볼게요.',
-      body: null,
-      limit: null,
-      conceptIds: [],
-      misconceptionIds: [],
-    },
-    next: {
-      id: 'Q.CHECK',
-      text: '이 설명에서 새롭게 알게 된 점은 무엇인가요?',
-      chips: [],
-    },
-    notice: null,
-  });
+it('AI 챗봇과 같이 읽어 보기는 지금 보고 있는 범위로 채팅 창을 연다', async () => {
   renderSection({ initialScopeId: 'P' });
-  const tutor = await findLayer('AI 튜터');
+  await findLayer('가능한 설명과 한계');
 
   await userEvent.click(
-    within(within(tutor).getByRole('group', { name: '답 고르기' })).getByRole(
-      'button',
-      { name: '잘 모르겠어요' },
-    ),
+    screen.getByRole('button', { name: 'AI 챗봇과 같이 읽어 보기' }),
   );
-  expect(
-    await within(tutor).findByText('괜찮아요. 쉬운 말로 먼저 풀어 볼게요.'),
-  ).toBeTruthy();
+  expect(onOpenTutor).toHaveBeenLastCalledWith('P');
 
-  await userEvent.click(screen.getByRole('button', { name: '구간 1' }));
-
-  const next = screen.getByRole('region', { name: 'AI 튜터' });
-  expect(
-    within(next).queryByText('괜찮아요. 쉬운 말로 먼저 풀어 볼게요.'),
-  ).toBeNull();
-  expect(
-    within(next).getByText('이 구간의 결과는 예상했던 것과 비슷했나요?'),
-  ).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: '구간 2' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: 'AI 챗봇과 같이 읽어 보기' }),
+  );
+  expect(onOpenTutor).toHaveBeenLastCalledWith('I2');
+  expect(onOpenTutor).toHaveBeenCalledTimes(2);
 });
 
 it('보이는 문구에 채점·추천·없는 지표 표현이 없다', async () => {
