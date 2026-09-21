@@ -109,33 +109,70 @@ pipeline {
         // 이 MR 이 새로 들인 마이그레이션(추가·이름 변경)은 dev 의 마지막 번호보다 커야 하고 서로 겹치면 안 된다.
         // 같으면 버전 중복으로, 작으면 순서 위반으로 Flyway 가 운영 기동을 거부한다 (04 2026-09-21 #153).
         // 이 잡은 병합 결과가 아니라 소스 브랜치를 검사해서(05 §19.6), 브랜치를 딴 뒤 dev 에 같은 번호가 먼저 들어온 경우는
-        // 테스트가 통과한다. 그래서 dev 의 번호와 직접 비교한다. V1_1 은 Flyway 처럼 1.1 로 읽는다
+        // 테스트가 통과한다. 그래서 dev 의 번호와 직접 비교한다. V1_1 은 Flyway 처럼 1.1 로 읽는다.
+        // dev 에 같은 경로·같은 내용으로 이미 있는 파일은 새 마이그레이션이 아니므로 뺀다. 그 파일이 들어간 dev 를 브랜치가
+        // 아직 안 받았을 때 생긴다(04 2026-09-21 검증 #91: 백엔드 MR 이 먼저 병합한 V14 를 프론트 브랜치도 똑같이 갖고 있었다).
+        // 이름은 같은데 내용이 다르면 따로 알린다. 번호를 바꾸라는 안내를 따르면 같은 변경이 두 번 들어가기 때문이다
         sh '''
           M=Back/src/main/resources/db/migration
           ver() { v=${1##*/}; v=${v#V}; v=${v%%__*}; echo "$v" | tr _ .; }
+          dev_files=$(git ls-tree --name-only "origin/$TARGET" "$M/")
           added=""
+          same=""
           for p in $(git diff --name-only --diff-filter=AR "origin/$TARGET...HEAD" -- "$M/"); do
-            case "${p##*/}" in V*__*.sql) added="$added ${p##*/}" ;; esac
+            case "${p##*/}" in V*__*.sql) ;; *) continue ;; esac
+            if git cat-file -e "origin/$TARGET:$p" 2>/dev/null && [ "$(git rev-parse "origin/$TARGET:$p")" = "$(git rev-parse "HEAD:$p")" ]; then
+              same="$same ${p##*/}"
+            else
+              added="$added $p"
+            fi
           done
+          if [ -n "$same" ]; then echo "dev 에 같은 내용으로 이미 있어 새 마이그레이션이 아닌 파일:$same"; fi
           if [ -z "$added" ]; then
-            echo "이 MR 이 추가한 마이그레이션 없음"
+            echo "이 MR 이 새로 추가한 마이그레이션 없음"
             exit 0
           fi
-          max=$(for p in $(git ls-tree --name-only "origin/$TARGET" "$M/"); do case "${p##*/}" in V*__*.sql) ver "$p" ;; esac; done | sort -V | tail -1)
+          max=$(for q in $dev_files; do case "${q##*/}" in V*__*.sql) ver "$q" ;; esac; done | sort -V | tail -1)
+          changed=""
+          clash=""
           low=""
-          for f in $added; do
+          new=""
+          for p in $added; do
+            f=${p##*/}
             v=$(ver "$f")
-            if [ -n "$max" ] && [ "$({ echo "$v"; echo "$max"; } | sort -V | tail -1)" = "$max" ]; then low="$low $f"; fi
+            if git cat-file -e "origin/$TARGET:$p" 2>/dev/null; then
+              changed="$changed $f"
+              continue
+            fi
+            hit=""
+            for q in $dev_files; do
+              case "${q##*/}" in V*__*.sql)
+                if [ "$(ver "$q")" = "$v" ]; then hit="${q##*/}"; fi ;;
+              esac
+            done
+            if [ -n "$hit" ]; then
+              clash="$clash $f(dev: $hit)"
+            elif [ -n "$max" ] && [ "$({ echo "$v"; echo "$max"; } | sort -V | tail -1)" = "$max" ]; then
+              low="$low $f"
+            else
+              new="$new $f"
+            fi
           done
-          dup=$(for f in $added; do ver "$f"; done | sort | uniq -d)
-          if [ -n "$low" ] || [ -n "$dup" ]; then
-            echo "마이그레이션 번호가 겹치거나 순서가 맞지 않다. 병합하면 배포에서 백엔드가 기동하지 못한다"
-            if [ -n "$low" ]; then echo "  dev 의 마지막 번호(V$max) 이하:$low"; fi
+          dup=$(for p in $added; do ver "$p"; done | sort | uniq -d)
+          if [ -n "$changed$clash$low$dup" ]; then
+            echo "마이그레이션이 dev 와 맞지 않는다. 병합하면 배포에서 백엔드가 기동하지 못한다"
+            echo "먼저 dev 를 받아(merge) 다시 돌려 본다. dev 에 먼저 들어간 같은 파일 때문이면 받는 것만으로 풀린다"
+            if [ -n "$changed" ]; then
+              echo "  dev 에 같은 이름으로 있는데 내용이 다르다:$changed"
+              echo "    → dev 의 내용으로 맞춘다. 더 바꿀 것은 마지막 번호(V$max) 다음의 새 파일로 만든다. 운영에 적용된 파일은 내용이 바뀌면 기동이 실패한다"
+            fi
+            if [ -n "$clash" ]; then echo "  dev 에 같은 번호가 이미 있다:$clash"; fi
+            if [ -n "$low" ]; then echo "  dev 의 마지막 번호(V$max)보다 낮다:$low"; fi
             if [ -n "$dup" ]; then echo "  이 MR 안에서 같은 번호: $dup"; fi
-            echo "고치는 법: dev 를 받은 뒤 마지막 번호 다음으로 파일 이름을 바꾼다 (git mv)"
+            if [ -n "$clash$low$dup" ]; then echo "    → 번호 문제는 dev 마지막(V$max)보다 크고 서로 겹치지 않는 번호로 파일 이름을 바꾼다 (git mv)"; fi
             exit 1
           fi
-          echo "마이그레이션 번호 확인: dev 마지막 V$max, 이 MR 이 추가:$added"
+          echo "마이그레이션 번호 확인: dev 마지막 V$max, 이 MR 이 새로 추가:$new"
         '''
       }
     }
