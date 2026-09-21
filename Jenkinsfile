@@ -34,9 +34,9 @@ def saveRecord(Map rec) {
 // 승인 대기를 팀 채널에 알린다. notify() 는 실패 문구·복구 정보 위주라 재사용하지 않는다.
 // 이 알림이 없으면 배포가 30 분 기다리다 ABORTED 로 끝나고, 병합한 사람은 그때서야 안다.
 def notifyAwait() {
-  def msg = ":hourglass_flowing_sand: **배포 승인 대기** :hourglass_flowing_sand: 30분 안에 승인하지 않으면 중단된다\n" +
+  def msg = ":hourglass_flowing_sand: **배포 승인을 기다리고 있어요** :hourglass_flowing_sand: 30분 안에 승인하지 않으면 중단돼요\n" +
             "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
-            "선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인지 확인하고 누른다 (04 2026-09-17)\n" +
+            "선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 필요한 변경인지 확인하고 눌러주세요 (04 2026-09-17)\n" +
             ":point_right: ${env.BUILD_URL}input"
   writeFile file: 'mattermost-await.json', text: groovy.json.JsonOutput.toJson([text: msg])
   withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
@@ -51,14 +51,14 @@ def notifyAwait() {
 def notify(String level) {
   // 첫 줄은 눈에 띄게, 나머지 줄은 복구에 필요한 정보 (빌드 태그·실패 단계·이전 버전·로그 링크)
   def head = [
-    FAILURE:  ':rotating_light::rotating_light: **서버 폭발! 대참사!** :rotating_light::rotating_light: 배포 실패',
-    UNSTABLE: ':warning: **배포는 됐는데 경고가 있음** :warning: 확인 필요',
-    ABORTED:  ':octagonal_sign: **배포 중단됨** :octagonal_sign: 누가 멈췄거나 시간 초과',
+    FAILURE:  ':rotating_light::rotating_light: **서버 폭발! 대참사예요!** :rotating_light::rotating_light: 배포에 실패했어요',
+    UNSTABLE: ':warning: **배포는 됐는데 경고가 있어요** :warning: 확인 부탁드려요',
+    ABORTED:  ':octagonal_sign: **배포가 중단됐어요** :octagonal_sign: 누가 멈췄거나 시간이 초과됐어요',
   ][level] ?: ":bell: **${level}**"
   def msg = "${head}\n" +
             "**[classet-deploy #${env.BUILD_NUMBER}]** 빌드 태그 `${env.BUILD_TAG_ID ?: '(SHA 미확정)'}`\n" +
-            "터진 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
-            "살아 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백: 05 §14.3)\n" +
+            "문제가 난 단계: ${env.FAILED_STAGE ?: '?'} / 경고: ${env.WARNINGS ?: '없음'}\n" +
+            "되돌릴 수 있는 이전 버전 → BE `${env.PREV_BE_TAG ?: '?'}` / FE `${env.PREV_FE ?: '?'}` (롤백 방법은 05 §14.3)\n" +
             ":mag: ${env.BUILD_URL}console"
   writeFile file: 'mattermost.json', text: groovy.json.JsonOutput.toJson([text: msg])
   withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_URL')]) {
