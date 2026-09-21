@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import Badge from '@/components/ui/Badge';
@@ -224,28 +218,6 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
         </p>
       )}
     </article>
-  );
-}
-
-/**
- * 아직 완성되지 않은 구역을 덮어 둔다. 안쪽은 inert로 빼 키보드·보조기기에도 닿지 않는다.
- * 기능이 끝나면 이 래퍼만 벗기면 된다.
- */
-function ComingSoon({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative">
-      <div inert aria-hidden="true" className="select-none opacity-60">
-        {children}
-      </div>
-      <div className="absolute inset-0 flex items-center justify-center bg-card/55 p-6">
-        <p
-          role="status"
-          className="rounded-control border border-border bg-card px-5 py-3 text-center text-body font-bold text-text-2 shadow-sm"
-        >
-          이 기능은 추후 패치 예정입니다.
-        </p>
-      </div>
-    </div>
   );
 }
 
@@ -1001,7 +973,7 @@ function RehearsalResultPageContent({
       </Card>
 
       {(issuesLoading || issuesError || issues) && (
-        <ComingSoon>
+        <>
           {issuesLoading && (
             <Card className="mt-6 flex items-center gap-3" role="status">
               <Spinner />
@@ -1029,7 +1001,7 @@ function RehearsalResultPageContent({
               }}
             />
           )}
-        </ComingSoon>
+        </>
       )}
 
       {save?.open && (

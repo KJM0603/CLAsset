@@ -266,18 +266,18 @@ export const mockResultIssues: ResultIssuesResponse = {
   issueDataVersion: 'fixture-handoff.v2',
   dataStatus: 'AVAILABLE',
   matchMode: 'DATE_OVERLAP',
-  matchingPolicyVersion: 'DATE_OVERLAP_V1',
+  matchingPolicyVersion: 'SIZE_RANKED_V1',
   maxIssuesPerInterval: 3,
   coverage: {
-    startDate: '2020-01-01',
-    endDate: '2025-12-31',
+    startDate: '2018-05-01',
+    endDate: '2026-07-31',
     complete: false,
     note: '이 데이터셋은 기간 내 모든 경제 이슈를 보장하지 않습니다.',
   },
   intervals: [
     {
       intervalId: 1,
-      types: ['MDD'],
+      types: ['MDD', 'DOWN20'],
       startDate: '2020-02-19',
       endDate: '2020-03-23',
       coverageStatus: 'COVERED',
@@ -324,7 +324,71 @@ export const mockResultIssues: ResultIssuesResponse = {
             semanticReviewPassed: true,
           },
         },
+        {
+          rank: 2,
+          overlapDays: 1,
+          issueId: 202002040001,
+          title: '현대차, 중국발 부품 공급 차질로 국내 생산 중단',
+          eventType: 'ECONOMIC_EPISODE',
+          eventStartDate: '2020-02-04',
+          eventEndDate: '2020-02-04',
+          eventScope: 'DAILY',
+          confirmedFacts: [
+            '현대차가 중국산 와이어링 하니스 공급 차질로 국내 공장 가동을 순차 중단했다.',
+            '부품 공급 재개 시점은 기사 시점에 확정되지 않았다.',
+          ],
+          factSourceLinks: [
+            {
+              factIndex: 0,
+              sources: [
+                {
+                  publisher: 'reuters.com',
+                  title:
+                    'Hyundai to suspend South Korea output as China virus disrupts parts supply',
+                  url: 'https://www.reuters.com/article/example-hyundai-suspension',
+                  publishedAt: '2020-02-04T02:10:00Z',
+                  sourceType: 'PRESS',
+                },
+              ],
+            },
+            {
+              factIndex: 1,
+              sources: [
+                {
+                  publisher: 'reuters.com',
+                  title:
+                    'Hyundai to suspend South Korea output as China virus disrupts parts supply',
+                  url: 'https://www.reuters.com/article/example-hyundai-suspension',
+                  publishedAt: '2020-02-04T02:10:00Z',
+                  sourceType: 'PRESS',
+                },
+              ],
+            },
+          ],
+          macroVariables: ['SUPPLY_CHAIN', 'INDUSTRIAL_PRODUCTION'],
+          affectedIndustries: [],
+          relatedAssets: ['STOCK'],
+          possibleImpactPaths: [
+            {
+              type: 'STOCK',
+              text: '공급망 변화는 생산과 비용을 통해 주식에 영향을 줄 수 있습니다.',
+            },
+          ],
+          uncertainties: [],
+          verification: {
+            extractorVersion: 'v2.10-pipeline.1',
+            semanticReviewPassed: true,
+          },
+        },
       ],
+    },
+    {
+      intervalId: 2,
+      types: ['UP20'],
+      startDate: '2020-03-23',
+      endDate: '2020-04-20',
+      coverageStatus: 'COVERED',
+      issues: [],
     },
   ],
 };
