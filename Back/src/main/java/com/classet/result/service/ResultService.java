@@ -43,10 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ResultService {
 
-    private static final List<ComparisonType> SUPPORTED_COMPARISONS = List.of(
-            ComparisonType.MAX_RETURN,
-            ComparisonType.MIN_MDD,
-            ComparisonType.MDD_DEFENSE);
+    /** 조회 대상 시스템 비교 유형. 현행 v1.2 3종 + v1.1 이전 저장 데이터 3종 (entity enum이 정본). */
+    private static final List<ComparisonType> SUPPORTED_COMPARISONS = ComparisonType.systemGeneratedOrder();
 
     private final PortfolioAccessService portfolioAccessService;
     private final PortfolioRepository portfolioRepository;
