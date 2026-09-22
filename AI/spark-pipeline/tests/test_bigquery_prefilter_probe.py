@@ -53,7 +53,7 @@ class BigQueryProbeTests(unittest.TestCase):
         self.assertEqual(len(rows), len(policy.ECONOMY_TERMS) + sum(
             len(words) for channel, words in policy.TRANSMISSION_TERMS.items()
             if channel in policy.WATCH_CHANNELS
-        ) + len(policy.KOREAN_SOURCE_DOMAINS) + 16)
+        ) + len(policy.KOREAN_SOURCE_DOMAINS) + 19)
         values = {row["key"]: row["expected_gate"] for row in rows}
         for key in ("numeric", "tags", "double-entity", "slug", "empty-title", "kor-language"):
             self.assertTrue(values[key])

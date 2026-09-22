@@ -33,7 +33,8 @@ from .source_classification import classify_source_type
 from .storage import digest, write_json
 from .major_news_gate import (POLICY_VERSION as MAJOR_NEWS_POLICY_VERSION,
                              DEFAULT_MIN_PUBLISHERS, DEFAULT_MIN_ARTICLES,
-                             DEFAULT_PER_DAY_CAP, DEFAULT_STORY_CAP, select_major_news)
+                             DEFAULT_PER_DAY_CAP, DEFAULT_STORY_CAP, CapTracker,
+                             eligible_major_news)
 
 NEWS_ROOT = Path(__file__).resolve().parents[2] / "news-pipeline"
 
@@ -780,11 +781,16 @@ def collect_historical(
     envelope, intake_manifest = load_candidate_bundle(candidates_path, market_context=market_context_path)
     if envelope["analysisMode"] != analysis_mode:
         raise ValueError("CANDIDATES_MANIFEST_MISMATCH")
-    selected_entries, volume_skips = select_major_news(envelope["candidates"], min_publishers=min_publishers,
-                                                     min_articles=min_articles, per_day_cap=per_day_cap, story_cap=story_cap)
+    # The caps are charged to stories whose body is confirmed, not to the ones
+    # merely chosen, so this list is the ordered pool the loop walks -- not the
+    # final selection.  ``cost_gate`` is completed after the loop knows how many
+    # stories actually reached the model.
+    selected_entries, volume_skips = eligible_major_news(
+        envelope["candidates"], min_publishers=min_publishers, min_articles=min_articles)
+    caps = CapTracker(per_day_cap=per_day_cap, story_cap=story_cap)
     cost_gate = {"policyVersion": MAJOR_NEWS_POLICY_VERSION, "minPublishers": min_publishers,
                  "minArticles": min_articles, "perDayCap": per_day_cap, "storyCap": story_cap,
-                 "selectedCount": len(selected_entries), "skippedCount": len(volume_skips)}
+                 "poolCount": len(selected_entries), "skippedCount": len(volume_skips)}
     requested_range = envelope["requestedRange"]
     market_context = None
     context_hash = None
@@ -807,11 +813,21 @@ def collect_historical(
             archive_not_after = datetime.fromisoformat(market_context["analysisAsOfAt"].replace("Z", "+00:00"))
         else:
             archive_not_after = datetime.fromisoformat(requested_range["end"] + "T23:59:59+00:00")
-    for entry in selected_entries:
+    for position, entry in enumerate(selected_entries):
         story_key, selected_source, period_context = entry["storyKey"], None, None
         if budget_stopped:
             # Do not fetch sources or call the model once the guard has refused a call.
             failures.append({"storyKey": story_key, "code": "GMS_BUDGET_EXCEEDED"})
+            continue
+        # Asked before spending a fetch: a story the caps can no longer accept
+        # must not cost a network round trip either.
+        cap_code = caps.rejection(entry.get("eventDate"))
+        if cap_code:
+            failures.append({"storyKey": story_key, "code": cap_code})
+            if caps.exhausted:
+                failures.extend({"storyKey": item["storyKey"], "code": "MAJOR_NEWS_STORY_CAP"}
+                                for item in selected_entries[position + 1:])
+                break
             continue
         attempts = []
         for index, option in enumerate(entry["sourceOptions"], start=1):
@@ -874,8 +890,10 @@ def collect_historical(
                     attempts.append(attempt)
         source_attempts.extend({"storyKey": story_key, **item} for item in attempts)
         if selected_source is None:
+            # No cap is charged: the next story in rank order takes this slot.
             failures.append({"storyKey": story_key, "code": attempts[-1]["code"] if attempts else "SOURCE_UNAVAILABLE"})
             continue
+        caps.confirm(entry["eventDate"])
         story_output = output / "stories" / story_key
         result = collect(
             story_output, version, limit=1, candidates=[{"url": selected_source["url"], "title": selected_source["title"], "domain": selected_source["publisher"]}],
@@ -903,6 +921,11 @@ def collect_historical(
         if screen_path.exists():
             screen_candidates.extend(json.loads(screen_path.read_text(encoding="utf-8")).get("candidates", []))
         collection_entries.append({"storyKey": story_key, "sourceId": selected_source["sourceId"], "sourceUrl": selected_source["url"], "cacheHit": False})
+    # How many stories the caps actually accepted.  A run that ends below
+    # ``storyCap`` exhausted the pool rather than the budget, which is the
+    # signal that the pool needs to be larger.
+    cost_gate["confirmedCount"] = caps.confirmed
+    cost_gate["poolExhausted"] = not caps.exhausted
     draft = {"issueDataVersion": version, "generatedAt": utc_now(), "issues": drafts, "requestedRange": requested_range}
     finalized_draft, snapshot, report = finalize_for_publication(draft)
     budget_snapshot = budget.snapshot() if budget else None

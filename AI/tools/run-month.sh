@@ -77,6 +77,14 @@ GMS_CAMPAIGN_MAX_CREDITS="${GMS_CAMPAIGN_MAX_CREDITS:-$GMS_MAX_CREDITS}"
 EXPORT_TOP_N="${EXPORT_TOP_N:-100}"
 GMS_PER_DAY_CAP="${GMS_PER_DAY_CAP:-2}"
 GMS_STORY_CAP="${GMS_STORY_CAP:-20}"
+# 상한은 본문이 확보된 기사에만 매겨지므로, intake 는 상한보다 넉넉한 후보 풀을
+# 넘겨야 본문 실패를 메울 재고가 있다.  2020년 실측 본문 실패율이 55%(200건 중
+# 109건)였으니 20건을 채우려면 약 44건을 시도해야 한다.  3배는 그 위의 여유다.
+# 풀을 키워도 BigQuery 를 다시 읽지 않고 GMS 호출도 상한을 넘지 않는다. 늘어나는
+# 것은 본문 가져오기 시도뿐이다.
+GMS_POOL_FACTOR="${GMS_POOL_FACTOR:-3}"
+INTAKE_LIMIT=$(( GMS_STORY_CAP * GMS_POOL_FACTOR ))
+INTAKE_PER_DAY_CAP=$(( GMS_PER_DAY_CAP * GMS_POOL_FACTOR ))
 INTERVALS="${INTERVALS:-}"          # 비우면 구간 리포트를 만들지 않는다
 
 SPARK_PIPELINE="$WORKTREE/AI/spark-pipeline"
@@ -417,12 +425,12 @@ res = create_candidates(sys.argv[1], sys.argv[2], analysis_mode='CATALOG',
                         start=sys.argv[3], end=sys.argv[4], market_context=None,
                         limit=int(sys.argv[5]), per_day_cap=int(sys.argv[6]))
 env, man = load_candidate_bundle(sys.argv[2] + '/candidates.json')
-print('선정', res['selectedCount'], '| rankSource', man['arguments']['rankSource'],
+print('후보 풀', res['selectedCount'], '| rankSource', man['arguments']['rankSource'],
       '| policy', man['arguments'].get('rankingPolicyVersion'))
 from collections import Counter
 print('탈락:', Counter(s['code'] for s in man['skipped']).most_common(8))
 " "$INTAKE_EXPORT" "$INTAKE_OUT" "$MONTH_START" "$(date -u -d "$MONTH_END_EXCL -1 day" +%F)" \
-  "$GMS_STORY_CAP" "$GMS_PER_DAY_CAP" || fail 16 "intake 실패"
+  "$INTAKE_LIMIT" "$INTAKE_PER_DAY_CAP" || fail 16 "intake 실패"
   record intake "$(echo "$(date +%s.%N) - $t0" | bc)"
 fi
 

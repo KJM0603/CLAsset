@@ -79,8 +79,11 @@ TRANSMISSION_TERMS = {
         "commodity", "원유", "유가", "천연가스", "석유", "에너지 가격", "원자재",
     ),
     "HEALTH_ACTIVITY": (
-        "pandemic", "covid", "coronavirus", "outbreak", "lockdown",
-        "quarantine", "팬데믹", "코로나", "감염병", "봉쇄", "격리",
+        # "코로나19"/"covid19" are listed separately because the term boundary
+        # rejects a trailing digit: "코로나" alone cannot match "코로나19", the
+        # dominant Korean spelling.  "covid-19" already matches via "covid".
+        "pandemic", "covid", "covid19", "coronavirus", "outbreak", "lockdown",
+        "quarantine", "팬데믹", "코로나", "코로나19", "감염병", "봉쇄", "격리",
     ),
     "GEOPOLITICAL_RISK": (
         "war", "invasion", "military conflict", "missile", "nuclear",
