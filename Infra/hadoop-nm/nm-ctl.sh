@@ -22,6 +22,10 @@ case "$ACTION" in
     docker image inspect "$NAME:$SHA" --format 'built {{.Id}} size {{.Size}}' ;;
   start)
     [ -n "$SHA" ] || { echo "usage: $0 start <sha>" >&2; exit 1; }
+    # 배포 10a 의 SonarQube 분석이 도는 중이면 시작하지 않는다. 분석은 테스트를 다시 돌려 CPU 2·메모리 3GB 를 최대 10분 쓴다.
+    # 분석 쪽(sonar-scan.sh)은 시작할 때 이 컨테이너가 있으면 건너뛰므로, 두 쪽이 서로를 확인한다
+    scans=$(docker ps --format '{{.Names}}' | grep '^classet-sonar-scan-' || true)
+    [ -z "$scans" ] || { echo "SonarQube 분석 중($scans)이라 시작하지 않는다. 분석이 끝난 뒤 다시 실행한다" >&2; exit 1; }
     mkdir -p "$DATA_DIR"
     docker run -d --name "$NAME" --network host --restart no \
       --cpus 1.5 --memory 5g --memory-swap 5g \

@@ -4,6 +4,7 @@
 //  - 여기서는 실패가 배포가 아니라 **병합**을 막는다. 차단 모드다. 배포 잡 4단계는 경고 모드로 남긴다 —
 //    배포 경로를 막으면 팀 전체가 멈추지만, 병합을 막는 것은 그 MR 하나만 멈춘다.
 //  - 서버 클론(/home/ubuntu/S15P21A607)과 운영 컨테이너를 건드리지 않는다. 전용 워크스페이스에서만 돈다.
+//    배포 기록(latest.json)은 읽기만 한다 — 2b 가 운영에 적용된 마이그레이션을 가리는 데 쓴다.
 //  - 검사 대상은 MR 소스 브랜치다. 병합 결과가 아니다 (05 §19.6 한계). 마이그레이션 번호만은 dev 와 직접 비교한다 (2b).
 //
 // 이 파일은 Jenkins 가 dev 의 것을 읽는다 (잡 정의: Infra/jenkins/casc.yaml 의 branch('*/dev')).
@@ -44,6 +45,8 @@ pipeline {
     SOURCE = "${env.gitlabSourceBranch ?: 'dev'}"
     TARGET = "${env.gitlabTargetBranch ?: 'dev'}"
     GRADLE_CACHE = '/home/ubuntu/jenkins-work/cache/gradle'
+    // 배포 잡이 남기는 배포 기록 (compose 가 jenkins 에 마운트). 2b 가 latest.json 의 source_sha 만 읽는다
+    RELEASES = '/home/ubuntu/classet-releases'
   }
 
   stages {
@@ -112,10 +115,47 @@ pipeline {
         // 테스트가 통과한다. 그래서 dev 의 번호와 직접 비교한다. V1_1 은 Flyway 처럼 1.1 로 읽는다.
         // dev 에 같은 경로·같은 내용으로 이미 있는 파일은 새 마이그레이션이 아니므로 뺀다. 그 파일이 들어간 dev 를 브랜치가
         // 아직 안 받았을 때 생긴다(04 2026-09-21 검증 #91: 백엔드 MR 이 먼저 병합한 V14 를 프론트 브랜치도 똑같이 갖고 있었다).
-        // 이름은 같은데 내용이 다르면 따로 알린다. 번호를 바꾸라는 안내를 따르면 같은 변경이 두 번 들어가기 때문이다
+        // 이름은 같은데 내용이 다르면 따로 알린다. 번호를 바꾸라는 안내를 따르면 같은 변경이 두 번 들어가기 때문이다.
+        // 운영에 이미 적용된 마이그레이션을 고치거나 지우거나 이름을 바꾸는 것도 막는다. Flyway 는 기동할 때 적용 기록과 파일을
+        // 대조해서 체크섬이 다르거나(수정) 기록에 있는 파일이 없으면(삭제·이름 변경) 거부한다 — 병합하면 배포에서 백엔드가 못 뜬다.
+        // 적용 여부는 마지막 성공 배포 커밋(latest.json 의 source_sha)에 그 파일이 있었는지로 본다. 성공 배포는 그 커밋의
+        // 마이그레이션을 전부 적용하고 기동한 것이기 때문이다. dev 에 들어왔지만 배포가 실패해 적용되지 않은 파일은 고칠 수 있다.
+        // 기록을 못 읽으면 dev 전체를 적용된 것으로 본다 (dev 는 병합 즉시 운영에 배포된다). 줄바꿈만 바뀐 것은 체크섬이 같아 통과시킨다.
+        // 이 검사는 경로를 공백으로 나눠 읽으므로, MR 이 건드린 마이그레이션 이름에 영문·숫자·_ . - 밖의 문자(공백·한글 등)가 있으면
+        // 먼저 막는다 — 그런 이름은 파일을 놓쳐 위 검사를 빠져나간다. git 은 한글 경로를 따옴표로 감싸 내보내므로 같이 걸린다.
+        // Jenkins 의 sh 는 -e 로 돈다. 걸리는 이름이 없으면 grep -v 가 1 로 끝나므로 || true 를 둔다
         sh '''
           M=Back/src/main/resources/db/migration
           ver() { v=${1##*/}; v=${v#V}; v=${v%%__*}; echo "$v" | tr _ .; }
+          odd=$(git diff --name-only --no-renames "origin/$TARGET...HEAD" -- "$M/" | grep -v '^[A-Za-z0-9_./-]*$' || true)
+          if [ -n "$odd" ]; then
+            echo "마이그레이션 파일 이름에 영문·숫자·_ . - 밖의 문자(공백·한글 등)가 있다. V<번호>__<설명>.sql 로 바꾸고 설명은 _ 로 잇는다:"
+            echo "$odd"
+            exit 1
+          fi
+          applied=$(grep '"source_sha"' "$RELEASES/latest.json" 2>/dev/null | head -1 | cut -d'"' -f4)
+          if [ -n "$applied" ] && git cat-file -e "$applied^{commit}" 2>/dev/null; then
+            applied_from="마지막 성공 배포 커밋 $(git rev-parse --short=7 "$applied")"
+          else
+            applied="origin/$TARGET"
+            applied_from="dev 전체 (배포 기록 $RELEASES/latest.json 을 읽지 못함)"
+          fi
+          touched=$(git diff --name-status --diff-filter=MDR "origin/$TARGET...HEAD" -- "$M/" | while read -r st p q; do
+            case "${p##*/}" in V*__*.sql) ;; *) continue ;; esac
+            git cat-file -e "$applied:$p" 2>/dev/null || continue
+            case "$st" in
+              M) git diff --quiet --ignore-cr-at-eol "$applied" HEAD -- "$p" && continue
+                 echo "  ${p##*/} (내용 수정)" ;;
+              D) echo "  ${p##*/} (삭제)" ;;
+              R*) echo "  ${p##*/} (이름을 ${q##*/} 로 변경)" ;;
+            esac
+          done)
+          if [ -n "$touched" ]; then
+            echo "운영에 이미 적용된 마이그레이션을 바꿨다. 병합하면 배포에서 Flyway 기동 검사가 실패해 백엔드가 뜨지 못한다:"
+            echo "$touched"
+            echo "    → 그 파일은 dev 의 것으로 되돌리고(git checkout origin/dev -- <파일 경로>), 바꿀 내용은 새 번호의 마이그레이션으로 만든다"
+            echo "    적용 여부 기준: $applied_from"
+          fi
           dev_files=$(git ls-tree --name-only "origin/$TARGET" "$M/")
           added=""
           same=""
@@ -130,6 +170,7 @@ pipeline {
           if [ -n "$same" ]; then echo "dev 에 같은 내용으로 이미 있어 새 마이그레이션이 아닌 파일:$same"; fi
           if [ -z "$added" ]; then
             echo "이 MR 이 새로 추가한 마이그레이션 없음"
+            [ -z "$touched" ] || exit 1
             exit 0
           fi
           max=$(for q in $dev_files; do case "${q##*/}" in V*__*.sql) ver "$q" ;; esac; done | sort -V | tail -1)
@@ -172,6 +213,7 @@ pipeline {
             if [ -n "$clash$low$dup" ]; then echo "    → 번호 문제는 dev 마지막(V$max)보다 크고 서로 겹치지 않는 번호로 파일 이름을 바꾼다 (git mv)"; fi
             exit 1
           fi
+          [ -z "$touched" ] || exit 1
           echo "마이그레이션 번호 확인: dev 마지막 V$max, 이 MR 이 새로 추가:$new"
         '''
       }
