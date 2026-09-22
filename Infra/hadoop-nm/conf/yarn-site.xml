@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- classet NM 컨테이너용 (Infra/hadoop-nm, 08 §5.1). RM 은 데이터 서버, 이 NM 은 서비스 서버 172.26.15.26 에서 host 네트워크로 뜬다.
+     예산: 컨테이너 --memory 5g = NM JVM 약 1G + 아래 4096MB. 웹앱·localizer 는 127.0.0.1, 원격 AM 이 쓰는 8041 만 사설망 -->
+<configuration>
+  <property><name>yarn.resourcemanager.hostname</name><value>classet-data</value></property>
+  <property><name>yarn.resourcemanager.address</name><value>classet-data:8032</value></property>
+  <property><name>yarn.resourcemanager.scheduler.address</name><value>classet-data:8030</value></property>
+  <property><name>yarn.resourcemanager.resource-tracker.address</name><value>classet-data:8031</value></property>
+  <property><name>yarn.nodemanager.hostname</name><value>classet-service</value></property>
+  <property><name>yarn.nodemanager.address</name><value>classet-service:8041</value></property>
+  <property><name>yarn.nodemanager.localizer.address</name><value>127.0.0.1:8040</value></property>
+  <property><name>yarn.nodemanager.webapp.address</name><value>127.0.0.1:8042</value></property>
+  <property><name>yarn.nodemanager.resource.memory-mb</name><value>4096</value></property>
+  <property><name>yarn.nodemanager.resource.cpu-vcores</name><value>1</value></property>
+  <property><name>yarn.nodemanager.vmem-check-enabled</name><value>false</value></property>
+  <property><name>yarn.nodemanager.local-dirs</name><value>/hadoop-data/nm-local</value></property>
+  <property><name>yarn.nodemanager.log-dirs</name><value>/hadoop-data/nm-logs</value></property>
+  <property><name>yarn.nodemanager.env-whitelist</name><value>JAVA_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,CLASSPATH_PREPEND_DISTCACHE,HADOOP_YARN_HOME,HADOOP_HOME,PATH,LANG,TZ</value></property>
+</configuration>
