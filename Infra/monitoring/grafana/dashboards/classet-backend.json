@@ -206,6 +206,48 @@
           "expr": "sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"})"
         }
       ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "DB 연결 수 (DB 전체, 최대 대비)",
+      "description": "postgres-exporter. 위 HikariCP 패널은 backend 한 곳의 풀이고, 이것은 DB 에 붙은 모든 연결이다. 80% 를 5분 넘게 넘으면 알림 (05 §15.11)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "refId": "conn",
+          "legendFormat": "연결",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(pg_stat_database_numbackends{job=\"postgres\"})"
+        },
+        {
+          "refId": "max",
+          "legendFormat": "최대 (max_connections)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(pg_settings_max_connections{job=\"postgres\"})"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "DB 크기",
+      "description": "postgres-exporter pg_database_size_bytes. 행을 지워도 파일은 바로 줄지 않는다(빈 공간을 다시 쓴다). 줄었는지는 행 수로 본다 (04 2026-09-18)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "refId": "size",
+          "legendFormat": "{{datname}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "pg_database_size_bytes{job=\"postgres\",datname!~\"template.*|postgres\"}"
+        }
+      ]
     }
   ]
 }
