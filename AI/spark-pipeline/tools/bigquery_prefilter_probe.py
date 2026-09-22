@@ -156,6 +156,12 @@ def reference_fixture_rows() -> list[dict]:
         ("senate-domain", "<PAGE_TITLE>Outbreak update</PAGE_TITLE>", "https://example.com/1", "senate.com", ""),
         ("nate-subdomain", "<PAGE_TITLE>Outbreak update</PAGE_TITLE>", "https://example.com/1", "NEWS.NATE.COM", ""),
         ("negative", "<PAGE_TITLE>sports update</PAGE_TITLE>", "https://example.com/1", "", ""),
+        # Digit-adjacent watch terms: the term boundary rejects a trailing
+        # digit, so each spelling that carries one needs its own vocabulary
+        # entry.  These rows fail if such an entry is ever dropped.
+        ("digit-korean", "<PAGE_TITLE>코로나19 확산</PAGE_TITLE>", "https://example.com/1", "kbs.co.kr", ""),
+        ("digit-english", "<PAGE_TITLE>covid19 outbreak in Seoul</PAGE_TITLE>", "https://example.com/1", "", ""),
+        ("hyphen-english", "<PAGE_TITLE>covid-19 outbreak in Seoul</PAGE_TITLE>", "https://example.com/1", "", ""),
     ]
     rows = []
     for key, extras, url, domain, translation in cases:

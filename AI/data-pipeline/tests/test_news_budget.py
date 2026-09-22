@@ -255,6 +255,74 @@ class NewsBudgetTests(unittest.TestCase):
         self.assertIsNone(ledger["budget"])
         self.assertEqual(ledger["calls"], [])
 
+    def test_unfetchable_story_hands_its_slot_to_the_next_candidate(self):
+        """A cap spent on a story with no body is a cap spent on nothing.
+
+        story-1 and story-3 have no reachable body.  With the caps charged at
+        selection time the day would have published one story; charged on
+        confirmation it publishes the two the operator asked for.
+        """
+        envelope = {
+            "analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"},
+            "intakeManifestSha256": "a" * 64,
+            "candidates": [
+                {"storyKey": key, "eventDate": "2024-12-03",
+                 "selection": {"rank": index, "features": {"publisherCount": 3, "articleCount": 5}},
+                 "sourceOptions": [{"url": f"https://{key}.example/a", "domain": f"{key}.example", "title": key}]}
+                for index, key in enumerate(["story-1", "story-2", "story-3", "story-4", "story-5"], start=1)
+            ],
+        }
+        unfetchable = {"story-1", "story-3"}
+
+        def source_fetcher(candidate, _raw):
+            if candidate["domain"].split(".")[0] in unfetchable:
+                raise ValueError("ARTICLE_BODY_UNAVAILABLE")
+            return {**SOURCE_A, "url": candidate["url"], "title": candidate["title"], "publisher": candidate["domain"]}
+
+        def fake_collect(story_output, version, **kwargs):
+            return {"failures": [], "gmsCalls": [], "status": "PROCESSED"}
+
+        with tempfile.TemporaryDirectory() as directory,              patch("classet_data.candidate_intake.load_candidate_bundle", return_value=(envelope, {})),              patch("classet_data.news.source_from_candidate", side_effect=source_fetcher),              patch("classet_data.news.collect", side_effect=fake_collect) as collect_mock,              patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, REPORT)):
+            result = collect_historical(Path(directory), "issues-2024.12.03-1",
+                                        candidates_path=Path(directory) / "candidates.json",
+                                        analysis_mode="CATALOG", per_day_cap=2, story_cap=2)
+
+        reached = [call.kwargs["cluster_id"] for call in collect_mock.call_args_list]
+        self.assertEqual(["story-2", "story-4"], reached)
+        self.assertEqual(2, result["costGate"]["confirmedCount"])
+        self.assertFalse(result["costGate"]["poolExhausted"])
+        codes = {failure["storyKey"]: failure["code"] for failure in result["failures"]}
+        self.assertEqual("ARTICLE_BODY_UNAVAILABLE", codes["story-1"])
+        self.assertEqual("ARTICLE_BODY_UNAVAILABLE", codes["story-3"])
+        # story-5 is never fetched: the cap filled before its turn.
+        self.assertEqual("MAJOR_NEWS_STORY_CAP", codes["story-5"])
+
+    def test_day_cap_is_charged_to_confirmed_stories_only(self):
+        envelope = {
+            "analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-04"},
+            "intakeManifestSha256": "a" * 64,
+            "candidates": [
+                {"storyKey": key, "eventDate": day,
+                 "selection": {"rank": index, "features": {"publisherCount": 3, "articleCount": 5}},
+                 "sourceOptions": [{"url": f"https://{key}.example/a", "domain": f"{key}.example", "title": key}]}
+                for index, (key, day) in enumerate([("d3-a", "2024-12-03"), ("d3-b", "2024-12-03"),
+                                                    ("d3-c", "2024-12-03"), ("d4-a", "2024-12-04")], start=1)
+            ],
+        }
+
+        def source_fetcher(candidate, _raw):
+            if candidate["domain"].startswith("d3-a"):
+                raise ValueError("ARTICLE_BODY_UNAVAILABLE")
+            return {**SOURCE_A, "url": candidate["url"], "title": candidate["title"], "publisher": candidate["domain"]}
+
+        with tempfile.TemporaryDirectory() as directory,              patch("classet_data.candidate_intake.load_candidate_bundle", return_value=(envelope, {})),              patch("classet_data.news.source_from_candidate", side_effect=source_fetcher),              patch("classet_data.news.collect", return_value={"failures": [], "gmsCalls": [], "status": "PROCESSED"}) as collect_mock,              patch("classet_data.news.finalize_for_publication", return_value=({}, {"issues": []}, REPORT)):
+            collect_historical(Path(directory), "issues-2024.12.03-1",
+                               candidates_path=Path(directory) / "candidates.json",
+                               analysis_mode="CATALOG", per_day_cap=1, story_cap=9)
+
+        # d3-a failed, so 12-03's single slot goes to d3-b and d3-c is refused.
+        self.assertEqual(["d3-b", "d4-a"], [call.kwargs["cluster_id"] for call in collect_mock.call_args_list])
+
     def test_historical_weak_candidate_never_fetches_or_calls_gms(self):
         envelope = {"analysisMode": "CATALOG", "requestedRange": {"start": "2024-12-03", "end": "2024-12-03"},
                     "intakeManifestSha256": "a" * 64,
@@ -270,7 +338,8 @@ class NewsBudgetTests(unittest.TestCase):
         fetch.assert_not_called()
         collect_mock.assert_not_called()
         self.assertEqual([], result["gmsCalls"])
-        self.assertEqual(0, result["costGate"]["selectedCount"])
+        self.assertEqual(0, result["costGate"]["poolCount"])
+        self.assertEqual(0, result["costGate"]["confirmedCount"])
         self.assertEqual("MAJOR_NEWS_TOO_FEW_PUBLISHERS", result["failures"][0]["code"])
 
     def test_cli_always_uses_a_bounded_campaign_and_configurable_rates(self):
