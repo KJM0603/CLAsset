@@ -58,8 +58,8 @@ class Chapter3AssetControllerTest {
         when(chapter3AssetQueryService.findAssets(
                 "SCENARIO_01", new Chapter3AssetQuery("ETF")))
                 .thenReturn(List.of(
-                        new Chapter3AssetResponse("069500", "KODEX 200"),
-                        new Chapter3AssetResponse("102110", "TIGER 200")));
+                        new Chapter3AssetResponse("069500", "KODEX 200", "시장대표"),
+                        new Chapter3AssetResponse("102110", "TIGER 200", "시장대표")));
 
         mvc.perform(get(PATH)
                         .param("type", "ETF")
@@ -76,7 +76,7 @@ class Chapter3AssetControllerTest {
         authenticate();
         when(chapter3AssetQueryService.findAssets(
                 "SCENARIO_01", new Chapter3AssetQuery("STOCK")))
-                .thenReturn(List.of(new Chapter3AssetResponse("005930", "삼성전자")));
+                .thenReturn(List.of(new Chapter3AssetResponse("005930", "삼성전자", "반도체·전자")));
 
         mvc.perform(get(PATH)
                         .param("type", "STOCK")

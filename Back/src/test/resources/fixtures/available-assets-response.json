@@ -1,10 +1,12 @@
 [
   {
     "code": "069500",
-    "name": "KODEX 200"
+    "name": "KODEX 200",
+    "category": "시장대표"
   },
   {
     "code": "102110",
-    "name": "TIGER 200"
+    "name": "TIGER 200",
+    "category": "시장대표"
   }
 ]

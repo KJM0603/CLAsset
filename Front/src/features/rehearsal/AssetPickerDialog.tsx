@@ -26,6 +26,8 @@ export default function AssetPickerDialog({
   // 목록이 수백 개라 코드순·이름순으로는 담으려는 주요 종목에 닿지 못한다. 서버가 규모
   // (시가총액·순자산총액) 내림차순으로 내려주므로 기본값은 그 순서를 그대로 쓴다.
   const [sort, setSort] = useState<'size' | 'code' | 'name'>('size');
+  // 빈 배열이 '전체'다. 분류는 겹치지 않으므로 여러 개를 고르면 합집합이 된다.
+  const [categories, setCategories] = useState<string[]>([]);
   const [selected, setSelected] = useState(selectedCodes);
   const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
     useModalDialog<HTMLDivElement>(onClose);
@@ -36,15 +38,27 @@ export default function AssetPickerDialog({
         ? current.filter((value) => value !== code)
         : [...current, code],
     );
+  const OTHER = '기타';
+  /** 서버가 규모순으로 주므로 등장 순서가 곧 "대표 종목이 큰 분류" 순이다. */
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      const key = item.category ?? OTHER;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts];
+  }, [items]);
   const visibleItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('ko-KR');
     return (
       items
         .filter(
           (item) =>
-            !needle ||
-            item.code.toLocaleLowerCase('ko-KR').includes(needle) ||
-            item.name.toLocaleLowerCase('ko-KR').includes(needle),
+            (categories.length === 0 ||
+              categories.includes(item.category ?? OTHER)) &&
+            (!needle ||
+              item.code.toLocaleLowerCase('ko-KR').includes(needle) ||
+              item.name.toLocaleLowerCase('ko-KR').includes(needle)),
         )
         .slice()
         // 규모순은 서버가 준 순서다. Array.prototype.sort 는 안정 정렬이라 0을 주면 그대로 남는다.
@@ -55,7 +69,7 @@ export default function AssetPickerDialog({
             : a.name.localeCompare(b.name, 'ko-KR');
         })
     );
-  }, [items, query, sort]);
+  }, [items, query, sort, categories]);
 
   return (
     <div
@@ -131,12 +145,59 @@ export default function AssetPickerDialog({
               분석 시작일이 아니라 최근 시점 기준이에요.
             </p>
           )}
+          {/*
+            분류는 정렬과 직교한다. ETF는 상품 유형, 단일종목은 업종이라 목록마다 어휘가 다르다.
+            좁은 화면에서는 줄바꿈 대신 가로 스크롤로 둔다 — 업종은 15개까지 나와 접히면 목록을 덮는다.
+          */}
+          {categoryCounts.length > 1 && (
+            <div
+              role="group"
+              aria-label={type === 'ETF' ? 'ETF 유형 거르기' : '업종 거르기'}
+              className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-x-visible"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={categories.length === 0 ? 'primary' : 'secondary'}
+                aria-pressed={categories.length === 0}
+                className="shrink-0"
+                onClick={() => setCategories([])}
+              >
+                전체 {items.length}
+              </Button>
+              {categoryCounts.map(([category, count]) => {
+                const on = categories.includes(category);
+                return (
+                  <Button
+                    key={category}
+                    type="button"
+                    size="sm"
+                    variant={on ? 'primary' : 'secondary'}
+                    aria-pressed={on}
+                    className="shrink-0"
+                    onClick={() =>
+                      setCategories((current) =>
+                        on
+                          ? current.filter((value) => value !== category)
+                          : [...current, category],
+                      )
+                    }
+                  >
+                    {category} {count}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
             {visibleItems.length === 0 ? (
+              // 거르기를 켜 둔 것을 잊고 검색어만 고치면 계속 빈 목록이 나온다.
               <p className="rounded-control bg-surface-1 p-5 text-center text-text-3">
-                검색 결과가 없어요. 종목명이나 코드를 다시 확인해 주세요.
+                {categories.length > 0
+                  ? `고른 분류에 맞는 종목이 없어요. 분류를 '전체'로 되돌리거나 검색어를 확인해 주세요.`
+                  : '검색 결과가 없어요. 종목명이나 코드를 다시 확인해 주세요.'}
               </p>
             ) : (
               <div className="space-y-2">

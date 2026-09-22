@@ -46,7 +46,7 @@ public class Chapter3AssetQueryService {
 
         return assetRepository.findAvailableAcrossPeriod(
                         type, period.actualStart(), period.actualEnd(), engineConfig.ffillLimitDays()).stream()
-                .map(asset -> new Chapter3AssetResponse(asset.code(), asset.name()))
+                .map(asset -> new Chapter3AssetResponse(asset.code(), asset.name(), asset.category()))
                 .toList();
     }
 

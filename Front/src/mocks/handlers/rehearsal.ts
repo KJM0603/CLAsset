@@ -19,12 +19,106 @@ import type { MockScenario } from '@/mocks/scenario';
 
 const assets: Record<AssetType, Array<AssetResponse & { since: string }>> = {
   ETF: [
-    { code: '069500', name: 'KODEX 200', since: '2002-10-14' },
-    { code: '102110', name: 'TIGER 200', since: '2008-04-03' },
+    {
+      code: '069500',
+      name: 'KODEX 200',
+      category: '시장대표',
+      since: '2002-10-14',
+    },
+    {
+      code: '102110',
+      name: 'TIGER 200',
+      category: '시장대표',
+      since: '2008-04-03',
+    },
   ],
   STOCK: [
-    { code: '005930', name: '삼성전자', since: '1975-06-11' },
-    { code: '323410', name: '카카오뱅크', since: '2021-08-06' },
+    {
+      code: '005930',
+      name: '삼성전자',
+      category: '반도체·전자',
+      since: '1975-06-11',
+    },
+    {
+      code: '000660',
+      name: 'SK하이닉스',
+      category: '반도체·전자',
+      since: '1996-12-26',
+    },
+    { code: '105560', name: 'KB금융', category: '금융', since: '2008-10-10' },
+    {
+      code: '402340',
+      name: 'SK스퀘어',
+      category: '지주회사',
+      since: '2021-11-29',
+    },
+    {
+      code: '012450',
+      name: '한화에어로스페이스',
+      category: '산업재·기계',
+      since: '1987-04-01',
+    },
+    {
+      code: '051910',
+      name: 'LG화학',
+      category: '화학·소재',
+      since: '2001-04-25',
+    },
+    {
+      code: '028260',
+      name: '삼성물산',
+      category: '소비재·유통',
+      since: '2014-07-14',
+    },
+    { code: '005380', name: '현대차', category: '자동차', since: '1974-06-28' },
+    {
+      code: '207940',
+      name: '삼성바이오로직스',
+      category: '헬스케어',
+      since: '2016-11-10',
+    },
+    {
+      code: '000720',
+      name: '현대건설',
+      category: '건설·부동산',
+      since: '1984-12-22',
+    },
+    {
+      code: '005490',
+      name: 'POSCO홀딩스',
+      category: '철강·금속',
+      since: '1988-06-10',
+    },
+    {
+      code: '015760',
+      name: '한국전력공사',
+      category: '에너지·유틸리티',
+      since: '1989-08-10',
+    },
+    {
+      code: '035420',
+      name: 'NAVER',
+      category: 'IT·소프트웨어',
+      since: '2002-10-29',
+    },
+    {
+      code: '017670',
+      name: 'SK텔레콤',
+      category: '통신·미디어',
+      since: '1989-11-06',
+    },
+    {
+      code: '086280',
+      name: '현대글로비스',
+      category: '운송·물류',
+      since: '2005-12-23',
+    },
+    {
+      code: '323410',
+      name: '카카오뱅크',
+      category: '금융',
+      since: '2021-08-06',
+    },
   ],
 };
 const archive: ArchiveLoadResponse = {
@@ -628,7 +722,8 @@ export async function handleRehearsalRequest(
         ? []
         : assets[type]
             .filter((asset) => asset.since <= startDate)
-            .map(({ code, name }) => ({ code, name })),
+            // since는 목 내부의 선택 가능 판정용이라 응답에서 뺀다. 그 외는 그대로 내려준다
+            .map(({ code, name, category }) => ({ code, name, category })),
     );
   }
   const body = (await request

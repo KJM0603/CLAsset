@@ -4,6 +4,13 @@ export type RebalancingPolicy = 'NONE' | 'QUARTERLY' | 'ANNUAL';
 export interface AssetResponse {
   code: string;
   name: string;
+  /**
+   * 화면 필터용 분류. type 마다 어휘가 다르다 — 단일종목은 업종 대분류,
+   * ETF는 상품 유형(시장대표·섹터·테마·해외주식)이다. ETF는 바스켓이라
+   * 시장대표 상품에 업종이 아예 없어 두 목록을 같은 축으로 묶지 않는다.
+   * 서버가 분류를 모르는 종목은 null이며 목록에서 빠지지는 않는다.
+   */
+  category: string | null;
 }
 export interface InvestedAssetRequest {
   code: string;

@@ -115,25 +115,25 @@ class Chapter3AssetQueryIntegrationTest {
         // 운영 반입과 동일하게 기초 데이터 적재 후 거래일 서수·연속 결측 구간을 한 번 파생한다.
         jdbc.execute("SELECT refresh_asset_availability_metadata()");
 
-        // V15 가 실제 시장 규모를 싣고 오는데 여기 시드는 069500·005930 같은 실제 코드를 쓴다.
+        // V15 가 실제 시장 프로필을 싣고 오는데 여기 시드는 069500·005930 같은 실제 코드를 쓴다.
         // 이 클래스가 보는 것은 범위·결측·유형 규칙이라, 규모 정렬이 순서를 흔들지 않게 비운다.
-        // 규모 정렬 자체는 AssetQueryIntegrationTest 가 검증한다 (S15P21A607-219).
-        jdbc.update("DELETE FROM asset_size");
+        // 규모 정렬과 분류 전달은 AssetQueryIntegrationTest 가 검증한다 (S15P21A607-219).
+        jdbc.update("DELETE FROM asset_profile");
     }
 
     @Test
     void filtersByFullPeriodMissingLimitAndTypeThenSortsByNameAndCode() {
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
                 .containsExactly(
-                        new Chapter3AssetResponse("000001", "공통 이름"),
-                        new Chapter3AssetResponse("069500", "공통 이름"),
-                        new Chapter3AssetResponse("111111", "허용 결측"));
+                        new Chapter3AssetResponse("000001", "공통 이름", null),
+                        new Chapter3AssetResponse("069500", "공통 이름", null),
+                        new Chapter3AssetResponse("111111", "허용 결측", null));
     }
 
     @Test
     void stockQueryExcludesEtfsAndRepresentativeSeries() {
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK")))
-                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자"));
+                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자", null));
     }
 
     @Test

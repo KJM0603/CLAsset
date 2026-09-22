@@ -64,21 +64,48 @@ API가 원본 가격 fallback을 사용하면 `[asset-availability]` WARN을 5�
    `2020-02-19`~`2020-03-23` 기간을 포함하는지 `load/verify-prices.sql`로 확인
 7. 거래일 서수가 1부터 빈틈없이 증가하고, 연속 결측 행의 서수 구간 길이와 `missing_trading_days`가 일치하는지 검증
 
-## 종목 규모 스냅샷 — 선택 화면 기본 정렬 (S15P21A607-219)
+## 종목 프로필 스냅샷 — 선택 화면의 정렬·필터 (S15P21A607-219)
 
 ```bash
-.venv\Scripts\python build_asset_size_migration.py
+.venv\Scripts\python build_asset_profile_migration.py
+.venv\Scripts\python build_asset_profile_migration.py --report out/asset_profile_report.md
 ```
 
-주식 시가총액·ETF 순자산총액을 FDR에서 받아 `../src/main/resources/db/migration/V15__asset_size_ranking.sql`
-한 장으로 굽는다 (2026-09-22 실측 827종목 + 498ETF). **표시 순서 전용이며 백테스트 계산에는 쓰지 않는다.**
+규모와 분류를 받아 `../src/main/resources/db/migration/V15__asset_profile.sql` 한 장으로 굽는다
+(2026-09-22 실측 827종목 + 498ETF). **표시 전용이며 백테스트 계산에는 쓰지 않는다.**
 
-가격 데이터 계약(`asset_master`·`daily_price`)에 넣지 않은 이유: 계약 CSV 에 얹으면
-`financialDataVersion`과 SHA-256이 바뀌어 전체 가격 데이터를 다시 반입해야 한다. 마이그레이션에
-담으면 배포만으로 들어가고, `asset_master` TRUNCATE 재반입과도 서로 간섭하지 않는다(FK 없음).
+| 컬럼 | 단일종목 | ETF |
+| --- | --- | --- |
+| `size_won` | 시가총액 (FDR `Marcap`) | 순자산총액 (FDR `MarCap`, 억원 → 원) |
+| `category` | KIND 업종(KSIC 125종)을 접은 대분류 15개 | 상품 유형 (시장대표 · 섹터·테마 · 해외주식) |
 
-값을 갱신할 때는 이미 적용된 마이그레이션을 고치지 않고 다음 버전 번호로 새로 만든다.
-`MIGRATION_NAME`을 바꿔 다시 실행하면 된다.
+### 왜 단일종목과 ETF의 분류 축이 다른가
+
+ETF는 바스켓이라 시장대표 상품에 업종이 아예 없다. 섹터·테마 ETF 225개에 이름 키워드를
+돌려도 업종이 잡히는 것은 42%뿐이고, 안 잡히는 쪽은 커버리지 부족이 아니라 ESG·주주환원·
+삼성그룹·KPOP처럼 **애초에 업종이 아닌 테마**다. 한 축에 밀어넣으면 틀린 분류가 된다.
+
+업종 매핑은 `collectors/asset_sector.py` 의 `SECTOR_RULES` 한 곳에 모여 있고 위에서부터
+먼저 걸리는 규칙을 쓴다(순서가 곧 우선순위). 한 가지 보정이 있다: KSIC 는 지주회사를
+업종과 무관하게 "기타 금융업"으로 묶어, 그대로 두면 금융 버킷이 SK스퀘어·LG·GS·HD현대로
+채워진다. 회사명·주요제품에 금융 영업의 흔적이 없으면 `지주회사` 로 가른다.
+
+분류가 사람 눈에 맞는지는 `--report` 가 뽑는 표로 확인한다. 분류별 규모 상위 8개를 보여주므로
+어색한 배치가 바로 드러난다. 리포트는 적재물이 아니라 검토용이다.
+
+업종을 `asset_master.description` 에서 떼어낼 수는 없다. `listing._clean` 이 쉼표를 ` · ` 로
+바꾸는 탓에 "시멘트, 석회, 플라스터 및 그 제품 제조업" 이 주요제품과 구분되지 않는다.
+그래서 `asset_sector.kospi_industries()` 가 KIND 업종 필드를 다시 읽는다.
+
+### 왜 가격 데이터 계약이 아니라 마이그레이션인가
+
+계약 CSV(`asset_master`)에 얹으면 `financialDataVersion`과 SHA-256이 바뀌어 전체 가격
+데이터를 다시 반입해야 한다. 마이그레이션에 담으면 배포만으로 들어가고, `asset_master`
+TRUNCATE 재반입과도 서로 간섭하지 않는다(FK 없이 symbol LEFT JOIN이라 표에 없는 종목도
+목록에서 빠지지 않는다 — 분류만 `null` 로 나간다).
+
+값을 갱신할 때는 이미 적용된 마이그레이션을 고치지 않고 `MIGRATION_NAME` 을 다음 버전 번호로
+바꿔 새로 만든다.
 
 기준 시점은 분석 시작일이 아니라 **수집 시점 스냅샷 하나**다. ETF 순자산총액은 과거 시점 값을
 공개 소스에서 구할 수 없어, 주식 시총만 과거로 맞추면 두 목록의 기준이 어긋난다. 화면은 규모순일 때

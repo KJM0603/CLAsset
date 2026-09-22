@@ -19,8 +19,9 @@ import org.springframework.stereotype.Repository;
  *
  * <p>정렬은 규모(주식 시가총액·ETF 순자산총액) 내림차순이고, 규모를 모르는 종목은 뒤로 보낸 뒤
  * 이름·코드순으로 잇는다. 목록이 수백 개라 이름순으로는 사용자가 담으려는 주요 종목에 닿지 못한다.
- * {@code asset_size}는 표시 순서 전용 참조 데이터이며 LEFT JOIN이라, 그 표에 없는 종목도
- * 목록에서 빠지지 않는다 (S15P21A607-219).
+ * 화면 필터용 분류도 같은 표에서 함께 내려준다 — 필터는 정렬과 달리 순서로 전달할 수 없다.
+ * {@code asset_profile}은 표시 전용 참조 데이터이며 LEFT JOIN이라, 그 표에 없는 종목도
+ * 목록에서 빠지지 않는다 (분류만 {@code null}로 나간다, S15P21A607-219).
  */
 @Repository
 public class AssetAvailabilityRepository {
@@ -125,10 +126,10 @@ public class AssetAvailabilityRepository {
                 UNION ALL
                 SELECT code, name FROM fallback
             )
-            SELECT selectable.code, selectable.name
+            SELECT selectable.code, selectable.name, asset_profile.category
             FROM selectable
-            LEFT JOIN asset_size ON asset_size.symbol = selectable.code
-            ORDER BY asset_size.size_won DESC NULLS LAST,
+            LEFT JOIN asset_profile ON asset_profile.symbol = selectable.code
+            ORDER BY asset_profile.size_won DESC NULLS LAST,
                      selectable.name ASC,
                      selectable.code ASC
             """;
@@ -209,7 +210,9 @@ public class AssetAvailabilityRepository {
                 sql,
                 parameters,
                 (resultSet, rowNumber) -> new AvailableAsset(
-                        resultSet.getString("code"), resultSet.getString("name")));
+                        resultSet.getString("code"),
+                        resultSet.getString("name"),
+                        resultSet.getString("category")));
     }
 
     private void observeRoute(

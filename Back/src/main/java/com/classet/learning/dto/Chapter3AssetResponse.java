@@ -7,6 +7,9 @@ public record Chapter3AssetResponse(
         @Schema(description = "종목 코드", example = "069500")
         String code,
         @Schema(description = "화면 표시용 종목명", example = "KODEX 200")
-        String name
+        String name,
+        @Schema(description = "화면 필터용 분류. 단일종목은 업종 대분류, ETF는 상품 유형. 모르면 null",
+                example = "시장대표", nullable = true)
+        String category
 ) {
 }
