@@ -26,6 +26,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
   grafana:
     image: grafana/grafana:13.0.8
@@ -52,6 +53,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
   node-exporter:
     image: prom/node-exporter:v1.12.1
@@ -124,10 +126,50 @@ services:
     networks:
       - classet-net
 
+  loki:
+    image: grafana/loki:3.7.8
+    restart: unless-stopped
+    # 컨테이너 로그 저장소 (S15P21A607-215, 05 §15.12). 지금까지 로그는 서버에 들어가 docker logs 로 컨테이너마다 따로 봤고,
+    # 10m×3 을 넘으면 사라졌다. Alloy 가 보내고 Grafana 가 검색한다. 7일 보관(monitoring/loki.yml). 포트를 열지 않는다
+    command:
+      - -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    logging: *default-logging
+    networks:
+      - logging-net
+
+  alloy:
+    image: grafana/alloy:v1.19.2
+    restart: unless-stopped
+    # 컨테이너 로그 수집기 (S15P21A607-215, 05 §15.12). docker.sock 으로 컨테이너 목록과 로그를 읽어 loki:3100 으로 보낸다.
+    # 읽은 위치는 alloy_data 에 남겨 재시작해도 같은 로그를 두 번 보내지 않는다. 포트를 열지 않는다 (12345 는 Prometheus 만 읽는다)
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    volumes:
+      - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    logging: *default-logging
+    networks:
+      - classet-net
+      - logging-net
+
 volumes:
   prometheus_data:
   grafana_data:
+  loki_data:
+  alloy_data:
 
 networks:
+  # Loki는 앱/빌드 컨테이너가 쓰는 classet-net에 연결하지 않는다.
+  logging-net:
+    internal: true
   classet-net:
     external: true

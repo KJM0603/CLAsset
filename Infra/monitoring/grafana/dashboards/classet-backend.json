@@ -248,6 +248,22 @@
           "expr": "pg_database_size_bytes{job=\"postgres\",datname!~\"template.*|postgres\"}"
         }
       ]
+    },
+    {
+      "id": 13,
+      "type": "logs",
+      "title": "backend 경고·오류 로그 (Loki)",
+      "description": "Alloy 가 모은 컨테이너 로그 중 backend 의 WARN·ERROR 줄. 5xx 가 늘면 같은 시각을 여기서 본다. 다른 컨테이너는 Explore 에서 {service=\"nginx\"} 처럼 찾는다 (05 §15.12)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 40 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{service=\"backend\"} |~ \"(WARN|ERROR)\""
+        }
+      ]
     }
   ]
 }
