@@ -10,14 +10,8 @@ import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import ArchiveDialog from '@/features/rehearsal/ArchiveDialog';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
-import stage1Manual from '@/assets/rehearsal/reh-stage1-manual.png';
-import stage1Vault from '@/assets/rehearsal/reh-stage1-vault.png';
-import stage2Manual from '@/assets/rehearsal/reh-stage2-manual.png';
-import stage2Vault from '@/assets/rehearsal/reh-stage2-vault.png';
-import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
-import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
-import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
-import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
@@ -60,10 +54,26 @@ import type {
 const money = new Intl.NumberFormat('ko-KR');
 
 const STAGE_CHARACTERS = [
-  { name: '알', manual: stage1Manual, vault: stage1Vault },
-  { name: '작은 개미', manual: stage2Manual, vault: stage2Vault },
-  { name: '일개미', manual: stage3Manual, vault: stage3Vault },
-  { name: '여왕개미', manual: stage4Manual, vault: stage4Vault },
+  {
+    name: '알',
+    manual: imageAssets.rehStage1Manual,
+    vault: imageAssets.rehStage1Vault,
+  },
+  {
+    name: '작은 개미',
+    manual: imageAssets.rehStage2Manual,
+    vault: imageAssets.rehStage2Vault,
+  },
+  {
+    name: '일개미',
+    manual: imageAssets.rehStage3Manual,
+    vault: imageAssets.rehStage3Vault,
+  },
+  {
+    name: '여왕개미',
+    manual: imageAssets.rehStage4Manual,
+    vault: imageAssets.rehStage4Vault,
+  },
 ] as const;
 
 function StepTitle({ number, children }: { number: number; children: string }) {
@@ -568,8 +578,8 @@ export default function RehearsalPage() {
               className={`flex min-h-32 items-center gap-4 rounded-control border p-4 text-left disabled:cursor-not-allowed disabled:opacity-60 sm:gap-5 sm:p-5 ${source === 'archive' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
               onClick={() => setArchiveOpen(true)}
             >
-              <img
-                src={stageCharacter.vault}
+              <ResponsiveImage
+                asset={stageCharacter.vault}
                 alt={`${stageCharacter.name} 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림`}
                 className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
@@ -595,8 +605,8 @@ export default function RehearsalPage() {
                 setSubmitError(null);
               }}
             >
-              <img
-                src={stageCharacter.manual}
+              <ResponsiveImage
+                asset={stageCharacter.manual}
                 alt={`${stageCharacter.name} 캐릭터가 비중을 직접 나누는 그림`}
                 className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />

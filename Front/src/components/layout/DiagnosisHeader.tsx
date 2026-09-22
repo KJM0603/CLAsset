@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
-import logoImage from '@/assets/landing/logo-classet.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 
 interface DiagnosisHeaderProps {
   onBack?: () => void;
@@ -45,11 +46,9 @@ export default function DiagnosisHeader({
           aria-label="CLAsset 홈"
           className="mx-auto inline-flex items-center justify-center"
         >
-          <img
-            src={logoImage}
+          <ResponsiveImage
+            asset={imageAssets.logo}
             alt="CLAsset"
-            width="2576"
-            height="630"
             className="h-6 w-auto"
           />
         </Link>

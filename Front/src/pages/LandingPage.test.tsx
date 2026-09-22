@@ -73,6 +73,26 @@ describe('LandingPage', () => {
     expect(imageTags.every((tag) => /\salt="[^"]*"/.test(tag))).toBe(true);
   });
 
+  /*
+   * 변환한 파일을 만들어 두고 연결을 빠뜨리면 원본 PNG 를 그대로 받는다. 바이트는 그대로인데
+   * 산출물만 늘어난 상태라 화면으로는 티가 나지 않는다. 마크업에서 직접 막는다.
+   */
+  it('원본 PNG 대신 변환한 이미지를 연결한다', () => {
+    const imageTags = markup().match(/<img\b[^>]*>/g) ?? [];
+
+    expect(imageTags.every((tag) => !/src="[^"]*\.png"/.test(tag))).toBe(true);
+  });
+
+  it('지도에 폭 후보와 표시 폭을 함께 준다', () => {
+    const map = markup().match(/<img\b[^>]*world-map[^>]*>/)?.[0] ?? '';
+
+    expect(map).toMatch(/srcset="[^"]*\d+w/i);
+    // sizes 를 100vw 로 뭉뚱그리면 좁은 화면에서도 가장 큰 후보를 고른다.
+    expect(map).toMatch(/sizes="[^"]+"/i);
+    expect(map).not.toMatch(/sizes="100vw"/i);
+    expect(map).toMatch(/fetchpriority="high"/i);
+  });
+
   it('배분 예시를 바꾸면 수익률과 최대 낙폭이 함께 바뀐다', async () => {
     renderPage();
     // 보관함 카드가 같은 지표를 보여 주므로 실험실 패널 안으로 범위를 좁힌다.

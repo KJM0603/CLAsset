@@ -42,7 +42,7 @@ import type {
   Chapter2PracticeResult,
   Chapter2Situation,
 } from '@/features/learning/types';
-import workerAntPop from '@/assets/learning/char-worker-pop.png';
+import { imageAssets } from '@/assets/imageAssets';
 
 /** 오른쪽 열에 놓을 수 있는 유형. 왼쪽은 항상 내 배분이라 MINE 은 빠진다. */
 type ComparisonPlanKey = Exclude<Chapter2ComparisonType, 'MINE'>;
@@ -635,7 +635,7 @@ export default function Chapter2ComparePage() {
 
       {completionOpen && (
         <ChapterCompletionDialog
-          image={workerAntPop}
+          image={imageAssets.charWorkerPop.src}
           imageAlt="일개미 캐릭터"
           title={
             <>

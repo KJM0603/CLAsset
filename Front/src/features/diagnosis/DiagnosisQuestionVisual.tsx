@@ -1,3 +1,4 @@
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import { visualForQuestion } from '@/features/diagnosis/questionVisuals';
 
 interface DiagnosisQuestionVisualProps {
@@ -14,8 +15,8 @@ export default function DiagnosisQuestionVisual({
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[24rem] overflow-hidden rounded-[1.5rem]">
       {visual.image ? (
-        <img
-          src={visual.image.src}
+        <ResponsiveImage
+          asset={visual.image.asset}
           alt={visual.image.alt}
           className="size-full object-contain"
         />

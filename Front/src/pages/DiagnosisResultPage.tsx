@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 
-import apeFamiliar from '@/assets/diagnosis/results/ape-familiar.png';
-import apeUnfamiliar from '@/assets/diagnosis/results/ape-unfamiliar.png';
-import bullFamiliar from '@/assets/diagnosis/results/bull-familiar.png';
-import bullUnfamiliar from '@/assets/diagnosis/results/bull-unfamiliar.png';
-import hamsterFamiliar from '@/assets/diagnosis/results/hamster-familiar.png';
-import hamsterUnfamiliar from '@/assets/diagnosis/results/hamster-unfamiliar.png';
-import turtleFamiliar from '@/assets/diagnosis/results/turtle-familiar.png';
-import turtleUnfamiliar from '@/assets/diagnosis/results/turtle-unfamiliar.png';
+import { imageAssets, type ImageAsset } from '@/assets/imageAssets';
 import DiagnosisHeader from '@/components/layout/DiagnosisHeader';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
@@ -32,11 +26,26 @@ import type {
 
 type KnowledgeVisual = 'unfamiliar' | 'familiar';
 
-const resultImages: Record<TendencyType, Record<KnowledgeVisual, string>> = {
-  CONSERVATIVE: { unfamiliar: turtleUnfamiliar, familiar: turtleFamiliar },
-  MODERATE: { unfamiliar: hamsterUnfamiliar, familiar: hamsterFamiliar },
-  GROWTH: { unfamiliar: apeUnfamiliar, familiar: apeFamiliar },
-  AGGRESSIVE: { unfamiliar: bullUnfamiliar, familiar: bullFamiliar },
+const resultImages: Record<
+  TendencyType,
+  Record<KnowledgeVisual, ImageAsset>
+> = {
+  CONSERVATIVE: {
+    unfamiliar: imageAssets.turtleUnfamiliar,
+    familiar: imageAssets.turtleFamiliar,
+  },
+  MODERATE: {
+    unfamiliar: imageAssets.hamsterUnfamiliar,
+    familiar: imageAssets.hamsterFamiliar,
+  },
+  GROWTH: {
+    unfamiliar: imageAssets.apeUnfamiliar,
+    familiar: imageAssets.apeFamiliar,
+  },
+  AGGRESSIVE: {
+    unfamiliar: imageAssets.bullUnfamiliar,
+    familiar: imageAssets.bullFamiliar,
+  },
 };
 
 function ResultPageFrame({ children }: { children: ReactNode }) {
@@ -164,8 +173,8 @@ export default function DiagnosisResultPage() {
               >
                 {result.tendency.name}
               </h1>
-              <img
-                src={imagePair[visual]}
+              <ResponsiveImage
+                asset={imagePair[visual]}
                 alt={`${result.tendency.name} 캐릭터`}
                 className="mt-4 h-44 w-full object-contain object-bottom sm:h-56"
               />
