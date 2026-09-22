@@ -5,12 +5,14 @@ export interface AssetResponse {
   code: string;
   name: string;
   /**
-   * 화면 필터용 분류. type 마다 어휘가 다르다 — 단일종목은 업종 대분류,
-   * ETF는 상품 유형(시장대표·섹터·테마·해외주식)이다. ETF는 바스켓이라
-   * 시장대표 상품에 업종이 아예 없어 두 목록을 같은 축으로 묶지 않는다.
+   * 거르기 칩에 쓰는 분류. type 마다 어휘가 다르다 — 단일종목은 WICS 대분류
+   * (에너지·소재·산업재·…), ETF는 네이버 금융 ETF 분류(시장대표·섹터·테마·해외주식)다.
+   * ETF는 바스켓이라 시장대표 상품에 업종이 아예 없어 두 목록을 같은 축으로 묶지 않는다.
    * 서버가 분류를 모르는 종목은 null이며 목록에서 빠지지는 않는다.
    */
   category: string | null;
+  /** 단일종목의 WICS 소분류(예: 반도체와반도체장비). ETF는 null. */
+  industry: string | null;
 }
 export interface InvestedAssetRequest {
   code: string;

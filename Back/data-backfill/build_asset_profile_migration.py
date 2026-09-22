@@ -37,12 +37,17 @@ HEADER = """\
 -- **표시 전용이다.** 백테스트 계산은 이 표를 읽지 않는다.
 --
 -- size_won: 단일종목은 시가총액, ETF 는 순자산총액. 원 단위.
--- category: **type 마다 어휘가 다르다.** 단일종목과 ETF 를 같은 축으로 묶지 않기 때문이다.
---   STOCK → KIND 업종(KSIC {industry_count}종)을 접은 대분류 {sector_count}개
---   ETF   → 상품 유형 (시장대표 · 섹터·테마 · 해외주식)
+-- category: 거르기 칩에 쓰는 값. **type 마다 어휘가 다르다.**
+--   STOCK → WICS 대분류 {sector_count}개 (에너지·소재·산업재·…)
+--   ETF   → 네이버 금융 ETF 분류 (시장대표 · 섹터·테마 · 해외주식)
 --   ETF 는 바스켓이라 시장대표 상품에 업종이 아예 없다. 실측으로도 섹터·테마 ETF 중
 --   이름에서 업종이 잡히는 것은 {theme_hit_rate}% 뿐이고, 나머지는 ESG·주주환원·삼성그룹처럼
 --   업종이 아니라 테마다. 한 축에 밀어넣으면 커버리지가 아니라 정확도가 깨진다.
+-- industry: 단일종목의 WICS 소분류 {industry_count}종. 목록 한 줄에 그대로 보여준다.
+--   대분류만 남기면 '반도체와반도체장비'처럼 쓸모 있는 이름을 버리게 된다. ETF 는 NULL.
+--
+-- 둘 다 우리가 만든 분류가 아니다. WICS 는 FnGuide·한국거래소 업종 분류(GICS 와 층위가 같고
+-- 증권사 HTS 가 쓰는 그것)이고, ETF 분류는 네이버 금융 ETF 탭이다.
 --
 -- asset_master 를 참조하지 않는다(FK 없음). 가격 데이터셋을 다시 반입할 때
 -- asset_master 가 TRUNCATE 되어도 이 표는 남고, 반대로 이 표를 갱신해도
@@ -63,6 +68,7 @@ CREATE TABLE asset_profile (
     type     VARCHAR(20) NOT NULL,
     size_won BIGINT      NOT NULL,
     category VARCHAR(40) NOT NULL,
+    industry VARCHAR(60),
     as_of    DATE        NOT NULL,
     CONSTRAINT ck_asset_profile_type CHECK (type IN ('ETF', 'STOCK')),
     CONSTRAINT ck_asset_profile_positive CHECK (size_won > 0)
@@ -74,10 +80,11 @@ CREATE INDEX idx_asset_profile_type_category ON asset_profile (type, category);
 COMMENT ON TABLE asset_profile IS '종목 선택 화면의 규모 정렬·분류 필터 값. 표시 전용이며 백테스트 계산에 쓰지 않는다';
 COMMENT ON COLUMN asset_profile.symbol IS 'asset_master.symbol 과 같은 API code. FK 는 두지 않는다 (가격 데이터셋 재반입과 독립)';
 COMMENT ON COLUMN asset_profile.size_won IS '단일종목은 시가총액, ETF 는 순자산총액. 원 단위';
-COMMENT ON COLUMN asset_profile.category IS 'type 마다 어휘가 다르다. STOCK 은 업종 대분류, ETF 는 상품 유형';
+COMMENT ON COLUMN asset_profile.category IS '거르기 칩 값. type 마다 어휘가 다르다. STOCK 은 WICS 대분류, ETF 는 네이버 금융 ETF 분류';
+COMMENT ON COLUMN asset_profile.industry IS 'STOCK 의 WICS 소분류. 목록 한 줄에 표시한다. ETF 는 NULL';
 COMMENT ON COLUMN asset_profile.as_of IS '규모·분류 수집 시점. 분석 시작일 기준이 아니다';
 
-INSERT INTO asset_profile (symbol, type, size_won, category, as_of) VALUES
+INSERT INTO asset_profile (symbol, type, size_won, category, industry, as_of) VALUES
 """
 
 
@@ -94,7 +101,7 @@ def main() -> int:
     etfs = listing.equity_etfs()
     stock_sizes = asset_size.stock_marcaps()
     etf_sizes = asset_size.etf_marcaps()
-    industries = asset_sector.kospi_industries()
+    industries = asset_sector.wics_industries({item["code"] for item in stocks})
     etf_kinds = asset_sector.etf_kinds()
 
     rows: list[dict] = []
@@ -108,9 +115,9 @@ def main() -> int:
             if code in seen:
                 continue
             size = sizes.get(code)
-            industry, product = industries.get(code, ("", ""))
+            industry = industries.get(code) if kind == "STOCK" else None
             category = (
-                asset_sector.classify_sector(industry, item["name"], product)
+                asset_sector.classify_sector(industry or "")
                 if kind == "STOCK"
                 else etf_kinds.get(code)
             )
@@ -119,8 +126,8 @@ def main() -> int:
                 skipped.append(f"{kind} {code} {item['name']} — {reason}")
                 continue
             seen.add(code)
-            rows.append({"code": code, "type": kind, "size": size,
-                         "category": category, "name": item["name"]})
+            rows.append({"code": code, "type": kind, "size": size, "category": category,
+                         "industry": industry, "name": item["name"]})
 
     if skipped:
         # 빠져도 목록에서 사라지지는 않는다 (LEFT JOIN) — 그래도 눈에 보이게 남긴다.
@@ -139,11 +146,12 @@ def main() -> int:
     theme_rate = round(100 * sum(1 for t in theme_hits if t) / max(len(theme_hits), 1))
 
     values = ",\n".join(
-        "    ('{code}', '{type}', {size}, '{category}', DATE '{as_of}')".format(as_of=as_of, **row)
+        "    ('{code}', '{type}', {size}, '{category}', {industry}, DATE '{as_of}')".format(
+            as_of=as_of, **{**row, "industry": _sql(row["industry"])})
         for row in rows)
     body = HEADER.format(
         as_of=as_of,
-        industry_count=len({industry for industry, _ in industries.values()}),
+        industry_count=len({row['industry'] for row in rows if row['industry']}),
         sector_count=len({row['category'] for row in rows if row['type'] == 'STOCK'}),
         theme_hit_rate=theme_rate,
         stock_rows=stock_rows,
@@ -162,6 +170,11 @@ def main() -> int:
         report.write_text(_report(rows, as_of, theme_rate), encoding="utf-8", newline="\n")
         print(f"{report} 작성 — 분류 검토용")
     return 0
+
+
+def _sql(value: str | None) -> str:
+    """WICS 소분류에는 '섬유,의류,신발,호화품' 처럼 쉼표가 있지만 따옴표는 없다. 그래도 escape 한다."""
+    return "NULL" if value is None else "'" + value.replace("'", "''") + "'"
 
 
 def _won(size: int) -> str:
@@ -185,11 +198,12 @@ def _report(rows: list[dict], as_of: str, theme_rate: int) -> str:
     lines = [
         f"# 종목 분류 검토표 ({as_of} 기준)",
         "",
-        "선택 화면의 필터 후보다. 분류별로 규모 상위 8개를 보여준다.",
-        "어색한 배치가 보이면 `collectors/asset_sector.py` 의 `SECTOR_RULES` 를 고치고 다시 생성한다.",
+        "선택 화면의 거르기 칩 후보다. 분류별로 규모 상위 8개를 보여준다.",
+        "단일종목은 WICS(FnGuide·한국거래소 업종 분류) 소분류를 받아 대분류로 접은 것이라,",
+        "어색한 배치가 보이면 `collectors/asset_sector.py` 의 `WICS_SECTORS` 를 고치고 다시 생성한다.",
         "",
     ]
-    for kind, label in (("STOCK", "단일종목 — 업종 대분류"), ("ETF", "ETF — 상품 유형")):
+    for kind, label in (("STOCK", "단일종목 — WICS 대분류"), ("ETF", "ETF — 네이버 금융 분류")):
         entries = sorted(((key[1], items) for key, items in buckets.items() if key[0] == kind),
                          key=lambda entry: -len(entry[1]))
         lines += [f"## {label}", "",
@@ -197,7 +211,17 @@ def _report(rows: list[dict], as_of: str, theme_rate: int) -> str:
         for category, items in entries:
             items.sort(key=lambda row: -row["size"])
             lines += [f"### {category} ({len(items)}개)", ""]
-            lines += [f"- {row['name']} `{row['code']}` · {_won(row['size'])}" for row in items[:8]]
+            if kind == "STOCK":
+                inside = defaultdict(list)
+                for row in items:
+                    inside[row["industry"]].append(row)
+                summary = " · ".join(
+                    f"{name} {len(members)}"
+                    for name, members in sorted(inside.items(), key=lambda e: -len(e[1])))
+                lines += [f"소분류: {summary}", ""]
+            lines += [f"- {row['name']} `{row['code']}` · {_won(row['size'])}"
+                      + (f" · {row['industry']}" if row["industry"] else "")
+                      for row in items[:8]]
             lines.append("")
 
     lines += [

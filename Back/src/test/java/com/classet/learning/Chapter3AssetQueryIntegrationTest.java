@@ -125,15 +125,15 @@ class Chapter3AssetQueryIntegrationTest {
     void filtersByFullPeriodMissingLimitAndTypeThenSortsByNameAndCode() {
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
                 .containsExactly(
-                        new Chapter3AssetResponse("000001", "공통 이름", null),
-                        new Chapter3AssetResponse("069500", "공통 이름", null),
-                        new Chapter3AssetResponse("111111", "허용 결측", null));
+                        new Chapter3AssetResponse("000001", "공통 이름", null, null),
+                        new Chapter3AssetResponse("069500", "공통 이름", null, null),
+                        new Chapter3AssetResponse("111111", "허용 결측", null, null));
     }
 
     @Test
     void stockQueryExcludesEtfsAndRepresentativeSeries() {
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK")))
-                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자", null));
+                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자", null, null));
     }
 
     @Test

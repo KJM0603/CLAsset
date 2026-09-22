@@ -129,7 +129,8 @@ selectable AS (
     UNION ALL
     SELECT code, name FROM fallback
 )
-SELECT selectable.code, selectable.name, asset_profile.category
+SELECT selectable.code, selectable.name,
+       asset_profile.category, asset_profile.industry
 FROM selectable
 LEFT JOIN asset_profile ON asset_profile.symbol = selectable.code
 ORDER BY asset_profile.size_won DESC NULLS LAST,

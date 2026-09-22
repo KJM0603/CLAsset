@@ -5,92 +5,224 @@ ETF는 바스켓이라 시장대표 상품에는 업종이 아예 없다. 실측
 이름에서 업종이 잡히는 것은 42%뿐이고, 나머지는 ESG·주주환원·삼성그룹·KPOP처럼
 업종이 아니라 테마다. 억지로 한 축에 밀어넣으면 커버리지가 아니라 정확도가 깨진다.
 
-    단일종목 → KIND 업종(KSIC 125종)을 14개 대분류로 묶은 값
-    ETF      → 상품 유형 (시장대표 · 섹터·테마 · 해외주식)
+    단일종목 → WICS 업종. 소분류를 그대로 싣고, 필터용으로 대분류 10개까지 접는다
+    ETF      → 네이버 금융 ETF 분류 (시장대표 · 섹터·테마 · 해외주식)
 
-KIND 업종은 `listing.kospi_stocks()` 의 description 에서 떼어낼 수 없다. `_clean` 이
-쉼표를 ` · ` 로 바꾸는 탓에 "시멘트, 석회, 플라스터 및 그 제품 제조업" 이 주요제품과
-구분되지 않는다. 그래서 여기서 원본 업종 필드를 다시 읽는다.
+둘 다 우리가 만든 분류가 아니라 밖에서 쓰는 분류를 그대로 가져온다.
+
+- WICS 는 FnGuide·한국거래소의 업종 분류이고 GICS 와 층위가 같다. 증권사 HTS 와 네이버
+  금융이 쓰는 그 분류다. 종목별 소분류는 네이버 금융 업종 API 에서 받는다 (코스피 827종목
+  100% 매핑, 2026-09-22 실측).
+- ETF 분류는 네이버 금융 ETF 탭이다. FinanceDataReader 의 ETF Category 가 이 값을 그대로
+  쓰므로, 유니버스를 만드는 listing.py 와 같은 출처를 보게 된다.
+
+KSIC(KIND 업종)를 쓰지 않는 이유: 125종을 우리 손으로 접어야 하는데, 그 결과가 시장에서
+쓰는 분류와 어긋났다. 화장품이 화학으로, 반도체 장비가 기계로, 선박 정비가 건설로 갔다.
+지주회사를 업종과 무관하게 '기타 금융업'으로 묶는 것도 따로 보정해야 했다. WICS 는
+실질 사업 기준이라 이런 보정이 필요 없다 (SK스퀘어 → 반도체와반도체장비).
 """
-import io
 import re
+import sys
+import time
 
-import pandas as pd
 import requests
 
 from . import listing
 
-# KSIC 업종명 → 대분류. 위에서부터 먼저 걸리는 규칙을 쓰므로 **순서가 곧 우선순위다**.
-# 좁은 규칙(자동차 판매업)이 넓은 규칙(도매업)보다 위에 있어야 한다.
-SECTOR_RULES: list[tuple[str, str]] = [
-    # 반도체·전자 — KRX 업종 분류의 "전기전자"에 대응한다. 이차전지도 여기에 둔다
-    ("반도체·전자", r"반도체|전자부품|컴퓨터 및 주변장치|영상 및 음향기기|통신 및 방송 장비"
-                   r"|일차전지|가정용 기기|전구 및 조명|측정"),
-    ("IT·소프트웨어", r"컴퓨터 프로그래밍|소프트웨어|자료처리|기타 정보 서비스업|연구개발업"),
-    ("통신·미디어", r"전기 통신업|방송업|영화|광고업|서적|오디오물"),
-    ("헬스케어", r"의약품|의약물질|의료용 기기|의료용품"),
-    ("금융", r"금융업|금융 지원|보험|은행|신탁업"),
-    ("자동차", r"자동차"),
-    ("건설·부동산", r"건설업|공사업|건축기술|부동산"),
-    ("철강·금속", r"1차 철강|1차 비금속|1차 비철금속|금속 주조업|구조용 금속제품|금속 가공제품|귀금속"),
-    ("에너지·유틸리티", r"석유 정제품|연료용 가스|전기업|증기|연료 소매업"),
-    ("화학·소재", r"화학|플라스틱|고무제품|화학섬유|비료|펄프|종이|시멘트|내화|유리|비금속 광물"),
-    # 산업재·기계 — 완성차·선박·항공기 같은 운송장비와 산업용 기계를 함께 둔다
-    ("산업재·기계", r"목적용 기계|전동기|절연선|선박 및 보트|항공기|운송장비|무기 및 총포탄"
-                  r"|기타 전기장비|기계 및 장비 임대업"),
-    ("운송·물류", r"운송업|운송관련 서비스업"),
-    # 소비재·유통 — 식음료·의류·생활용품 제조와 도소매를 한 묶음으로 본다
-    ("소비재·유통", r"식품|곡물가공품|도축|수산물|낙농제품|사료|떡|음료|담배|어로 어업"
-                  r"|봉제의복|직물|방적|섬유|가죽|신발|가구|악기|나무제품|제재 및 목재"
-                  r"|소매업|도매업|상품 중개업|개인 및 가정용품 임대업"),
-    ("서비스·기타", r"경영 컨설팅|사업지원|경비|교육기관|오락|스포츠|여행사|숙박|개인 서비스업"),
-]
+NAVER_API = "https://m.stock.naver.com/api/stocks"
+NAVER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Classet-backfill/1.0",
+    "Referer": "https://m.stock.naver.com/",
+}
+# 수집 예절: 업종당 한 번씩만 호출한다 (종목당 호출이 아니다).
+REQUEST_DELAY_SEC = 0.2
+PAGE_SIZE = 100
+
+# 분류되지 않은 종목이 모이는 자리라 업종으로 쓸 수 없다. 코스피 유니버스에는 걸리지 않는다.
+UNCLASSIFIED_GROUP = "기타"
+
+# WICS 소분류 → 대분류 10개. 공개된 WICS/GICS 층위를 그대로 옮긴 것이며 우리 판단이 아니다.
+# 이름만으로는 갈리지 않는 것들(전기장비/전기제품/전자제품/전자장비와기기)은 구성종목으로 확인했다.
+WICS_SECTORS: dict[str, str] = {
+    # 에너지
+    "석유와가스": "에너지",
+    "에너지장비및서비스": "에너지",
+    # 소재
+    "화학": "소재",
+    "철강": "소재",
+    "비철금속": "소재",
+    "포장재": "소재",
+    "종이와목재": "소재",
+    "건축자재": "소재",
+    # 산업재
+    "건설": "산업재",
+    "조선": "산업재",
+    "기계": "산업재",
+    "전기장비": "산업재",          # 엘에스일렉트릭·효성중공업·HD현대일렉트릭 (전력기기)
+    "전기제품": "산업재",          # LG에너지솔루션·삼성SDI·엘앤에프 (2차전지)
+    "복합기업": "산업재",          # 삼성물산·두산·LG·한화 (지주·복합)
+    "우주항공과국방": "산업재",
+    "상업서비스와공급품": "산업재",
+    "무역회사와판매업체": "산업재",
+    "항공화물운송과물류": "산업재",
+    "항공사": "산업재",
+    "해운사": "산업재",
+    "도로와철도운송": "산업재",
+    "운송인프라": "산업재",
+    "건축제품": "산업재",
+    # 경기관련소비재
+    "자동차": "경기관련소비재",
+    "자동차부품": "경기관련소비재",
+    "섬유,의류,신발,호화품": "경기관련소비재",
+    "백화점과일반상점": "경기관련소비재",
+    "호텔,레스토랑,레저": "경기관련소비재",
+    "가구": "경기관련소비재",
+    "가정용기기와용품": "경기관련소비재",   # 코웨이·쿠쿠홀딩스·경동나비엔
+    "전자제품": "경기관련소비재",           # LG전자 (가전)
+    "레저용장비와제품": "경기관련소비재",
+    "교육서비스": "경기관련소비재",
+    "전문소매": "경기관련소비재",
+    "판매업체": "경기관련소비재",
+    "인터넷과카탈로그소매": "경기관련소비재",
+    "다각화된소비자서비스": "경기관련소비재",
+    "문구류": "경기관련소비재",
+    # 필수소비재
+    "식품": "필수소비재",
+    "음료": "필수소비재",
+    "담배": "필수소비재",
+    "화장품": "필수소비재",
+    "가정용품": "필수소비재",
+    "식품과기본식료품소매": "필수소비재",
+    # 건강관리
+    "제약": "건강관리",
+    "생물공학": "건강관리",
+    "건강관리장비와용품": "건강관리",
+    "건강관리업체및서비스": "건강관리",
+    "생명과학도구및서비스": "건강관리",
+    "건강관리기술": "건강관리",
+    # 금융 — WICS 는 부동산을 금융 안에 둔다 (GICS 가 2016년 분리한 것과 다르다)
+    "은행": "금융",
+    "증권": "금융",
+    "손해보험": "금융",
+    "생명보험": "금융",
+    "카드": "금융",
+    "기타금융": "금융",
+    "창업투자": "금융",
+    "부동산": "금융",
+    # IT
+    "반도체와반도체장비": "IT",
+    "전자장비와기기": "IT",              # 삼성전기·LG이노텍 (전자부품)
+    "디스플레이장비및부품": "IT",
+    "디스플레이패널": "IT",
+    "IT서비스": "IT",
+    "소프트웨어": "IT",
+    "컴퓨터와주변기기": "IT",
+    "핸드셋": "IT",
+    "통신장비": "IT",
+    "사무용전자제품": "IT",
+    # 커뮤니케이션서비스
+    "무선통신서비스": "커뮤니케이션서비스",
+    "다각화된통신서비스": "커뮤니케이션서비스",
+    "양방향미디어와서비스": "커뮤니케이션서비스",   # NAVER·카카오
+    "방송과엔터테인먼트": "커뮤니케이션서비스",
+    "게임엔터테인먼트": "커뮤니케이션서비스",
+    "광고": "커뮤니케이션서비스",
+    "출판": "커뮤니케이션서비스",
+    # 유틸리티
+    "전기유틸리티": "유틸리티",
+    "가스유틸리티": "유틸리티",
+    "복합유틸리티": "유틸리티",
+}
 
 # ETF 상품 유형 — listing.ETF_EQUITY_CATEGORIES 와 같은 값을 쓴다.
 ETF_CATEGORIES = dict(listing.ETF_EQUITY_CATEGORIES)
 
 
-# KSIC 는 지주회사를 업종과 무관하게 "기타 금융업"으로 묶는다. 그대로 두면 금융 버킷 67개가
-# SK스퀘어(153조)·HD현대·LG·GS·롯데지주로 채워져, 금융주를 보려는 사용자가 원하는 것을 못 본다.
-# 회사명·주요제품에 금융 영업의 흔적이 있으면 금융으로 두고, 없으면 지주회사로 가른다.
-# 회사 목록을 박아 넣지 않으므로 신규 지주사가 생겨도 규칙이 그대로 돈다.
-HOLDING_INDUSTRY = "기타 금융업"
-FINANCIAL_SIGNAL = re.compile(
-    r"금융|은행|카드|캐피탈|증권|생명|화재|손해보험|저축|리스|신용|자산운용|투자매매")
+def wics_industries(required_codes: set[str]) -> dict[str, str]:
+    """종목 코드 → WICS 소분류. 업종 목록을 받고 업종마다 구성종목을 펼친다.
 
-
-def classify_sector(industry: str, name: str = "", product: str = "") -> str | None:
-    """KSIC 업종명을 대분류로 접는다. 어느 규칙에도 안 걸리면 None (호출부가 눈에 보이게 남긴다).
-
-    :param name: 회사명. 업종만으로 가를 수 없는 지주회사 판정에 쓴다
-    :param product: KIND 주요제품. 같은 용도
+    :param required_codes: 반드시 채워야 하는 코드. 목록 조회에서 새어 나간 것을 종목별로 메운다
     """
-    if industry == HOLDING_INDUSTRY:
-        return "금융" if FINANCIAL_SIGNAL.search(f"{name} {product}") else "지주회사"
-    for sector, pattern in SECTOR_RULES:
-        if re.search(pattern, industry):
-            return sector
-    return None
+    groups = _industry_groups()
+    name_by_no = {group["no"]: group["name"] for group in groups}
 
-
-def kospi_industries() -> dict[str, tuple[str, str]]:
-    """코스피 종목 코드 → (KIND 업종 원본, 주요제품)."""
-    resp = requests.get(listing.KIND_URL, headers=listing.UA, timeout=90)
-    resp.raise_for_status()
-    df = pd.read_html(io.StringIO(resp.content.decode("cp949")))[0]
-
-    out: dict[str, tuple[str, str]] = {}
-    for _, row in df.iterrows():
-        code = str(row["종목코드"]).strip()
-        if code.isdigit():
-            code = code.zfill(6)
-        if not re.fullmatch(r"\d{6}", code):
+    out: dict[str, str] = {}
+    for no, name in name_by_no.items():
+        if name == UNCLASSIFIED_GROUP:
             continue
-        industry = str(row.get("업종", "")).strip()
-        product = str(row.get("주요제품", "")).strip()
-        if industry and industry != "nan":
-            out[code] = (industry, "" if product == "nan" else product)
+        for code in _industry_members(no):
+            out[code] = name
+
+    # 업종 목록·구성종목은 등락률 순으로 정렬돼 내려오므로, 페이지를 넘기는 사이 순서가 바뀌면
+    # 종목이 새어 나간다. 호출할 때마다 빠지는 종목이 달라져 산출물이 재현되지 않으므로,
+    # 우리가 쓰는 종목만큼은 종목별 조회로 메워 빈 곳을 없앤다.
+    for code in sorted(required_codes - out.keys()):
+        name = name_by_no.get(_industry_no_of(code))
+        if name and name != UNCLASSIFIED_GROUP:
+            out[code] = name
     return out
+
+
+def _industry_groups() -> list[dict]:
+    groups: dict[int, dict] = {}
+    # 같은 이유로 업종 목록 자체도 한 번의 훑기로는 다 못 받을 수 있다. 여러 번 훑어 합친다.
+    for _ in range(3):
+        for page in range(1, 10):
+            response = requests.get(
+                f"{NAVER_API}/industry", params={"page": page, "pageSize": 50},
+                headers=NAVER_HEADERS, timeout=30)
+            # 마지막 페이지를 넘어서면 404 와 빈 본문이 온다. 개수를 미리 알 수 없어 이걸로 끊는다.
+            if response.status_code != 200 or not response.text.strip():
+                break
+            page_groups = response.json().get("groups", [])
+            if not page_groups:
+                break
+            groups.update({group["no"]: group for group in page_groups})
+            time.sleep(REQUEST_DELAY_SEC)
+    if not groups:
+        raise RuntimeError("네이버 금융 업종 목록을 받지 못했다")
+    return list(groups.values())
+
+
+def _industry_no_of(code: str) -> int | None:
+    response = requests.get(
+        f"https://m.stock.naver.com/api/stock/{code}/integration",
+        headers=NAVER_HEADERS, timeout=30)
+    time.sleep(REQUEST_DELAY_SEC)
+    if response.status_code != 200:
+        return None
+    raw = response.json().get("industryCode")
+    return int(raw) if raw and str(raw).isdigit() else None
+
+
+def _industry_members(group_no: int) -> list[str]:
+    """구성종목을 끝까지 펼친다. 한 페이지라도 놓치면 그 종목은 분류 없이 목록 끝으로 밀리므로,
+    조용히 빠지지 않게 응답 상태와 totalCount 를 확인한다."""
+    codes: list[str] = []
+    expected: int | None = None
+    for page in range(1, 40):
+        response = requests.get(
+            f"{NAVER_API}/industry/{group_no}", params={"page": page, "pageSize": PAGE_SIZE},
+            headers=NAVER_HEADERS, timeout=30)
+        response.raise_for_status()
+        payload = response.json()
+        expected = payload.get("totalCount", expected)
+        stocks = payload.get("stocks", [])
+        codes += [str(stock["itemCode"]).strip() for stock in stocks]
+        if len(stocks) < PAGE_SIZE:
+            break
+        time.sleep(REQUEST_DELAY_SEC)
+    time.sleep(REQUEST_DELAY_SEC)
+    # 정렬이 흔들려 덜 받아도 여기서 끊지 않는다. 우리가 쓰는 종목의 빈 곳은
+    # wics_industries() 가 종목별 조회로 메우고, 나머지는 애초에 쓰지 않는다.
+    if expected is not None and len(codes) != expected:
+        print(f"[wics] 업종 {group_no}: {expected}개 중 {len(codes)}개만 받았다", file=sys.stderr)
+    return codes
+
+
+def classify_sector(industry: str) -> str | None:
+    """WICS 소분류를 대분류로 접는다. 표에 없으면 None (호출부가 눈에 보이게 남긴다)."""
+    return WICS_SECTORS.get(industry)
 
 
 def etf_kinds() -> dict[str, str]:

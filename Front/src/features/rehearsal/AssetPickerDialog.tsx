@@ -146,8 +146,9 @@ export default function AssetPickerDialog({
             </p>
           )}
           {/*
-            분류는 정렬과 직교한다. ETF는 상품 유형, 단일종목은 업종이라 목록마다 어휘가 다르다.
-            좁은 화면에서는 줄바꿈 대신 가로 스크롤로 둔다 — 업종은 15개까지 나와 접히면 목록을 덮는다.
+            거르기는 정렬과 직교한다. ETF는 네이버 금융 ETF 분류, 단일종목은 WICS 대분류라
+            목록마다 어휘가 다르다. 좁은 화면에서는 줄바꿈 대신 가로 스크롤로 둔다 —
+            업종은 10개까지 나와 접히면 목록을 덮는다.
           */}
           {categoryCounts.length > 1 && (
             <div
@@ -215,8 +216,10 @@ export default function AssetPickerDialog({
                       />
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate">{item.name}</strong>
-                        <span className="text-caption text-text-3">
+                        {/* 대분류만 칩으로 거르므로, 더 구체적인 소분류는 여기서 알려준다. */}
+                        <span className="block truncate text-caption text-text-3">
                           {item.code}
+                          {item.industry && ` · ${item.industry}`}
                         </span>
                       </span>
                     </label>

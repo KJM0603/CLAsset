@@ -6,9 +6,28 @@ import AssetPickerDialog from './AssetPickerDialog';
 
 /** 서버는 규모(시가총액·순자산총액) 내림차순으로 준다. 코드순·이름순과 모두 다른 순서다. */
 const items = [
-  { code: '000040', name: 'KR모터스', category: '자동차' },
-  { code: '000050', name: '경방', category: '소비재·유통' },
-  { code: '000020', name: '동화약품', category: null },
+  {
+    code: '000040',
+    name: 'KR모터스',
+    category: '경기관련소비재',
+    industry: '자동차',
+  },
+  {
+    code: '000050',
+    name: '경방',
+    category: '경기관련소비재',
+    industry: '섬유,의류,신발,호화품',
+  },
+  { code: '000020', name: '동화약품', category: '건강관리', industry: '제약' },
+  { code: '000030', name: '프로필 없음', category: null, industry: null },
+];
+
+/** 목록 한 줄은 이름 + 코드 + WICS 소분류를 잇달아 보여준다. */
+const SERVER_ORDER = [
+  'KR모터스000040 · 자동차',
+  '경방000050 · 섬유,의류,신발,호화품',
+  '동화약품000020 · 제약',
+  '프로필 없음000030',
 ];
 
 afterEach(cleanup);
@@ -56,17 +75,27 @@ it('기본은 서버가 준 규모순이고 코드순·이름순으로 다시 �
       .getAllByRole('checkbox')
       .map((box) => box.closest('label')?.textContent);
 
-  expect(names()).toEqual(['KR모터스000040', '경방000050', '동화약품000020']);
+  expect(names()).toEqual(SERVER_ORDER);
 
   await user.click(screen.getByRole('button', { name: '코드순' }));
-  expect(names()).toEqual(['동화약품000020', 'KR모터스000040', '경방000050']);
+  expect(names()).toEqual([
+    '동화약품000020 · 제약',
+    '프로필 없음000030',
+    'KR모터스000040 · 자동차',
+    '경방000050 · 섬유,의류,신발,호화품',
+  ]);
 
   await user.click(screen.getByRole('button', { name: '이름순' }));
-  expect(names()).toEqual(['경방000050', '동화약품000020', 'KR모터스000040']);
+  expect(names()).toEqual([
+    '경방000050 · 섬유,의류,신발,호화품',
+    '동화약품000020 · 제약',
+    '프로필 없음000030',
+    'KR모터스000040 · 자동차',
+  ]);
 
   // 규모순으로 돌아오면 다시 서버 순서다.
   await user.click(screen.getByRole('button', { name: '규모순' }));
-  expect(names()).toEqual(['KR모터스000040', '경방000050', '동화약품000020']);
+  expect(names()).toEqual(SERVER_ORDER);
 });
 
 it('규모 기준이 분석 시작일이 아니라는 것을 규모순일 때만 알린다', async () => {
@@ -96,26 +125,26 @@ it('분류로 걸러내고 전체로 되돌린다', async () => {
       .map((box) => box.closest('label')?.textContent);
 
   // 분류를 모르는 종목도 '기타'로 닿을 수 있어야 목록에서 사라지지 않는다.
-  expect(screen.getByRole('button', { name: '전체 3' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '전체 4' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '기타 1' })).toBeTruthy();
 
-  await user.click(screen.getByRole('button', { name: '자동차 1' }));
-  expect(names()).toEqual(['KR모터스000040']);
+  await user.click(screen.getByRole('button', { name: '건강관리 1' }));
+  expect(names()).toEqual(['동화약품000020 · 제약']);
   expect(screen.getByText('1개 · 0개 선택')).toBeTruthy();
 
   // 분류는 겹치지 않으므로 여러 개를 고르면 합집합이다.
   await user.click(screen.getByRole('button', { name: '기타 1' }));
-  expect(names()).toEqual(['KR모터스000040', '동화약품000020']);
+  expect(names()).toEqual(['동화약품000020 · 제약', '프로필 없음000030']);
 
-  await user.click(screen.getByRole('button', { name: '전체 3' }));
-  expect(names()).toEqual(['KR모터스000040', '경방000050', '동화약품000020']);
+  await user.click(screen.getByRole('button', { name: '전체 4' }));
+  expect(names()).toEqual(SERVER_ORDER);
 });
 
 it('거른 분류에 맞는 종목이 없으면 거르기를 되돌리라고 알린다', async () => {
   const user = userEvent.setup();
   setup();
 
-  await user.click(screen.getByRole('button', { name: '자동차 1' }));
+  await user.click(screen.getByRole('button', { name: '건강관리 1' }));
   await user.type(
     screen.getByRole('textbox', { name: '종목명 또는 코드 검색' }),
     '경방',

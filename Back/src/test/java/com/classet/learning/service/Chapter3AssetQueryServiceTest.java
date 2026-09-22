@@ -61,13 +61,13 @@ class Chapter3AssetQueryServiceTest {
         when(repository.findAvailableAcrossPeriod(
                 AssetMasterType.ETF, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
                 .thenReturn(List.of(
-                        new AvailableAsset("069500", "KODEX 200", "시장대표"),
-                        new AvailableAsset("102110", "TIGER 200", "시장대표")));
+                        new AvailableAsset("069500", "KODEX 200", "시장대표", null),
+                        new AvailableAsset("102110", "TIGER 200", "시장대표", null)));
 
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("ETF")))
                 .containsExactly(
-                        new Chapter3AssetResponse("069500", "KODEX 200", "시장대표"),
-                        new Chapter3AssetResponse("102110", "TIGER 200", "시장대표"));
+                        new Chapter3AssetResponse("069500", "KODEX 200", "시장대표", null),
+                        new Chapter3AssetResponse("102110", "TIGER 200", "시장대표", null));
 
         verify(calendar).nextTradingDayOnOrAfter(REQUESTED_START);
         verify(calendar).prevTradingDayOnOrBefore(REQUESTED_END);
@@ -80,10 +80,10 @@ class Chapter3AssetQueryServiceTest {
         givenTradingPeriod();
         when(repository.findAvailableAcrossPeriod(
                 AssetMasterType.STOCK, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
-                .thenReturn(List.of(new AvailableAsset("005930", "삼성전자", "반도체·전자")));
+                .thenReturn(List.of(new AvailableAsset("005930", "삼성전자", "IT", "반도체와반도체장비")));
 
         assertThat(service.findAssets("SCENARIO_01", new Chapter3AssetQuery("STOCK")))
-                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자", "반도체·전자"));
+                .containsExactly(new Chapter3AssetResponse("005930", "삼성전자", "IT", "반도체와반도체장비"));
     }
 
     @Test

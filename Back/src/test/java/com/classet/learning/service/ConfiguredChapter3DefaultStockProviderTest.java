@@ -67,7 +67,7 @@ class ConfiguredChapter3DefaultStockProviderTest {
         when(assetMasterRepository.findBySymbolIn(codes)).thenReturn(assets.reversed());
         when(availabilityRepository.findAvailableAcrossPeriod(
                 eq(AssetMasterType.STOCK), eq(codes), eq(START), eq(END), eq(CONFIG.ffillLimitDays())))
-                .thenReturn(codes.stream().map(code -> new AvailableAsset(code, code, null)).toList());
+                .thenReturn(codes.stream().map(code -> new AvailableAsset(code, code, null, null)).toList());
 
         assertThat(provider.findTopFiveAssetIds(scenario))
                 .containsExactly(
@@ -126,7 +126,7 @@ class ConfiguredChapter3DefaultStockProviderTest {
                 eq(AssetMasterType.STOCK), eq(codes), eq(START), eq(END), eq(CONFIG.ffillLimitDays())))
                 .thenReturn(codes.stream()
                         .filter(code -> !code.equals("051910"))
-                        .map(code -> new AvailableAsset(code, code, null))
+                        .map(code -> new AvailableAsset(code, code, null, null))
                         .toList());
 
         assertThatThrownBy(() -> provider.findTopFiveAssetIds(scenario))

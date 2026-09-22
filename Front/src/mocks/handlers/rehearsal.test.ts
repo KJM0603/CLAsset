@@ -75,9 +75,10 @@ describe('전략 실험실 목 API', () => {
     ))!.json()) as AssetResponse[];
 
     expect(assets.every((asset) => 'category' in asset)).toBe(true);
-    expect(assets.find((asset) => asset.code === '005930')?.category).toBe(
-      '반도체·전자',
-    );
+    const samsung = assets.find((asset) => asset.code === '005930');
+    // 칩은 WICS 대분류로 거르고, 소분류는 목록 한 줄에 그대로 보여준다.
+    expect(samsung?.category).toBe('IT');
+    expect(samsung?.industry).toBe('반도체와반도체장비');
   });
   it('빈 목록과 오류를 구분한다', async () => {
     expect(
