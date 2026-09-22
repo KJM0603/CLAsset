@@ -1,25 +1,19 @@
 import { useEffect, useState } from 'react';
 
-import apeFamiliar from '@/assets/diagnosis/results/ape-familiar.png';
-import bullFamiliar from '@/assets/diagnosis/results/bull-familiar.png';
-import hamsterFamiliar from '@/assets/diagnosis/results/hamster-familiar.png';
-import turtleFamiliar from '@/assets/diagnosis/results/turtle-familiar.png';
-import queenAntFamiliar from '@/assets/landing/char-queen-v4.png';
-import apeUnFamiliar from '@/assets/diagnosis/results/ape-unfamiliar.png';
-import bullUnFamiliar from '@/assets/diagnosis/results/bull-unfamiliar.png';
-import hamsterUnFamiliar from '@/assets/diagnosis/results/hamster-unfamiliar.png';
-import turtleUnFamiliar from '@/assets/diagnosis/results/turtle-unfamiliar.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 
+/** 9번째 여왕개미는 랜딩·학습 개요와 같은 파일이다. manifest 한 곳에서만 정의한다. */
 const characters = [
-  { id: 'turtleUF', src: turtleUnFamiliar, alt: 'UF 거북이' },
-  { id: 'hamsterUF', src: hamsterUnFamiliar, alt: 'UF 햄스터' },
-  { id: 'apeUF', src: apeUnFamiliar, alt: 'UF 유인원' },
-  { id: 'bullUF', src: bullUnFamiliar, alt: 'UF 황소' },
-  { id: 'turtle', src: turtleFamiliar, alt: 'F 거북이' },
-  { id: 'hamster', src: hamsterFamiliar, alt: 'F 햄스터' },
-  { id: 'ape', src: apeFamiliar, alt: 'F 유인원' },
-  { id: 'bull', src: bullFamiliar, alt: 'F 황소' },
-  { id: 'queen', src: queenAntFamiliar, alt: '여왕개미' },
+  { id: 'turtleUF', asset: imageAssets.turtleUnfamiliar, alt: 'UF 거북이' },
+  { id: 'hamsterUF', asset: imageAssets.hamsterUnfamiliar, alt: 'UF 햄스터' },
+  { id: 'apeUF', asset: imageAssets.apeUnfamiliar, alt: 'UF 유인원' },
+  { id: 'bullUF', asset: imageAssets.bullUnfamiliar, alt: 'UF 황소' },
+  { id: 'turtle', asset: imageAssets.turtleFamiliar, alt: 'F 거북이' },
+  { id: 'hamster', asset: imageAssets.hamsterFamiliar, alt: 'F 햄스터' },
+  { id: 'ape', asset: imageAssets.apeFamiliar, alt: 'F 유인원' },
+  { id: 'bull', asset: imageAssets.bullFamiliar, alt: 'F 황소' },
+  { id: 'queen', asset: imageAssets.charQueen, alt: '여왕개미' },
 ] as const;
 
 export default function DiagnosisCharacterCarousel() {
@@ -61,9 +55,9 @@ export default function DiagnosisCharacterCarousel() {
     >
       <div className="diagnosis-character-carousel__stage">
         {characters.map((character, index) => (
-          <img
+          <ResponsiveImage
             key={character.id}
-            src={character.src}
+            asset={character.asset}
             alt={character.alt}
             aria-hidden={index !== activeIndex}
             className="diagnosis-character-carousel__image"

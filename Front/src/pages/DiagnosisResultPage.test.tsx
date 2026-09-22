@@ -88,23 +88,27 @@ afterEach(() => {
 
 describe('DiagnosisResultPage', () => {
   it.each([
-    ['GROWTH', 2, 'ape-unfamiliar.png'],
-    ['GROWTH', 3, 'ape-familiar.png'],
-    ['MODERATE', 0, 'hamster-unfamiliar.png'],
-    ['MODERATE', 4, 'hamster-familiar.png'],
-    ['AGGRESSIVE', 1, 'bull-unfamiliar.png'],
-    ['AGGRESSIVE', 3, 'bull-familiar.png'],
-    ['CONSERVATIVE', 2, 'turtle-unfamiliar.png'],
-    ['CONSERVATIVE', 4, 'turtle-familiar.png'],
+    ['GROWTH', 2, 'ape-unfamiliar'],
+    ['GROWTH', 3, 'ape-familiar'],
+    ['MODERATE', 0, 'hamster-unfamiliar'],
+    ['MODERATE', 4, 'hamster-familiar'],
+    ['AGGRESSIVE', 1, 'bull-unfamiliar'],
+    ['AGGRESSIVE', 3, 'bull-familiar'],
+    ['CONSERVATIVE', 2, 'turtle-unfamiliar'],
+    ['CONSERVATIVE', 4, 'turtle-familiar'],
   ] as const)(
     '%s와 정답 %s개 조합에 맞는 결과 이미지를 표시한다',
-    (type, correctCount, filename) => {
+    (type, correctCount, stem) => {
       setup(resultFor(type, correctCount));
 
       const image = screen.getByRole('img', {
         name: new RegExp(tendencyNames[type]),
       });
-      expect(image.getAttribute('src')).toContain(filename);
+      // 파일명에 폭이 붙으므로 확장자까지 묶어 비교하지 않는다. 어떤 캐릭터인지만 본다.
+      expect(image.getAttribute('src')).toContain(stem);
+      // 폭 후보와 표시 폭이 빠지면 늘 가장 큰 파일을 받는다. 변환만으로 통과시키지 않는다.
+      expect(image.getAttribute('srcset')).toMatch(/\d+w/);
+      expect(image.getAttribute('sizes')).toBeTruthy();
     },
   );
 

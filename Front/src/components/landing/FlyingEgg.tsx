@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 
-import eggImage from '@/assets/landing/char-egg-v3.png';
+import { imageAssets } from '@/assets/imageAssets';
 import './FlyingEgg.css';
 
 interface FlyingEggProps {
@@ -47,7 +47,9 @@ export default function FlyingEgg({
       <span className="flying-egg__hop">
         <img
           className="flying-egg__body"
-          src={eggImage}
+          src={imageAssets.charEgg.src}
+          width={imageAssets.charEgg.width}
+          height={imageAssets.charEgg.height}
           alt=""
           onError={() => setBroken(true)}
         />

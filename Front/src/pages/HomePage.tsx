@@ -17,10 +17,8 @@ import {
   isChapterUnlocked,
 } from '@/features/learning/learningStatus';
 import type { LearningStatus } from '@/features/learning/types';
-import mapEgg from '@/assets/home/world-map-egg.png';
-import mapLittleAnt from '@/assets/home/world-map-little-ant.png';
-import mapQueenAnt from '@/assets/home/world-map-queen-ant.png';
-import mapWorkerAnt from '@/assets/home/world-map-worker-ant.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import styles from './HomePage.module.css';
 
 /**
@@ -28,10 +26,10 @@ import styles from './HomePage.module.css';
  * 0개면 Chapter 1을 보는 중이라 알, 3개를 모두 마치면 여왕개미다.
  */
 const stageMaps = [
-  { src: mapEgg, name: '알' },
-  { src: mapLittleAnt, name: '작은 개미' },
-  { src: mapWorkerAnt, name: '일개미' },
-  { src: mapQueenAnt, name: '여왕개미' },
+  { asset: imageAssets.homeMapEgg, name: '알' },
+  { asset: imageAssets.homeMapLittleAnt, name: '작은 개미' },
+  { asset: imageAssets.homeMapWorkerAnt, name: '일개미' },
+  { asset: imageAssets.homeMapQueenAnt, name: '여왕개미' },
 ] as const;
 
 /** Chapter 1의 묶음 수. */
@@ -300,11 +298,9 @@ export default function HomePage() {
         />
       )}
       <div className="relative">
-        <img
-          src={stageMap.src}
+        <ResponsiveImage
+          asset={stageMap.asset}
           alt={`${stageMap.name} 단계의 학습 지도`}
-          width={1672}
-          height={941}
           className="w-full"
         />
         <div className="hidden lg:block">

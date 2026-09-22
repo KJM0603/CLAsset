@@ -1052,12 +1052,37 @@ function RehearsalResultPageContent({
         </>
       )}
 
-      <Card className="mt-6 border-warning-border bg-warning-bg">
-        <p className="text-body text-warning-text">
+      {/*
+        면책이라 문장은 그대로 두고 무게만 낮춘다. 노란 카드로 두면 비교 섹션·이슈 구간 안내와
+        같은 색이 한 화면에 셋이 되어 서로 묻히고, 정작 결과 숫자보다 경고가 먼저 읽힌다.
+      */}
+      <p className="mt-6 flex gap-2 border-t border-border pt-4 text-caption text-text-3">
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 text-warning"
+        >
+          <circle
+            cx="10"
+            cy="10"
+            r="8.25"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M10 5.6v5.2"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="10" cy="14.1" r="1.05" fill="currentColor" />
+        </svg>
+        <span>
           과거 성과는 미래 수익을 보장하지 않으며, 세금·수수료·시장 충격에 따라
           실제 결과와 달라질 수 있습니다.
-        </p>
-      </Card>
+        </span>
+      </p>
 
       {issuesLoading && (
         <Card className="mt-6 flex items-center gap-3" role="status">

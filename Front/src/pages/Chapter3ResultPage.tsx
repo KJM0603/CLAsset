@@ -4,6 +4,7 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import DonutChart from '@/components/ui/chart/DonutChart';
+import HintPopover from '@/components/ui/HintPopover';
 import ValueLineChart from '@/components/ui/chart/ValueLineChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog';
@@ -24,7 +25,7 @@ import {
   valueTone,
 } from '@/features/rehearsal/format';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
-import queenAntPop from '@/assets/learning/char-queen-pop.png';
+import { imageAssets } from '@/assets/imageAssets';
 import type { AssetGroup } from '@/features/rehearsal/types';
 import type { Chapter3BacktestResponse } from '@/features/learning/types';
 
@@ -188,11 +189,14 @@ export default function Chapter3ResultPage() {
       <Card className="mt-6">
         <h2 className="text-subtitle text-text-1">
           같은 조건에서 다르게 나눴다면
+          <HintPopover label="이 비교를 읽는 법">
+            당시에는 어느 배분이 이렇게 될지 알 수 없었습니다. 더 나은 배분을
+            알려주는 것이 아니라 내 결과가 왜 이렇게 나왔는지를 읽는 도구예요.
+          </HintPopover>
         </h2>
-        <p className="mt-1 text-caption text-text-3">
-          이 비교는 결과를 알고 난 뒤의 것이며, 당시에는 어느 배분이 이렇게 될지
-          알 수 없었습니다. 더 나은 배분을 알려주는 것이 아니라 내 결과가 왜
-          이렇게 나왔는지를 읽는 도구예요.
+        {/* 비교 카드를 추천으로 읽지 않게 막는 문장이라 접지 않고 남긴다. 나머지 설명만 (!) 뒤로 보냈다. */}
+        <p className="mt-1 text-caption font-semibold text-text-3">
+          이 비교는 결과를 알고 난 뒤의 것이에요.
         </p>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {comparisons.map((comparison) => (
@@ -261,12 +265,34 @@ export default function Chapter3ResultPage() {
         </ul>
       </Card>
 
-      <Card className="mt-6 border-warning-border bg-warning-bg">
-        <p className="text-body text-warning-text">
+      {/* 전략 실험실 결과와 같은 무게로 둔다. 면책이라 문장은 그대로고 노란 카드만 뺐다. */}
+      <p className="mt-6 flex gap-2 border-t border-border pt-4 text-caption text-text-3">
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 text-warning"
+        >
+          <circle
+            cx="10"
+            cy="10"
+            r="8.25"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M10 5.6v5.2"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="10" cy="14.1" r="1.05" fill="currentColor" />
+        </svg>
+        <span>
           과거 성과는 미래 수익을 보장하지 않으며, 세금·수수료·시장 충격에 따라
           실제 결과와 달라질 수 있습니다.
-        </p>
-      </Card>
+        </span>
+      </p>
 
       <nav
         aria-label="Chapter 3 학습 결과 이동"
@@ -331,7 +357,7 @@ function CompletionDialog({
 }) {
   return (
     <ChapterCompletionDialog
-      image={queenAntPop}
+      image={imageAssets.charQueenPop.src}
       imageAlt="여왕개미 캐릭터"
       title={
         <>

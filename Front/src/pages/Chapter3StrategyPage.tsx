@@ -30,9 +30,8 @@ import { isChapterUnlocked } from '@/features/learning/learningStatus';
 import type { Chapter3ScenarioResponse } from '@/features/learning/types';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
 import { dottedDate } from '@/features/rehearsal/format';
-import domesticCasesImage from '@/assets/learning/chapter3/domestic-cases.png';
-import pandemicDeclarationImage from '@/assets/learning/chapter3/pandemic-declaration.png';
-import supplyChainImage from '@/assets/learning/chapter3/supply-chain.png';
+import { imageAssets, type ImageAsset } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import {
   REHEARSAL_POLICY,
   normalizeAmountInput,
@@ -55,10 +54,10 @@ const CHECKS = [
  * 5.4가 이슈별 이미지를 주지 않아 화면이 제목으로 짝지어 들고 있다.
  * 짝이 없으면 이미지 없이 제목과 설명만 그린다.
  */
-const issueImages: Record<string, string> = {
-  '국제적 감염병 비상사태 선언': pandemicDeclarationImage,
-  '생산과 물류 차질': supplyChainImage,
-  '국내 감염 사례 증가': domesticCasesImage,
+const issueImages: Record<string, ImageAsset> = {
+  '국제적 감염병 비상사태 선언': imageAssets.issuePandemicDeclaration,
+  '생산과 물류 차질': imageAssets.issueSupplyChain,
+  '국내 감염 사례 증가': imageAssets.issueDomesticCases,
 };
 
 const money = new Intl.NumberFormat('ko-KR');
@@ -514,10 +513,10 @@ function Chapter3Strategy({
                       className="grid w-full shrink-0 gap-4 sm:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] sm:items-start sm:gap-6"
                     >
                       {issueImages[item.title] && (
-                        <img
+                        <ResponsiveImage
                           // 제목과 설명이 같은 내용을 전하므로 삽화는 장식으로 둔다.
                           alt=""
-                          src={issueImages[item.title]}
+                          asset={issueImages[item.title]}
                           className="aspect-square w-full rounded-control object-cover"
                         />
                       )}
