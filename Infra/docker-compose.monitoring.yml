@@ -81,6 +81,35 @@ services:
     networks:
       - classet-net
 
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.6
+    restart: unless-stopped
+    # 컨테이너별 CPU·메모리·네트워크·디스크 입출력 (S15P21A607-213, 05 §15.10). node-exporter 는 호스트 전체라
+    # 2026-09-15 Jenkins 빌드의 CPU 급증이 어느 컨테이너인지 그래프로 가리지 못했다.
+    # 읽기 전용 마운트만 쓰고 privileged 는 주지 않는다 (2026-09-22 시험: 없어도 컨테이너 12개의 이름·지표가 다 나왔다).
+    # /var/run 의 docker.sock 으로 컨테이너 이름을 읽는다. 소켓은 :ro 로 마운트해도 API 호출까지 막지는 못한다 — Jenkins 와 같은 수준의
+    # 신뢰이고, 포트를 열지 않아 classet-net 안에서만 닿는다. /dev/kmsg 는 컨테이너별 OOM 기록을 읽는 데 쓴다
+    command:
+      - --docker_only=true
+      # 수집 간격(15초)에 맞춘다. 기본 1초는 이 규모에서 CPU 만 더 쓴다
+      - --housekeeping_interval=15s
+      # 도커 라벨은 compose 서비스 이름만 남긴다. 전부 남기면 라벨 종류만큼 시계열이 늘어난다
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service
+      # 쓸 지표만 켠다. 전부 켜면 CPU 코어별·프로세스별 시계열이 붙는다
+      - --enable_metrics=cpu,memory,network,diskIO,oom_event,pressure
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    logging: *default-logging
+    networks:
+      - classet-net
+
 volumes:
   prometheus_data:
   grafana_data:
