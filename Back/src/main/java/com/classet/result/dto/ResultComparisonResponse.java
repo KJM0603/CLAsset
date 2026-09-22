@@ -1,6 +1,7 @@
 package com.classet.result.dto;
 
 import com.classet.rehearsal.dto.PortfolioAssetResponse;
+import com.classet.rehearsal.entity.RebalancingPolicy;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -47,17 +48,34 @@ public record ResultComparisonResponse(
             Long totalAmount,
             LocalDate startDate,
             LocalDate endDate,
-            List<PortfolioAssetResponse> assets
+            List<PortfolioAssetResponse> assets,
+            RebalancingPolicy rebalancing
     ) {
+        /** 리밸런싱 없음. v1.2 이전 호출 지점과 호환된다. */
+        public Portfolio(Long portfolioId, Long totalAmount, LocalDate startDate, LocalDate endDate,
+                         List<PortfolioAssetResponse> assets) {
+            this(portfolioId, totalAmount, startDate, endDate, assets, RebalancingPolicy.NONE);
+        }
     }
 
-    /** 비교 전략 유형. 이번 API에서는 시스템 생성 세 유형만 응답한다. */
+    /**
+     * 비교 전략 유형. 시스템 생성 유형만 응답한다.
+     * 계산 정책 v1.2 실행은 앞 세 유형만 만들고, MAX_RETURN·MIN_MDD·MDD_DEFENSE는 v1.1 이전 실행의 저장 결과에서만 나온다.
+     */
     public enum Type {
-        /** 같은 조건에서 누적 수익률이 가장 높은 전략. */
+        /** 내 낙폭 이하에서 가장 많이 오른 배분. 최대 낙폭이 원본 이하이면서 누적 수익률이 원본보다 높은 조합 중 수익률 최대. */
+        SAME_RISK_MAX_RETURN,
+        /** 내 수익률 이상에서 가장 덜 떨어진 배분. 누적 수익률이 원본 이상이면서 낙폭이 원본보다 작은 조합 중 낙폭 최소. */
+        SAME_RETURN_MIN_RISK,
+        /** 가장 적게 바꿔서 나보다 나은 배분. 수익률·낙폭 모두 원본 이상인 조합 중 원본 비중과 가장 가까운 것. */
+        NEAREST_BETTER,
+        /** 같은 배분, 리밸런싱만 다르게 (v1.3). 원본과 비중은 같고 {@code portfolio.rebalancing}이 반대다. */
+        REBALANCING_TOGGLE,
+        /** (v1.1 이전) 같은 조건에서 누적 수익률이 가장 높은 전략. */
         MAX_RETURN,
-        /** 같은 조건에서 낙폭의 크기가 가장 작은 전략. 음수 수치의 최솟값을 뜻하지 않는다. */
+        /** (v1.1 이전) 같은 조건에서 낙폭의 크기가 가장 작은 전략. 음수 수치의 최솟값을 뜻하지 않는다. */
         MIN_MDD,
-        /** 원본 전략의 MDD 구간에서 방어력이 가장 높은 전략. */
+        /** (v1.1 이전) 원본 전략의 MDD 구간에서 방어력이 가장 높은 전략. */
         MDD_DEFENSE,
         /** 조건에 맞는 본인의 저장 전략. 구체적인 연결·보관 정책은 후속 합의 대상이다. */
         SAVED

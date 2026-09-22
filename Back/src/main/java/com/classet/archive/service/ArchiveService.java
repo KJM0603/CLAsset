@@ -202,7 +202,8 @@ public class ArchiveService {
                 portfolio.getTotalAmount(),
                 portfolio.getRequestedStartDate(),
                 portfolio.getRequestedEndDate(),
-                assembled.assets());
+                assembled.assets(),
+                assembled.rebalancing());
     }
 
     private IntervalDetails findIntervalDetails(Collection<ResultInterval> intervals) {

@@ -8,7 +8,13 @@
     <meta name="apple-mobile-web-app-title" content="CLAsset" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#ffffff" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <!--
+      두 크기를 주고 브라우저가 고르게 한다. 하나만 받아 간다.
+      원본 1190x1260(216KB)을 16px 자리에 쓰던 것을 줄였다. 원본은 재변환용으로
+      src/assets/brand/favicon-source.png 에 남아 있다(import 가 없어 배포되지 않는다).
+    -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>CLAsset | 클라셋</title>

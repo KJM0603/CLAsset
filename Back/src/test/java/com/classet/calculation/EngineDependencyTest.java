@@ -57,8 +57,12 @@ class EngineDependencyTest {
         long endValueSum = run.user().endAssets().values().stream().mapToLong(a -> a.endValue()).sum();
         assertThat(endValueSum).isEqualTo(run.user().finalValue());
         assertThat(run.user().maxDrawdown()).isNegative();
+        // v1.3: 격자 비교는 사용자보다 엄격히 나은 조합이 있을 때만(0~3개), 토글 비교는 항상 1개.
+        assertThat(run.comparisons()).hasSizeBetween(1, 4);
         assertThat(run.comparisons()).extracting(c -> c.type())
-                .containsExactlyInAnyOrder(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD, ComparisonType.MDD_DEFENSE);
+                .contains(ComparisonType.REBALANCING_TOGGLE)
+                .isSubsetOf(ComparisonType.SAME_RISK_MAX_RETURN, ComparisonType.SAME_RETURN_MIN_RISK,
+                        ComparisonType.NEAREST_BETTER, ComparisonType.REBALANCING_TOGGLE);
     }
 
     @Test

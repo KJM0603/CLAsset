@@ -1,0 +1,39 @@
+// Grafana Alloy 설정 (S15P21A607-215, 05 §15.12). docker-compose.monitoring.yml 이 ro 마운트한다. 레포가 정본.
+// 서비스 서버의 컨테이너 로그(도커 json-file)를 읽어 Loki 로 보낸다. Promtail 은 지원이 끝나 Alloy 를 쓴다.
+// 라벨은 컨테이너 이름(container)과 compose 서비스 이름(service) 둘만 붙인다. 라벨 값이 많아지면 Loki 스트림이 늘어난다.
+
+// 떠 있는 컨테이너 목록. docker.sock 을 읽는다 (cadvisor 와 같은 수준의 신뢰, 05 §15.10)
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  // 도커 API 는 이름 앞에 / 를 붙인다
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  // compose 로 띄운 것만 값이 있다. Jenkins 빌드가 docker run 으로 띄우는 테스트 컨테이너는 비어 있다
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

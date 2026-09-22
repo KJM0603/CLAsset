@@ -28,6 +28,15 @@ public record TutorModelOutput(
     public static final String ADVICE_REQUEST = "ADVICE_REQUEST";
     public static final String CAUSAL_GUESS = "CAUSAL_GUESS";
 
+    /** 답 예시만 바꾼 새 답. 질문이 없으면 그대로 돌려준다. */
+    public TutorModelOutput withChips(List<String> chips) {
+        if (checkQuestion == null) {
+            return this;
+        }
+        return new TutorModelOutput(intent, userClaimType, factRefs, issueRefs, conceptRefs, misconceptionRefs,
+                feedback, explanation, limit, new CheckQuestion(checkQuestion.text(), List.copyOf(chips)));
+    }
+
     /** 다음 질문과 사용자가 누를 수 있는 짧은 답 예시. */
     public record CheckQuestion(String text, List<String> chips) {
     }

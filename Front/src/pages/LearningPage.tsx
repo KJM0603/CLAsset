@@ -33,7 +33,7 @@ import type {
   LearningResponseRequest,
 } from '@/features/learning/types';
 import type { LearningAnswers } from '@/features/learning/LearningQuestion';
-import littleAntPop from '@/assets/learning/char-little-pop.png';
+import { imageAssets } from '@/assets/imageAssets';
 
 /** 진도 조회를 기다리는 한계. 넘기면 첫 페이지로 열고 기존 진도는 건드리지 않는다. */
 const PROGRESS_WAIT_MS = 5000;
@@ -479,7 +479,7 @@ export default function LearningPage() {
       )}
       {complete && (
         <ChapterCompletionDialog
-          image={littleAntPop}
+          image={imageAssets.charLittlePop.src}
           imageAlt="작은 개미 캐릭터"
           title={
             <>

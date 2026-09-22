@@ -16,7 +16,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 /**
- * 리허설 실행 당시 요청 기간과 최초 투자금 배분을 보존한다.
+ * 리허설 실행 당시 요청 기간과 최초 투자금 배분, 운용 조건(리밸런싱 정책)을 보존한다.
  * 보관함 저장과 제외는 같은 행의 saved 상태만 변경하며 실행 결과는 유지한다.
  */
 @Entity
@@ -53,6 +53,14 @@ public class Portfolio {
     @Column(name = "requested_end_date", nullable = false)
     private LocalDate requestedEndDate;
 
+    /**
+     * 정기 리밸런싱 정책 (계산 정책 v1.3). 비교 자식도 자기 정책을 갖는다 — 격자 3종은 부모와 같고
+     * REBALANCING_TOGGLE은 반대다. 비교 그래프 재계산이 이 값으로 spec을 복원한다.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rebalancing", nullable = false, length = 20)
+    private RebalancingPolicy rebalancing = RebalancingPolicy.NONE;
+
     @Column(name = "is_saved", nullable = false)
     private boolean saved;
 
@@ -80,14 +88,21 @@ public class Portfolio {
     protected Portfolio() {
     }
 
-    /** 일반 리허설 실행 Portfolio를 생성한다. */
+    /** 일반 리허설 실행 Portfolio를 생성한다 (매수 후 보유). */
     public Portfolio(Long userId, Long totalAmount, Long bond, Long gold, Long cash,
                      LocalDate requestedStartDate, LocalDate requestedEndDate) {
-        this(userId, totalAmount, bond, gold, cash, requestedStartDate, requestedEndDate, null, null);
+        this(userId, totalAmount, bond, gold, cash, requestedStartDate, requestedEndDate,
+                RebalancingPolicy.NONE, null, null);
+    }
+
+    /** 일반 리허설 실행 Portfolio를 리밸런싱 정책과 함께 생성한다. */
+    public Portfolio(Long userId, Long totalAmount, Long bond, Long gold, Long cash,
+                     LocalDate requestedStartDate, LocalDate requestedEndDate, RebalancingPolicy rebalancing) {
+        this(userId, totalAmount, bond, gold, cash, requestedStartDate, requestedEndDate, rebalancing, null, null);
     }
 
     private Portfolio(Long userId, Long totalAmount, Long bond, Long gold, Long cash,
-                      LocalDate requestedStartDate, LocalDate requestedEndDate,
+                      LocalDate requestedStartDate, LocalDate requestedEndDate, RebalancingPolicy rebalancing,
                       Long parentPortfolioId, ComparisonType comparisonType) {
         this.userId = userId;
         this.totalAmount = totalAmount;
@@ -96,14 +111,24 @@ public class Portfolio {
         this.cash = cash;
         this.requestedStartDate = requestedStartDate;
         this.requestedEndDate = requestedEndDate;
+        this.rebalancing = rebalancing == null ? RebalancingPolicy.NONE : rebalancing;
         this.parentPortfolioId = parentPortfolioId;
         this.comparisonType = comparisonType;
         this.saved = false;
     }
 
-    /** 시스템 계산 결과용 비교 자식 Portfolio를 생성한다. */
+    /** 시스템 계산 결과용 비교 자식 Portfolio를 생성한다 (매수 후 보유). */
     public static Portfolio comparison(Long userId, Long totalAmount, Long bond, Long gold, Long cash,
                                        LocalDate requestedStartDate, LocalDate requestedEndDate,
+                                       Long parentPortfolioId, ComparisonType comparisonType) {
+        return comparison(userId, totalAmount, bond, gold, cash, requestedStartDate, requestedEndDate,
+                RebalancingPolicy.NONE, parentPortfolioId, comparisonType);
+    }
+
+    /** 시스템 계산 결과용 비교 자식 Portfolio를 리밸런싱 정책과 함께 생성한다. */
+    public static Portfolio comparison(Long userId, Long totalAmount, Long bond, Long gold, Long cash,
+                                       LocalDate requestedStartDate, LocalDate requestedEndDate,
+                                       RebalancingPolicy rebalancing,
                                        Long parentPortfolioId, ComparisonType comparisonType) {
         Objects.requireNonNull(parentPortfolioId, "비교 Portfolio의 부모 ID는 필수입니다.");
         Objects.requireNonNull(comparisonType, "비교 유형은 필수입니다.");
@@ -111,7 +136,7 @@ public class Portfolio {
             throw new IllegalArgumentException("SAVED는 비교 자식 Portfolio 유형으로 사용할 수 없습니다.");
         }
         return new Portfolio(userId, totalAmount, bond, gold, cash,
-                requestedStartDate, requestedEndDate, parentPortfolioId, comparisonType);
+                requestedStartDate, requestedEndDate, rebalancing, parentPortfolioId, comparisonType);
     }
 
     /** 같은 Portfolio를 보관함에 노출하고 전략명과 저장 시각을 기록한다. */
@@ -171,6 +196,10 @@ public class Portfolio {
 
     public LocalDate getRequestedEndDate() {
         return requestedEndDate;
+    }
+
+    public RebalancingPolicy getRebalancing() {
+        return rebalancing;
     }
 
     public boolean isSaved() {

@@ -1,5 +1,9 @@
 import type { ApiErrorDetail, ApiErrorResponse } from '@/api/types';
-import { clearAuthSession, loadAuthSession } from '@/features/auth/session';
+import {
+  clearAuthSession,
+  loadAuthSession,
+  markSessionExpired,
+} from '@/features/auth/session';
 
 export interface ApiRequestInit extends Omit<RequestInit, 'body'> {
   body?: unknown;
@@ -89,7 +93,11 @@ export async function apiRequest<T>(
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const apiError = toApiError(response, body);
-    if (apiError.code === 'UNAUTHORIZED') {
+    // 코드 문자열이 아니라 상태로 본다. 본문 없는 401을 프록시가 만들면 코드가 비어
+    // 세션이 남고, 로그인된 것처럼 보이는데 모든 요청이 실패하는 상태에 갇힌다.
+    if (response.status === 401) {
+      // 쓰던 세션이 끊긴 경우에만 안내한다. 로그인 실패의 401에는 지울 세션이 없다.
+      if (loadAuthSession()) markSessionExpired();
       clearAuthSession();
     }
     throw apiError;

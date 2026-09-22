@@ -11,16 +11,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import worldMapImage from '@/assets/home/world-map.png';
-import assetBondImage from '@/assets/landing/asset-bond.png';
-import assetCashImage from '@/assets/landing/asset-cash.png';
-import assetGoldImage from '@/assets/landing/asset-gold.png';
-import assetStockImage from '@/assets/landing/asset-stock.png';
-import eggImage from '@/assets/landing/char-egg-v3.png';
-import littleAntImage from '@/assets/landing/char-little-v3.png';
-import queenAntImage from '@/assets/landing/char-queen-v4.png';
-import workerAntImage from '@/assets/landing/char-worker-v3.png';
-import logoImage from '@/assets/landing/logo-classet.png';
+import { imageAssets } from '@/assets/imageAssets';
 import FlyingEgg from '@/components/landing/FlyingEgg';
 import {
   clamp,
@@ -29,13 +20,14 @@ import {
   phase,
   prefersReducedMotion,
 } from '@/components/landing/scrollMotion';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { assetChartColors } from '@/components/ui/chart/chartColors';
 import { useAuth } from '@/features/auth/AuthProvider';
 import './LandingPage.css';
 
 /*
- * 랜딩은 진입 화면이라 초기 번들에 정적으로 남는다. 차트를 그대로 들여오면 Recharts가
+ * 랜딩은 진입 화면이라 초기 번들에 정적으로 남는다. 차트를 그대로 들여오면 ApexCharts가
  * 딸려와 첫 화면이 그만큼 늦어지므로, 접힘 아래에만 있는 두 차트만 따로 받아 온다.
  */
 const DonutChart = lazy(() => import('@/components/ui/chart/DonutChart'));
@@ -52,10 +44,10 @@ const ASSET_LABELS = [
 
 /** 순서는 ASSET_LABELS와 같다. 비중 배열을 그대로 index로 맞춰 쓴다. */
 const ASSET_IMAGES = [
-  { ...ASSET_LABELS[0], image: assetStockImage },
-  { ...ASSET_LABELS[1], image: assetBondImage },
-  { ...ASSET_LABELS[2], image: assetGoldImage },
-  { ...ASSET_LABELS[3], image: assetCashImage },
+  { ...ASSET_LABELS[0], image: imageAssets.assetStock },
+  { ...ASSET_LABELS[1], image: imageAssets.assetBond },
+  { ...ASSET_LABELS[2], image: imageAssets.assetGold },
+  { ...ASSET_LABELS[3], image: imageAssets.assetCash },
 ] as const;
 
 /**
@@ -139,7 +131,7 @@ const START_STAGE = {
   name: '알',
   title: '나의 투자 공부, 여기서 시작',
   description: '기초부터 한 단계씩 배워요.',
-  image: eggImage,
+  image: imageAssets.charEgg,
   size: 4.5,
 } as const;
 
@@ -153,7 +145,7 @@ const LEARNING_STEPS = [
     title: '투자 개념 익히기',
     short: '금리·자산·분산·위험을 예시와 문제로 이해해요.',
     stageName: '작은 개미',
-    image: littleAntImage,
+    image: imageAssets.charLittle,
     size: 6.5,
   },
   {
@@ -161,7 +153,7 @@ const LEARNING_STEPS = [
     title: '네 자산으로 배분 연습하기',
     short: '시장 상황을 읽고 비중을 정해 결과를 비교해요.',
     stageName: '일개미',
-    image: workerAntImage,
+    image: imageAssets.charWorker,
     size: 8.5,
   },
   {
@@ -170,7 +162,7 @@ const LEARNING_STEPS = [
     // Chapter 3의 기간은 고정이라 '기간을 고른다'고 쓰지 않는다. 고르는 것은 전략 쪽이다.
     short: '당시 정보로 전략을 세우고 실제 과거 결과를 확인해요.',
     stageName: '여왕개미',
-    image: queenAntImage,
+    image: imageAssets.charQueen,
     size: 10.5,
   },
 ] as const;
@@ -545,9 +537,9 @@ function LandingHeader() {
     <header className="landing-header" data-scrolled={scrolled}>
       <div className="landing-container landing-header__inner">
         <Link to="/" aria-label="CLAsset 홈" className="landing-header__brand">
-          <img
+          <ResponsiveImage
             className="landing-header__logo"
-            src={logoImage}
+            asset={imageAssets.logo}
             alt=""
             onError={hideBrokenImage}
           />
@@ -675,11 +667,9 @@ function HeroSection({
           <div className="landing-hero__visual">
             <span className="landing-hero__glow" aria-hidden="true" />
             <div className="landing-hero__map">
-              <img
-                src={worldMapImage}
+              <ResponsiveImage
+                asset={imageAssets.worldMap}
                 alt="네 단계 학습 여정을 그린 지도"
-                width="1671"
-                height="941"
                 fetchPriority="high"
                 onError={hideBrokenImage}
               />
@@ -747,7 +737,11 @@ const FeatureSection = memo(function FeatureSection() {
             <ul className="landing-assets">
               {ASSET_IMAGES.map((asset) => (
                 <li key={asset.name}>
-                  <img src={asset.image} alt="" onError={hideBrokenImage} />
+                  <ResponsiveImage
+                    asset={asset.image}
+                    alt=""
+                    onError={hideBrokenImage}
+                  />
                   <span>{asset.name}</span>
                 </li>
               ))}
@@ -875,7 +869,11 @@ const LearningSection = memo(function LearningSection({
               ref={nestRef}
               style={{ '--art': `${START_STAGE.size}rem` } as CSSProperties}
             >
-              <img src={START_STAGE.image} alt="" onError={hideBrokenImage} />
+              <ResponsiveImage
+                asset={START_STAGE.image}
+                alt=""
+                onError={hideBrokenImage}
+              />
             </div>
             <span className="landing-rail__dot" aria-hidden="true" />
             <span className="landing-rail__stage">{START_STAGE.name}</span>
@@ -894,7 +892,11 @@ const LearningSection = memo(function LearningSection({
                 className="landing-rail__art"
                 style={{ '--art': `${step.size}rem` } as CSSProperties}
               >
-                <img src={step.image} alt="" onError={hideBrokenImage} />
+                <ResponsiveImage
+                  asset={step.image}
+                  alt=""
+                  onError={hideBrokenImage}
+                />
               </div>
               <span className="landing-rail__number" aria-hidden="true">
                 {index + 1}
@@ -1190,9 +1192,9 @@ const FinalCtaSection = memo(function FinalCtaSection() {
   return (
     <section className="landing-final" aria-labelledby="landing-final-title">
       <div className="landing-container landing-final__inner">
-        <img
+        <ResponsiveImage
           className="landing-final__art"
-          src={eggImage}
+          asset={imageAssets.charEgg}
           alt="알 캐릭터"
           onError={hideBrokenImage}
         />

@@ -159,3 +159,23 @@ class CandidateIntakeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnsafeSourceUrlTests(unittest.TestCase):
+    def test_credential_looking_query_is_skipped_before_gms(self):
+        row = cluster(story_key="story-key")
+        row["sourceOptions"] = [{
+            **row["sourceOptions"][0], "domain": "viva100.com",
+            "url": "https://www.viva100.com/main/view.php?key=20230302010000682",
+            "canonicalUrl": "https://www.viva100.com/main/view.php?key=20230302010000682",
+        }]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            export_intake(
+                [row, cluster()], root / "export", run_id="fixture", filter_rule_version="policy", cluster_version="cluster",
+                scope_rule_version="scope", candidate_rule_version="candidate-score-v1", burst_threshold_version="burst",
+                writer_mode="DRIVER_LOCAL",
+            )
+            result = create_candidates(root / "export", root / "intake", analysis_mode="CATALOG", start="2024-12-03", end="2024-12-03", market_context=None, limit=5, per_day_cap=5)
+            self.assertEqual(1, result["selectedCount"])
+            self.assertEqual([{"storyKey": "story-key", "code": "UNSAFE_SOURCE_URL"}], result["skipped"])

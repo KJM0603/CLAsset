@@ -5,23 +5,40 @@ import ValueLineChart, {
 import type { ExecutionResultResponse, ResultGraphResponse } from './types';
 import { dottedDate, manwon, percent, valueTone } from './format';
 
-type Range = 'all' | '1y' | '3y';
+type Range = 'all' | '1y' | '3y' | '5y';
 
 const ranges: Array<{ value: Range; label: string }> = [
   { value: 'all', label: '전체' },
   { value: '1y', label: '1년' },
   { value: '3y', label: '3년' },
+  { value: '5y', label: '5년' },
 ];
+
+const rangeYears: Record<Exclude<Range, 'all'>, number> = {
+  '1y': 1,
+  '3y': 3,
+  '5y': 5,
+};
 
 function dateValue(date: string) {
   return Date.parse(`${date}T00:00:00Z`);
 }
 
-function intervalColor(types: string[]) {
-  if (types.includes('MDD')) return 'var(--color-primary)';
-  if (types.includes('DOWN20')) return 'var(--color-text-4)';
-  return 'var(--color-border-strong)';
+/** 종료일에서 연수만큼 거슬러 올라간 시각 */
+function cutoffOf(endDate: string, years: number) {
+  const end = new Date(`${endDate}T00:00:00Z`);
+  end.setUTCFullYear(end.getUTCFullYear() - years);
+  return end.getTime();
 }
+
+/**
+ * 구간은 종류와 상관없이 한 색으로 그린다. 예전에는 종류마다 색을 달리했는데, 범례가 없어
+ * 규칙을 알 수 없는 데다 하락·상승이 둘 다 회색이라 색이 정보가 되지 못했다. 구간 구분은
+ * 번호가, 종류 설명은 아래 구간 카드가 맡는다.
+ *
+ * 흰 숫자가 읽히도록 primary보다 진한 값을 쓴다(대비 6.3:1). 음영은 9%라 여전히 옅다.
+ */
+const INTERVAL_COLOR = 'var(--color-primary-hover)';
 
 interface ResultValueChartProps {
   graph: ResultGraphResponse;
@@ -29,6 +46,8 @@ interface ResultValueChartProps {
   initialAmount: number;
   /** 같은 기간에 겹쳐 그릴 비교 배분. 선택하지 않았으면 없다. */
   overlay?: { label: string; points: ResultGraphResponse['points'] };
+  /** 리밸런싱 실행일. 세로 점선 마커로 그린다. */
+  rebalanceDates?: string[];
 }
 
 export default function ResultValueChart({
@@ -36,15 +55,31 @@ export default function ResultValueChart({
   intervals,
   initialAmount,
   overlay,
+  rebalanceDates = [],
 }: ResultValueChartProps) {
-  const [range, setRange] = useState<Range>('all');
+  const [pickedRange, setPickedRange] = useState<Range>('all');
+  // 데이터 기간보다 넓은 버튼은 눌러도 화면이 그대로다. 아예 내린다.
+  const visibleRanges = useMemo(() => {
+    const first = graph.points[0]?.date;
+    if (first === undefined) return [];
+    return ranges.filter(
+      (item) =>
+        item.value === 'all' ||
+        cutoffOf(graph.actualEndDate, rangeYears[item.value]) >
+          dateValue(first),
+    );
+  }, [graph]);
+  // 고를 수 있는 기간이 전체뿐이면 묶음 자체가 버튼이 아니다.
+  const hasRangeChoice = visibleRanges.length > 1;
+  // 다른 결과로 바뀌어 고른 기간이 사라지면 전체로 돌아간다.
+  const range = visibleRanges.some((item) => item.value === pickedRange)
+    ? pickedRange
+    : 'all';
   // 마지막으로 가리킨 지점. 마우스가 떠나도 유지하고 기간을 바꿀 때만 비운다.
   const [active, setActive] = useState<ValuePoint | null>(null);
   const points = useMemo(() => {
     if (range === 'all') return graph.points;
-    const end = new Date(`${graph.actualEndDate}T00:00:00Z`);
-    end.setUTCFullYear(end.getUTCFullYear() - (range === '1y' ? 1 : 3));
-    const cutoff = end.getTime();
+    const cutoff = cutoffOf(graph.actualEndDate, rangeYears[range]);
     const filtered = graph.points.filter(
       (point) => dateValue(point.date) >= cutoff,
     );
@@ -62,11 +97,21 @@ export default function ResultValueChart({
     });
   }, [graph, overlay, points]);
 
+  // 마커도 기준선과 같은 날짜 창만 쓴다.
+  const markers = useMemo(() => {
+    if (rebalanceDates.length === 0) return [];
+    const from = points[0]?.date ?? graph.actualStartDate;
+    const to = points.at(-1)?.date ?? graph.actualEndDate;
+    return rebalanceDates
+      .filter((date) => date >= from && date <= to)
+      .map((date) => ({ date }));
+  }, [graph, points, rebalanceDates]);
+
   const chartIntervals = intervals.map((interval) => ({
     id: interval.intervalId,
     startDate: interval.startDate,
     endDate: interval.endDate,
-    color: intervalColor(interval.types),
+    color: INTERVAL_COLOR,
   }));
 
   const selected = active ?? points.at(-1);
@@ -90,29 +135,31 @@ export default function ResultValueChart({
             선 위를 움직이거나 방향키로 날짜별 금액을 확인하세요.
           </p>
         </div>
-        <div
-          className="inline-flex rounded-control bg-surface-2 p-1"
-          aria-label="그래프 조회 기간"
-        >
-          {ranges.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              className={`min-h-9 rounded-lg px-3 text-caption font-semibold ${
-                range === item.value
-                  ? 'bg-card text-primary-hover shadow-control'
-                  : 'text-text-3'
-              }`}
-              aria-pressed={range === item.value}
-              onClick={() => {
-                setRange(item.value);
-                setActive(null);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {hasRangeChoice && (
+          <div
+            className="inline-flex rounded-control bg-surface-2 p-1"
+            aria-label="그래프 조회 기간"
+          >
+            {visibleRanges.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`min-h-9 rounded-lg px-3 text-caption font-semibold ${
+                  range === item.value
+                    ? 'bg-card text-primary-hover shadow-control'
+                    : 'text-text-3'
+                }`}
+                aria-pressed={range === item.value}
+                onClick={() => {
+                  setPickedRange(item.value);
+                  setActive(null);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {selected && (
@@ -139,7 +186,9 @@ export default function ResultValueChart({
           overlay ? { label: overlay.label, points: overlayPoints } : undefined
         }
         intervals={chartIntervals}
+        markers={markers}
         onActiveChange={setActive}
+        zoomable
         label={
           overlay
             ? `일별 평가금액 그래프. 내 전략과 ${overlay.label}을 함께 보여줍니다. 좌우 방향키로 날짜를 이동할 수 있습니다.`
@@ -150,7 +199,7 @@ export default function ResultValueChart({
         formatDate={dottedDate}
       />
 
-      {overlay && (
+      {(overlay || markers.length > 0) && (
         <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-caption text-text-3">
           <li className="flex items-center gap-2">
             <span
@@ -159,13 +208,24 @@ export default function ResultValueChart({
             />
             내 전략
           </li>
-          <li className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-0 w-6 border-t-2 border-dashed border-text-3"
-            />
-            {overlay.label}
-          </li>
+          {overlay && (
+            <li className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-0 w-6 border-t-2 border-dashed border-text-3"
+              />
+              {overlay.label}
+            </li>
+          )}
+          {markers.length > 0 && (
+            <li className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-0 border-l-2 border-dashed border-text-4"
+              />
+              리밸런싱 실행일 {markers.length}회
+            </li>
+          )}
         </ul>
       )}
 

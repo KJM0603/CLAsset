@@ -6,6 +6,7 @@ import com.classet.engine.api.ComparisonResult;
 import com.classet.engine.api.ComparisonType;
 import com.classet.engine.api.EngineConfig;
 import com.classet.engine.api.Holding;
+import com.classet.engine.api.RebalancingPolicy;
 import com.classet.engine.support.FixtureCalendar;
 import com.classet.engine.support.FixturePrices;
 import com.classet.engine.support.FixtureRates;
@@ -26,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * 비교 자식 Portfolio·StockAsset을 저장하려면 "이 비교는 어떤 금액으로 계산했나"가 필요하다.
  * {@link ComparisonResult#spec()}이 그 답이며, 자산군 합 = 총액, 종목 합 = 주식 자산군 금액,
- * 종목 간 비율 = 사용자 비율을 만족해야 한다. T8과 같은 픽스처를 쓴다(주식 +100% → MAX_RETURN은 항상 주식 100%).
+ * 종목 간 비율 = 사용자 비율을 만족해야 한다. T8과 같은 픽스처를 쓴다
+ * (사용자 40/30/20/10 → SAME_RISK_MAX_RETURN = (40,60,0,0), NEAREST_BETTER = (40,30,25,5); 손계산은 T8 참조).
  */
 class T13ComparisonSpecTest {
 
@@ -66,31 +68,54 @@ class T13ComparisonSpecTest {
             assertEquals(s.stockTotal(), holdingSum, c.type() + " 종목 합 = 주식 자산군 금액");
         }
 
-        // MAX_RETURN = 주식 100%: 사용자 50:50 비율 그대로 500만·500만
-        ComparisonResult maxReturn = byType(run, ComparisonType.MAX_RETURN);
-        assertEquals(Map.of("S1", 5_000_000L, "S2", 5_000_000L), maxReturn.holdingAmounts());
-        assertEquals(0L, maxReturn.spec().bondAmount());
+        // SAME_RISK_MAX_RETURN = (40,60,0,0): 주식 400만을 사용자 50:50 비율 그대로 200만·200만, 채권 600만
+        ComparisonResult sameRisk = byType(run, ComparisonType.SAME_RISK_MAX_RETURN);
+        assertEquals(Map.of("S1", 2_000_000L, "S2", 2_000_000L), sameRisk.holdingAmounts());
+        assertEquals(6_000_000L, sameRisk.spec().bondAmount());
+        assertEquals(0L, sameRisk.spec().goldAmount());
+        assertEquals(0L, sameRisk.spec().cashAmount());
 
-        // MIN_MDD = 주식 0%: 종목은 남되 금액 0원 (구성 동일, 배분 0)
-        ComparisonResult minMdd = byType(run, ComparisonType.MIN_MDD);
-        assertEquals(Map.of("S1", 0L, "S2", 0L), minMdd.holdingAmounts());
-        assertEquals(4_500_000L, minMdd.spec().bondAmount());
-        assertEquals(2_000_000L, minMdd.spec().goldAmount());
-        assertEquals(3_500_000L, minMdd.spec().cashAmount());
+        // NEAREST_BETTER = (40,30,25,5): 사용자와 주식 금액이 같고 금·현금만 5%p 이동
+        ComparisonResult nearest = byType(run, ComparisonType.NEAREST_BETTER);
+        assertEquals(Map.of("S1", 2_000_000L, "S2", 2_000_000L), nearest.holdingAmounts());
+        assertEquals(3_000_000L, nearest.spec().bondAmount());
+        assertEquals(2_500_000L, nearest.spec().goldAmount());
+        assertEquals(500_000L, nearest.spec().cashAmount());
+
+        // 격자 3종의 spec은 사용자 정책(없음)을 그대로 싣고, 토글은 반대 정책(분기)에 금액은 사용자와 동일
+        for (ComparisonResult c : run.comparisons()) {
+            RebalancingPolicy expected = c.type() == ComparisonType.REBALANCING_TOGGLE
+                    ? RebalancingPolicy.QUARTERLY : RebalancingPolicy.NONE;
+            assertEquals(expected, c.spec().rebalancing(), c.type() + " 정책");
+        }
+        ComparisonResult toggle = byType(run, ComparisonType.REBALANCING_TOGGLE);
+        assertEquals(user.withRebalancing(RebalancingPolicy.QUARTERLY), toggle.spec(), "토글 spec = 사용자 spec + 정책만 교체");
     }
 
     @Test
     @DisplayName("T13: 나눠떨어지지 않는 비율은 원 단위로 반올림하되 합을 보존한다 (규칙 A)")
     void holdingRoundingPreservesStockTotal() {
-        // 주식 300만 중 S1 100만(1/3)·S2 200만(2/3). MAX_RETURN(주식 100%)이면 1,000만을 1/3·2/3로 나눈다
+        // 사용자 20/20/30/30, 주식 200만 = S1 666,667 + S2 1,333,333 (정수로 나눠지지 않는 비율).
+        // 수익률 +23.77%, MDD −19.46%. 금·현금이 무거워 비효율적이므로 비교가 생긴다.
+        // SAME_RETURN_MIN_RISK = (15,85,0,0): 수익률 ≥ 23.77%를 유지하며 낙폭 최소(−13.9%).
+        // 주식 150만을 사용자 비율로 나누면 500,000.25 / 999,999.75 → 원 단위 반올림 500,000 / 1,000,000 (합 보존).
         BacktestSpec user = new BacktestSpec(10_000_000L, START, END,
-                List.of(new Holding("S1", 1_000_000L)), List.of(new Holding("S2", 2_000_000L)),
-                3_000_000L, 2_000_000L, 2_000_000L);
-        ComparisonResult maxReturn = byType(engine().runWithComparisons(user), ComparisonType.MAX_RETURN);
+                List.of(new Holding("S1", 666_667L)), List.of(new Holding("S2", 1_333_333L)),
+                2_000_000L, 3_000_000L, 3_000_000L);
+        BacktestRun run = engine().runWithComparisons(user);
 
-        assertEquals(Map.of("S1", 3_333_333L, "S2", 6_666_667L), maxReturn.holdingAmounts());
-        assertEquals(10_000_000L, maxReturn.spec().stockTotal());
-        assertEquals(10_000_000L, maxReturn.spec().allocatedTotal());
+        ComparisonResult sameReturn = byType(run, ComparisonType.SAME_RETURN_MIN_RISK);
+        assertEquals(1_500_000L, sameReturn.spec().stockTotal(), "주식 15%");
+        assertEquals(Map.of("S1", 500_000L, "S2", 1_000_000L), sameReturn.holdingAmounts());
+
+        for (ComparisonResult c : run.comparisons()) {
+            long stock = c.spec().stockTotal();
+            long s1 = c.holdingAmounts().get("S1");
+            long s2 = c.holdingAmounts().get("S2");
+            assertEquals(stock, s1 + s2, c.type() + " 종목 합 = 주식 자산군 금액");
+            assertEquals(stock * (666_667.0 / 2_000_000.0), s1, 1.0, c.type() + " S1 = 사용자 비율 (원 단위 반올림)");
+            assertEquals(10_000_000L, c.spec().allocatedTotal(), c.type() + " 자산군 합 = 총액");
+        }
     }
 
     @Test

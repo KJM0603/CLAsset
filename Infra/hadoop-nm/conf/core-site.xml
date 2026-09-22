@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- classet NM 컨테이너용 (Infra/hadoop-nm). 데이터 서버 cluster 모드 core-site 와 같은 NameNode 를 가리킨다 -->
+<configuration>
+  <property><name>fs.defaultFS</name><value>hdfs://classet-data:9000</value></property>
+  <property><name>hadoop.tmp.dir</name><value>/hadoop-data/tmp</value></property>
+</configuration>

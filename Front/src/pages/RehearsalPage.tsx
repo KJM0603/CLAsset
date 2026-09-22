@@ -6,21 +6,12 @@ import Card from '@/components/ui/Card';
 import DatePicker from '@/components/ui/DatePicker';
 import InlineFieldError from '@/components/ui/InlineFieldError';
 import Input from '@/components/ui/Input';
-import Pager, {
-  CARDS_PER_PAGE,
-  SortToggle,
-} from '@/components/ui/ListControls';
 import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
+import ArchiveDialog from '@/features/rehearsal/ArchiveDialog';
 import AssetPickerDialog from '@/features/rehearsal/AssetPickerDialog';
-import stage1Manual from '@/assets/rehearsal/reh-stage1-manual.png';
-import stage1Vault from '@/assets/rehearsal/reh-stage1-vault.png';
-import stage2Manual from '@/assets/rehearsal/reh-stage2-manual.png';
-import stage2Vault from '@/assets/rehearsal/reh-stage2-vault.png';
-import stage3Manual from '@/assets/rehearsal/reh-stage3-manual.png';
-import stage3Vault from '@/assets/rehearsal/reh-stage3-vault.png';
-import stage4Manual from '@/assets/rehearsal/reh-stage4-manual.png';
-import stage4Vault from '@/assets/rehearsal/reh-stage4-vault.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import { chapter2Assets } from '@/features/learning/chapter2Draft';
 import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
 import {
@@ -39,7 +30,10 @@ import {
   minimumEndDate,
   normalizeAmountInput,
   parseAmount,
+  REBALANCING_OPTIONS,
   REHEARSAL_POLICY,
+  rebalancingDescription,
+  rebalancingLabel,
   toBacktestRequest,
   validateForm,
   type AllocationRow,
@@ -48,43 +42,38 @@ import {
   addCalendarYears,
   QUICK_PERIOD_YEARS,
 } from '@/features/rehearsal/rehearsalDate';
-import { percent } from '@/features/rehearsal/format';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import { assetChartColors } from '@/components/ui/chart/chartColors';
-import { assetGroupNames } from '@/features/rehearsal/issueLabels';
 import { useRehearsalAssets } from '@/features/rehearsal/useRehearsalAssets';
 import type {
   ArchivePortfolioSummary,
   AssetType,
+  RebalancingPolicy,
 } from '@/features/rehearsal/types';
 
 const money = new Intl.NumberFormat('ko-KR');
 
-/** 서버 목록은 저장 일시 역순이다. 기간·이름순만 화면에서 다시 정렬한다. */
-type ArchiveSortKey = 'saved' | 'period' | 'title';
-
-const archiveSortOptions: Array<{ key: ArchiveSortKey; label: string }> = [
-  { key: 'saved', label: '저장순' },
-  { key: 'period', label: '기간순' },
-  { key: 'title', label: '이름순' },
-];
-
-/** 기간순은 최근 시작한 전략부터, 이름순은 한글 사전 순이다. */
-function sortArchive(
-  items: ArchivePortfolioSummary[],
-  sort: ArchiveSortKey,
-): ArchivePortfolioSummary[] {
-  if (sort === 'period')
-    return [...items].sort((a, b) => b.startDate.localeCompare(a.startDate));
-  if (sort === 'title')
-    return [...items].sort((a, b) => a.title.localeCompare(b.title, 'ko'));
-  return items;
-}
 const STAGE_CHARACTERS = [
-  { name: '알', manual: stage1Manual, vault: stage1Vault },
-  { name: '작은 개미', manual: stage2Manual, vault: stage2Vault },
-  { name: '일개미', manual: stage3Manual, vault: stage3Vault },
-  { name: '여왕개미', manual: stage4Manual, vault: stage4Vault },
+  {
+    name: '알',
+    manual: imageAssets.rehStage1Manual,
+    vault: imageAssets.rehStage1Vault,
+  },
+  {
+    name: '작은 개미',
+    manual: imageAssets.rehStage2Manual,
+    vault: imageAssets.rehStage2Vault,
+  },
+  {
+    name: '일개미',
+    manual: imageAssets.rehStage3Manual,
+    vault: imageAssets.rehStage3Vault,
+  },
+  {
+    name: '여왕개미',
+    manual: imageAssets.rehStage4Manual,
+    vault: imageAssets.rehStage4Vault,
+  },
 ] as const;
 
 function StepTitle({ number, children }: { number: number; children: string }) {
@@ -97,6 +86,45 @@ function StepTitle({ number, children }: { number: number; children: string }) {
     </div>
   );
 }
+/**
+ * 리밸런싱 주기 선택 칩. 빠른 기간 설정 칩과 같은 모양이고, 배타 선택이라 radio 의미론을 쓴다.
+ * 선택 스타일은 aria-checked가 아니라 aria-pressed 변형 클래스에 있어 두 속성을 함께 둔다.
+ */
+function RebalancingChips({
+  value,
+  onChange,
+}: {
+  value: RebalancingPolicy;
+  onChange: (value: RebalancingPolicy) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="리밸런싱 주기"
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className="mr-1 text-caption text-text-3">리밸런싱 주기</span>
+      {REBALANCING_OPTIONS.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className="h-9 rounded-full border border-border bg-card px-4 text-caption font-semibold text-text-2 transition-colors hover:border-primary hover:text-primary aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-hover"
+        >
+          {option.label}
+        </button>
+      ))}
+      <span className="text-caption text-text-3">
+        정한 주기마다 오른 자산을 팔고 떨어진 자산을 사서 처음 비중으로
+        되돌려요.
+      </span>
+    </div>
+  );
+}
+
 /** 주식은 종목으로 따로 고르므로 금액 칸은 채권·금·현금만 둔다. */
 const [, ...fixedAssets] = chapter2Assets;
 
@@ -134,8 +162,6 @@ export default function RehearsalPage() {
   const [archiveError, setArchiveError] = useState('');
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveLoadingId, setArchiveLoadingId] = useState<number | null>(null);
-  const [archiveSort, setArchiveSort] = useState<ArchiveSortKey>('saved');
-  const [archivePage, setArchivePage] = useState(1);
   const [pickerType, setPickerType] = useState<AssetType | null>(null);
   // 성장 단계는 홈 지도와 같은 기준(수료한 Chapter 수)이다.
   const { status: learningStatus } = useLearningStatus();
@@ -180,17 +206,6 @@ export default function RehearsalPage() {
     .filter((row) => row.type === 'STOCK')
     .reduce((sum, row) => sum + amountOf(row.amountInput), 0);
   const totalAmount = validation.total;
-  const sortedArchive = sortArchive(archiveItems, archiveSort);
-  const archivePageCount = Math.max(
-    1,
-    Math.ceil(sortedArchive.length / CARDS_PER_PAGE),
-  );
-  // 정렬을 바꿔 쪽 수가 줄면 마지막 쪽을 본다.
-  const archiveCurrentPage = Math.min(archivePage, archivePageCount);
-  const shownArchive = sortedArchive.slice(
-    (archiveCurrentPage - 1) * CARDS_PER_PAGE,
-    archiveCurrentPage * CARDS_PER_PAGE,
-  );
   const ratio = (amount: number) =>
     totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
   // 도넛과 범례가 같은 순서로 쓰는 자산 구성. ETF·단일종목·채권·금·현금
@@ -563,8 +578,8 @@ export default function RehearsalPage() {
               className={`flex min-h-32 items-center gap-4 rounded-control border p-4 text-left disabled:cursor-not-allowed disabled:opacity-60 sm:gap-5 sm:p-5 ${source === 'archive' ? 'border-primary bg-tint' : 'border-border bg-card'}`}
               onClick={() => setArchiveOpen(true)}
             >
-              <img
-                src={stageCharacter.vault}
+              <ResponsiveImage
+                asset={stageCharacter.vault}
                 alt={`${stageCharacter.name} 캐릭터가 보관함에서 저장한 전략을 꺼내는 그림`}
                 className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
@@ -590,8 +605,8 @@ export default function RehearsalPage() {
                 setSubmitError(null);
               }}
             >
-              <img
-                src={stageCharacter.manual}
+              <ResponsiveImage
+                asset={stageCharacter.manual}
                 alt={`${stageCharacter.name} 캐릭터가 비중을 직접 나누는 그림`}
                 className="h-20 w-auto shrink-0 object-contain sm:h-38"
               />
@@ -732,6 +747,12 @@ export default function RehearsalPage() {
                   );
                 })}
               </div>
+              <RebalancingChips
+                value={form.rebalancing}
+                onChange={(rebalancing) =>
+                  setForm((previous) => ({ ...previous, rebalancing }))
+                }
+              />
               <div className="rounded-control bg-surface-1 p-4 text-caption leading-relaxed text-text-2">
                 종목은 시작일 기준으로 조회하며, 종료일까지 계산 가능한지는
                 실행할 때 다시 확인해요.
@@ -757,19 +778,33 @@ export default function RehearsalPage() {
               </fieldset>
             </Card>
             <Card className="space-y-5 p-5 sm:p-6">
-              <StepTitle number={3}>고정 운용 조건</StepTitle>
+              <StepTitle number={3}>운용 조건</StepTitle>
               <p className="text-caption text-text-3">
-                이 조건은 변경할 수 없어요.
+                투자 방식과 운용 방식은 고정이고, 리밸런싱은 1단계에서 고른
+                값이에요.
               </p>
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
-                  ['투자 방식', '시작일 일시 투자'],
-                  ['운용 방식', '매수 후 보유'],
-                  ['리밸런싱', '없음'],
-                ].map(([label, value]) => (
+                  { label: '투자 방식', value: '시작일 일시 투자' },
+                  { label: '운용 방식', value: '매수 후 보유' },
+                  {
+                    label: '리밸런싱',
+                    value: rebalancingLabel(form.rebalancing),
+                    // 선택값이 바뀌면 한 줄 설명도 같은 칸 안에서 따라 바뀐다.
+                    description: rebalancingDescription(form.rebalancing),
+                  },
+                ].map(({ label, value, description }) => (
                   <div key={label} className="rounded-control bg-surface-1 p-4">
                     <p className="text-caption text-text-3">{label}</p>
                     <p className="mt-1 font-semibold text-text-1">{value}</p>
+                    {description && (
+                      <p
+                        className="mt-2 text-caption leading-relaxed text-text-3"
+                        aria-live="polite"
+                      >
+                        {description}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -831,7 +866,7 @@ export default function RehearsalPage() {
                   <strong className="text-right">
                     일시 투자 · 매수 후 보유
                     <br />
-                    리밸런싱 없음
+                    리밸런싱 {rebalancingLabel(form.rebalancing)}
                   </strong>
                 </div>
                 {validation.errors.sum && (
@@ -921,106 +956,13 @@ export default function RehearsalPage() {
         </div>
       </form>
       {archiveOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-0 sm:p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="archive-picker-title"
-            className="h-svh max-h-none w-full max-w-2xl overflow-y-auto bg-card p-5 shadow-lg sm:h-auto sm:max-h-[80svh] sm:rounded-card sm:p-6"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <h2 id="archive-picker-title" className="text-title text-text-1">
-                저장한 전략 목록
-              </h2>
-              <Button
-                type="button"
-                variant="text"
-                onClick={() => setArchiveOpen(false)}
-              >
-                닫기
-              </Button>
-            </div>
-            <p className="mt-2 text-caption text-text-3">
-              고른 전략의 설정은 모두 다시 수정할 수 있어요.
-            </p>
-            {archiveItems.length > 1 && (
-              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-                <SortToggle
-                  options={archiveSortOptions}
-                  value={archiveSort}
-                  onChange={setArchiveSort}
-                />
-              </div>
-            )}
-            <div className="mt-5 space-y-3">
-              {shownArchive.map((item) => (
-                <button
-                  key={item.portfolioId}
-                  type="button"
-                  disabled={archiveLoadingId !== null}
-                  className="flex w-full items-center gap-4 rounded-control border border-border p-4 text-left hover:border-primary disabled:opacity-60"
-                  onClick={() => void applyArchive(item.portfolioId)}
-                >
-                  {/* 옆의 비중 문구가 같은 정보를 읽어 주므로 도넛은 장식이다. */}
-                  <DonutChart
-                    segments={item.assetRatios.map((ratio) => ({
-                      label: assetGroupNames[ratio.type],
-                      value: ratio.ratio * 100,
-                      color: assetChartColors[ratio.type],
-                    }))}
-                    size={72}
-                    thickness={14}
-                  />
-                  <span className="min-w-0 flex-1 break-keep">
-                    <strong>{item.title}</strong>
-                    <span className="mt-1 block text-caption text-text-3">
-                      {item.startDate} – {item.endDate} ·{' '}
-                      {money.format(item.totalAmount)}원
-                    </span>
-                    <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption">
-                      <span className="text-text-3">
-                        누적 수익률{' '}
-                        <strong className="text-error-text">
-                          {percent(item.returnRate)}
-                        </strong>
-                      </span>
-                      <span className="text-text-3">
-                        최대 낙폭{' '}
-                        <strong className="text-primary-hover">
-                          {percent(item.maxDrawdown)}
-                        </strong>
-                      </span>
-                    </span>
-                    <span className="mt-2 block text-caption text-text-3">
-                      {item.assetRatios
-                        .map(
-                          (ratio) =>
-                            `${assetGroupNames[ratio.type]} ${(ratio.ratio * 100).toFixed(0)}%`,
-                        )
-                        .join(' · ')}
-                    </span>
-                    {archiveLoadingId === item.portfolioId && (
-                      <span className="mt-2 block text-caption text-primary">
-                        전략을 불러오는 중이에요.
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <Pager
-              pageCount={archivePageCount}
-              current={archiveCurrentPage}
-              onChange={setArchivePage}
-              label="저장한 전략 쪽 이동"
-            />
-            {archiveError && (
-              <p className="mt-4 text-caption text-error-text" role="alert">
-                {archiveError}
-              </p>
-            )}
-          </div>
-        </div>
+        <ArchiveDialog
+          items={archiveItems}
+          loadingId={archiveLoadingId}
+          error={archiveError}
+          onSelect={(portfolioId) => void applyArchive(portfolioId)}
+          onClose={() => setArchiveOpen(false)}
+        />
       )}
       {pickerType && (
         <AssetPickerDialog

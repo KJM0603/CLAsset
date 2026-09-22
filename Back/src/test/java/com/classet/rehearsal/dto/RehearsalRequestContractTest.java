@@ -72,6 +72,21 @@ class RehearsalRequestContractTest {
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
 
+    @Test
+    void rebalancingDefaultsToNoneWhenOmittedAndAcceptsDocumentedValues() throws Exception {
+        mvc.perform(post("/api/contract-probe/backtest")
+                        .contentType(MediaType.APPLICATION_JSON).content(fixture("backtest-request")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rebalancing").value("NONE"));
+
+        ObjectNode request = (ObjectNode) objectMapper.readTree(fixture("backtest-request"));
+        request.put("rebalancing", "QUARTERLY");
+        mvc.perform(post("/api/contract-probe/backtest")
+                        .contentType(MediaType.APPLICATION_JSON).content(request.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rebalancing").value("QUARTERLY"));
+    }
+
     @ParameterizedTest(name = "{0}/{1} = {2}")
     @MethodSource("invalidBacktestFields")
     void invalidRequestReturns400WithoutSilentlyCoercingValues(
@@ -120,6 +135,9 @@ class RehearsalRequestContractTest {
                 Arguments.of("", "goldAmount", "null"),
                 Arguments.of("", "goldAmount", "2000000.7"),
                 Arguments.of("", "cashAmount", "true"),
+                Arguments.of("", "rebalancing", "\"WEEKLY\""),
+                Arguments.of("", "rebalancing", "\"quarterly\""),
+                Arguments.of("", "rebalancing", "3"),
                 Arguments.of("/etf/0", "code", "69500"),
                 Arguments.of("/etf/0", "code", "null"),
                 Arguments.of("/etf/0", "code", "\"  \""),

@@ -1,0 +1,17 @@
+# gitleaks 설정. MR 검증 잡 2c 단계가 쓴다 (Infra/docs/05-서버-셋업-런북.md §19.1)
+#
+# 검증 잡은 MR 브랜치가 아니라 dev 에 있는 이 파일을 읽는다. MR 이 허용 목록을 고쳐 자기 비밀값을 통과시킬 수 없게 하려는 것이다.
+# 허용 목록을 바꾸려면 그 변경만 담은 MR 을 먼저 dev 에 넣는다.
+#
+# 허용은 좁게 — 파일이나 줄이 아니라 "적발된 문자열 자체"(regexTarget = "match")에 건다. 줄에 걸면 진짜 비밀값을
+# 허용되는 이름과 같은 줄에 두는 것만으로 통과한다 (예: "issueKey": "x", "apiKey": "<비밀값>").
+# generic-api-key 의 적발 문자열은 이름에서 값까지(issueKey": "who-pandemic-20200311")라 이름으로 시작하는지만 본다.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "경제 이슈 묶음의 issueKey·storyKey 는 사람이 읽는 식별자다(예: who-pandemic-20200311). 이름에 Key 가 들어가 generic-api-key 에 걸린다"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''^(issueKey|storyKey)"\s*:''']

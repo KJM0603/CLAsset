@@ -27,8 +27,10 @@ import com.classet.result.repository.ResultIntervalAssetRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
+import com.classet.engine.core.RebalanceSchedule;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Comparator;
@@ -43,10 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ResultService {
 
-    private static final List<ComparisonType> SUPPORTED_COMPARISONS = List.of(
-            ComparisonType.MAX_RETURN,
-            ComparisonType.MIN_MDD,
-            ComparisonType.MDD_DEFENSE);
+    /** 조회 대상 시스템 비교 유형. 현행 v1.2 3종 + v1.1 이전 저장 데이터 3종 (entity enum이 정본). */
+    private static final List<ComparisonType> SUPPORTED_COMPARISONS = ComparisonType.systemGeneratedOrder();
 
     private final PortfolioAccessService portfolioAccessService;
     private final PortfolioRepository portfolioRepository;
@@ -151,6 +151,10 @@ public class ResultService {
             throw new BusinessException(ResultErrorCode.RESULT_GRAPH_DATA_UNAVAILABLE);
         }
 
+        // 리밸런싱 실행일은 순수 달력 규칙(계산 정책 v1.3 §4-2)이라 저장된 날짜 축과 Portfolio 정책으로 재계산한다
+        List<LocalDate> axis = dailyValues.stream().map(ResultDailyValue::getValuationDate).toList();
+        List<LocalDate> rebalanceDates = RebalanceSchedule.dates(axis, portfolio.getRebalancing().toEngine());
+
         return new ResultGraphResponse(
                 portfolioId,
                 result.getId(),
@@ -160,7 +164,8 @@ public class ResultService {
                 dailyValues.stream()
                         .map(value -> new ResultGraphResponse.Point(
                                 value.getValuationDate(), value.getTotalValue()))
-                        .toList());
+                        .toList(),
+                rebalanceDates);
     }
 
     /** 새 실행을 만들지 않고 기존 일반 Portfolio를 보관함에 노출한다. */

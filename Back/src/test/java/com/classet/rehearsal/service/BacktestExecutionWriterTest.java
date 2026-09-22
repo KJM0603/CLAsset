@@ -118,18 +118,19 @@ class BacktestExecutionWriterTest {
         BacktestRun run = new BacktestRun(
                 userResult,
                 List.of(
+                        // v1.2 유형 3종이 서버 enum으로 이름 매핑되는지 함께 확인한다
                         new ComparisonResult(
-                                ComparisonType.MAX_RETURN,
+                                ComparisonType.SAME_RISK_MAX_RETURN,
                                 new int[]{100, 0, 0, 0},
                                 comparisonSpec,
                                 comparisonResult),
                         new ComparisonResult(
-                                ComparisonType.MIN_MDD,
+                                ComparisonType.SAME_RETURN_MIN_RISK,
                                 new int[]{100, 0, 0, 0},
                                 comparisonSpec,
                                 comparisonResult),
                         new ComparisonResult(
-                                ComparisonType.MDD_DEFENSE,
+                                ComparisonType.NEAREST_BETTER,
                                 new int[]{100, 0, 0, 0},
                                 comparisonSpec,
                                 comparisonResult)),
@@ -145,11 +146,20 @@ class BacktestExecutionWriterTest {
         verify(portfolioRepository, times(4)).saveAndFlush(portfolioCaptor.capture());
         List<Portfolio> portfolios = portfolioCaptor.getAllValues();
         assertThat(portfolios.get(0).getParentPortfolioId()).isNull();
+        // spec 정책(없음)이 부모·자식 Portfolio에 저장되고, 결과에는 v1.3 리밸런싱 값이 0으로 기록된다
+        assertThat(portfolios).extracting(Portfolio::getRebalancing)
+                .containsOnly(com.classet.rehearsal.entity.RebalancingPolicy.NONE);
         assertThat(portfolios.subList(1, 4))
                 .allSatisfy(portfolio -> {
                     assertThat(portfolio.getParentPortfolioId()).isEqualTo(portfolios.get(0).getId());
                     assertThat(portfolio.getBond()).isZero();
                 });
+        assertThat(portfolios.subList(1, 4))
+                .extracting(Portfolio::getComparisonType)
+                .containsExactly(
+                        com.classet.rehearsal.entity.ComparisonType.SAME_RISK_MAX_RETURN,
+                        com.classet.rehearsal.entity.ComparisonType.SAME_RETURN_MIN_RISK,
+                        com.classet.rehearsal.entity.ComparisonType.NEAREST_BETTER);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Iterable<StockAsset>> stockCaptor = ArgumentCaptor.forClass(Iterable.class);
@@ -174,6 +184,8 @@ class BacktestExecutionWriterTest {
         assertThat(results).extracting(Result::getIssueDataVersion)
                 .containsOnly("issues-v1");
         assertThat(results.get(0).getCalculationMs()).isEqualTo(321);
+        assertThat(results).extracting(Result::getRebalanceCount).containsOnly(0);
+        assertThat(results).extracting(Result::getRebalanceTurnover).containsOnly(0L);
         assertThat(results.subList(1, 4)).extracting(Result::getCalculationMs).containsOnlyNulls();
 
         @SuppressWarnings("unchecked")

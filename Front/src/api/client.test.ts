@@ -1,13 +1,37 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiRequest } from '@/api/client';
+import {
+  clearSessionExpired,
+  wasSessionExpired,
+} from '@/features/auth/session';
 import { getTestContent, submitTestAnswers } from '@/features/diagnosis/api';
 
 const fetchMock = vi.fn<typeof fetch>();
 
 afterEach(() => {
   fetchMock.mockReset();
+  clearSessionExpired();
   vi.unstubAllGlobals();
 });
+
+/** 로그인해 둔 브라우저 저장소 흉내. 401을 만나면 여기서 세션이 지워져야 한다. */
+function storageWithSession() {
+  const values = new Map<string, string>([
+    [
+      'classet.auth',
+      JSON.stringify({
+        userId: 1,
+        nickname: '사용자',
+        accessToken: 'access-token',
+      }),
+    ],
+  ]);
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  };
+}
 
 describe('apiRequest', () => {
   it('returns an unwrapped JSON body', async () => {
@@ -139,5 +163,54 @@ describe('apiRequest', () => {
     const headers = fetchMock.mock.calls[0]?.[1]?.headers as Headers;
     expect(headers.get('Authorization')).toBe('Bearer access-token');
     expect(localStorage.getItem('classet.auth')).toBeNull();
+    expect(wasSessionExpired()).toBe(true);
+  });
+
+  /*
+   * 프록시나 게이트웨이가 만든 401에는 본문이 없어 코드가 비어 있다. 코드 문자열로만 보면
+   * 세션이 남아, 로그인된 것처럼 보이는데 모든 요청이 실패하는 상태에 갇힌다.
+   */
+  it('본문 없는 401에서도 세션을 지운다', async () => {
+    const localStorage = storageWithSession();
+    vi.stubGlobal('window', { localStorage, dispatchEvent: vi.fn() });
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+    await expect(apiRequest('/api/protected')).rejects.toMatchObject({
+      code: 'UNEXPECTED_RESPONSE',
+    });
+
+    expect(localStorage.getItem('classet.auth')).toBeNull();
+    expect(wasSessionExpired()).toBe(true);
+  });
+
+  it('로그인 실패의 401은 만료로 알리지 않는다', async () => {
+    // 쓰던 세션이 없다. 여기서 만료라고 알리면 비밀번호를 틀린 사람에게 엉뚱한 안내가 뜬다.
+    const values = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      },
+      dispatchEvent: vi.fn(),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(
+      Response.json(
+        {
+          status: 401,
+          code: 'AUTH_INVALID_CREDENTIALS',
+          message: '이메일 또는 비밀번호가 올바르지 않습니다.',
+        },
+        { status: 401 },
+      ),
+    );
+
+    await expect(apiRequest('/api/auth/login')).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+
+    expect(wasSessionExpired()).toBe(false);
   });
 });

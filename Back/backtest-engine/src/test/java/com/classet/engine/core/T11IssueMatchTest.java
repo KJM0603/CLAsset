@@ -67,4 +67,71 @@ class T11IssueMatchTest {
         List<IssueRef> issues = List.of(issue(1, "2021-01-01", "2021-01-05", 0.9));
         assertTrue(IssueMatcher.match(S, E, issues, IssueMatcher.DEFAULT_LIMIT).isEmpty());
     }
+
+    // ── SIZE_RANKED_V1: 사건 규모 정렬과 비설명 이슈 제외 ──────────────────────
+
+    private static IssueRef sized(long id, String start, String end, String eventType,
+                                  Integer publishers, Integer articles, String burst, List<String> channels) {
+        return new IssueRef(id, LocalDate.parse(start), LocalDate.parse(end), 0.75,
+                eventType, publishers, articles, burst, channels);
+    }
+
+    private static List<Long> ids(List<IssueRef> out) {
+        return out.stream().map(IssueRef::issueId).toList();
+    }
+
+    @Test
+    @DisplayName("T11: 규모 정렬 — burst CONFIRMED → 언론사 수 → 기사 수 → 겹침 일수 → 시작일 → id")
+    void sizeRankedOrder() {
+        List<IssueRef> issues = List.of(
+                // 언론사 174곳이지만 burst 미확인 → CONFIRMED 뒤로
+                sized(1, "2020-10-02", "2020-10-02", "TRADE_POLICY", 174, 227, "NOT_CONFIRMED", List.of("TRADE")),
+                // 유일한 CONFIRMED → 1등 (언론사 수가 적어도)
+                sized(2, "2020-10-20", "2020-10-20", "MACRO_RELEASE", 9, 12, "CONFIRMED", List.of("INDUSTRIAL_PRODUCTION")),
+                // 같은 규모(40/40)면 구간을 더 오래 덮은 3번이 4번보다 앞
+                sized(3, "2020-10-05", "2020-10-09", "MONETARY_POLICY", 40, 40, "NOT_CONFIRMED", List.of("INTEREST_RATE")),
+                sized(4, "2020-10-11", "2020-10-11", "MONETARY_POLICY", 40, 40, "NOT_CONFIRMED", List.of("INTEREST_RATE"))
+        );
+        List<IssueRef> out = IssueMatcher.match(S, E, issues, 10, IssueMatcher.SIZE_RANKED_V1);
+        assertEquals(List.of(2L, 1L, 3L, 4L), ids(out));
+    }
+
+    @Test
+    @DisplayName("T11: 규모 정렬 — 시장 급변 보도와 심리 채널만 있는 촉매 사건은 구간 설명에서 제외")
+    void sizeRankedDropsNonExplanatoryIssues() {
+        List<IssueRef> issues = List.of(
+                // 코스피 9% 하락 보도: 언론사 78곳·CONFIRMED라도 수익률 곡선의 재진술이라 제외
+                sized(1, "2020-10-05", "2020-10-05", "MARKET_STRESS", 78, 120, "CONFIRMED", List.of("RISK_OFF")),
+                // 위험선호 채널만 있는 촉매 = 가격 움직임 자체 → 제외
+                sized(2, "2020-10-06", "2020-10-06", "MARKET_CATALYST", 30, 30, "CONFIRMED", List.of("RISK_APPETITE")),
+                // 실물 채널(무역)을 짚은 촉매는 유지
+                sized(3, "2020-10-07", "2020-10-07", "MARKET_CATALYST", 5, 5, "NOT_CONFIRMED", List.of("RISK_APPETITE", "TRADE")),
+                sized(4, "2020-10-08", "2020-10-08", "TRADE_POLICY", 3, 3, "NOT_CONFIRMED", List.of("TRADE"))
+        );
+        List<IssueRef> out = IssueMatcher.match(S, E, issues, IssueMatcher.DEFAULT_LIMIT, IssueMatcher.SIZE_RANKED_V1);
+        assertEquals(List.of(3L, 4L), ids(out));
+        // 옛 정책은 유형을 보지 않으므로 같은 입력에서 넷 다 후보다.
+        assertEquals(4, IssueMatcher.match(S, E, issues, 10, IssueMatcher.DATE_OVERLAP_V1).size());
+    }
+
+    @Test
+    @DisplayName("T11: 규모 값이 없는 데이터셋은 규모 정책에서도 겹침 일수 → 시작일 → id로 떨어진다")
+    void sizeRankedWithoutRankingFallsBackToOverlapThenDate() {
+        List<IssueRef> issues = List.of(
+                sized(3, "2020-10-10", "2020-10-10", "TRADE_POLICY", null, null, null, List.of("TRADE")),
+                sized(2, "2020-10-05", "2020-10-09", "TRADE_POLICY", null, null, null, List.of("TRADE")),
+                sized(1, "2020-10-20", "2020-10-20", "TRADE_POLICY", null, null, null, List.of("TRADE"))
+        );
+        List<IssueRef> out = IssueMatcher.match(S, E, issues, IssueMatcher.DEFAULT_LIMIT, IssueMatcher.SIZE_RANKED_V1);
+        // 5일 겹침이 먼저, 이후 하루짜리는 시작일 순(10일 → 20일). score·id는 관여하지 않는다.
+        assertEquals(List.of(2L, 3L, 1L), ids(out));
+    }
+
+    @Test
+    @DisplayName("T11: 알 수 없는 매칭 정책은 거부한다")
+    void unknownPolicyRejected() {
+        List<IssueRef> issues = List.of(issue(1, "2020-10-02", "2020-10-02", 0.9));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> IssueMatcher.match(S, E, issues, IssueMatcher.DEFAULT_LIMIT, "SOMETHING_ELSE"));
+    }
 }

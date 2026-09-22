@@ -1,4 +1,5 @@
 import type {
+  AssetGroup,
   AssetResponse,
   AssetType,
   ArchiveListResponse,
@@ -6,10 +7,15 @@ import type {
   BacktestRequest,
   ExecutionResultResponse,
   ResultComparisonResponse,
+  RebalancingPolicy,
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
-import { isValidDate, validateForm } from '@/features/rehearsal/rehearsalForm';
+import {
+  isValidDate,
+  REBALANCING_OPTIONS,
+  validateForm,
+} from '@/features/rehearsal/rehearsalForm';
 import type { MockScenario } from '@/mocks/scenario';
 
 const assets: Record<AssetType, Array<AssetResponse & { since: string }>> = {
@@ -35,6 +41,8 @@ const archive: ArchiveLoadResponse = {
     { type: 'GOLD', amount: 2_000_000 },
     { type: 'CASH', amount: 1_000_000 },
   ],
+  // 불러오기 복원 시연용. 결과 화면 목(mockExecutionResult)은 없음이다.
+  rebalancing: 'QUARTERLY',
 };
 const archiveList: ArchiveListResponse = {
   portfolios: [
@@ -100,6 +108,7 @@ export const mockExecutionResult: ExecutionResultResponse = {
       { type: 'GOLD', amount: 2_000_000 },
       { type: 'CASH', amount: 1_000_000 },
     ],
+    rebalancing: 'NONE',
   },
   result: {
     actualStartDate: '2020-01-02',
@@ -107,6 +116,8 @@ export const mockExecutionResult: ExecutionResultResponse = {
     finalValue: 11_000_000,
     returnRate: 0.1,
     maxDrawdown: -0.2,
+    rebalanceCount: 0,
+    rebalanceTurnover: 0,
     endAssetRatios: [
       { type: 'STOCK', ratio: 0.45 },
       { type: 'BOND', ratio: 0.28 },
@@ -115,7 +126,7 @@ export const mockExecutionResult: ExecutionResultResponse = {
     ],
     versions: {
       financialDataVersion: 'fixture-financial.v1',
-      calculationPolicyVersion: 'BUY_AND_HOLD_V1',
+      calculationPolicyVersion: 'calc-policy-v1.3',
       issueDataVersion: 'fixture-handoff.v2',
     },
   },
@@ -158,6 +169,7 @@ export const mockResultGraph: ResultGraphResponse = {
     { date: '2020-08-03', value: 10_620_000 },
     { date: '2020-12-30', value: 11_000_000 },
   ],
+  rebalanceDates: [],
 };
 
 /** 비교용 자식 Portfolio. 원본과 같은 기간·투자금에서 네 자산 비중만 다르다. */
@@ -177,6 +189,7 @@ export const mockResultComparison: ResultComparisonResponse = {
           { type: 'GOLD', amount: 1_000_000 },
           { type: 'CASH', amount: 0 },
         ],
+        rebalancing: 'NONE',
       },
       result: {
         resultId: 901,
@@ -185,6 +198,8 @@ export const mockResultComparison: ResultComparisonResponse = {
         finalValue: 11_840_000,
         returnRate: 0.184,
         maxDrawdown: -0.327,
+        rebalanceCount: 0,
+        rebalanceTurnover: 0,
         endAssetRatios: [
           { type: 'STOCK', ratio: 0.91 },
           { type: 'BOND', ratio: 0 },
@@ -206,6 +221,7 @@ export const mockResultComparison: ResultComparisonResponse = {
           { type: 'GOLD', amount: 1_000_000 },
           { type: 'CASH', amount: 6_000_000 },
         ],
+        rebalancing: 'NONE',
       },
       result: {
         resultId: 902,
@@ -214,6 +230,8 @@ export const mockResultComparison: ResultComparisonResponse = {
         finalValue: 10_260_000,
         returnRate: 0.026,
         maxDrawdown: -0.032,
+        rebalanceCount: 0,
+        rebalanceTurnover: 0,
         endAssetRatios: [
           { type: 'STOCK', ratio: 0 },
           { type: 'BOND', ratio: 0.3 },
@@ -223,11 +241,49 @@ export const mockResultComparison: ResultComparisonResponse = {
       },
       intervals: [],
     },
+    {
+      // 같은 배분, 리밸런싱만 다르게: 원본(없음)과 비중은 같고 정책만 분기
+      comparisonType: 'REBALANCING_TOGGLE',
+      portfolio: {
+        portfolioId: 903,
+        totalAmount: 10_000_000,
+        startDate: '2020-01-01',
+        endDate: '2020-12-31',
+        assets: [
+          { type: 'ETF', code: '069500', name: 'KODEX 200', amount: 4_000_000 },
+          { type: 'BOND', amount: 3_000_000 },
+          { type: 'GOLD', amount: 2_000_000 },
+          { type: 'CASH', amount: 1_000_000 },
+        ],
+        rebalancing: 'QUARTERLY',
+      },
+      result: {
+        resultId: 903,
+        actualStartDate: '2020-01-02',
+        actualEndDate: '2020-12-30',
+        finalValue: 10_850_000,
+        returnRate: 0.085,
+        maxDrawdown: -0.17,
+        rebalanceCount: 3,
+        rebalanceTurnover: 900_000,
+        endAssetRatios: [
+          { type: 'STOCK', ratio: 0.42 },
+          { type: 'BOND', ratio: 0.3 },
+          { type: 'GOLD', ratio: 0.19 },
+          { type: 'CASH', ratio: 0.09 },
+        ],
+      },
+      intervals: [],
+    },
   ],
 };
 
 /** 비교 곡선은 원본과 다르게만 보이면 되므로 자산별로 배율 하나만 준다. */
-const comparisonSwing: Record<number, number> = { 901: 1.6, 902: 0.2 };
+const comparisonSwing: Record<number, number> = {
+  901: 1.6,
+  902: 0.2,
+  903: 0.8,
+};
 
 const comparisonGraphs: ResultGraphResponse[] =
   mockResultComparison.comparisons.map(({ portfolio, result }) => ({
@@ -236,6 +292,10 @@ const comparisonGraphs: ResultGraphResponse[] =
     currency: 'KRW',
     actualStartDate: result.actualStartDate,
     actualEndDate: result.actualEndDate,
+    rebalanceDates:
+      portfolio.rebalancing === 'QUARTERLY'
+        ? ['2020-04-02', '2020-07-02', '2020-10-05']
+        : [],
     points: mockResultGraph.points.map((point, index, points) => ({
       date: point.date,
       value:
@@ -252,6 +312,11 @@ const comparisonGraphs: ResultGraphResponse[] =
 const executionResults = new Map([
   [mockExecutionResult.portfolioId, mockExecutionResult],
 ]);
+
+/** 목 모드에서 실행한 결과. 결과 해석·튜터 목이 같은 결과로 응답한다. */
+export function findMockExecutionResult(portfolioId: number) {
+  return executionResults.get(portfolioId) ?? null;
+}
 const resultGraphs = new Map([
   [mockResultGraph.portfolioId, mockResultGraph],
   ...comparisonGraphs.map(
@@ -266,18 +331,18 @@ export const mockResultIssues: ResultIssuesResponse = {
   issueDataVersion: 'fixture-handoff.v2',
   dataStatus: 'AVAILABLE',
   matchMode: 'DATE_OVERLAP',
-  matchingPolicyVersion: 'DATE_OVERLAP_V1',
+  matchingPolicyVersion: 'SIZE_RANKED_V1',
   maxIssuesPerInterval: 3,
   coverage: {
-    startDate: '2020-01-01',
-    endDate: '2025-12-31',
+    startDate: '2018-05-01',
+    endDate: '2026-07-31',
     complete: false,
     note: '이 데이터셋은 기간 내 모든 경제 이슈를 보장하지 않습니다.',
   },
   intervals: [
     {
       intervalId: 1,
-      types: ['MDD'],
+      types: ['MDD', 'DOWN20'],
       startDate: '2020-02-19',
       endDate: '2020-03-23',
       coverageStatus: 'COVERED',
@@ -324,7 +389,71 @@ export const mockResultIssues: ResultIssuesResponse = {
             semanticReviewPassed: true,
           },
         },
+        {
+          rank: 2,
+          overlapDays: 1,
+          issueId: 202002040001,
+          title: '현대차, 중국발 부품 공급 차질로 국내 생산 중단',
+          eventType: 'ECONOMIC_EPISODE',
+          eventStartDate: '2020-02-04',
+          eventEndDate: '2020-02-04',
+          eventScope: 'DAILY',
+          confirmedFacts: [
+            '현대차가 중국산 와이어링 하니스 공급 차질로 국내 공장 가동을 순차 중단했다.',
+            '부품 공급 재개 시점은 기사 시점에 확정되지 않았다.',
+          ],
+          factSourceLinks: [
+            {
+              factIndex: 0,
+              sources: [
+                {
+                  publisher: 'reuters.com',
+                  title:
+                    'Hyundai to suspend South Korea output as China virus disrupts parts supply',
+                  url: 'https://www.reuters.com/article/example-hyundai-suspension',
+                  publishedAt: '2020-02-04T02:10:00Z',
+                  sourceType: 'PRESS',
+                },
+              ],
+            },
+            {
+              factIndex: 1,
+              sources: [
+                {
+                  publisher: 'reuters.com',
+                  title:
+                    'Hyundai to suspend South Korea output as China virus disrupts parts supply',
+                  url: 'https://www.reuters.com/article/example-hyundai-suspension',
+                  publishedAt: '2020-02-04T02:10:00Z',
+                  sourceType: 'PRESS',
+                },
+              ],
+            },
+          ],
+          macroVariables: ['SUPPLY_CHAIN', 'INDUSTRIAL_PRODUCTION'],
+          affectedIndustries: [],
+          relatedAssets: ['STOCK'],
+          possibleImpactPaths: [
+            {
+              type: 'STOCK',
+              text: '공급망 변화는 생산과 비용을 통해 주식에 영향을 줄 수 있습니다.',
+            },
+          ],
+          uncertainties: [],
+          verification: {
+            extractorVersion: 'v2.10-pipeline.1',
+            semanticReviewPassed: true,
+          },
+        },
       ],
+    },
+    {
+      intervalId: 2,
+      types: ['UP20'],
+      startDate: '2020-03-23',
+      endDate: '2020-04-20',
+      coverageStatus: 'COVERED',
+      issues: [],
     },
   ],
 };
@@ -522,9 +651,18 @@ export async function handleRehearsalRequest(
       (a) => !a || typeof a.code !== 'string',
     ) ||
     typeof body.startDate !== 'string' ||
-    typeof body.endDate !== 'string'
+    typeof body.endDate !== 'string' ||
+    // 서버는 목록 밖 정책 문자열을 역직렬화 단계에서 400으로 거절한다. 생략은 없음이다.
+    (body.rebalancing !== undefined &&
+      !REBALANCING_OPTIONS.some((option) => option.value === body.rebalancing))
   )
     return fail();
+  const rebalancing: RebalancingPolicy = body.rebalancing ?? 'NONE';
+  const rebalanceDates = mockRebalanceDates(
+    body.startDate,
+    body.endDate,
+    rebalancing,
+  );
   const toManwon = (amount: number) => String(amount / 10_000);
   const rows = (['ETF', 'STOCK'] as const).flatMap((type) =>
     (type === 'ETF' ? body.etf : body.stocks).map((a, i) => ({
@@ -545,6 +683,7 @@ export async function handleRehearsalRequest(
       goldAmount: toManwon(body.goldAmount),
       cashAmount: toManwon(body.cashAmount),
       rows,
+      rebalancing,
     }).valid
   )
     return fail();
@@ -559,6 +698,27 @@ export async function handleRehearsalRequest(
     return fail('ASSET_NOT_AVAILABLE_AT_START_DATE');
   // 목 결과는 실행 흐름 시연용이며 실제 시장 수익을 계산하지 않는다.
   const portfolioId = nextPortfolioId++;
+  /*
+   * 그래프는 거래일마다 값을 만든다. 시작·종료 두 점만 두면 확대도 구간 표시도
+   * 확인할 수 없어 목으로 화면을 볼 수 없다.
+   */
+  const dailyPoints = mockDailyPoints(
+    mockTradingDays(body.startDate, body.endDate),
+    body.totalAmount,
+  );
+  const finalValue = dailyPoints.at(-1)?.value ?? body.totalAmount;
+  const drawdown = mockMaxDrawdown(dailyPoints);
+  const endAssetRatios: { type: AssetGroup; ratio: number }[] = [
+    {
+      type: 'STOCK',
+      ratio:
+        [...body.etf, ...body.stocks].reduce((sum, a) => sum + a.amount, 0) /
+        body.totalAmount,
+    },
+    { type: 'BOND', ratio: body.bondAmount / body.totalAmount },
+    { type: 'GOLD', ratio: body.goldAmount / body.totalAmount },
+    { type: 'CASH', ratio: body.cashAmount / body.totalAmount },
+  ];
   const result: ExecutionResultResponse = {
     portfolioId,
     resultId: portfolioId,
@@ -579,33 +739,27 @@ export async function handleRehearsalRequest(
         { type: 'GOLD', amount: body.goldAmount },
         { type: 'CASH', amount: body.cashAmount },
       ],
+      rebalancing,
     },
     result: {
       actualStartDate: body.startDate,
       actualEndDate: body.endDate,
-      finalValue: body.totalAmount,
-      returnRate: 0,
-      maxDrawdown: 0,
-      endAssetRatios: [
-        {
-          type: 'STOCK',
-          ratio:
-            [...body.etf, ...body.stocks].reduce(
-              (sum, a) => sum + a.amount,
-              0,
-            ) / body.totalAmount,
-        },
-        { type: 'BOND', ratio: body.bondAmount / body.totalAmount },
-        { type: 'GOLD', ratio: body.goldAmount / body.totalAmount },
-        { type: 'CASH', ratio: body.cashAmount / body.totalAmount },
-      ],
+      finalValue,
+      returnRate: finalValue / body.totalAmount - 1,
+      maxDrawdown: drawdown.rate,
+      rebalanceCount: rebalanceDates.length,
+      // 시연용 근사: 실행마다 총액의 5%를 사고팔았다고 본다.
+      rebalanceTurnover: Math.round(
+        body.totalAmount * 0.05 * rebalanceDates.length,
+      ),
+      endAssetRatios,
       versions: {
         financialDataVersion: 'fixture-financial.v1',
-        calculationPolicyVersion: 'BUY_AND_HOLD_V1',
+        calculationPolicyVersion: 'calc-policy-v1.3',
         issueDataVersion: 'fixture-handoff.v2',
       },
     },
-    intervals: [],
+    intervals: mockIntervals(dailyPoints, endAssetRatios),
   };
   executionResults.set(portfolioId, result);
   resultGraphs.set(portfolioId, {
@@ -614,10 +768,129 @@ export async function handleRehearsalRequest(
     currency: 'KRW',
     actualStartDate: result.result.actualStartDate,
     actualEndDate: result.result.actualEndDate,
-    points: [
-      { date: result.result.actualStartDate, value: body.totalAmount },
-      { date: result.result.actualEndDate, value: result.result.finalValue },
-    ],
+    points: dailyPoints,
+    rebalanceDates,
   });
   return Response.json(result);
+}
+
+/** 주말만 걸러 낸 거래일. 목이라 공휴일과 휴장일은 따지지 않는다. */
+function mockTradingDays(startDate: string, endDate: string) {
+  const dates: string[] = [];
+  const day = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  while (day <= end) {
+    const weekday = day.getUTCDay();
+    if (weekday !== 0 && weekday !== 6)
+      dates.push(day.toISOString().slice(0, 10));
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+/**
+ * 시연용 일별 평가금액. 난수를 쓰지 않아 같은 설정이면 늘 같은 그래프가 나온다.
+ * 큰 파동 위에 잔파동을 얹어 하락 구간과 상승 구간이 한 번씩 생기게 했다.
+ */
+function mockDailyPoints(dates: string[], totalAmount: number) {
+  const last = Math.max(dates.length - 1, 1);
+  return dates.map((date, index) => {
+    const progress = index / last;
+    const trend = 1 + 0.9 * progress;
+    const swing = Math.sin(progress * Math.PI * 2.3) * 0.12;
+    const ripple = Math.sin(index / 7) * 0.012;
+    return { date, value: Math.round(totalAmount * (trend + swing + ripple)) };
+  });
+}
+
+/** 최대 낙폭 구간. 고점을 따라가며 가장 깊게 떨어진 구간을 찾는다. */
+function mockMaxDrawdown(points: { date: string; value: number }[]) {
+  let peak = points[0]!;
+  let worst = { from: points[0]!, to: points[0]!, rate: 0 };
+  points.forEach((point) => {
+    if (point.value > peak.value) peak = point;
+    const rate = point.value / peak.value - 1;
+    if (rate < worst.rate) worst = { from: peak, to: point, rate };
+  });
+  return worst;
+}
+
+/**
+ * 시연용 주요 변동 구간. 실제 엔진처럼 20거래일 최대 변동을 찾지 않고,
+ * 최대 낙폭 구간을 기준으로 겹치는 하락 구간과 뒤쪽 상승 구간을 하나씩 만든다.
+ * 하락 두 구간은 시작이 가까워 화면에서 번호 배지가 겹치는 경우를 함께 볼 수 있다.
+ */
+function mockIntervals(
+  points: { date: string; value: number }[],
+  ratios: { type: AssetGroup; ratio: number }[],
+): ExecutionResultResponse['intervals'] {
+  if (points.length < 40) return [];
+  const drawdown = mockMaxDrawdown(points);
+  const at = (index: number) =>
+    points[Math.min(Math.max(index, 0), points.length - 1)]!;
+  const mddFrom = points.findIndex(
+    (point) => point.date === drawdown.from.date,
+  );
+  const mddTo = points.findIndex((point) => point.date === drawdown.to.date);
+  const rangeRate = (from: number, to: number) =>
+    at(to).value / at(from).value - 1;
+  const assetsOf = (rate: number) =>
+    ratios.map((asset) => ({
+      type: asset.type,
+      ratio: asset.ratio,
+      returnRate: rate,
+      contribution: rate * asset.ratio,
+    }));
+  const upFrom = points.length - 45;
+  const upTo = points.length - 25;
+  return [
+    {
+      intervalId: 1,
+      types: ['MDD'],
+      startDate: at(mddFrom).date,
+      endDate: at(mddTo).date,
+      returnRate: drawdown.rate,
+      assets: assetsOf(drawdown.rate),
+    },
+    {
+      intervalId: 2,
+      types: ['DOWN20'],
+      startDate: at(mddFrom + 3).date,
+      endDate: at(mddFrom + 23).date,
+      returnRate: rangeRate(mddFrom + 3, mddFrom + 23),
+      assets: assetsOf(rangeRate(mddFrom + 3, mddFrom + 23)),
+    },
+    {
+      intervalId: 3,
+      types: ['UP20'],
+      startDate: at(upFrom).date,
+      endDate: at(upTo).date,
+      returnRate: rangeRate(upFrom, upTo),
+      assets: assetsOf(rangeRate(upFrom, upTo)),
+    },
+  ];
+}
+
+/**
+ * 리밸런싱 실행일 근사(계산 정책 v1.3 §4-2): 시작일 + k×주기(개월), 종료일 미만.
+ * 실제 엔진은 그 날 이상인 첫 거래일로 맞추지만 목은 달력일 그대로 쓴다.
+ */
+function mockRebalanceDates(
+  startDate: string,
+  endDate: string,
+  rebalancing: RebalancingPolicy,
+) {
+  const months =
+    rebalancing === 'QUARTERLY' ? 3 : rebalancing === 'ANNUAL' ? 12 : 0;
+  if (months === 0) return [];
+  const dates: string[] = [];
+  const start = new Date(`${startDate}T00:00:00Z`);
+  for (let k = 1; ; k += 1) {
+    const target = new Date(start);
+    target.setUTCMonth(start.getUTCMonth() + k * months);
+    const iso = target.toISOString().slice(0, 10);
+    if (iso >= endDate) break;
+    dates.push(iso);
+  }
+  return dates;
 }

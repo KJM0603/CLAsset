@@ -1,28 +1,15 @@
-import { useEffect, useMemo } from 'react';
+import { useState } from 'react';
+// 테스트에서 이 경로만 스텁으로 바꾼다(vite.config.ts). jsdom은 ApexCharts를 그릴 수 없다.
+import ApexChart from '@/components/ui/chart/ApexChart';
 import {
-  Line,
-  LineChart,
-  ReferenceArea,
-  ReferenceLine,
-  Tooltip,
-  XAxis,
-  YAxis,
-  useActiveTooltipDataPoints,
-} from 'recharts';
+  buildValueChartOptions,
+  type ValueInterval,
+  type ValueMarker,
+  type ValuePoint,
+  type ValueZoomWindow,
+} from './valueChartOptions';
 
-export interface ValuePoint {
-  /** YYYY-MM-DD */
-  date: string;
-  value: number;
-}
-
-export interface ValueInterval {
-  id: string | number;
-  startDate: string;
-  endDate: string;
-  /** CSS 색 문자열. 음영과 번호에 같이 쓴다. */
-  color: string;
-}
+export type { ValueInterval, ValueMarker, ValuePoint };
 
 interface ValueLineChartProps {
   points: ValuePoint[];
@@ -32,8 +19,12 @@ interface ValueLineChartProps {
   overlay?: { label: string; points: ValuePoint[] };
   /** 음영으로 표시할 구간. 순서대로 1부터 번호를 붙인다. */
   intervals?: ValueInterval[];
+  /** 세로 점선 마커. 축 범위 밖은 그리지 않는다. */
+  markers?: ValueMarker[];
   /** 마우스나 방향키로 가리킨 지점이 바뀔 때. 상호작용이 끝나도 호출하지 않는다. */
   onActiveChange?: (point: ValuePoint) => void;
+  /** 휠과 드래그로 x축을 확대할 수 있게 한다. 손가락으로 쓰는 기기에서는 켜지 않는다. */
+  zoomable?: boolean;
   /** 스크린 리더가 읽을 요약 */
   label: string;
   seriesLabel?: string;
@@ -43,155 +34,75 @@ interface ValueLineChartProps {
   formatDate?: (date: string) => string;
 }
 
-interface Row {
-  date: string;
-  value?: number;
-  overlay?: number;
-}
-
 const defaultFormatValue = (value: number) =>
   `${new Intl.NumberFormat('ko-KR').format(value)}원`;
 const defaultFormatDate = (date: string) => date.replaceAll('-', '.');
 
-/** 구간 경계를 그래프에 실제로 있는 날짜(거래일)로 맞춘다. 범위를 벗어나면 null */
-function snapInterval(dates: string[], interval: ValueInterval) {
-  const x1 = dates.find((date) => date >= interval.startDate);
-  const x2 = [...dates].reverse().find((date) => date <= interval.endDate);
-  return x1 && x2 && x1 <= x2 ? { x1, x2 } : null;
-}
-
-function ActiveReporter({
-  onActiveChange,
-}: {
-  onActiveChange: (point: ValuePoint) => void;
-}) {
-  const active = useActiveTooltipDataPoints<Row>();
-  // 훅은 렌더마다 새 객체를 돌려주므로 참조가 아니라 값으로 비교해야 무한 갱신에 빠지지 않는다.
-  const date = active?.[0]?.date;
-  const value = active?.[0]?.value;
-  useEffect(() => {
-    if (date !== undefined && value !== undefined) {
-      onActiveChange({ date, value });
-    }
-  }, [date, onActiveChange, value]);
-  return null;
-}
-
 /**
- * 일별 평가금액 선 그래프. 기준선과 비교 계열은 날짜로 합쳐 같은 축에 그린다.
- * 축이 어긋나면 비교가 아니라 착시라서 계열마다 축을 따로 두지 않는다.
+ * 일별 평가금액 면 그래프. 기준선과 비교 계열은 날짜로 합쳐 같은 축에 그린다.
  */
 export default function ValueLineChart({
   points,
   baseline,
   overlay,
   intervals = [],
+  markers = [],
   onActiveChange,
+  zoomable = false,
   label,
   seriesLabel = '내 전략',
   className = 'aspect-[760/288]',
   formatValue = defaultFormatValue,
   formatDate = defaultFormatDate,
 }: ValueLineChartProps) {
-  const rows = useMemo(() => {
-    const byDate = new Map<string, Row>();
-    points.forEach((point) =>
-      byDate.set(point.date, { date: point.date, value: point.value }),
-    );
-    overlay?.points.forEach((point) => {
-      const row = byDate.get(point.date) ?? { date: point.date };
-      byDate.set(point.date, { ...row, overlay: point.value });
-    });
-    // ISO 날짜 문자열은 사전순이 시간순이다.
-    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  }, [overlay, points]);
+  // 데이터가 바뀌면 이전 확대 구간은 가리키는 곳이 없다. 어느 데이터의 구간인지 함께 담아 둔다.
+  const [zoom, setZoom] = useState<{
+    points: ValuePoint[];
+    window: ValueZoomWindow | null;
+  }>({ points, window: null });
+  const zoomWindow = zoom.points === points ? zoom.window : null;
 
-  const dates = useMemo(() => rows.map((row) => row.date), [rows]);
-  const edgeTicks =
-    dates.length > 0 ? [dates[0]!, dates[dates.length - 1]!] : undefined;
+  // 드래그 확대는 막을 수 없으므로 손가락으로 쓰는 기기에서는 확대를 통째로 끈다.
+  const canZoom =
+    zoomable &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  const options = buildValueChartOptions({
+    points,
+    baseline,
+    overlay,
+    intervals,
+    dateMarkers: markers,
+    seriesLabel,
+    formatValue,
+    formatDate,
+    onActive: onActiveChange,
+    zoomable: canZoom,
+    onZoom: (window) => setZoom({ points, window }),
+  });
+
+  // 확대 중이면 보이는 구간의 양 끝을 적는다.
+  const firstDate = points[zoomWindow?.from ?? 0]?.date;
+  const lastDate = points[zoomWindow?.to ?? points.length - 1]?.date;
 
   return (
-    <figure aria-label={label} className={`m-0 w-full ${className}`}>
-      <LineChart
-        responsive
-        width="100%"
-        height="100%"
-        data={rows}
-        margin={{ top: 16, right: 8, bottom: 0, left: 8 }}
-      >
-        <XAxis
-          dataKey="date"
-          ticks={edgeTicks}
-          tickFormatter={formatDate}
-          tickLine={false}
-          axisLine={false}
-          tick={{ fontSize: 12, fill: 'var(--color-text-4)' }}
-        />
-        <YAxis hide domain={['auto', 'auto']} />
-        {intervals.map((interval, index) => {
-          const snapped = snapInterval(dates, interval);
-          if (!snapped) return null;
-          return (
-            <ReferenceArea
-              key={interval.id}
-              x1={snapped.x1}
-              x2={snapped.x2}
-              fill={interval.color}
-              fillOpacity={0.09}
-              strokeOpacity={0}
-              label={{
-                value: String(index + 1),
-                position: 'insideTopLeft',
-                fill: interval.color,
-                fontSize: 11,
-                fontWeight: 700,
-              }}
-            />
-          );
-        })}
-        {baseline !== undefined && (
-          <ReferenceLine
-            y={baseline}
-            ifOverflow="extendDomain"
-            stroke="var(--color-text-4)"
-            strokeDasharray="6 5"
-          />
-        )}
-        <Tooltip
-          formatter={(value) => formatValue(Number(value))}
-          labelFormatter={(value) => formatDate(String(value))}
-          cursor={{ stroke: 'var(--color-border-strong)' }}
-          contentStyle={{
-            borderRadius: 'var(--radius-panel)',
-            borderColor: 'var(--color-border)',
-            fontSize: 12,
-          }}
-        />
-        {overlay && (
-          <Line
-            type="linear"
-            dataKey="overlay"
-            name={overlay.label}
-            stroke="var(--color-text-3)"
-            strokeWidth={2}
-            strokeDasharray="7 5"
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
-          />
-        )}
-        <Line
-          type="linear"
-          dataKey="value"
-          name={seriesLabel}
-          stroke="var(--color-primary)"
-          strokeWidth={3}
-          dot={false}
-          activeDot={{ r: 5, strokeWidth: 3, fill: 'var(--color-card)' }}
-          isAnimationActive={false}
-        />
-        {onActiveChange && <ActiveReporter onActiveChange={onActiveChange} />}
-      </LineChart>
+    <figure aria-label={label} className={`relative m-0 w-full ${className}`}>
+      {/* ApexCharts는 자기 높이를 min-height로 걸어 둔다. 높이를 확정해 주면 비율이 흔들리지 않는다. */}
+      {/* 확대한 뒤에는 드래그로 좌우로 움직일 수 있다. 전체를 보고 있을 땐 움직일 곳이 없다. */}
+      <ApexChart
+        options={options}
+        className={`absolute inset-x-0 top-0 bottom-6 ${
+          canZoom && zoomWindow ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
+      />
+      {/* 축 라벨은 가운데 정렬이라 양 끝 날짜가 잘린다. 날짜는 여기서 적는다. */}
+      {firstDate && lastDate && (
+        <div className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-between px-2 text-caption text-text-4">
+          <span>{formatDate(firstDate)}</span>
+          <span>{formatDate(lastDate)}</span>
+        </div>
+      )}
     </figure>
   );
 }

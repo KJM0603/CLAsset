@@ -443,6 +443,41 @@ describe('전략 실험실 실행 화면', () => {
     expect(screen.getAllByText('100.0%').length).toBeGreaterThan(0);
     expect(screen.getByText(/일시 투자 · 매수 후 보유/)).toBeTruthy();
   });
+  it('리밸런싱 주기를 고르면 운용 조건·요약에 반영되고 요청에 담긴다', async () => {
+    setup();
+    await fill();
+    const group = screen.getByRole('radiogroup', { name: '리밸런싱 주기' });
+    expect(
+      within(group)
+        .getByRole('radio', { name: '없음' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByText(/^매수 후 보유\. 처음 산 그대로/)).toBeTruthy();
+
+    await userEvent.click(within(group).getByRole('radio', { name: '분기' }));
+
+    expect(
+      within(group)
+        .getByRole('radio', { name: '분기' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByText(/^3개월마다 오른 자산을 팔고/)).toBeTruthy();
+    // 설정 요약의 운용 조건 줄: "일시 투자 · 매수 후 보유 / 리밸런싱 분기"
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'STRONG' &&
+          /리밸런싱 분기$/.test(element.textContent ?? ''),
+      ),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: '전략 실험실 실행하기' }),
+    );
+    await screen.findByText(/결과 \/rehearsal\/result\/7/);
+    expect(runBacktest).toHaveBeenCalledWith(
+      expect.objectContaining({ rebalancing: 'QUARTERLY' }),
+    );
+  });
   it('504 응답은 자동 재시도하지 않고 수동 재시도를 안내한다', async () => {
     setup();
     vi.mocked(runBacktest).mockRejectedValueOnce(

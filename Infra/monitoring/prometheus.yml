@@ -28,6 +28,51 @@ scrape_configs:
       - targets: ["172.26.0.178:9100"]
         labels: { server: data }
 
+  # 바깥 경로 확인 (S15P21A607-208, 05 §15.9). blackbox 가 사용자처럼 공인 주소로 사이트에 HTTPS 접속해 보고 결과를 돌려준다.
+  # 위 backend job 은 nginx 없이 backend:8080 을 직접 읽으므로 nginx·인증서·바깥 경로 고장은 이 job 만 본다.
+  # 1분 간격인 이유: 확인 한 번이 nginx 접속 기록 한 줄이다. 30초면 대상 2개로 하루 5,760줄이라
+  # 평소 기록(하루 약 6,700줄, 2026-09-21)이 두 배 가까이 되고 로그 상한(10m×3)이 그만큼 빨리 찬다
+  - job_name: blackbox
+    scrape_interval: 1m
+    metrics_path: /probe
+    params:
+      module: [https_2xx]
+    static_configs:
+      - targets:
+          # 화면(FE 정적 파일). nginx·인증서까지 본다
+          - https://j15a607.p.ssafy.io/
+          # nginx → backend 경로. 로그인 없이 되는(permitAll) 가벼운 API — 문항 JSON 을 메모리에서 돌려준다(DB 안 읽음)
+          - https://j15a607.p.ssafy.io/api/test/content
+    relabel_configs:
+      # 대상 주소를 blackbox 의 target 파라미터로 넘기고 instance 라벨로 남긴다. 실제 수집 요청은 blackbox:9115 로 간다
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # 컨테이너별 CPU·메모리·네트워크·디스크 입출력 (S15P21A607-213, 05 §15.10). 서비스 서버만 본다.
+  # 데이터 서버는 Hadoop·Spark 가 컨테이너 밖(systemd)에서 돌아 cAdvisor 로 볼 것이 없다
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # DB 자체 상태 (S15P21A607-214, 05 §15.11). exporter 가 감시 전용 계정으로 db:5432 에 붙어 통계를 읽는다.
+  # pg_up 이 0 이면 exporter 는 살아 있는데 DB 에 못 붙은 것이다 (알림 "DB 응답 없음")
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  # 로그 수집 경로 자체 (S15P21A607-215, 05 §15.12). 둘 중 하나가 죽으면 로그가 쌓이지 않는데 화면에서는 "로그 없음"과 구분이 안 된다.
+  # 수집 대상으로 두면 "수집 대상 응답 없음"이 대신 알린다
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
+
   # 수집기 자신. 이 job 이 down 이면 Prometheus 문제다
   - job_name: prometheus
     static_configs:

@@ -6,6 +6,7 @@ import {
   normalizeAmountInput,
   parseAmount,
   REHEARSAL_POLICY,
+  rebalancingLabel,
   toBacktestRequest,
   validateForm,
 } from './rehearsalForm';
@@ -45,6 +46,16 @@ describe('전략 실험실 입력 계약', () => {
       stocks: [],
       cashAmount: 100000,
     });
+  });
+  it('리밸런싱은 기본 없음이고 선택값을 요청에 그대로 담는다', () => {
+    expect(toBacktestRequest(form).rebalancing).toBe('NONE');
+    expect(
+      toBacktestRequest({ ...form, rebalancing: 'QUARTERLY' }).rebalancing,
+    ).toBe('QUARTERLY');
+    expect(rebalancingLabel('ANNUAL')).toBe('연');
+    // 서버가 모르는 값을 주거나(v1.3 이전 응답) 비어 있으면 없음으로 읽는다.
+    expect(rebalancingLabel(undefined)).toBe('없음');
+    expect(rebalancingLabel('WEEKLY')).toBe('없음');
   });
   it('최소 기간, 지원 기간과 투자금 범위를 검증한다', () => {
     expect(
@@ -131,6 +142,41 @@ describe('전략 실험실 입력 계약', () => {
       cashAmount: '600',
       rows: [{ code: '069500', amountInput: '400' }],
     });
+  });
+
+  it('보관함의 리밸런싱 정책을 복원하고 없으면 없음으로 둔다', () => {
+    const assets = [
+      {
+        type: 'ETF' as const,
+        code: '069500',
+        name: 'KODEX 200',
+        amount: 4_000_000,
+      },
+      { type: 'CASH' as const, amount: 6_000_000 },
+    ];
+    expect(
+      formFromArchive({
+        startDate: '2020-01-01',
+        endDate: '2025-01-01',
+        assets,
+        rebalancing: 'ANNUAL',
+      }).rebalancing,
+    ).toBe('ANNUAL');
+    expect(
+      formFromArchive({
+        startDate: '2020-01-01',
+        endDate: '2025-01-01',
+        assets,
+      }).rebalancing,
+    ).toBe('NONE');
+    expect(
+      formFromArchive({
+        startDate: '2020-01-01',
+        endDate: '2025-01-01',
+        assets,
+        rebalancing: null,
+      }).rebalancing,
+    ).toBe('NONE');
   });
 
   it('보관함을 불러오면 자산 합계가 그대로 초기 투자금이 된다', () => {

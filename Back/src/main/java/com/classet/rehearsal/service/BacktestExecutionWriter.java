@@ -13,6 +13,7 @@ import com.classet.engine.core.Rounding;
 import com.classet.marketdata.entity.AssetMaster;
 import com.classet.rehearsal.entity.ComparisonType;
 import com.classet.rehearsal.entity.Portfolio;
+import com.classet.rehearsal.entity.RebalancingPolicy;
 import com.classet.rehearsal.entity.StockAsset;
 import com.classet.rehearsal.entity.StockAssetType;
 import com.classet.rehearsal.repository.PortfolioRepository;
@@ -114,12 +115,14 @@ public class BacktestExecutionWriter {
 
     private Portfolio savePortfolio(
             Long userId, BacktestSpec spec, Long parentPortfolioId, ComparisonType comparisonType) {
+        // 정책은 spec이 정본이다. 격자 비교 자식은 부모와 같고 REBALANCING_TOGGLE 자식은 반대 정책을 갖는다
+        RebalancingPolicy rebalancing = RebalancingPolicy.fromEngine(spec.rebalancing());
         Portfolio portfolio = parentPortfolioId == null
                 ? new Portfolio(userId, spec.totalAmount(), spec.bondAmount(), spec.goldAmount(), spec.cashAmount(),
-                        spec.requestedStart(), spec.requestedEnd())
+                        spec.requestedStart(), spec.requestedEnd(), rebalancing)
                 : Portfolio.comparison(
                         userId, spec.totalAmount(), spec.bondAmount(), spec.goldAmount(), spec.cashAmount(),
-                        spec.requestedStart(), spec.requestedEnd(), parentPortfolioId, comparisonType);
+                        spec.requestedStart(), spec.requestedEnd(), rebalancing, parentPortfolioId, comparisonType);
         return portfolioRepository.saveAndFlush(portfolio);
     }
 
@@ -168,7 +171,9 @@ public class BacktestExecutionWriter {
                 calculationMs,
                 financialDataVersion,
                 calculationPolicyVersion,
-                issueDataVersion));
+                issueDataVersion,
+                engineResult.rebalancing().count(),
+                engineResult.rebalancing().turnover()));
 
         List<ResultAssetRatio> endAssetRatios = saveEndAssetRatios(result.getId(), engineResult);
         if (persistDailyValues) {

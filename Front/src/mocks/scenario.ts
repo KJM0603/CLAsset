@@ -35,6 +35,13 @@ const mockScenarios = [
   'result-comparison-delay',
   'result-comparison-error',
   'result-comparison-empty',
+  'result-interpretation-delay',
+  'result-interpretation-error',
+  'tutor-delay',
+  'tutor-fallback',
+  'tutor-disabled',
+  'tutor-rate-limited',
+  'tutor-busy',
 ] as const;
 
 export type MockScenario = (typeof mockScenarios)[number];

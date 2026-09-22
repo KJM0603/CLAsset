@@ -1,9 +1,10 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
-  type ReactNode,
 } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '@/api/client';
@@ -15,10 +16,20 @@ import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import DonutChart from '@/components/ui/chart/DonutChart';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import InterpretationSection from '@/features/interpretation/InterpretationSection';
+import {
+  OVERVIEW_SCOPE_ID,
+  intervalScopeId,
+  moveToInterpretation,
+} from '@/features/interpretation/model';
+import { useResultInterpretation } from '@/features/interpretation/useResultInterpretation';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
-import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
 import { comparisonName } from '@/features/rehearsal/comparisonLabels';
+import {
+  normalizeRebalancing,
+  rebalancingLabel,
+} from '@/features/rehearsal/rehearsalForm';
 import {
   dottedDate,
   manwon,
@@ -26,7 +37,7 @@ import {
   percentPoint,
   valueTone,
 } from '@/features/rehearsal/format';
-import ResultValueChart from '@/features/rehearsal/ResultValueChart';
+
 import SaveStrategyDialog from '@/features/rehearsal/SaveStrategyDialog';
 import {
   getResultComparison,
@@ -40,22 +51,18 @@ import {
   assetGroupNames,
   eventPeriod,
   eventTypeName,
+  intervalTypeNames,
 } from '@/features/rehearsal/issueLabels';
 import type {
   AssetGroup,
   ExecutionResultResponse,
-  IntervalType,
   MatchedEconomicIssue,
   ResultComparison,
   ResultGraphResponse,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
-
-const intervalNames: Record<IntervalType, string> = {
-  MDD: '최대 낙폭',
-  DOWN20: '20거래일 최대 하락',
-  UP20: '20거래일 최대 상승',
-};
+import TutorWidget from '@/features/tutor/TutorWidget';
+import { useTutorWindow } from '@/features/tutor/useTutorWindow';
 
 function validGraph(
   graph: ResultGraphResponse,
@@ -90,9 +97,6 @@ function IntervalAssets({
     <div className="mt-4 border-t border-border pt-3">
       <p className="text-caption font-semibold text-text-2">
         자산별 구간 수익률과 성과 기여
-      </p>
-      <p className="mt-1 text-caption text-text-4">
-        기여는 자산의 구간 수익률에 당시 비중을 곱한 값이에요.
       </p>
       <ul className="mt-3 space-y-3">
         {assets.map((asset) => {
@@ -188,19 +192,6 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
           상세 보기
         </Link>
       </div>
-      {issue.confirmedFacts.length > 0 && (
-        <ul className="mt-2 space-y-1 text-body text-text-2">
-          {issue.confirmedFacts.map((fact, index) => (
-            <li key={`${index}-${fact}`}>
-              · {fact}
-              <FactSourceLinks
-                factIndex={index}
-                factSourceLinks={issue.factSourceLinks}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
       {issue.possibleImpactPaths.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <p className="text-caption font-semibold text-text-2">
@@ -224,28 +215,6 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
         </p>
       )}
     </article>
-  );
-}
-
-/**
- * 아직 완성되지 않은 구역을 덮어 둔다. 안쪽은 inert로 빼 키보드·보조기기에도 닿지 않는다.
- * 기능이 끝나면 이 래퍼만 벗기면 된다.
- */
-function ComingSoon({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative">
-      <div inert aria-hidden="true" className="select-none opacity-60">
-        {children}
-      </div>
-      <div className="absolute inset-0 flex items-center justify-center bg-card/55 p-6">
-        <p
-          role="status"
-          className="rounded-control border border-border bg-card px-5 py-3 text-center text-body font-bold text-text-2 shadow-sm"
-        >
-          이 기능은 추후 패치 예정입니다.
-        </p>
-      </div>
-    </div>
   );
 }
 
@@ -295,7 +264,9 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-subtitle text-text-1">
-                {interval.types.map((type) => intervalNames[type]).join(' · ')}
+                {interval.types
+                  .map((type) => intervalTypeNames[type])
+                  .join(' · ')}
               </h3>
               <span className="text-caption text-text-3">
                 {interval.startDate} ~ {interval.endDate}
@@ -347,8 +318,12 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
 
 function IntervalSection({
   intervals,
+  selectedScopeId,
+  onOpenInterpretation,
 }: {
   intervals: ExecutionResultResponse['intervals'];
+  selectedScopeId: string | null;
+  onOpenInterpretation: (scopeId: string) => void;
 }) {
   return (
     <Card className="mt-6">
@@ -377,7 +352,7 @@ function IntervalSection({
                       key={type}
                       variant={type === 'UP20' ? 'complete' : 'progress'}
                     >
-                      {intervalNames[type]}
+                      {intervalTypeNames[type]}
                     </Badge>
                   ))}
                 </div>
@@ -394,6 +369,20 @@ function IntervalSection({
               {interval.assets.length > 0 && (
                 <IntervalAssets assets={interval.assets} />
               )}
+              {/* 해석의 구간 범위(I1~I3)는 이 카드와 같은 화면 번호 순서다. */}
+              <Button
+                size="sm"
+                variant={
+                  selectedScopeId === intervalScopeId(index)
+                    ? 'primary'
+                    : 'secondary'
+                }
+                className="mt-4 w-full"
+                aria-pressed={selectedScopeId === intervalScopeId(index)}
+                onClick={() => onOpenInterpretation(intervalScopeId(index))}
+              >
+                이 구간 해석 보기
+              </Button>
             </li>
           ))}
         </ol>
@@ -448,6 +437,24 @@ function AllocationDonut({
   );
 }
 
+/** 차트 라이브러리는 그래프를 실제로 보여줄 때만 받는다. */
+const loadResultValueChart = () =>
+  import('@/features/rehearsal/ResultValueChart');
+const ResultValueChart = lazy(loadResultValueChart);
+
+/** 그래프 자리를 지키는 안내. 조회 중과 차트 코드 도착 전에 같은 모습으로 보인다. */
+function GraphLoading() {
+  return (
+    <div
+      className="flex min-h-80 items-center justify-center gap-3"
+      role="status"
+    >
+      <Spinner />
+      <p className="text-body text-text-2">일별 평가금액을 불러오고 있어요.</p>
+    </div>
+  );
+}
+
 export default function RehearsalResultPage() {
   const { portfolioId: rawPortfolioId } = useParams();
   const portfolioId = Number(rawPortfolioId);
@@ -488,6 +495,14 @@ function RehearsalResultPageContent({
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [comparisonRetry, setComparisonRetry] = useState(0);
+  // 결과 해석에서 보고 있는 범위(P, I1~I3). 접혀 있으면 null이다.
+  const [selectedScopeId, setSelectedScopeId] = useState<string | null>(null);
+  // 해석은 결과를 받은 뒤 한 번만 조회해 해석 섹션과 떠 있는 AI 튜터가 같이 쓴다.
+  const interpretation = useResultInterpretation(
+    portfolioId,
+    execution !== null,
+  );
+  const tutor = useTutorWindow();
   // 겹쳐 보기는 비교 Portfolio의 그래프를 따로 조회한다. 화면에 머무는 동안만 유지한다.
   const [overlay, setOverlay] = useState<OverlayState | null>(null);
   const overlayRequest = useRef<AbortController | null>(null);
@@ -570,6 +585,8 @@ function RehearsalResultPageContent({
   useEffect(() => {
     if (!execution || execution.portfolioId !== portfolioId) return;
     const controller = new AbortController();
+    // 청크는 응답을 기다리는 동안 받아 둔다. 렌더 시점에 받기 시작하면 그만큼 늦어진다.
+    void loadResultValueChart();
     void getResultGraph(portfolioId, controller.signal)
       .then((response) => {
         if (!validGraph(response, execution)) {
@@ -714,6 +731,20 @@ function RehearsalResultPageContent({
 
   if (!execution) return null;
   const startRatios = allocationRatios(execution.portfolio);
+  const rebalancing = normalizeRebalancing(execution.portfolio.rebalancing);
+  const rebalanceCount = execution.result.rebalanceCount ?? null;
+  const rebalanceTurnover = execution.result.rebalanceTurnover ?? null;
+  // 리밸런싱이 있으면 처음 비중은 "시작"이 아니라 매번 되돌아가는 "목표"다.
+  const startRatioTitle =
+    rebalancing === 'NONE' ? '시작 자산 비중' : '목표 자산 비중';
+  const rebalanceCaption =
+    rebalancing === 'NONE'
+      ? '매수 후 보유'
+      : rebalanceCount === null
+        ? null
+        : rebalanceCount === 0
+          ? '기간 안에 실행일이 없어 0회'
+          : `누적 매매 ${manwon(rebalanceTurnover ?? 0)} · 처음 비중으로 ${rebalanceCount}번 되돌렸어요`;
   const myTotalAmount = execution.portfolio.totalAmount;
   const actualPeriodDiffers =
     execution.portfolio.startDate !== execution.result.actualStartDate ||
@@ -839,7 +870,7 @@ function RehearsalResultPageContent({
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card className="col-span-2 sm:col-span-1">
           <p className="text-caption text-text-3">최종 평가금액</p>
           <strong className="mt-2 block text-title text-text-1">
@@ -860,21 +891,23 @@ function RehearsalResultPageContent({
             {percent(execution.result.maxDrawdown)}
           </strong>
         </Card>
+        <Card className="col-span-2 sm:col-span-1">
+          <p className="text-caption text-text-3">리밸런싱</p>
+          <strong className="mt-2 block text-title text-text-1">
+            {rebalancingLabel(rebalancing)}
+            {rebalancing !== 'NONE' && rebalanceCount !== null
+              ? ` · ${rebalanceCount}회`
+              : ''}
+          </strong>
+          {rebalanceCaption && (
+            <p className="mt-1 text-caption text-text-3">{rebalanceCaption}</p>
+          )}
+        </Card>
       </div>
 
       <div className="mt-6 space-y-6">
         <Card>
-          {graphLoading && (
-            <div
-              className="flex min-h-80 items-center justify-center gap-3"
-              role="status"
-            >
-              <Spinner />
-              <p className="text-body text-text-2">
-                일별 평가금액을 불러오고 있어요.
-              </p>
-            </div>
-          )}
+          {graphLoading && <GraphLoading />}
           {!graphLoading && graphError && (
             <ErrorState
               title="그래프를 불러오지 못했어요"
@@ -885,18 +918,21 @@ function RehearsalResultPageContent({
             />
           )}
           {!graphLoading && !graphError && graph && (
-            <ResultValueChart
-              // 다른 결과로 바뀌면 이전 그래프의 선택 지점을 요약에 남기지 않는다.
-              key={graph.resultId}
-              graph={graph}
-              intervals={execution.intervals}
-              initialAmount={execution.portfolio.totalAmount}
-              overlay={
-                overlay?.graph
-                  ? { label: overlay.label, points: overlay.graph.points }
-                  : undefined
-              }
-            />
+            <Suspense fallback={<GraphLoading />}>
+              <ResultValueChart
+                // 다른 결과로 바뀌면 이전 그래프의 선택 지점을 요약에 남기지 않는다.
+                key={graph.resultId}
+                graph={graph}
+                intervals={execution.intervals}
+                initialAmount={execution.portfolio.totalAmount}
+                overlay={
+                  overlay?.graph
+                    ? { label: overlay.label, points: overlay.graph.points }
+                    : undefined
+                }
+                rebalanceDates={graph.rebalanceDates ?? []}
+              />
+            </Suspense>
           )}
         </Card>
 
@@ -933,16 +969,16 @@ function RehearsalResultPageContent({
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-text-3">리밸런싱</dt>
-                <dd className="text-text-1">없음</dd>
+                <dd className="text-text-1">{rebalancingLabel(rebalancing)}</dd>
               </div>
             </dl>
           </Card>
 
           {/* 요약 카드가 더 길어 남는 높이만큼 도넛을 가운데로 내린다. */}
           <Card className="flex flex-col">
-            <h2 className="text-subtitle text-text-1">시작 자산 비중</h2>
+            <h2 className="text-subtitle text-text-1">{startRatioTitle}</h2>
             <div className="mt-4 flex flex-1 items-center">
-              <AllocationDonut ratios={startRatios} label="시작 자산 비중" />
+              <AllocationDonut ratios={startRatios} label={startRatioTitle} />
             </div>
           </Card>
           <Card className="flex flex-col">
@@ -957,7 +993,29 @@ function RehearsalResultPageContent({
         </div>
       </div>
 
-      <IntervalSection intervals={execution.intervals} />
+      <IntervalSection
+        intervals={execution.intervals}
+        selectedScopeId={selectedScopeId}
+        onOpenInterpretation={(scopeId) => {
+          setSelectedScopeId(scopeId);
+          moveToInterpretation();
+        }}
+      />
+
+      <InterpretationSection
+        portfolioId={portfolioId}
+        selectedScopeId={selectedScopeId}
+        onSelectScope={setSelectedScopeId}
+        interpretation={interpretation}
+        onOpenTutor={tutor.openAt}
+        issues={issues}
+        issuesLoading={issuesLoading}
+        issuesError={issuesError}
+        issueDetailState={{
+          execution,
+          backTo: `/rehearsal/result/${portfolioId}`,
+        }}
+      />
 
       {comparisonLoading && (
         <Card className="mt-6 flex items-center gap-3" role="status">
@@ -982,6 +1040,7 @@ function RehearsalResultPageContent({
           <ComparisonSection
             comparisons={comparisons}
             mine={startRatios}
+            mineRebalancing={rebalancing}
             overlaidPortfolioId={overlay?.portfolioId ?? null}
             onToggleOverlay={toggleOverlay}
           />
@@ -993,44 +1052,73 @@ function RehearsalResultPageContent({
         </>
       )}
 
-      <Card className="mt-6 border-warning-border bg-warning-bg">
-        <p className="text-body text-warning-text">
+      {/*
+        면책이라 문장은 그대로 두고 무게만 낮춘다. 노란 카드로 두면 비교 섹션·이슈 구간 안내와
+        같은 색이 한 화면에 셋이 되어 서로 묻히고, 정작 결과 숫자보다 경고가 먼저 읽힌다.
+      */}
+      <p className="mt-6 flex gap-2 border-t border-border pt-4 text-caption text-text-3">
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 text-warning"
+        >
+          <circle
+            cx="10"
+            cy="10"
+            r="8.25"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M10 5.6v5.2"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="10" cy="14.1" r="1.05" fill="currentColor" />
+        </svg>
+        <span>
           과거 성과는 미래 수익을 보장하지 않으며, 세금·수수료·시장 충격에 따라
           실제 결과와 달라질 수 있습니다.
-        </p>
-      </Card>
+        </span>
+      </p>
 
-      {(issuesLoading || issuesError || issues) && (
-        <ComingSoon>
-          {issuesLoading && (
-            <Card className="mt-6 flex items-center gap-3" role="status">
-              <Spinner />
-              <p className="text-body text-text-2">
-                구간별 경제 이슈를 불러오고 있어요.
-              </p>
-            </Card>
-          )}
-          {!issuesLoading && issuesError && (
-            <ErrorState
-              className="mt-6"
-              title="경제 이슈를 불러오지 못했어요"
-              description={issuesError}
-              action={
-                <Button onClick={reloadIssues}>경제 이슈 다시 불러오기</Button>
-              }
-            />
-          )}
-          {!issuesLoading && !issuesError && issues && (
-            <IssuesSection
-              response={issues}
-              detailState={{
-                execution,
-                backTo: `/rehearsal/result/${portfolioId}`,
-              }}
-            />
-          )}
-        </ComingSoon>
+      {issuesLoading && (
+        <Card className="mt-6 flex items-center gap-3" role="status">
+          <Spinner />
+          <p className="text-body text-text-2">
+            구간별 경제 이슈를 불러오고 있어요.
+          </p>
+        </Card>
       )}
+      {!issuesLoading && issuesError && (
+        <ErrorState
+          className="mt-6"
+          title="경제 이슈를 불러오지 못했어요"
+          description={issuesError}
+          action={
+            <Button onClick={reloadIssues}>경제 이슈 다시 불러오기</Button>
+          }
+        />
+      )}
+      {!issuesLoading && !issuesError && issues && (
+        <IssuesSection
+          response={issues}
+          detailState={{
+            execution,
+            backTo: `/rehearsal/result/${portfolioId}`,
+          }}
+        />
+      )}
+
+      <TutorWidget
+        state={interpretation.state}
+        tutor={tutor}
+        fallbackScopeId={selectedScopeId ?? OVERVIEW_SCOPE_ID}
+        portfolioId={portfolioId}
+        issues={issues}
+      />
 
       {save?.open && (
         <SaveStrategyDialog

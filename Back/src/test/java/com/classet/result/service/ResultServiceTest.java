@@ -148,8 +148,7 @@ class ResultServiceTest {
         Portfolio original = portfolio(1L);
         when(portfolioAccessService.getOwnedPortfolio(1L, USER_ID)).thenReturn(original);
         when(portfolioRepository.findByParentPortfolioIdAndUserIdAndComparisonTypeInOrderByIdAsc(
-                1L, USER_ID, List.of(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD,
-                        ComparisonType.MDD_DEFENSE)))
+                1L, USER_ID, ComparisonType.systemGeneratedOrder()))
                 .thenReturn(List.of());
 
         ResultComparisonResponse response = resultService.comparison(1L, USER_ID);
@@ -175,8 +174,7 @@ class ResultServiceTest {
 
         when(portfolioAccessService.getOwnedPortfolio(1L, USER_ID)).thenReturn(original);
         when(portfolioRepository.findByParentPortfolioIdAndUserIdAndComparisonTypeInOrderByIdAsc(
-                1L, USER_ID, List.of(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD,
-                        ComparisonType.MDD_DEFENSE)))
+                1L, USER_ID, ComparisonType.systemGeneratedOrder()))
                 .thenReturn(children);
         when(resultRepository.findByPortfolioIdInOrderByPortfolioIdAsc(portfolioIds)).thenReturn(results);
         when(stockAssetRepository.findByPortfolioIdInOrderByPortfolioIdAscIdAsc(portfolioIds))
@@ -211,8 +209,7 @@ class ResultServiceTest {
         Portfolio second = comparisonPortfolio(3L, 1L, ComparisonType.MIN_MDD);
         when(portfolioAccessService.getOwnedPortfolio(1L, USER_ID)).thenReturn(original);
         when(portfolioRepository.findByParentPortfolioIdAndUserIdAndComparisonTypeInOrderByIdAsc(
-                1L, USER_ID, List.of(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD,
-                        ComparisonType.MDD_DEFENSE)))
+                1L, USER_ID, ComparisonType.systemGeneratedOrder()))
                 .thenReturn(List.of(first, second));
         when(resultRepository.findByPortfolioIdInOrderByPortfolioIdAsc(List.of(2L, 3L)))
                 .thenReturn(List.of(result(12L, 2L, 11_000_000L)));
@@ -395,10 +392,14 @@ class ResultServiceTest {
 
     private static int comparisonOrder(ComparisonType type) {
         return switch (type) {
-            case MAX_RETURN -> 0;
-            case MIN_MDD -> 1;
-            case MDD_DEFENSE -> 2;
-            case SAVED -> 3;
+            case SAME_RISK_MAX_RETURN -> 0;
+            case SAME_RETURN_MIN_RISK -> 1;
+            case NEAREST_BETTER -> 2;
+            case REBALANCING_TOGGLE -> 3;
+            case MAX_RETURN -> 4;
+            case MIN_MDD -> 5;
+            case MDD_DEFENSE -> 6;
+            case SAVED -> 7;
         };
     }
 }

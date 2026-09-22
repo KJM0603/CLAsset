@@ -108,8 +108,14 @@
       <div><span>현재 배분</span><b id="sAlloc">-</b></div>
       <div><span>남은 금액</span><b id="sLeft">-</b></div>
     </div>
+    <label>리밸런싱 (계산 정책 v1.3 §4-2)</label>
+    <select id="rebalancing">
+      <option value="NONE" selected>없음 (매수 후 보유)</option>
+      <option value="QUARTERLY">분기 (시작일 기준 3개월마다 초기 비중 복원)</option>
+      <option value="ANNUAL">연 (시작일 기준 12개월마다 초기 비중 복원)</option>
+    </select>
     <button class="run" id="runBtn">리허설 실행</button>
-    <div class="hint">고정 조건: 시작일 일시 투자 · 매수 후 보유 · 리밸런싱 없음</div>
+    <div class="hint">고정 조건: 시작일 일시 투자 · 주식 자산군 내부는 매수 후 보유 · 수수료·세금 없음</div>
     <datalist id="etfList"></datalist>
     <datalist id="stockList"></datalist>
   </div>
@@ -229,7 +235,8 @@ async function run() {
     stocks: holdings('STOCK'),
     bondAmount: +$('bondAmount').value,
     goldAmount: +$('goldAmount').value,
-    cashAmount: +$('cashAmount').value
+    cashAmount: +$('cashAmount').value,
+    rebalancing: $('rebalancing').value
   };
   try {
     const res = await fetch('/api/rehearsal/backtest', {
@@ -268,6 +275,8 @@ function render(data, graph, comparison) {
       <div class="card"><div class="k">누적 수익률</div><div class="v ${cls(r.returnRate)}">${sgn(r.returnRate)}</div></div>
       <div class="card"><div class="k">최대 낙폭 (MDD)</div><div class="v down">${pct(r.maxDrawdown)}</div></div>
       <div class="card"><div class="k">초기 투자금</div><div class="v">${won(data.portfolio.totalAmount)}</div></div>
+      <div class="card"><div class="k">리밸런싱</div><div class="v">${rebalKo(data.portfolio.rebalancing)}</div>
+        <div class="hint">${r.rebalanceCount}회 실행 · 누적 매매금액 ${won(r.rebalanceTurnover)}</div></div>
     </div>
   </div>`);
 
@@ -307,7 +316,8 @@ function render(data, graph, comparison) {
         ${weightCells(data.portfolio, data.portfolio.totalAmount)}
         <td class="${cls(r.returnRate)}"><b>${sgn(r.returnRate)}</b></td><td class="down"><b>${pct(r.maxDrawdown)}</b></td></tr>
       ${comparison.comparisons.map(c => `<tr class="clickable" data-pid="${c.portfolioId}">
-        <td>${cmpKo(c.comparisonType)}</td>
+        <td>${cmpKo(c.comparisonType)}${c.comparisonType === 'REBALANCING_TOGGLE'
+            ? ` <span class="tag">리밸런싱 ${rebalKo(c.rebalancing)} · ${c.result.rebalanceCount}회</span>` : ''}</td>
         ${c.weightsPct.map(w => `<td>${w}%</td>`).join('')}
         <td class="${cls(c.result.returnRate)}">${sgn(c.result.returnRate)}</td>
         <td class="down">${pct(c.result.maxDrawdown)}</td></tr>`).join('')}
@@ -338,7 +348,13 @@ function weightCells(portfolio, total) {
 }
 
 const assetKo = t => ({ STOCK: '주식', BOND: '채권', GOLD: '금', CASH: '현금' }[t] || t);
-const cmpKo = t => ({ MAX_RETURN: '누적 수익률이 가장 높았던 배분', MIN_MDD: '최대 낙폭이 가장 작았던 배분',
+const rebalKo = p => ({ NONE: '없음', QUARTERLY: '분기', ANNUAL: '연' }[p] || p || '없음');
+const cmpKo = t => ({ SAME_RISK_MAX_RETURN: '내 낙폭 이하에서 가장 많이 오른 배분',
+                      SAME_RETURN_MIN_RISK: '내 수익률 이상에서 가장 덜 떨어진 배분',
+                      NEAREST_BETTER: '가장 적게 바꿔서 나보다 나은 배분',
+                      REBALANCING_TOGGLE: '같은 배분, 리밸런싱만 다르게',
+                      // v1.1 이전 실행 표시용
+                      MAX_RETURN: '누적 수익률이 가장 높았던 배분', MIN_MDD: '최대 낙폭이 가장 작았던 배분',
                       MDD_DEFENSE: '내 낙폭 구간을 가장 잘 버틴 배분' }[t] || t);
 
 function drawChart() {
@@ -373,11 +389,18 @@ function drawChart() {
   const gx = [0, Math.floor(n / 3), Math.floor(n * 2 / 3), n - 1].map(i =>
     `<text x="${x(i)}" y="${H - 8}" fill="#93a0b1" font-size="11" text-anchor="middle">${base[i].date}</text>`);
 
+  // 리밸런싱 실행일 마커 (내 배분 기준). 세로 점선 하나가 리밸런싱 한 번이다
+  const idxOf = new Map(base.map((p, i) => [p.date, i]));
+  const markers = (GRAPHS.user.rebalanceDates || []).map(d => idxOf.get(d)).filter(i => i != null).map(i =>
+    `<line x1="${x(i).toFixed(1)}" y1="${P.t}" x2="${x(i).toFixed(1)}" y2="${H - P.b}" stroke="#a78bfa" stroke-width="1" stroke-dasharray="3 3"/>`);
+
   $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
-    ${gy.join('')}${gx.join('')}
+    ${gy.join('')}${gx.join('')}${markers.join('')}
     ${series.map(s => `<path d="${path(s.points)}" fill="none" stroke="${s.color}" stroke-width="1.8"/>`).join('')}
   </svg>`;
-  $('legend').innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('');
+  const legend = series.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`);
+  if (markers.length) legend.push(`<span><i style="background:#a78bfa"></i>리밸런싱 ${markers.length}회</span>`);
+  $('legend').innerHTML = legend.join('');
 }
 
 boot();

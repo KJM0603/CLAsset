@@ -3,8 +3,8 @@
 클라셋(Classet) 백테스트 계산 엔진. **웹 프레임워크·DB 무의존 순수 Java 21 라이브러리**로,
 모든 계산 규칙은 `계산 정책 v1.md`(프로젝트 문서)를 따른다.
 
-- 입력: `BacktestSpec` (투자금·기간·자산별 금액·종목 보유)
-- 출력: `BacktestResult` (일별 가치, 수익률, MDD, 주요 변동 구간·기여, 끝 비중) / `BacktestRun` (+같은 조건 비교 3종)
+- 입력: `BacktestSpec` (투자금·기간·자산별 금액·종목 보유·리밸런싱 정책)
+- 출력: `BacktestResult` (일별 가치, 수익률, MDD, 주요 변동 구간·기여, 끝 비중, 리밸런싱 실행일·매매금액) / `BacktestRun` (+같은 조건 비교 최대 4종)
 - 데이터 접근: SPI 인터페이스(`PriceProvider`·`TradingCalendar`·`CashRateProvider`)로 주입 — 구현은 호스트(Spring) 몫
 
 ## 실행
@@ -67,18 +67,22 @@ com.classet.engine
 | §2 | 자산군 4종, 채권·금 대표 시계열 (`EngineConfig`의 assetId) | `core.PortfolioSimulator` | T1, T8 |
 | §3 | 현금 이자: 콜금리 1일물(API v6 10.2), act/365, 경과 달력일수, 세전 일복리 | `core.CashSeries` | T2 |
 | §4 | 소수 수량 매수후보유, double 계산, 최종 금액만 원 단위 반올림 | `core.PortfolioSimulator`, 파사드 | T1, T8(T10) |
+| §4-2 | **정기 리밸런싱(v1.3)**: 없음·분기·연. 실행일 = 실제 시작일 + k×주기(개월) 이상인 첫 거래일, 시작·종료일 제외. 실행일마다 직전 총액을 초기 비중(요청 금액 비율)으로 재배분, 주식 자산군 내부는 매수후보유, 수수료·세금 0. 결과에 실행일·누적 매매금액(Σ\|순유입\|/2). 없음이면 v1.2와 비트 단위 동일 | `core.RebalanceSchedule`, `core.PortfolioSimulator.simulate` | T15 |
 | §4 | 금액 규칙: 만원 단위, 10만~10억, 합계=투자금, 0원 이상 | `core.SpecValidator` | T9 |
 | §4 | 반올림 규칙 A·B·C: 자산군 평가금 합=총액, 비중 합=1, 일별 곡선 양 끝단 일치 | `core.Rounding` | T12, T8 |
 | §4 | 기간 끝 자산군별 비중·수익률·평가금 (ERD `result_asset_ratio`) | 파사드 `buildResult` | T1, T2, T8 |
 | §5 | 누적 수익률, MDD(peak~trough), 20거래일 롤링 | `core.Metrics` | T1, T7 |
 | §5 | 구간 병합(겹침 합집합·types·최대 3) | `core.IntervalMerger` | T6 |
 | §5 | 기여 = 시작 비중 × 구간 수익률, 0원 자산 기여 0·수익률 null | `core.ContributionCalc` | T3, T1 |
-| §6 | 격자 5%p(1,771조합), 승자 3종, 동률 = L1 최소→사전순 | `core.GridComparator` | T8 |
+| §5 | 리밸런싱 포함 구간(v1.3): 수익률 = 자산군 정규화 경로 비율(가격 수익률), 기여 = (끝값 − 시작값 − 구간 내 순유입) ÷ 구간 시작 총액. Σ기여 = 구간 수익률 유지 | `core.ContributionCalc` (flows 오버로드) | T15 |
+| §6 | 격자 5%p(1,771조합), **사용자 기준선 제약 비교 3종**(v1.2): 내 낙폭 이하 최대 수익 `SAME_RISK_MAX_RETURN` · 내 수익률 이상 최소 낙폭 `SAME_RETURN_MIN_RISK` · 가장 적게 바꿔서 나보다 나은 `NEAREST_BETTER`. 사용자보다 엄격히 나은 조합이 없으면 유형 생략(0~3개). 동률 = L1 최소→사전순 | `core.GridComparator` | T8 |
+| §6 | 무제약 최댓값(v1.1 `MAX_RETURN`·`MIN_MDD`·`MDD_DEFENSE`)은 매수후보유 가치가 비중의 선형 결합이라 항상 한 자산 100%(꼭짓점) → 폐기. enum 상수는 저장 데이터 호환용으로만 남김 | `api.ComparisonType` | T8 |
+| §6 | v1.3: 격자 조합도 사용자와 같은 리밸런싱 주기로 시뮬레이션(세그먼트 재정규화 경량 경로 `totalPath`). `REBALANCING_TOGGLE` = 같은 배분·기간·종목에 정책만 반대(없음↔분기, 연→없음), 항상 1개 생성 | `core.GridComparator`, 파사드 | T15, T8, PerfSmoke |
 | §6 | **주식 0원이면 격자도 주식 0% 고정(231조합)** — 같은 주식 구성 부재 | `core.GridComparator` | T8 |
 | §6 | 비교 입력 복원: `ComparisonResult.spec`(자산군 합=총액, 종목은 사용자 비율대로 원 단위 배분) · `holdingAmounts()` | 파사드 `comparisonSpec` | T13 |
 | Chapter 3 | 같은 종목 구성·기간에서 고정 자산군 배분 여러 개를 한 번의 데이터 조회로 계산. 종목 내부 상대 비율을 자산군 금액에 직접 적용하며 중간 종목 금액을 먼저 원 단위로 반올림하지 않음 | 파사드 `runFixedAllocations` | T14 |
-| §11 | 계산 정책 버전은 실행 설정에 포함. 기본 `calc-policy-v1.1`, Chapter 3 단기 기간 `calc-policy-v1.1-chapter3-short-period` | `api.EngineConfig` | T13, T14 |
-| — | 성능: 2,900거래일 + 격자 + 비교 3종 < 1초 (실측 ~25ms) | 전체 | PerfSmoke |
+| §11 | 계산 정책 버전은 실행 설정에 포함. 기본 `calc-policy-v1.3`, Chapter 3 단기 기간 `calc-policy-v1.3-chapter3-short-period`. v1.2 = 비교 기준 교체, v1.3 = 정기 리밸런싱·기여 재정의·토글 비교(리밸런싱 없음 입력의 결과는 v1.2와 동일) | `api.EngineConfig` | T13, T14 |
+| — | 성능: 2,900거래일 + 격자 + 비교 최대 4종 < 1초 (실측 매수후보유 ~26ms, 분기 리밸런싱 ~51ms) | 전체 | PerfSmoke |
 
 미결 파라미터는 `EngineConfig.defaults()`에 기본값으로 들어 있다:
 ffill 한도 5거래일, 격자 5%p, 지원 기간 2015-03-01~2026-07-31. 팀 확정 시 이 값만 바꾼다.

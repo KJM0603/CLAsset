@@ -595,9 +595,7 @@ class ClassetApplicationTest {
         List<Long> resultIds = List.of(maxReturnResult.getId(), minMddResult.getId());
         assertThat(portfolioRepository
                 .findByParentPortfolioIdAndUserIdAndComparisonTypeInOrderByIdAsc(
-                        parent.getId(), userId,
-                        List.of(ComparisonType.MAX_RETURN, ComparisonType.MIN_MDD,
-                                ComparisonType.MDD_DEFENSE)))
+                        parent.getId(), userId, ComparisonType.systemGeneratedOrder()))
                 .extracting(Portfolio::getId)
                 .containsExactly(maxReturn.getId(), minMdd.getId());
         assertThat(stockAssetRepository.findByPortfolioIdInOrderByPortfolioIdAscIdAsc(portfolioIds))

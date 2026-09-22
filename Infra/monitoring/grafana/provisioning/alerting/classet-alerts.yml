@@ -143,6 +143,35 @@ groups:
         annotations:
           summary: "데이터 서버의 오프사이트 DB 백업 사본이 30시간 넘게 갱신되지 않았어요 (서비스 서버 backup.log 와 데이터 서버 pull.log 를 확인해주세요)"
 
+      # 데이터 서버의 바깥 감시(service-watchdog.sh, 05 §15.13)가 10분 넘게 지표를 갱신하지 않음.
+      # 이 Grafana 가 서버째 멈추면 그 감시가 알린다. 거꾸로 감시가 멈추면(cron 중단·webhook 파일 없음·스크립트 오류) 여기서 알린다.
+      # 감시는 알림 경로가 없으면 일부러 지표를 갱신하지 않는다. 지표가 아예 없어도 알린다
+      - uid: classet-service-watchdog-stale
+        title: 서비스 서버 바깥 감시 멈춤
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: time() - classet_service_watchdog_last_run_timestamp_seconds{server="data"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [600] }
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "데이터 서버의 서비스 서버 바깥 감시가 10분 넘게 돌지 않았어요. 이대로면 서비스 서버가 통째로 멈춰도 알림이 오지 않아요 (데이터 서버 crontab, ~/classet-watchdog/watchdog.log, webhook 파일을 확인해주세요)"
+
       # 사용 가능 메모리 10% 미만. 컨테이너 OOM kill 직전 신호
       - uid: classet-memory-low
         title: 메모리 여유 부족
@@ -204,3 +233,152 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "종목 가용성 조회가 원본 가격 fallback 으로 돌고 있어요 (원인 {{ .Labels.reason }}). 관리자 psql 로 Back/data-backfill/load/refresh-asset-availability.sql 1회 → verify-prices → benchmark 순서로 실행해주세요 (04 2026-09-17)"
+
+      # 바깥 경로 확인 (S15P21A607-208, 05 §15.9). blackbox 가 사용자처럼 공인 주소로 사이트에 들어가 본 결과다.
+      # 맨 위 "수집 대상 응답 없음" 은 backend 를 nginx 없이 직접 보므로 nginx·인증서·바깥 경로 고장을 못 잡는다. 그 빈틈을 이 규칙이 맡는다.
+      # 1분마다 한 번 보므로 2분은 연속 세 번 실패다. 배포 중 backend 교체(수십 초)나 nginx reload 는 걸리지 않는다.
+      # noDataState 는 OK 다. blackbox 컨테이너가 죽어 지표가 끊기면 "수집 대상 응답 없음"(job blackbox)이 이미 울린다
+      - uid: classet-site-probe-failed
+        title: 사이트 바깥 접속 실패
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: probe_success{job="blackbox"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ .Labels.instance }} 에 공인 주소로 2분 넘게 접속이 안 돼요. nginx 컨테이너와 인증서를, API 주소면 backend 도 확인해주세요 (05 §15.9)"
+
+      # 사이트 인증서 만료 임박 (S15P21A607-208). certbot.timer 가 만료 30일 전부터 하루 2번 갱신하고 deploy hook 이 nginx 를 reload 한다(05 §11).
+      # 21일 남았다면 9일 넘게 갱신이 안 됐거나, 갱신은 됐는데 nginx 가 새 인증서를 안 읽은 것이다. blackbox 가 실제로 받은 인증서를 보므로 둘 다 잡힌다.
+      # Let's Encrypt 만료 안내 메일은 2025-06-04 에 끝났다. 만료 전에 오는 알림은 이것뿐이다.
+      # 대상 두 개가 같은 인증서라 둘 다 뜨지만 같은 묶음(alertname)이라 한 번에 온다. 접속 자체가 실패하면 지표가 없어 위 규칙이 알린다
+      - uid: classet-tls-cert-expiring
+        title: 사이트 인증서 만료 임박
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: (probe_ssl_earliest_cert_expiry{job="blackbox"} - time()) / 86400
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [21] }
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "사이트 인증서가 21일 안에 만료돼요. 자동 갱신(만료 30일 전부터)이 안 됐거나 nginx 가 새 인증서를 안 읽었어요. 서비스 서버에서 journalctl -u certbot 과 journalctl -t certbot-deploy-hook 을 확인해주세요 (05 §11)"
+
+      # 메모리 부족 강제 종료 (S15P21A607-213, 05 §15.10). 커널이 프로세스를 죽인 횟수(/proc/vmstat oom_kill)가 늘면 바로 알린다.
+      # 컨테이너 메모리 제한에 걸린 경우도 센다(2026-09-22 16MB 제한 컨테이너 시험: 0 → 1). 컨테이너의 주 프로세스가 죽으면 컨테이너가
+      # 멈춰 cAdvisor 의 컨테이너별 OOM 지표도 같이 사라지므로, 알림은 사라지지 않는 호스트 카운터로 건다. 누가 죽었는지는 커널 로그와
+      # 대시보드 "컨테이너별 메모리"로 본다. node job 이라 데이터 서버(Spark·Hadoop, 2026-09-15 OOM)도 같은 규칙으로 잡힌다.
+      # 10분 창에 한 번 걸리면 10분 동안 울리고 풀린다. noDataState 는 OK — node-exporter 가 죽으면 "수집 대상 응답 없음"이 운다
+      - uid: classet-oom-kill
+        title: 메모리 부족으로 프로세스 강제 종료
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: increase(node_vmstat_oom_kill[10m])
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ .Labels.server }} 서버에서 메모리가 모자라 커널이 프로세스를 강제로 종료했어요. 그 서버에서 sudo journalctl -k --since '-15min' | grep -i oom 으로 어떤 프로세스였는지, docker ps -a 로 멈춘 컨테이너가 있는지 확인해주세요 (05 §15.10)"
+
+      # DB 응답 없음 (S15P21A607-214, 05 §15.11). postgres-exporter 가 살아 있는데 DB 에 못 붙었다(pg_up 0).
+      # backend 의 "수집 대상 응답 없음"은 backend 프로세스만 보므로 DB 가 멈춰도 한동안 울리지 않는다.
+      # 배포는 db 컨테이너를 다시 만들지 않는다(설정이 그대로면 up 이 손대지 않는다). noDataState 는 OK — exporter 가 죽으면
+      # job postgres 로 "수집 대상 응답 없음"이 운다
+      - uid: classet-db-down
+        title: DB 응답 없음
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: pg_up{job="postgres"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: "PostgreSQL 에 1분 넘게 연결이 안 돼요. 서비스 서버에서 docker ps 로 infra-db-1 상태와 docker logs --tail 50 infra-db-1 을 확인해주세요 (05 §15.11)"
+
+      # DB 연결 수가 최대(max_connections)의 80% 를 5분 넘게 넘음 (S15P21A607-214). 앱 커넥션 풀(Hikari 최대 10)만으로는 닿지 않는 값이라
+      # 넘으면 다른 클라이언트(수동 psql, 적재 스크립트 등)가 연결을 잡고 안 놓는 것이다. 다 차면 backend 가 새 연결을 못 얻는다
+      - uid: classet-db-connections-high
+        title: DB 연결 수 한계 근접
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum(pg_stat_database_numbackends{job="postgres"}) / max(pg_settings_max_connections{job="postgres"})
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.8] }
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations:
+          summary: "DB 연결이 최대의 80% 를 넘었어요. 관리자 psql 로 select usename, application_name, state, count(*) from pg_stat_activity group by 1,2,3 를 보고 연결을 놓지 않는 쪽을 찾아주세요 (05 §15.11)"

@@ -188,6 +188,34 @@ class ComparisonGraphServiceTest {
                         .isEqualTo(PortfolioErrorCode.PORTFOLIO_ACCESS_DENIED));
     }
 
+    @SuppressWarnings("unchecked")
+    @Test
+    void 비교_자식의_리밸런싱_정책으로_spec을_복원한다_토글은_부모와_다르다() {
+        Portfolio original = originalPortfolio(); // 부모는 NONE
+        Portfolio toggle = Portfolio.comparison(
+                USER_ID, 10_000_000L, 3_000_000L, 2_000_000L, 1_000_000L,
+                REQUESTED_START, REQUESTED_END,
+                com.classet.rehearsal.entity.RebalancingPolicy.QUARTERLY, 1L, ComparisonType.REBALANCING_TOGGLE);
+        ReflectionTestUtils.setField(toggle, "id", 2L);
+        Result storedResult = storedResult(11_000_000L, FINANCIAL_VERSION,
+                engineConfig.calculationPolicyVersion());
+        when(portfolioAccessService.getOwnedPortfolio(1L, USER_ID)).thenReturn(original);
+        when(stockAssetRepository.findByPortfolioIdOrderByIdAsc(1L)).thenReturn(List.of());
+        mockCurrentVersion(FINANCIAL_VERSION);
+        when(engineFactory.create()).thenReturn(engine);
+        when(engine.config()).thenReturn(engineConfig);
+        when(engine.runFixedAllocations(any(BacktestSpec.class), any(List.class)))
+                .thenReturn(List.of(engineResult(11_000_000L)));
+
+        ResultGraphResponse response = service.recalculate(toggle, storedResult, USER_ID);
+
+        ArgumentCaptor<BacktestSpec> specCaptor = ArgumentCaptor.forClass(BacktestSpec.class);
+        verify(engine).runFixedAllocations(specCaptor.capture(), any(List.class));
+        assertThat(specCaptor.getValue().rebalancing())
+                .isEqualTo(com.classet.engine.api.RebalancingPolicy.QUARTERLY);
+        assertThat(response.rebalanceDates()).isEmpty(); // 모의 엔진 결과는 실행일 없음
+    }
+
     private void mockCurrentVersion(String version) {
         when(dataVersionRepository.findById((short) 1)).thenReturn(Optional.of(dataVersion));
         when(dataVersion.getFinancialDataVersion()).thenReturn(version);

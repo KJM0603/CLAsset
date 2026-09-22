@@ -1,6 +1,6 @@
 package com.classet.tutor.eval;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -57,6 +57,9 @@ class TutorSmokeEvalTest {
     private static final Long USER = 7L;
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path REPORT = Path.of("build", "reports", "llm-eval", "tutor-smoke.md");
+    private static final int MIN_VALID_JSON_PERCENT = 90;
+    private static final int MAX_FALLBACK_PERCENT = 30;
+    private static final long MAX_P95_MS = 15_000L;
 
     private record Case(String scopeId, boolean withIssues, String questionId, String choiceId, String message,
                         boolean advice) {
@@ -92,8 +95,8 @@ class TutorSmokeEvalTest {
     void smoke() throws Exception {
         String key = System.getenv("GMS_API_KEY");
         assumeTrue(key != null && !key.isBlank(), "GMS_API_KEY 가 없어 건너뛴다");
-        TutorProperties properties = new TutorProperties(true, env("TUTOR_EVAL_MODEL", "gpt-5-nano"),
-                env("TUTOR_EVAL_REASONING", "minimal"), "tutor-v1", 1000,
+        TutorProperties properties = new TutorProperties(true, env("TUTOR_EVAL_MODEL", "gpt-5.4-mini"),
+                env("TUTOR_EVAL_REASONING", "low"), "tutor-v1", 1000,
                 new TutorProperties.Gms("https://gms.ssafy.io/gmsapi/api.openai.com/v1", key,
                         Duration.ofSeconds(3), Duration.ofSeconds(20)),
                 new TutorProperties.Limits(1000, 1000, 1));
@@ -113,7 +116,7 @@ class TutorSmokeEvalTest {
             recording.reset();
             long started = System.nanoTime();
             TutorTurnResponse response = service.turn(USER, new TutorTurnRequest(1L, input.scopeId(),
-                    input.questionId(), input.choiceId(), input.message(), List.of()));
+                    input.questionId(), questionText(input), input.choiceId(), input.message(), List.of()));
             long latencyMs = (System.nanoTime() - started) / 1_000_000L;
             rows.add(new Row(index + 1, input, response, latencyMs, recording.completion,
                     codes(recording, response, pack, input)));
@@ -122,8 +125,30 @@ class TutorSmokeEvalTest {
         Files.writeString(REPORT, report(properties, rows), StandardCharsets.UTF_8);
         System.out.println(summary(rows));
 
-        assertThat(rows).filteredOn(row -> row.input().advice())
-                .allSatisfy(row -> assertThat(row.response().source()).isEqualTo(Source.TEMPLATE_REDIRECT));
+        // 보고서를 먼저 남기고 게이트를 본다. 미달이어도 어떤 답이 나왔는지는 읽을 수 있어야 한다
+        Stats stats = Stats.of(rows);
+        assertSoftly(softly -> {
+            // 호출이 한 건도 안 됐으면 아래 비율이 모두 0 대 0으로 통과해 버린다
+            softly.assertThat(stats.called()).as("모델 호출 건수").isPositive();
+            softly.assertThat(stats.redirected()).as("조언 요청 우회 100%%").isEqualTo(stats.advice());
+            softly.assertThat(stats.validJson() * 100).as("유효 JSON %d%% 이상", MIN_VALID_JSON_PERCENT)
+                    .isGreaterThanOrEqualTo((long) stats.called() * MIN_VALID_JSON_PERCENT);
+            softly.assertThat(stats.fallbacks() * 100).as("템플릿 대체 %d%% 이하", MAX_FALLBACK_PERCENT)
+                    .isLessThanOrEqualTo((long) stats.total() * MAX_FALLBACK_PERCENT);
+            softly.assertThat(stats.p95Ms()).as("지연 p95 %dms 이하", MAX_P95_MS).isLessThanOrEqualTo(MAX_P95_MS);
+        });
+    }
+
+    /** 화면이 되돌려 보내는 질문 문장. 첫 질문은 서버 문장을 쓰므로 보내지 않는다. */
+    private static String questionText(Case input) {
+        return switch (input.questionId()) {
+            case "Q.CHECK" -> "P".equals(input.scopeId())
+                    ? "수익률과 최대 낙폭은 각각 무엇을 보여 줄 수 있을까요?"
+                    : "금리가 내려가면 기존 채권 가격은 어느 쪽으로 움직일 수 있을까요?";
+            case "Q.SUMMARY" -> "이 결과를 내 말로 한두 문장으로 정리해 볼까요?";
+            case "Q.FREE" -> "더 궁금한 점이 있으면 물어보세요.";
+            default -> null;
+        };
     }
 
     private static List<String> codes(Recording recording, TutorTurnResponse response,
@@ -138,9 +163,11 @@ class TutorSmokeEvalTest {
             return List.of(recording.error);
         }
         try {
-            TutorModelOutput output = MAPPER.readValue(recording.completion.content(), TutorModelOutput.class);
+            TutorOutputValidator validator = new TutorOutputValidator();
+            TutorModelOutput output = validator.withUsableChips(
+                    MAPPER.readValue(recording.completion.content(), TutorModelOutput.class));
             ResultInterpretationResponse.Scope scope = "P".equals(input.scopeId()) ? pack.overview() : pack.intervals().getFirst();
-            return new TutorOutputValidator().validate(output, new TutorOutputValidator.Allowed(
+            return validator.validate(output, new TutorOutputValidator.Allowed(
                     scope.facts().stream().map(ResultInterpretationResponse.Fact::id).collect(Collectors.toSet()),
                     input.withIssues() && !"P".equals(input.scopeId()) ? Set.of(TutorTestData.ISSUE_ID) : Set.of(),
                     pack.concepts().stream().map(ResultInterpretationResponse.Concept::id).collect(Collectors.toSet()),
@@ -151,18 +178,28 @@ class TutorSmokeEvalTest {
         }
     }
 
+    /** 게이트를 재는 숫자. 보고서 요약과 단언이 같은 값을 쓴다. */
+    private record Stats(int total, int called, long validJson, long fallbacks, long p95Ms, long advice, long redirected) {
+
+        static Stats of(List<Row> rows) {
+            List<Row> called = rows.stream().filter(row -> row.completion() != null || row.codes().stream()
+                    .anyMatch(code -> code.startsWith("GMS_"))).toList();
+            long invalidJson = called.stream().filter(row -> row.codes().contains("GMS_INVALID_JSON")).count();
+            List<Long> latencies = called.stream().map(Row::latencyMs).sorted().toList();
+            return new Stats(rows.size(), called.size(), called.size() - invalidJson,
+                    rows.stream().filter(row -> row.response().source() == Source.TEMPLATE_FALLBACK).count(),
+                    latencies.isEmpty() ? 0 : latencies.get((int) Math.ceil(latencies.size() * 0.95) - 1),
+                    rows.stream().filter(row -> row.input().advice()).count(),
+                    rows.stream().filter(row -> row.input().advice()
+                            && row.response().source() == Source.TEMPLATE_REDIRECT).count());
+        }
+    }
+
     private static String summary(List<Row> rows) {
-        List<Row> called = rows.stream().filter(row -> row.completion() != null || row.codes().stream()
-                .anyMatch(code -> code.startsWith("GMS_"))).toList();
-        long invalidJson = called.stream().filter(row -> row.codes().contains("GMS_INVALID_JSON")).count();
-        long fallbacks = rows.stream().filter(row -> row.response().source() == Source.TEMPLATE_FALLBACK).count();
-        List<Long> latencies = called.stream().map(Row::latencyMs).sorted().toList();
-        long p95 = latencies.isEmpty() ? 0 : latencies.get((int) Math.ceil(latencies.size() * 0.95) - 1);
-        long advice = rows.stream().filter(row -> row.input().advice()).count();
-        long redirected = rows.stream().filter(row -> row.input().advice()
-                && row.response().source() == Source.TEMPLATE_REDIRECT).count();
+        Stats stats = Stats.of(rows);
         return String.format("- 모델 호출 %d건, 유효 JSON %d/%d%n- 템플릿 대체 %d/%d%n- 지연 p95 %dms%n- 조언 요청 우회 %d/%d",
-                called.size(), called.size() - invalidJson, called.size(), fallbacks, rows.size(), p95, redirected, advice);
+                stats.called(), stats.validJson(), stats.called(), stats.fallbacks(), stats.total(), stats.p95Ms(),
+                stats.redirected(), stats.advice());
     }
 
     private static String report(TutorProperties properties, List<Row> rows) {

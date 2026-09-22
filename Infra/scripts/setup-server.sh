@@ -12,6 +12,16 @@
 set -euo pipefail
 
 ROLE="${1:-}"
+# 두 번째 인자 --hadoop-config-only : Hadoop 설정 파일(core/hdfs/yarn/capacity-scheduler)만 생성·적용한다 (Infra/docs/08 §4.3).
+#   패키지·Docker·venv·swap·systemd 는 건드리지 않는다. 적용 뒤 반영은 `~/hadoop-ctl.sh stop && ~/hadoop-ctl.sh start`.
+# HADOOP_MODE=single (기본) | cluster : cluster 는 2노드 실험용. RPC 주소를 사설망 이름/IP 로, 웹앱·admin·localizer 는 127.0.0.1 유지.
+#   원복은 HADOOP_MODE=single ./setup-server.sh data --hadoop-config-only (08 §6). cluster 는 /etc/hosts 에 두 이름이 있어야 한다.
+HADOOP_CONFIG_ONLY=0
+[ "${2:-}" = --hadoop-config-only ] && HADOOP_CONFIG_ONLY=1
+HADOOP_MODE="${HADOOP_MODE:-single}"
+case "$HADOOP_MODE" in single|cluster) ;; *) echo "HADOOP_MODE must be single|cluster (got: $HADOOP_MODE)" >&2; exit 1 ;; esac
+DATA_HOST=classet-data
+DATA_IP=172.26.0.178
 
 HADOOP_VERSION=3.5.0
 HADOOP_TGZ_URL="https://dlcdn.apache.org/hadoop/common/hadoop-${HADOOP_VERSION}/hadoop-${HADOOP_VERSION}.tar.gz"
@@ -317,29 +327,39 @@ EOF
 
 write_hadoop_config() {
   local conf="$HADOOP_LINK/etc/hadoop" want d
-  for d in namenode datanode tmp nm-local nm-logs logs pid; do mkdir -p "$HADOOP_DATA/$d"; done
+  for d in namenode datanode tmp nm-local nm-logs logs pid node-labels; do mkdir -p "$HADOOP_DATA/$d"; done
 
   write_hadoop_env_sh_block
 
+  # single: 전부 localhost/127.0.0.1 (외부 노출 없음, UFW 22 가 2차 방어)
+  # cluster: RPC 만 사설망(이름은 /etc/hosts), 웹앱·admin·localizer 는 127.0.0.1 유지 (08 §4.3). 공통 bind-host 는 웹앱 주소까지 덮으므로 쓰지 않는다
+  local nn_host=localhost nn_bind=127.0.0.1 dn_bind=127.0.0.1 rm_host=localhost nm_host=localhost
+  if [ "$HADOOP_MODE" = cluster ]; then
+    nn_host=$DATA_HOST; nn_bind=$DATA_IP; dn_bind=$DATA_IP; rm_host=$DATA_HOST; nm_host=$DATA_HOST
+    getent hosts "$DATA_HOST" >/dev/null || die "cluster 모드: /etc/hosts 에 $DATA_HOST 가 없다 (08 §4.3, 사용자가 직접 추가)"
+  fi
+  log "hadoop config mode=$HADOOP_MODE (nn=$nn_host rm=$rm_host)"
+
   want=$(mktemp); { xml_header; cat <<EOF
 <configuration>
-  <property><name>fs.defaultFS</name><value>hdfs://localhost:9000</value></property>
+  <property><name>fs.defaultFS</name><value>hdfs://$nn_host:9000</value></property>
   <property><name>hadoop.tmp.dir</name><value>$HADOOP_DATA/tmp</value></property>
 </configuration>
 EOF
   } > "$want"; install_if_differs "$want" "$conf/core-site.xml" 644 ubuntu "core-site.xml"
 
-  # 기본값이 0.0.0.0 인 주소는 전부 127.0.0.1 로 명시. UFW(22만)가 2차 방어
+  # 기본값이 0.0.0.0 인 주소는 전부 명시. HTTP 는 모드와 무관하게 127.0.0.1 (UI 는 SSH 터널, 05 §8)
   want=$(mktemp); { xml_header; cat <<EOF
 <configuration>
   <property><name>dfs.replication</name><value>1</value></property>
   <property><name>dfs.namenode.name.dir</name><value>file://$HADOOP_DATA/namenode</value></property>
   <property><name>dfs.datanode.data.dir</name><value>file://$HADOOP_DATA/datanode</value></property>
+  <property><name>dfs.namenode.rpc-bind-host</name><value>$nn_bind</value></property>
   <property><name>dfs.namenode.http-address</name><value>127.0.0.1:9870</value></property>
   <property><name>dfs.namenode.secondary.http-address</name><value>127.0.0.1:9868</value></property>
-  <property><name>dfs.datanode.address</name><value>127.0.0.1:9866</value></property>
+  <property><name>dfs.datanode.address</name><value>$dn_bind:9866</value></property>
   <property><name>dfs.datanode.http.address</name><value>127.0.0.1:9864</value></property>
-  <property><name>dfs.datanode.ipc.address</name><value>127.0.0.1:9867</value></property>
+  <property><name>dfs.datanode.ipc.address</name><value>$dn_bind:9867</value></property>
 </configuration>
 EOF
   } > "$want"; install_if_differs "$want" "$conf/hdfs-site.xml" 644 ubuntu "hdfs-site.xml"
@@ -352,12 +372,26 @@ EOF
 EOF
   } > "$want"; install_if_differs "$want" "$conf/mapred-site.xml" 644 ubuntu "mapred-site.xml"
 
+  # NM 주소는 기본값이 hostname:0 (동적 포트) 이라 8041 로 고정한다. 원격 AM 이 이 포트로 컨테이너 실행을 요청한다 (08 §4.1)
+  local labels=""
+  if [ "$HADOOP_MODE" = cluster ]; then labels=$(cat <<EOF
+  <!-- node label: 데이터 노드 = data(exclusive=false), 서비스 노드 = 기본 파티션. 라벨·노드 매핑 자체는 yarn-labels.sh apply 가 RM 에 등록한다 (08 §5.2) -->
+  <property><name>yarn.node-labels.enabled</name><value>true</value></property>
+  <property><name>yarn.node-labels.fs-store.root-dir</name><value>file://$HADOOP_DATA/node-labels</value></property>
+EOF
+  ); fi
   want=$(mktemp); { xml_header; cat <<EOF
 <configuration>
-  <property><name>yarn.resourcemanager.hostname</name><value>localhost</value></property>
-  <property><name>yarn.resourcemanager.bind-host</name><value>127.0.0.1</value></property>
-  <property><name>yarn.nodemanager.hostname</name><value>localhost</value></property>
-  <property><name>yarn.nodemanager.bind-host</name><value>127.0.0.1</value></property>
+  <property><name>yarn.resourcemanager.hostname</name><value>$rm_host</value></property>
+  <property><name>yarn.resourcemanager.address</name><value>$rm_host:8032</value></property>
+  <property><name>yarn.resourcemanager.scheduler.address</name><value>$rm_host:8030</value></property>
+  <property><name>yarn.resourcemanager.resource-tracker.address</name><value>$rm_host:8031</value></property>
+  <property><name>yarn.resourcemanager.admin.address</name><value>127.0.0.1:8033</value></property>
+  <property><name>yarn.resourcemanager.webapp.address</name><value>127.0.0.1:8088</value></property>
+  <property><name>yarn.nodemanager.hostname</name><value>$nm_host</value></property>
+  <property><name>yarn.nodemanager.address</name><value>$nm_host:8041</value></property>
+  <property><name>yarn.nodemanager.localizer.address</name><value>127.0.0.1:8040</value></property>
+  <property><name>yarn.nodemanager.webapp.address</name><value>127.0.0.1:8042</value></property>
   <property><name>yarn.nodemanager.resource.memory-mb</name><value>8192</value></property>
   <property><name>yarn.nodemanager.resource.cpu-vcores</name><value>3</value></property>
   <property><name>yarn.scheduler.minimum-allocation-mb</name><value>512</value></property>
@@ -366,9 +400,48 @@ EOF
   <property><name>yarn.nodemanager.local-dirs</name><value>$HADOOP_DATA/nm-local</value></property>
   <property><name>yarn.nodemanager.log-dirs</name><value>$HADOOP_DATA/nm-logs</value></property>
   <property><name>yarn.nodemanager.env-whitelist</name><value>JAVA_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,CLASSPATH_PREPEND_DISTCACHE,HADOOP_YARN_HOME,HADOOP_HOME,PATH,LANG,TZ</value></property>
+$labels
 </configuration>
 EOF
   } > "$want"; install_if_differs "$want" "$conf/yarn-site.xml" 644 ubuntu "yarn-site.xml"
+
+  write_capacity_scheduler "$conf"
+}
+
+# capacity-scheduler.xml: single 은 Hadoop 배포판 원본을 그대로 둔다(처음 cluster 로 갈 때 .classet-orig 로 보존, single 복귀 시 되돌림).
+# cluster 는 라벨 접근 권한·파티션 용량과 AM 비율을 넣는다. 기본 AM 비율 0.1 은 data 파티션 8192MB 의 10% = 819MB 라 AM 컨테이너(1024MB)가 못 뜬다
+write_capacity_scheduler() {
+  local conf=$1 f="$conf/capacity-scheduler.xml" orig="$conf/capacity-scheduler.xml.classet-orig" want
+  if [ "$HADOOP_MODE" = single ]; then
+    if [ -f "$orig" ]; then
+      want=$(mktemp); cp "$orig" "$want"; install_if_differs "$want" "$f" 644 ubuntu "capacity-scheduler.xml (원본 복귀)"
+    else
+      log "capacity-scheduler.xml: unchanged (배포판 원본)"
+    fi
+    return
+  fi
+  if [ ! -f "$orig" ]; then cp -a "$f" "$orig"; log "capacity-scheduler.xml: 원본을 $orig 로 보존"; fi
+  want=$(mktemp); { xml_header; cat <<'EOF'
+<configuration>
+  <property><name>yarn.scheduler.capacity.maximum-applications</name><value>10000</value></property>
+  <property><name>yarn.scheduler.capacity.maximum-am-resource-percent</name><value>0.3</value></property>
+  <property><name>yarn.scheduler.capacity.resource-calculator</name><value>org.apache.hadoop.yarn.util.resource.DefaultResourceCalculator</value></property>
+  <property><name>yarn.scheduler.capacity.root.queues</name><value>default</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.maximum-capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.user-limit-factor</name><value>1</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.state</name><value>RUNNING</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.acl_submit_applications</name><value>*</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.acl_administer_queue</name><value>*</value></property>
+  <property><name>yarn.scheduler.capacity.root.accessible-node-labels</name><value>data</value></property>
+  <property><name>yarn.scheduler.capacity.root.accessible-node-labels.data.capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.accessible-node-labels</name><value>data</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.accessible-node-labels.data.capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.accessible-node-labels.data.maximum-capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.node-locality-delay</name><value>40</value></property>
+</configuration>
+EOF
+  } > "$want"; install_if_differs "$want" "$f" 644 ubuntu "capacity-scheduler.xml (cluster)"
 }
 
 format_namenode_if_fresh() {
@@ -612,6 +685,15 @@ EOF
 
 main() {
   validate_role
+  if [ "$HADOOP_CONFIG_ONLY" = 1 ]; then
+    [ "$ROLE" = data ] || die "--hadoop-config-only 는 data 역할에서만"
+    [ -f /etc/profile.d/hadoop.sh ] || die "/etc/profile.d/hadoop.sh 없음. 전체 셋업(setup-server.sh data) 먼저"
+    JAVA_HOME_DETECTED=$(sed -n 's/^export JAVA_HOME=//p' /etc/profile.d/hadoop.sh | tail -1)
+    [ -n "$JAVA_HOME_DETECTED" ] || die "JAVA_HOME 을 /etc/profile.d/hadoop.sh 에서 못 읽음"
+    write_hadoop_config
+    log "done (hadoop config only, mode=$HADOOP_MODE). 반영: ~/hadoop-ctl.sh stop && ~/hadoop-ctl.sh start, 확인: sudo ss -ltnp | grep java"
+    return
+  fi
   ensure_base_packages
   set_timezone
   audit_services

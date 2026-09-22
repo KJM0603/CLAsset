@@ -1,0 +1,13 @@
+apiVersion: 1
+
+# 로그 저장소 (S15P21A607-215, 05 §15.12). 컨테이너 로그를 Alloy 가 보내고 Grafana 는 여기서 검색한다
+datasources:
+  - name: Loki
+    # 대시보드 JSON 이 이 uid 로 참조한다. 바꾸면 대시보드도 같이 바꿔야 한다
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000

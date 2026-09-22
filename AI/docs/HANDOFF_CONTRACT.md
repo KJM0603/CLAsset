@@ -76,6 +76,8 @@
 - `macroVariables`는 API v6의 확장된 공식 코드 목록을 그대로 사용한다. `RISK_APPETITE`와 `RISK_OFF`, `FINANCIAL_STABILITY`와 `CREDIT_RISK`처럼 비슷해 보이지만 의미가 다른 코드를 임의로 치환하지 않는다.
 - 전달 자산군은 `EQUITY/BOND/GOLD/CASH`다. Spring이 API 응답을 만들 때 `EQUITY`를 `STOCK`으로 변환한다.
 - `semanticReviewPassed`가 true이고 `publicationStatus`가 `PUBLISHED`인 이슈만 전달한다.
+- `ranking`(선택)은 사건 규모다. `publisherCount`·`articleCount`·`burstEvidence`를 Spark 후보의 `selection.features`에서 그대로 옮긴다. `score`는 추출 신뢰도라 규모를 대신할 수 없다. 이 값이 없는 이슈는 Spring이 옛 정렬(겹침 일수 → 시작일 → ID)로 처리한다.
+- `sources[].retrieval`(선택)은 원 출처가 사라져 웹 아카이브 사본으로 본문을 확보했다는 표시다(`method`, `archive`, `snapshotUrl`, `capturedAt`). 직접 수집과 구별되도록 보존한다.
 
 ## 3. Spring API projection 규칙
 
@@ -124,6 +126,7 @@ AI/.venv/Scripts/python.exe -m classet_data.delivery validate `
 - `issueDataVersion`은 형식보다 불변성이 중요하다.
 - 이전 버전 파일은 과거 Result 재현을 위해 덮어쓰거나 삭제하지 않는다.
 - `coverage.complete=false`는 현재 생성기가 전체 기간의 모든 뉴스를 보장하지 않는다는 뜻이다.
+- 서비스는 종류당 한 버전만 활성화하고 통째로 교체한다. 따라서 새 묶음은 이전 기간을 포함한 **누적 버전**이어야 하며, 월별 `drafts.json`을 `classet_data.merge_drafts`로 합친 뒤 `export-issues`에 넣는다. 병합은 필수 월이 하나라도 빠지면 실패한다. Spring은 `coverage` 안의 구간을 `COVERED`로 응답하므로, 빠진 달은 "뉴스가 없던 달"로 잘못 읽힌다.
 - 체크섬은 바이트 변경 탐지 수단이지 작성자 인증 수단이 아니다. 전달 위치 인증과 권한은 별도 인프라 정책으로 처리한다.
 
 ## 6. 백엔드에 요구하는 최소 저장 정보

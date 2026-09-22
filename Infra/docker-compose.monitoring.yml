@@ -26,6 +26,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
   grafana:
     image: grafana/grafana:13.0.8
@@ -52,6 +53,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
   node-exporter:
     image: prom/node-exporter:v1.12.1
@@ -66,10 +68,108 @@ services:
     networks:
       - classet-net
 
+  blackbox:
+    image: prom/blackbox-exporter:v0.28.0
+    restart: unless-stopped
+    # 사용자처럼 공인 주소로 사이트에 들어가 보는 확인용 (S15P21A607-208, 05 §15.9). 위 수집 대상은 전부 classet-net 안쪽이라
+    # nginx·인증서·바깥 경로가 고장 나도 모른다. 도메인이 공인 IP 로 풀리므로 요청은 서버 밖으로 나갔다가 nginx 로 들어온다
+    # (nginx 로그의 출발 주소가 공인 IP, 2026-09-21 실측). 포트를 열지 않는다 — /probe 는 받은 주소 어디로든 대신 접속하므로
+    # 밖에 열면 남의 요청 발판이 된다. Prometheus 가 classet-net 안에서 blackbox:9115 로 부른다
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.6
+    restart: unless-stopped
+    # 컨테이너별 CPU·메모리·네트워크·디스크 입출력 (S15P21A607-213, 05 §15.10). node-exporter 는 호스트 전체라
+    # 2026-09-15 Jenkins 빌드의 CPU 급증이 어느 컨테이너인지 그래프로 가리지 못했다.
+    # 읽기 전용 마운트만 쓰고 privileged 는 주지 않는다 (2026-09-22 시험: 없어도 컨테이너 12개의 이름·지표가 다 나왔다).
+    # /var/run 의 docker.sock 으로 컨테이너 이름을 읽는다. 소켓은 :ro 로 마운트해도 API 호출까지 막지는 못한다 — Jenkins 와 같은 수준의
+    # 신뢰이고, 포트를 열지 않아 classet-net 안에서만 닿는다. /dev/kmsg 는 컨테이너별 OOM 기록을 읽는 데 쓴다
+    command:
+      - --docker_only=true
+      # 수집 간격(15초)에 맞춘다. 기본 1초는 이 규모에서 CPU 만 더 쓴다
+      - --housekeeping_interval=15s
+      # 도커 라벨은 compose 서비스 이름만 남긴다. 전부 남기면 라벨 종류만큼 시계열이 늘어난다
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service
+      # 쓸 지표만 켠다. 전부 켜면 CPU 코어별·프로세스별 시계열이 붙는다
+      - --enable_metrics=cpu,memory,network,diskIO,oom_event,pressure
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+    restart: unless-stopped
+    # DB 자체 상태 — 살아 있는지, 연결 수, 크기, 잠금, 트랜잭션 (S15P21A607-214, 05 §15.11). backend 지표는 앱 쪽 커넥션 풀만 보여서
+    # DB 가 멈추거나 다른 클라이언트가 연결을 다 잡아도 몰랐다. 감시 전용 계정 classet_monitor(pg_monitor 외 권한 없음,
+    # 연결 3개)로 붙는다 — 계정은 Infra/db/monitor-role.sql 로 한 번 만든다. 포트를 열지 않는다
+    environment:
+      DATA_SOURCE_URI: db:5432/${POSTGRES_DB:?POSTGRES_DB is required}?sslmode=disable
+      DATA_SOURCE_USER: classet_monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?MONITOR_DB_PASSWORD is required}
+    logging: *default-logging
+    networks:
+      - classet-net
+
+  loki:
+    image: grafana/loki:3.7.8
+    restart: unless-stopped
+    # 컨테이너 로그 저장소 (S15P21A607-215, 05 §15.12). 지금까지 로그는 서버에 들어가 docker logs 로 컨테이너마다 따로 봤고,
+    # 10m×3 을 넘으면 사라졌다. Alloy 가 보내고 Grafana 가 검색한다. 7일 보관(monitoring/loki.yml). 포트를 열지 않는다
+    command:
+      - -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    logging: *default-logging
+    networks:
+      - logging-net
+
+  alloy:
+    image: grafana/alloy:v1.19.2
+    restart: unless-stopped
+    # 컨테이너 로그 수집기 (S15P21A607-215, 05 §15.12). docker.sock 으로 컨테이너 목록과 로그를 읽어 loki:3100 으로 보낸다.
+    # 읽은 위치는 alloy_data 에 남겨 재시작해도 같은 로그를 두 번 보내지 않는다. 포트를 열지 않는다 (12345 는 Prometheus 만 읽는다)
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    volumes:
+      - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    logging: *default-logging
+    networks:
+      - classet-net
+      - logging-net
+
 volumes:
   prometheus_data:
   grafana_data:
+  loki_data:
+  alloy_data:
 
 networks:
+  # Loki는 앱/빌드 컨테이너가 쓰는 classet-net에 연결하지 않는다.
+  logging-net:
+    internal: true
   classet-net:
     external: true
