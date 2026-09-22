@@ -1,0 +1,46 @@
+# Loki 설정 (S15P21A607-215, 05 §15.12). docker-compose.monitoring.yml 이 ro 마운트한다. 레포가 정본.
+# 한 프로세스(단일 바이너리)·파일시스템 저장. 로그를 보내는 쪽은 같은 서버의 Alloy 하나뿐이다.
+# 보관 7일: 도커 json-file 은 컨테이너당 10m×3 이라 로그가 많은 날은 하루도 못 간다. 그보다 길게, 디스크는 작게.
+
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2026-09-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 168h
+  max_query_lookback: 168h
+  # 한 서버의 컨테이너 로그라 기본 한도로 충분하다. 빌드 중 로그가 몰려도 거절되지 않게 조금만 올린다
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+
+compactor:
+  working_directory: /loki/compactor
+  # retention_period 를 실제로 지우는 것은 compactor 다. 이게 꺼져 있으면 7일이 지나도 파일이 남는다
+  retention_enabled: true
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false
