@@ -30,4 +30,3 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "SonarQube 백업 사본이 30시간 넘게 갱신되지 않았거나 지표가 없어요 (classet-sonar-backups/backup.log 와 classet-sonar-backups-offsite/pull.log 확인)"
-
