@@ -1,5 +1,5 @@
 # Loki 설정 (S15P21A607-215, 05 §15.12). docker-compose.monitoring.yml 이 ro 마운트한다. 레포가 정본.
-# 한 프로세스(단일 바이너리)·파일시스템 저장. 로그를 보내는 쪽은 같은 서버의 Alloy 하나뿐이다.
+# 한 프로세스(단일 바이너리)·파일시스템 저장. 전용 logging-net에서 Alloy가 보낸다.
 # 보관 7일: 도커 json-file 은 컨테이너당 10m×3 이라 로그가 많은 날은 하루도 못 간다. 그보다 길게, 디스크는 작게.
 
 auth_enabled: false
@@ -31,6 +31,11 @@ schema_config:
 
 limits_config:
   retention_period: 168h
+  # 보관 기간과 수집 허용 나이는 별개 설정이다.
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  # 7일 보관 정리는 유지하되 임의 삭제 요청 API는 막는다.
+  deletion_mode: disabled
   max_query_lookback: 168h
   # 한 서버의 컨테이너 로그라 기본 한도로 충분하다. 빌드 중 로그가 몰려도 거절되지 않게 조금만 올린다
   ingestion_rate_mb: 8

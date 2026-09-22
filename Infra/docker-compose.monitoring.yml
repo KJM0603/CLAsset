@@ -26,6 +26,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
   grafana:
     image: grafana/grafana:13.0.8
@@ -52,6 +53,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
   node-exporter:
     image: prom/node-exporter:v1.12.1
@@ -136,7 +138,7 @@ services:
       - loki_data:/loki
     logging: *default-logging
     networks:
-      - classet-net
+      - logging-net
 
   alloy:
     image: grafana/alloy:v1.19.2
@@ -157,6 +159,7 @@ services:
     logging: *default-logging
     networks:
       - classet-net
+      - logging-net
 
 volumes:
   prometheus_data:
@@ -165,5 +168,8 @@ volumes:
   alloy_data:
 
 networks:
+  # Loki는 앱/빌드 컨테이너가 쓰는 classet-net에 연결하지 않는다.
+  logging-net:
+    internal: true
   classet-net:
     external: true
