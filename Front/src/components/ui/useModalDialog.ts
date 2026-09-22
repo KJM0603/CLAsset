@@ -15,7 +15,7 @@ const FOCUSABLE = [
 
 /**
  * 선택자에 걸려도 실제로는 초점이 가지 않는 것들을 걸러 낸다.
- * Recharts는 도넛 조각 그룹에 tabindex="0"을 붙이고 DonutChart가 그 영역을 inert로 빼 두는데,
+ * ApexCharts는 차트 svg에 tabindex="0"을 붙이고 DonutChart가 그 영역을 inert로 빼 두는데,
  * 그대로 세면 초점이 갈 수 없는 자리를 목록의 끝으로 잡아 Tab 순환이 끊긴다.
  */
 function focusableIn(root: HTMLElement | null) {

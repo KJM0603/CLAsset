@@ -9,7 +9,7 @@ afterEach(cleanup);
 /**
  * 입력칸을 마지막에 둔다. 버튼만 챙기는 구현이면 여기서 Tab이 새 나간다.
  * 그 뒤의 inert 블록은 DonutChart를 흉내 낸 것이다.
- * Recharts가 붙이는 tabindex="0"을 그대로 세면 초점이 갈 수 없는 자리가 목록의 끝이 된다.
+ * ApexCharts가 붙이는 tabindex="0"을 그대로 세면 초점이 갈 수 없는 자리가 목록의 끝이 된다.
  */
 function Dialog({ onClose }: { onClose: () => void }) {
   const { ref, onKeyDown } = useModalDialog<HTMLDivElement>(onClose);
