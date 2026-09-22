@@ -123,7 +123,10 @@ it('업종으로 걸러내고 전체로 되돌린다', async () => {
     screen
       .getAllByRole('checkbox')
       .map((box) => box.closest('label')?.textContent);
-  const sector = () => screen.getByRole('combobox', { name: '업종 거르기' });
+  const sector = () =>
+    screen.getByRole('combobox', {
+      name: '업종 거르기',
+    }) as HTMLSelectElement;
 
   // 분류를 모르는 종목도 '기타'로 닿을 수 있어야 목록에서 사라지지 않는다.
   expect([...sector().options].map((option) => option.textContent)).toEqual([
