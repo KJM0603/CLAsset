@@ -35,7 +35,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import './LandingPage.css';
 
 /*
- * 랜딩은 진입 화면이라 초기 번들에 정적으로 남는다. 차트를 그대로 들여오면 Recharts가
+ * 랜딩은 진입 화면이라 초기 번들에 정적으로 남는다. 차트를 그대로 들여오면 ApexCharts가
  * 딸려와 첫 화면이 그만큼 늦어지므로, 접힘 아래에만 있는 두 차트만 따로 받아 온다.
  */
 const DonutChart = lazy(() => import('@/components/ui/chart/DonutChart'));

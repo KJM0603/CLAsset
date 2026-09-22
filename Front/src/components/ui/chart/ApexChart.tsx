@@ -3,6 +3,7 @@ import ApexCharts from 'apexcharts/core';
 import type { ApexOptions } from 'apexcharts';
 // 필요한 차트 종류와 기능만 들여온다. 풀 번들은 범례·툴바·내보내기까지 함께 온다.
 import 'apexcharts/line';
+import 'apexcharts/donut';
 import 'apexcharts/features/annotations';
 // 확대·이동은 toolbar 모듈에만 있다. 아이콘 바는 옵션에서 끈다.
 import 'apexcharts/features/toolbar';

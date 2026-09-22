@@ -9,7 +9,7 @@ import LandingPage from '@/pages/LandingPage';
 
 /**
  * 진입 화면(랜딩·홈)만 초기 번들에 두고 나머지는 라우트에 들어갈 때 받아온다.
- * 차트를 쓰는 화면이 일곱 곳이라 하나라도 정적으로 남기면 Recharts가 초기 번들에 딸려온다.
+ * 차트를 쓰는 화면이 일곱 곳이라 하나라도 정적으로 남기면 ApexCharts가 초기 번들에 딸려온다.
  * UiDemoPage는 DEV에서만 받아온다. 정적 import로 두면 화면 코드는 가드로 빠지지만
  * 차트 라이브러리의 부수효과 import가 초기 번들에 남는다.
  */
