@@ -1,6 +1,7 @@
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import HintPopover from '@/components/ui/HintPopover';
 import AllocationList from './AllocationList';
 import { allocationRatios } from './allocation';
 import { comparisonLabel } from './comparisonLabels';
@@ -146,15 +147,20 @@ export default function ComparisonSection({
 
   return (
     <Card className="mt-6">
-      <h2 className="text-title text-text-1">같은 조건에서 다르게 나눴다면</h2>
+      <h2 className="text-title text-text-1">
+        같은 조건에서 다르게 나눴다면
+        <HintPopover label="이 비교를 읽는 법">
+          당시에는 어느 배분이 이렇게 될지 알 수 없었습니다. 더 나은 배분을
+          알려주는 것이 아니라 내 결과가 왜 이렇게 나왔는지를 읽는 도구예요.
+        </HintPopover>
+      </h2>
       <p className="mt-2 text-body text-text-3">
         같은 기간·같은 초기 투자금·같은 주식 구성에서 네 자산 비중만 다르게
         두거나, 배분은 그대로 두고 리밸런싱만 다르게 한 배분이에요.
       </p>
-      <p className="mt-4 rounded-control border border-warning-border bg-warning-bg p-4 text-caption text-warning-text">
-        이 비교는 결과를 알고 난 뒤의 것이며, 당시에는 어느 배분이 이렇게 될지
-        알 수 없었습니다. 더 나은 배분을 알려주는 것이 아니라 내 결과가 왜
-        이렇게 나왔는지를 읽는 도구예요.
+      {/* 비교 카드를 추천으로 읽지 않게 막는 문장이라 접지 않고 남긴다. 나머지 설명만 (!) 뒤로 보냈다. */}
+      <p className="mt-3 text-caption font-semibold text-text-3">
+        이 비교는 결과를 알고 난 뒤의 것이에요.
       </p>
       <div className="mt-5 overflow-x-auto pb-2">
         <div className="mx-auto flex w-fit snap-x gap-4">
