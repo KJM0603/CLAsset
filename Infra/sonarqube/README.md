@@ -1,6 +1,6 @@
 # SonarQube (S15P21A607-216)
 
-무료 Community Build로 dev 한 브랜치의 BE·FE 정적 분석을 모은다. MR 분석·병합 차단에는 사용하지 않는다. Jenkins가 서비스 배포와 배포 기록을 마친 뒤 분석하며, 실패·품질 기준 미달은 UNSTABLE 경고다. 토큰이 없으면 분석만 건너뛴다.
+무료 Community Build로 dev 한 브랜치의 BE·FE 정적 분석을 모은다. MR 분석·병합 차단에는 사용하지 않는다. Jenkins가 서비스 배포와 배포 기록을 마친 뒤 참고용으로 분석한다. 분석 실패·품질 기준 미달·시간 초과는 Jenkins 10a 단계만 UNSTABLE(노란색)로 표시하고 빌드 결과·GitLab `deploy` 상태·릴리스 조건은 바꾸지 않는다. 팀 알림도 따로 가지 않으므로 결과는 `/sonar/`의 분석 시각과 10a 단계 로그로 확인한다. 토큰이 없으면 분석만 건너뛴다.
 
 ## 구성과 범위
 
@@ -8,7 +8,7 @@
 - SonarQube 메모리 상한 3GB·CPU 2, 전용 DB 512MB. 분석 컨테이너도 3GB·CPU 2로 제한한다. 사용량 실측과 상한은 다르다.
 - nginx `/sonar/`: 기존 운영자 basic auth 뒤에서 SonarQube 로그인을 사용한다. API 토큰을 사용하는 scanner는 내부 URL로 접속한다.
 - `Back/build.gradle`: SonarScanner for Gradle `7.5.0.8588`. 앱·계산 엔진 Java, FE `src` 분석. 앱 JaCoCo XML만 가져온다. FE·계산 엔진은 아직 커버리지 수집이 없어 커버리지 계산에서 제외한다. AI Python은 이번 범위 밖이다.
-- `Infra/scripts/sonar-scan.sh`: Testcontainers 일회용 DB로 현재 커밋의 테스트/바이트코드/JaCoCo 생성 후 분석. FE만 바뀌었어도 오래된 BE 결과를 쓰지 않는다. 10분 제한, quality gate 대기 180초 포함. 종료 시 분석 컨테이너·임시 토큰 파일 정리.
+- `Infra/scripts/sonar-scan.sh`: Testcontainers 일회용 DB로 현재 커밋의 테스트/바이트코드/JaCoCo 생성 후 분석. FE만 바뀌었어도 오래된 BE 결과를 쓰지 않는다. 10분 제한, quality gate 대기 180초 포함. 종료 시 분석 컨테이너·임시 토큰 파일 정리. Jenkins는 이 스크립트를 셸 `timeout` 12분(유예 30초)으로 한 번 더 감싼다. 빌드 시작 뒤 25분이 지났으면(6a 승인 대기가 길었던 배포) 전체 제한 40분 안에 끝나지 않을 수 있어 분석을 건너뛴다.
 - `.env`는 이 디렉터리에 따로 둔다. 기존 `Infra/.env` 계약과 분리해 도입 전 서비스 배포를 막지 않는다. DB 비밀번호는 Compose가, 분석 토큰만 scanner가 받는다. 관리자 비밀번호는 SonarQube 화면에서 변경하고 금고에 보관한다. `.env`에 넣는 것만으로 관리자 비밀번호가 바뀌지는 않는다.
 
 ## 반영 순서
