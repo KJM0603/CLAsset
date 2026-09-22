@@ -655,12 +655,14 @@ pipeline {
       }
     }
 
-    // 배포와 기록이 끝난 뒤 참고용으로 분석한다. 토큰 미설정은 스크립트가 건너뛴다 (Infra/sonarqube/README.md).
+    // 배포와 기록이 끝난 뒤 참고용으로 분석한다. 토큰 미설정·2노드 Spark 작업 중에는 스크립트가 건너뛴다 (Infra/sonarqube/README.md).
     // 분석 실패·품질 기준 미달·시간 초과는 이 단계만 UNSTABLE 로 표시하고 빌드 결과는 바꾸지 않는다 — 빌드가 UNSTABLE 이면
     // deploy 상태가 failed 라 릴리스 MR 이 막힌다 (11 정리와 같은 이유). unstable() 은 빌드 결과까지 바꾸므로 쓰지 않고
     // error 를 던져 catchError(buildResult: 'SUCCESS') 가 잡게 한다. 앞 단계에서 이미 UNSTABLE 이면 그 결과는 그대로다.
     // 시간 제한은 Jenkins timeout 단계가 아니라 셸 timeout 으로 건다. timeout 단계는 '중단'으로 분류돼 catchError 가 다시 던지고
     // 빌드가 ABORTED 가 된다. 사람이 누른 중단만 그대로 전파한다 (catchInterruptions: false)
+    // 스크립트 종료 코드 3 은 품질 기준 미달(분석은 /sonar/ 에 올라감)이라 분석 실패와 나눠 알린다.
+    // 10 단계가 기록을 먼저 썼으므로 이 단계의 경고는 기록에 다시 덧붙인다 (post 가 latest.json 을 이 기록으로 돌린다)
     stage('10a SonarQube 분석') {
       when { expression { env.BE_CHANGED == 'true' || env.FE_CHANGED == 'true' } }
       steps {
@@ -675,16 +677,22 @@ pipeline {
           if (t[1] == 'skip') {
             echo "SonarQube: 빌드 시작 뒤 ${t[0]}분이 지나 전체 제한(40분) 안에 끝나지 않을 수 있어 분석을 건너뛴다"
             env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube 건너뜀(${t[0]}분 경과); "
-            return
-          }
-          catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE', catchInterruptions: false) {
-            // 스크립트 안의 분석 컨테이너 제한(600초 + 20초)보다 길게 둔 뒷받침이다. 124 는 시간 초과, 137 은 유예 뒤 강제 종료
-            def rc = sh(script: 'timeout --kill-after=30s 12m bash "$REPO/Infra/scripts/sonar-scan.sh"', returnStatus: true)
-            if (rc != 0) {
-              def why = (rc == 124 || rc == 137) ? '시간 초과' : '분석 또는 품질 기준 실패'
-              env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube ${why}(rc=${rc}, 빌드 결과 영향 없음); "
-              error("SonarQube ${why} (rc=${rc}). 배포는 끝났고 빌드 결과는 바꾸지 않는다. 이번 분석은 /sonar/ 에 반영되지 않았을 수 있다")
+          } else {
+            catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE', catchInterruptions: false) {
+              // 스크립트 안의 분석 컨테이너 제한(600초 + 20초)보다 길게 둔 뒷받침이다. 124 는 시간 초과, 137 은 유예 뒤 강제 종료
+              def rc = sh(script: 'timeout --kill-after=30s 12m bash "$REPO/Infra/scripts/sonar-scan.sh"', returnStatus: true)
+              if (rc != 0) {
+                def why = (rc == 124 || rc == 137) ? '시간 초과' : (rc == 3 ? '품질 기준 미달' : '분석 실패')
+                def seen = (rc == 3) ? '분석 결과는 /sonar/ 에 반영됐다' : '이번 분석은 /sonar/ 에 반영되지 않았을 수 있다'
+                env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube ${why}(rc=${rc}, 빌드 결과 영향 없음); "
+                error("SonarQube ${why} (rc=${rc}). 배포는 끝났고 빌드 결과는 바꾸지 않는다. ${seen}")
+              }
             }
+          }
+          if ((env.WARNINGS ?: '') != (record.warnings ?: '')) {
+            record.warnings = env.WARNINGS ?: ''
+            saveRecord(record)
+            echo "배포 기록 경고 갱신: ${record.warnings}"
           }
         }
       }
