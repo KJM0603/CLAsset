@@ -52,6 +52,27 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox:9115
 
+  # 컨테이너별 CPU·메모리·네트워크·디스크 입출력 (S15P21A607-213, 05 §15.10). 서비스 서버만 본다.
+  # 데이터 서버는 Hadoop·Spark 가 컨테이너 밖(systemd)에서 돌아 cAdvisor 로 볼 것이 없다
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  # DB 자체 상태 (S15P21A607-214, 05 §15.11). exporter 가 감시 전용 계정으로 db:5432 에 붙어 통계를 읽는다.
+  # pg_up 이 0 이면 exporter 는 살아 있는데 DB 에 못 붙은 것이다 (알림 "DB 응답 없음")
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  # 로그 수집 경로 자체 (S15P21A607-215, 05 §15.12). 둘 중 하나가 죽으면 로그가 쌓이지 않는데 화면에서는 "로그 없음"과 구분이 안 된다.
+  # 수집 대상으로 두면 "수집 대상 응답 없음"이 대신 알린다
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
+
   # 수집기 자신. 이 job 이 down 이면 Prometheus 문제다
   - job_name: prometheus
     static_configs:

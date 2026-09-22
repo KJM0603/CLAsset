@@ -24,7 +24,6 @@ import {
 } from '@/features/interpretation/model';
 import { useResultInterpretation } from '@/features/interpretation/useResultInterpretation';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
-import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
 import { comparisonName } from '@/features/rehearsal/comparisonLabels';
 import {
@@ -193,19 +192,6 @@ function IssueCard({ issue, detailTo, detailState }: IssueCardProps) {
           상세 보기
         </Link>
       </div>
-      {issue.confirmedFacts.length > 0 && (
-        <ul className="mt-2 space-y-1 text-body text-text-2">
-          {issue.confirmedFacts.map((fact, index) => (
-            <li key={`${index}-${fact}`}>
-              · {fact}
-              <FactSourceLinks
-                factIndex={index}
-                factSourceLinks={issue.factSourceLinks}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
       {issue.possibleImpactPaths.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <p className="text-caption font-semibold text-text-2">

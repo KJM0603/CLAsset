@@ -170,6 +170,100 @@
           "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype=~\"ext4|xfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype=~\"ext4|xfs\"}) * 100"
         }
       ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "컨테이너별 CPU (서비스 서버, 코어 1개 = 100%)",
+      "description": "cAdvisor. 4코어라 최대 400%. Jenkins 빌드가 docker run 으로 띄우는 테스트·빌드 컨테이너는 이름이 무작위라 빌드 동안만 따로 보인다 (05 §15.10)",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        {
+          "refId": "cpu",
+          "legendFormat": "{{name}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name!=\"\"}[1m])) * 100"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "컨테이너별 메모리 (서비스 서버)",
+      "description": "cAdvisor working set = 커널이 쉽게 되찾을 수 없는 메모리. 메모리 부족 강제 종료(OOM) 알림이 오면 여기서 누가 늘었는지 본다 (05 §15.10)",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        {
+          "refId": "mem",
+          "legendFormat": "{{name}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"})"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "DB 연결 수 (DB 전체, 최대 대비)",
+      "description": "postgres-exporter. 위 HikariCP 패널은 backend 한 곳의 풀이고, 이것은 DB 에 붙은 모든 연결이다. 80% 를 5분 넘게 넘으면 알림 (05 §15.11)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "refId": "conn",
+          "legendFormat": "연결",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(pg_stat_database_numbackends{job=\"postgres\"})"
+        },
+        {
+          "refId": "max",
+          "legendFormat": "최대 (max_connections)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(pg_settings_max_connections{job=\"postgres\"})"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "DB 크기",
+      "description": "postgres-exporter pg_database_size_bytes. 행을 지워도 파일은 바로 줄지 않는다(빈 공간을 다시 쓴다). 줄었는지는 행 수로 본다 (04 2026-09-18)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "refId": "size",
+          "legendFormat": "{{datname}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "pg_database_size_bytes{job=\"postgres\",datname!~\"template.*|postgres\"}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "logs",
+      "title": "backend 경고·오류 로그 (Loki)",
+      "description": "Alloy 가 모은 컨테이너 로그 중 backend 의 WARN·ERROR 줄. 5xx 가 늘면 같은 시각을 여기서 본다. 다른 컨테이너는 Explore 에서 {service=\"nginx\"} 처럼 찾는다 (05 §15.12)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 40 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{service=\"backend\"} |~ \"(WARN|ERROR)\""
+        }
+      ]
     }
   ]
 }
