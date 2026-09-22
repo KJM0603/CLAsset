@@ -89,9 +89,12 @@ export default function ValueLineChart({
   return (
     <figure aria-label={label} className={`relative m-0 w-full ${className}`}>
       {/* ApexCharts는 자기 높이를 min-height로 걸어 둔다. 높이를 확정해 주면 비율이 흔들리지 않는다. */}
+      {/* 확대한 뒤에는 드래그로 좌우로 움직일 수 있다. 전체를 보고 있을 땐 움직일 곳이 없다. */}
       <ApexChart
         options={options}
-        className="absolute inset-x-0 top-0 bottom-6"
+        className={`absolute inset-x-0 top-0 bottom-6 ${
+          canZoom && zoomWindow ? 'cursor-grab active:cursor-grabbing' : ''
+        }`}
       />
       {/* 축 라벨은 가운데 정렬이라 양 끝 날짜가 잘린다. 날짜는 여기서 적는다. */}
       {firstDate && lastDate && (

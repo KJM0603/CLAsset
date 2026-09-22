@@ -31,11 +31,14 @@ function cutoffOf(endDate: string, years: number) {
   return end.getTime();
 }
 
-function intervalColor(types: string[]) {
-  if (types.includes('MDD')) return 'var(--color-primary)';
-  if (types.includes('DOWN20')) return 'var(--color-text-4)';
-  return 'var(--color-border-strong)';
-}
+/**
+ * 구간은 종류와 상관없이 한 색으로 그린다. 예전에는 종류마다 색을 달리했는데, 범례가 없어
+ * 규칙을 알 수 없는 데다 하락·상승이 둘 다 회색이라 색이 정보가 되지 못했다. 구간 구분은
+ * 번호가, 종류 설명은 아래 구간 카드가 맡는다.
+ *
+ * 흰 숫자가 읽히도록 primary보다 진한 값을 쓴다(대비 6.3:1). 음영은 9%라 여전히 옅다.
+ */
+const INTERVAL_COLOR = 'var(--color-primary-hover)';
 
 interface ResultValueChartProps {
   graph: ResultGraphResponse;
@@ -108,7 +111,7 @@ export default function ResultValueChart({
     id: interval.intervalId,
     startDate: interval.startDate,
     endDate: interval.endDate,
-    color: intervalColor(interval.types),
+    color: INTERVAL_COLOR,
   }));
 
   const selected = active ?? points.at(-1);

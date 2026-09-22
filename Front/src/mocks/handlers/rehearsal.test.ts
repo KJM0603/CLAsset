@@ -128,16 +128,22 @@ describe('전략 실험실 목 API', () => {
       null,
     );
     expect(await result!.json()).toEqual(execution);
-    expect(await graph!.json()).toMatchObject({
+    const graphJson = (await graph!.json()) as {
+      points: { date: string; value: number }[];
+    };
+    expect(graphJson).toMatchObject({
       portfolioId: execution.portfolioId,
       resultId: execution.resultId,
       actualStartDate: body.startDate,
       actualEndDate: body.endDate,
-      points: [
-        { date: body.startDate, value: body.totalAmount },
-        { date: body.endDate, value: body.totalAmount },
-      ],
     });
+    // 거래일마다 값을 만든다. 시작·종료 두 점만 두면 목으로 확대와 구간 표시를 볼 수 없다.
+    expect(graphJson.points.length).toBeGreaterThan(1_000);
+    expect(graphJson.points[0]).toEqual({
+      date: body.startDate,
+      value: body.totalAmount,
+    });
+    expect(graphJson.points.at(-1)?.date).toBe(body.endDate);
     expect(
       (await handleRehearsalRequest(post({ ...body, cashAmount: 1 }), null))!
         .status,

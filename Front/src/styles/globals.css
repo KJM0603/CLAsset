@@ -175,6 +175,15 @@
  * 그래서 아래 규칙은 레이어 밖에 두고 클래스를 하나 더 얹어 우선순위를 확보한다.
  */
 
+/*
+ * 구간 번호 배지. 배지 폭은 ApexCharts가 글자를 재서 정하는데, 기본 숫자 폭이 글자마다
+ * 달라 1번만 좁은 알약이 된다. 숫자 폭을 고정해 셋이 같은 원으로 보이게 한다.
+ */
+.apexcharts-canvas .chart-interval-badge {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
 /* 툴팁 껍데기를 패널 토큰에 맞춘다. 내용은 차트 옵션에서 만든다. */
 .apexcharts-canvas .apexcharts-tooltip {
   --apx-tt-bg: var(--color-card);

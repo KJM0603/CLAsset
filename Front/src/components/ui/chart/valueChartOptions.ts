@@ -11,7 +11,10 @@ export interface ValueInterval {
   id: string | number;
   startDate: string;
   endDate: string;
-  /** CSS 색 문자열. 음영과 번호에 같이 쓴다. */
+  /**
+   * CSS 색 문자열. 음영과 번호 배지에 같이 쓴다.
+   * 배지 배경이 되므로 흰 숫자가 읽히는 진한 색을 넘긴다.
+   */
   color: string;
 }
 
@@ -40,7 +43,7 @@ export interface ValueChartInput {
    * 툴팁만 갱신하므로, 마우스와 방향키를 함께 받는 경로는 이곳뿐이다.
    */
   onActive?: (point: ValuePoint) => void;
-  /** 휠과 드래그로 x축을 확대할 수 있게 한다. 되돌리기 컨트롤이 함께 붙는다. */
+  /** 휠로 x축을 확대하고 드래그로 좌우로 움직일 수 있게 한다. 되돌리기 컨트롤이 함께 붙는다. */
   zoomable?: boolean;
   /** 확대 구간이 바뀔 때. 전체로 돌아오면 null */
   onZoom?: (window: ValueZoomWindow | null) => void;
@@ -104,6 +107,67 @@ function extent(values: number[]) {
 }
 
 /**
+ * 확대 하한. 거래일 한 주치는 남겨야 꺾이는 모양이 보인다. 한두 칸까지 허용하면 직선 하나만
+ * 남아 그래프로 읽히지 않는다. 데이터가 이보다 짧으면 전체 기간이 하한이 된다.
+ */
+const MIN_ZOOM_SPAN = 5;
+
+/**
+ * 확대 창을 데이터 안에, 하한 이상으로 잡아 준다.
+ *
+ * 축이 거래일 인덱스라 창이 좁아지거나 데이터 밖으로 나가면 화면에 점이 하나도 없다. 그러면
+ * ApexCharts가 화면 밖 점들만 이어 그려서 그래프가 사라진 것처럼 보인다. 드래그 확대는
+ * 선택 영역을 그대로 축 범위로 삼고 최소 폭도 데이터 경계도 보지 않으므로 여기서 막는다.
+ *
+ * 폭은 정수로 반올림하지 않는다. 반올림하면 가장 깊게 확대한 상태에서 휠을 조금씩 굴릴 때
+ * 늘어난 폭이 매번 같은 칸으로 되돌아가 축소가 먹지 않는다.
+ */
+function clampZoomWindow(lastIndex: number, rawMin: number, rawMax: number) {
+  const span = Math.min(Math.max(rawMax - rawMin, MIN_ZOOM_SPAN), lastIndex);
+  /*
+   * 하한까지 넓힐 때는 요청한 구간의 가운데를 지킨다. 왼쪽 끝에 붙여 넓히면 하한에 닿은 뒤
+   * 휠을 굴릴 때마다 창이 커서 쪽으로 밀려 그래프가 옆으로 흐른다. 가운데를 지키면 커서가
+   * 그래프 가운데일 때 창이 제자리에 서고, 치우쳤을 때도 밀리는 폭이 확 줄어든다.
+   * 하한보다 넓은 구간은 가운데를 지켜도 요청한 값 그대로다.
+   */
+  const center = (rawMin + rawMax) / 2;
+  const min = Math.min(Math.max(center - span / 2, 0), lastIndex - span);
+  return { min, max: min + span };
+}
+
+/** 구간 번호 배지 한 단의 높이(px). 13px 글자에 위아래 패딩을 더한 크기다. */
+const BADGE_ROW_HEIGHT = 22;
+
+/**
+ * 배지를 놓을 단을 고른다. 이미 놓인 배지와 minGap 안에 붙으면 아래 단으로 내린다.
+ * 구간은 최대 셋(MDD·DOWN20·UP20)이라 두 단이면 충분하고, 두 단 다 걸리면 첫 단에 둔다.
+ * 간격을 인덱스로 재므로 화면 폭을 몰라도 판단할 수 있다.
+ */
+function takeBadgeRow(rows: number[][], at: number, minGap: number) {
+  const row = rows.findIndex((placed) =>
+    placed.every((placedAt) => Math.abs(placedAt - at) >= minGap),
+  );
+  const chosen = row === -1 ? 0 : row;
+  rows[chosen]?.push(at);
+  return chosen;
+}
+
+/**
+ * 팬 모드를 켜는 내부 경로. 드래그를 이동으로 돌리는 공개 옵션이 없어 툴바 인스턴스를
+ * 직접 부른다. 모양이 바뀌면 조용히 건너뛰고 기존 동작(드래그 확대)으로 남는다.
+ */
+type PanToggle = {
+  ctx?: {
+    toolbar?: { enableZoomPanFromToolbar?: (mode: 'pan' | 'zoom') => void };
+  };
+};
+
+/** 확대 훅은 타입이 boolean|void지만 런타임은 돌려준 범위를 그대로 쓴다. */
+type BeforeZoom = NonNullable<
+  NonNullable<ApexOptions['chart']>['events']
+>['beforeZoom'];
+
+/**
  * 일별 평가금액 그래프의 ApexCharts 옵션을 만든다.
  * 축을 계열마다 따로 두지 않는다. 축이 어긋나면 비교가 아니라 착시다.
  */
@@ -121,6 +185,8 @@ export function buildValueChartOptions({
   onZoom,
 }: ValueChartInput): ApexOptions {
   const dates = points.map((point) => point.date);
+  // 축 범위이자 확대 창의 상한. 점이 하나뿐이어도 축이 0폭이 되지 않게 최소 1을 둔다.
+  const lastIndex = Math.max(dates.length - 1, 1);
   const mainData = points.map((point) => point.value);
   const mainSeries = mainData.map((value, index): [number, number] => [
     index,
@@ -174,6 +240,26 @@ export function buildValueChartOptions({
   fillType.push('gradient');
   colors.push(primary);
 
+  /*
+   * 배지 폭은 좁은 화면(플롯 약 343px)에서 전체 폭의 6%쯤 된다. 여유를 둬 7% 안에 붙은
+   * 배지는 아래 단으로 내린다. 데스크톱에서는 겹치지 않아도 가끔 내려가지만 어색하지 않다.
+   */
+  const badgeMinGap = lastIndex * 0.07;
+  const badgeRows: number[][] = [[], []];
+
+  /** 보이는 구간을 거래일 인덱스로 알린다. 전체가 보이면 null. */
+  const reportWindow = (options?: {
+    xaxis?: { min?: number; max?: number };
+  }) => {
+    const last = dates.length - 1;
+    const rawFrom = options?.xaxis?.min ?? 0;
+    const rawTo = options?.xaxis?.max ?? last;
+    const from = Math.max(0, Math.min(Math.round(rawFrom), last));
+    // 한 점까지 좁혀지면 날짜 행이 같은 날짜를 두 번 적는다. 최소 한 칸은 남긴다.
+    const to = Math.min(last, Math.max(Math.round(rawTo), from + 1));
+    onZoom?.(from <= 0 && to >= last ? null : { from, to });
+  };
+
   // 툴팁은 같은 지점에서도 여러 번 열린다. 이 클로저는 데이터가 바뀔 때만 새로 만들어진다.
   let lastActiveKey = '';
 
@@ -198,22 +284,33 @@ export function buildValueChartOptions({
             autoScaleYaxis: false,
             // 확대된 뒤 ApexCharts가 되돌리기 컨트롤을 띄운다. Escape로도 풀린다.
             resetControl: true,
-            zoomedArea: {
-              fill: { color: primary, opacity: 0.12 },
-              stroke: { color: primary, opacity: 0.4, width: 1 },
-            },
           }
         : { enabled: false },
       events: {
-        zoomed: (_chart, options) => {
-          const last = dates.length - 1;
-          const rawFrom = options?.xaxis?.min ?? 0;
-          const rawTo = options?.xaxis?.max ?? last;
-          const from = Math.max(0, Math.min(Math.round(rawFrom), last));
-          // 한 점까지 좁혀지면 날짜 행이 같은 날짜를 두 번 적는다. 최소 한 칸은 남긴다.
-          const to = Math.min(last, Math.max(Math.round(rawTo), from + 1));
-          onZoom?.(from <= 0 && to >= last ? null : { from, to });
+        /*
+         * 드래그를 좌우 이동으로 돌린다. 확대는 휠이 맡고, 이동은 ApexCharts가 데이터
+         * 경계에서 멈춰 준다. 툴바를 숨겨 두어 팬 버튼이 없으므로 여기서 켠다.
+         */
+        mounted: (chart) => {
+          if (!zoomable) return;
+          (
+            chart as unknown as PanToggle
+          ).ctx?.toolbar?.enableZoomPanFromToolbar?.('pan');
         },
+        // 확대가 적용되기 전에 창을 손본다. 드래그·휠·툴바 모두 이 훅을 거친다.
+        beforeZoom: ((
+          _chart: unknown,
+          options?: { xaxis: { min: number; max: number } },
+        ) => ({
+          xaxis: clampZoomWindow(
+            lastIndex,
+            options?.xaxis?.min ?? 0,
+            options?.xaxis?.max ?? lastIndex,
+          ),
+        })) as unknown as BeforeZoom,
+        // 확대는 zoomed로, 드래그 이동은 scrolled로 온다. 둘 다 보이는 구간이 바뀐 것이다.
+        zoomed: (_chart, options) => reportWindow(options),
+        scrolled: (_chart, options) => reportWindow(options),
       },
       // 축과 범례 자리를 비워 두지 않는다. 눈금은 숨기고 날짜는 컴포넌트가 적는다.
       sparkline: { enabled: true },
@@ -258,7 +355,7 @@ export function buildValueChartOptions({
       // 남을 수 있는데, 데이터가 바뀔 때 이 범위가 함께 넘어가면서 확대가 풀린다.
       // 확대 중에는 데이터가 그대로라 다시 그리기를 부르지 않으므로 확대를 방해하지 않는다.
       min: 0,
-      max: Math.max(dates.length - 1, 1),
+      max: lastIndex,
       axisBorder: { show: false },
       axisTicks: { show: false },
       tooltip: { enabled: false },
@@ -289,6 +386,7 @@ export function buildValueChartOptions({
           const snapped = snapInterval(dates, interval);
           if (!snapped) return [];
           const color = resolveColor(interval.color);
+          const row = takeBadgeRow(badgeRows, snapped.from, badgeMinGap);
           return [
             {
               x: snapped.from,
@@ -302,12 +400,17 @@ export function buildValueChartOptions({
                 orientation: 'horizontal',
                 textAnchor: 'start',
                 borderWidth: 0,
-                offsetY: 14,
+                borderRadius: 11,
+                offsetY: 14 + row * BADGE_ROW_HEIGHT,
+                // 구간 색 위에 흰 숫자를 얹은 배지. 글자만 두면 옅은 구간 색이 읽히지 않는다.
                 style: {
-                  background: 'transparent',
-                  color,
-                  fontSize: '11px',
+                  background: color,
+                  color: resolveColor('var(--color-card)'),
+                  fontSize: '13px',
                   fontWeight: 700,
+                  // 좌우 여백은 배지 폭을 높이에 맞춰 원으로 보이게 하는 값이다.
+                  padding: { left: 7, right: 7, top: 4, bottom: 4 },
+                  cssClass: 'chart-interval-badge',
                 },
               },
             },
@@ -321,7 +424,9 @@ export function buildValueChartOptions({
             {
               x: index,
               strokeDashArray: 4,
-              borderColor: resolveColor('var(--color-text-4)'),
+              // 분기 리밸런싱이면 5년에 19개가 겹친다. 글자용 색을 쓰면 배경이 아니라
+              // 그래프보다 먼저 보인다. 테두리 톤으로 낮춰 뒤로 물린다.
+              borderColor: resolveColor('var(--color-border)'),
             },
           ];
         }),

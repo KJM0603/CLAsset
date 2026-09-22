@@ -158,6 +158,39 @@ it('구간은 거래일에 맞춰 번호와 함께 음영으로 그리고, 범�
   expect(shades[1]?.label?.text).toBe('2');
 });
 
+it('구간 번호를 배지로 그리고, 가까이 붙은 배지는 아래 단으로 내린다', () => {
+  // 배지가 겹치는지 보려면 거래일이 넉넉해야 한다.
+  const month = Array.from({ length: 30 }, (_, index) => ({
+    date: `2020-01-${String(index + 1).padStart(2, '0')}`,
+    value: 1_000_000 + index * 1_000,
+  }));
+  const interval = (id: string, start: string, end: string) => ({
+    id,
+    startDate: `2020-01-${start}`,
+    endDate: `2020-01-${end}`,
+    color: 'var(--color-primary)',
+  });
+  const options = buildValueChartOptions({
+    ...base,
+    points: month,
+    intervals: [
+      interval('a', '02', '08'),
+      // 첫 구간과 하루 차이라 같은 단에 두면 배지가 겹친다.
+      interval('b', '03', '09'),
+      interval('c', '20', '28'),
+    ],
+  });
+
+  const shades = options.annotations?.xaxis ?? [];
+  const label = shades[0]?.label;
+  expect(label?.style?.background).toBe('var(--color-primary)');
+  expect(label?.style?.fontSize).toBe('13px');
+  expect(label?.borderRadius).toBe(11);
+
+  // 붙어 있는 두 번째만 한 단 내려가고, 멀리 떨어진 세 번째는 첫 단으로 돌아온다.
+  expect(shades.map((shade) => shade.label?.offsetY)).toEqual([14, 36, 14]);
+});
+
 it('축 라벨은 그리지 않는다', () => {
   // 축 라벨은 가운데 정렬이라 양 끝 날짜가 잘린다. 날짜는 컴포넌트가 HTML로 적는다.
   const options = buildValueChartOptions(base);
@@ -214,6 +247,73 @@ it('확대를 켜면 휠은 켜고 손가락 확대와 축 재계산은 끈다',
   });
 });
 
+it('확대를 켜면 드래그를 좌우 이동으로 돌린다', () => {
+  const enablePan = vi.fn();
+  const chart = { ctx: { toolbar: { enableZoomPanFromToolbar: enablePan } } };
+  const mountedOf = (options: ReturnType<typeof buildValueChartOptions>) =>
+    options.chart?.events?.mounted as (chart: unknown) => void;
+
+  mountedOf(buildValueChartOptions({ ...base, zoomable: true }))(chart);
+  expect(enablePan).toHaveBeenCalledWith('pan');
+
+  // 확대를 끈 차트는 이동도 켜지 않는다.
+  enablePan.mockClear();
+  mountedOf(buildValueChartOptions(base))(chart);
+  expect(enablePan).not.toHaveBeenCalled();
+
+  // 툴바 모양이 바뀌어도 터지지 않는다.
+  expect(() =>
+    mountedOf(buildValueChartOptions({ ...base, zoomable: true }))({}),
+  ).not.toThrow();
+});
+
+it('하한보다 깊은 확대를 막고 데이터 밖으로도 나가지 않는다', () => {
+  // 하한을 재려면 기간이 하한보다 길어야 한다.
+  const month = Array.from({ length: 30 }, (_, index) => ({
+    date: `2020-01-${String(index + 1).padStart(2, '0')}`,
+    value: 1_000_000 + index * 1_000,
+  }));
+  const options = buildValueChartOptions({
+    ...base,
+    points: month,
+    zoomable: true,
+  });
+  const beforeZoom = options.chart?.events?.beforeZoom as unknown as (
+    chart: unknown,
+    opts: { xaxis: { min: number; max: number } },
+  ) => { xaxis: { min: number; max: number } };
+
+  // 하한보다 깊게 들어가려 해도 한 주치는 남기고, 요청한 구간의 가운데를 지킨다.
+  // 한쪽 끝에 붙여 넓히면 하한에서 더 확대할 때마다 창이 옆으로 밀린다.
+  expect(beforeZoom(null, { xaxis: { min: 10, max: 11 } }).xaxis).toEqual({
+    min: 8,
+    max: 13,
+  });
+  // 데이터 밖으로 나간 창은 폭을 지킨 채 안으로 당긴다.
+  expect(beforeZoom(null, { xaxis: { min: 40, max: 50 } }).xaxis).toEqual({
+    min: 19,
+    max: 29,
+  });
+  // 하한을 넘는 창은 소수점까지 그대로 둔다. 반올림하면 휠로 조금씩 축소할 때 창이 묶인다.
+  const kept = beforeZoom(null, { xaxis: { min: 5.6, max: 18.9 } }).xaxis;
+  expect(kept.min).toBeCloseTo(5.6);
+  expect(kept.max).toBeCloseTo(18.9);
+});
+
+it('기간이 하한보다 짧으면 전체 기간이 하한이 된다', () => {
+  // base는 점이 셋뿐이라 어떻게 확대해도 전체가 보인다.
+  const options = buildValueChartOptions({ ...base, zoomable: true });
+  const beforeZoom = options.chart?.events?.beforeZoom as unknown as (
+    chart: unknown,
+    opts: { xaxis: { min: number; max: number } },
+  ) => { xaxis: { min: number; max: number } };
+
+  expect(beforeZoom(null, { xaxis: { min: 1.4, max: 1.6 } }).xaxis).toEqual({
+    min: 0,
+    max: 2,
+  });
+});
+
 it('확대 구간을 인덱스로 알리고 전체로 돌아오면 null을 알린다', () => {
   const onZoom = vi.fn();
   const options = buildValueChartOptions({ ...base, zoomable: true, onZoom });
@@ -232,6 +332,14 @@ it('확대 구간을 인덱스로 알리고 전체로 돌아오면 null을 알�
   // 되돌리기도 같은 이벤트로 온다.
   zoomed(null, { xaxis: { min: 0, max: 2 } });
   expect(onZoom).toHaveBeenLastCalledWith(null);
+
+  // 드래그로 움직이면 zoomed가 아니라 scrolled로 온다. 날짜 행이 따라가야 한다.
+  const scrolled = options.chart?.events?.scrolled as (
+    chart: unknown,
+    opts: { xaxis: { min: number; max: number } },
+  ) => void;
+  scrolled(null, { xaxis: { min: 1, max: 2 } });
+  expect(onZoom).toHaveBeenLastCalledWith({ from: 1, to: 2 });
 });
 
 it('날짜 마커를 세로 점선으로 그리고 범위 밖은 건너뛴다', () => {
