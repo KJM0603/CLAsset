@@ -73,9 +73,12 @@ describe('결과 해석 목 API', () => {
     ))!.json()) as ResultInterpretationResponse;
 
     expect(pack.portfolioId).toBe(execution.portfolioId);
-    expect(pack.intervals).toEqual([]);
+    // 실행 결과가 주요 변동 구간 셋을 만들므로 구간별 해석도 셋이 돌아온다.
+    expect(pack.intervals.map((item) => item.intervalId)).toEqual([1, 2, 3]);
+    // 수익률·낙폭에 더해 자산별 기여도까지 생기므로 설명이 하나 늘어난다.
     expect(pack.overview.explanations.map((item) => item.conceptId)).toEqual([
       'C.RETURN_VS_MDD',
+      'C.CONTRIBUTION',
     ]);
   });
 

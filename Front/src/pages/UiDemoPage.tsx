@@ -215,7 +215,8 @@ export default function UiDemoPage() {
                 id: 'demo-mdd',
                 startDate: '2020-02-20',
                 endDate: '2020-03-19',
-                color: 'var(--color-primary)',
+                // 번호 배지의 배경이기도 하다. 결과 화면과 같은 값을 쓴다.
+                color: 'var(--color-primary-hover)',
               },
             ]}
             label="일별 평가금액 그래프 예시. 내 전략과 위험중립형을 함께 보여줍니다."

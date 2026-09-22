@@ -1,4 +1,5 @@
 import type {
+  AssetGroup,
   AssetResponse,
   AssetType,
   ArchiveListResponse,
@@ -697,6 +698,27 @@ export async function handleRehearsalRequest(
     return fail('ASSET_NOT_AVAILABLE_AT_START_DATE');
   // 목 결과는 실행 흐름 시연용이며 실제 시장 수익을 계산하지 않는다.
   const portfolioId = nextPortfolioId++;
+  /*
+   * 그래프는 거래일마다 값을 만든다. 시작·종료 두 점만 두면 확대도 구간 표시도
+   * 확인할 수 없어 목으로 화면을 볼 수 없다.
+   */
+  const dailyPoints = mockDailyPoints(
+    mockTradingDays(body.startDate, body.endDate),
+    body.totalAmount,
+  );
+  const finalValue = dailyPoints.at(-1)?.value ?? body.totalAmount;
+  const drawdown = mockMaxDrawdown(dailyPoints);
+  const endAssetRatios: { type: AssetGroup; ratio: number }[] = [
+    {
+      type: 'STOCK',
+      ratio:
+        [...body.etf, ...body.stocks].reduce((sum, a) => sum + a.amount, 0) /
+        body.totalAmount,
+    },
+    { type: 'BOND', ratio: body.bondAmount / body.totalAmount },
+    { type: 'GOLD', ratio: body.goldAmount / body.totalAmount },
+    { type: 'CASH', ratio: body.cashAmount / body.totalAmount },
+  ];
   const result: ExecutionResultResponse = {
     portfolioId,
     resultId: portfolioId,
@@ -722,34 +744,22 @@ export async function handleRehearsalRequest(
     result: {
       actualStartDate: body.startDate,
       actualEndDate: body.endDate,
-      finalValue: body.totalAmount,
-      returnRate: 0,
-      maxDrawdown: 0,
+      finalValue,
+      returnRate: finalValue / body.totalAmount - 1,
+      maxDrawdown: drawdown.rate,
       rebalanceCount: rebalanceDates.length,
       // 시연용 근사: 실행마다 총액의 5%를 사고팔았다고 본다.
       rebalanceTurnover: Math.round(
         body.totalAmount * 0.05 * rebalanceDates.length,
       ),
-      endAssetRatios: [
-        {
-          type: 'STOCK',
-          ratio:
-            [...body.etf, ...body.stocks].reduce(
-              (sum, a) => sum + a.amount,
-              0,
-            ) / body.totalAmount,
-        },
-        { type: 'BOND', ratio: body.bondAmount / body.totalAmount },
-        { type: 'GOLD', ratio: body.goldAmount / body.totalAmount },
-        { type: 'CASH', ratio: body.cashAmount / body.totalAmount },
-      ],
+      endAssetRatios,
       versions: {
         financialDataVersion: 'fixture-financial.v1',
         calculationPolicyVersion: 'calc-policy-v1.3',
         issueDataVersion: 'fixture-handoff.v2',
       },
     },
-    intervals: [],
+    intervals: mockIntervals(dailyPoints, endAssetRatios),
   };
   executionResults.set(portfolioId, result);
   resultGraphs.set(portfolioId, {
@@ -758,13 +768,107 @@ export async function handleRehearsalRequest(
     currency: 'KRW',
     actualStartDate: result.result.actualStartDate,
     actualEndDate: result.result.actualEndDate,
-    points: [
-      { date: result.result.actualStartDate, value: body.totalAmount },
-      { date: result.result.actualEndDate, value: result.result.finalValue },
-    ],
+    points: dailyPoints,
     rebalanceDates,
   });
   return Response.json(result);
+}
+
+/** 주말만 걸러 낸 거래일. 목이라 공휴일과 휴장일은 따지지 않는다. */
+function mockTradingDays(startDate: string, endDate: string) {
+  const dates: string[] = [];
+  const day = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  while (day <= end) {
+    const weekday = day.getUTCDay();
+    if (weekday !== 0 && weekday !== 6)
+      dates.push(day.toISOString().slice(0, 10));
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+/**
+ * 시연용 일별 평가금액. 난수를 쓰지 않아 같은 설정이면 늘 같은 그래프가 나온다.
+ * 큰 파동 위에 잔파동을 얹어 하락 구간과 상승 구간이 한 번씩 생기게 했다.
+ */
+function mockDailyPoints(dates: string[], totalAmount: number) {
+  const last = Math.max(dates.length - 1, 1);
+  return dates.map((date, index) => {
+    const progress = index / last;
+    const trend = 1 + 0.9 * progress;
+    const swing = Math.sin(progress * Math.PI * 2.3) * 0.12;
+    const ripple = Math.sin(index / 7) * 0.012;
+    return { date, value: Math.round(totalAmount * (trend + swing + ripple)) };
+  });
+}
+
+/** 최대 낙폭 구간. 고점을 따라가며 가장 깊게 떨어진 구간을 찾는다. */
+function mockMaxDrawdown(points: { date: string; value: number }[]) {
+  let peak = points[0]!;
+  let worst = { from: points[0]!, to: points[0]!, rate: 0 };
+  points.forEach((point) => {
+    if (point.value > peak.value) peak = point;
+    const rate = point.value / peak.value - 1;
+    if (rate < worst.rate) worst = { from: peak, to: point, rate };
+  });
+  return worst;
+}
+
+/**
+ * 시연용 주요 변동 구간. 실제 엔진처럼 20거래일 최대 변동을 찾지 않고,
+ * 최대 낙폭 구간을 기준으로 겹치는 하락 구간과 뒤쪽 상승 구간을 하나씩 만든다.
+ * 하락 두 구간은 시작이 가까워 화면에서 번호 배지가 겹치는 경우를 함께 볼 수 있다.
+ */
+function mockIntervals(
+  points: { date: string; value: number }[],
+  ratios: { type: AssetGroup; ratio: number }[],
+): ExecutionResultResponse['intervals'] {
+  if (points.length < 40) return [];
+  const drawdown = mockMaxDrawdown(points);
+  const at = (index: number) =>
+    points[Math.min(Math.max(index, 0), points.length - 1)]!;
+  const mddFrom = points.findIndex(
+    (point) => point.date === drawdown.from.date,
+  );
+  const mddTo = points.findIndex((point) => point.date === drawdown.to.date);
+  const rangeRate = (from: number, to: number) =>
+    at(to).value / at(from).value - 1;
+  const assetsOf = (rate: number) =>
+    ratios.map((asset) => ({
+      type: asset.type,
+      ratio: asset.ratio,
+      returnRate: rate,
+      contribution: rate * asset.ratio,
+    }));
+  const upFrom = points.length - 45;
+  const upTo = points.length - 25;
+  return [
+    {
+      intervalId: 1,
+      types: ['MDD'],
+      startDate: at(mddFrom).date,
+      endDate: at(mddTo).date,
+      returnRate: drawdown.rate,
+      assets: assetsOf(drawdown.rate),
+    },
+    {
+      intervalId: 2,
+      types: ['DOWN20'],
+      startDate: at(mddFrom + 3).date,
+      endDate: at(mddFrom + 23).date,
+      returnRate: rangeRate(mddFrom + 3, mddFrom + 23),
+      assets: assetsOf(rangeRate(mddFrom + 3, mddFrom + 23)),
+    },
+    {
+      intervalId: 3,
+      types: ['UP20'],
+      startDate: at(upFrom).date,
+      endDate: at(upTo).date,
+      returnRate: rangeRate(upFrom, upTo),
+      assets: assetsOf(rangeRate(upFrom, upTo)),
+    },
+  ];
 }
 
 /**

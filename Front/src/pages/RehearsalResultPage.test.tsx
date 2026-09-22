@@ -112,8 +112,9 @@ it('URL 직접 접근에서도 결과, 그래프, 자산 비중과 이슈를 복
     name: /일별 평가금액 그래프/,
   });
   expect(chart.classList.contains('touch-pan-y')).toBe(true);
+  // 구간은 종류와 상관없이 한 색으로 그린다. 구분은 번호가 맡는다.
   expect(chartOptions(chart).annotations?.xaxis?.[0]?.fillColor).toBe(
-    'var(--color-primary)',
+    'var(--color-primary-hover)',
   );
   expect(screen.getByText('시작 자산 비중')).toBeTruthy();
   expect(screen.getByText('최종 자산 비중')).toBeTruthy();
