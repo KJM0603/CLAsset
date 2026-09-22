@@ -64,6 +64,26 @@ API가 원본 가격 fallback을 사용하면 `[asset-availability]` WARN을 5�
    `2020-02-19`~`2020-03-23` 기간을 포함하는지 `load/verify-prices.sql`로 확인
 7. 거래일 서수가 1부터 빈틈없이 증가하고, 연속 결측 행의 서수 구간 길이와 `missing_trading_days`가 일치하는지 검증
 
+## 종목 규모 스냅샷 — 선택 화면 기본 정렬 (S15P21A607-219)
+
+```bash
+.venv\Scripts\python build_asset_size_migration.py
+```
+
+주식 시가총액·ETF 순자산총액을 FDR에서 받아 `../src/main/resources/db/migration/V15__asset_size_ranking.sql`
+한 장으로 굽는다 (2026-09-22 실측 827종목 + 498ETF). **표시 순서 전용이며 백테스트 계산에는 쓰지 않는다.**
+
+가격 데이터 계약(`asset_master`·`daily_price`)에 넣지 않은 이유: 계약 CSV 에 얹으면
+`financialDataVersion`과 SHA-256이 바뀌어 전체 가격 데이터를 다시 반입해야 한다. 마이그레이션에
+담으면 배포만으로 들어가고, `asset_master` TRUNCATE 재반입과도 서로 간섭하지 않는다(FK 없음).
+
+값을 갱신할 때는 이미 적용된 마이그레이션을 고치지 않고 다음 버전 번호로 새로 만든다.
+`MIGRATION_NAME`을 바꿔 다시 실행하면 된다.
+
+기준 시점은 분석 시작일이 아니라 **수집 시점 스냅샷 하나**다. ETF 순자산총액은 과거 시점 값을
+공개 소스에서 구할 수 없어, 주식 시총만 과거로 맞추면 두 목록의 기준이 어긋난다. 화면은 규모순일 때
+"분석 시작일이 아니라 최근 시점 기준"이라고 밝힌다.
+
 ## 종목 가용성 성능 검증
 
 서버 실데이터 반입 후 `load/benchmark-asset-availability.sql`을 실행한다. `EXPLAIN (ANALYZE, BUFFERS)` 결과에서 `daily_price` 전체 Seq Scan, 후보 종목×거래일 정렬, `external merge` 디스크 spill이 없어야 한다. 전체 기간 STOCK·ETF와 3년·1년 구간을 warm 상태에서 각각 3회 이상 측정해 MR에 기록한다.

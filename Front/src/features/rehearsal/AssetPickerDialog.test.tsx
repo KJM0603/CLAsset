@@ -4,10 +4,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AssetPickerDialog from './AssetPickerDialog';
 
+/** 서버는 규모(시가총액·순자산총액) 내림차순으로 준다. 코드순·이름순과 모두 다른 순서다. */
 const items = [
-  { code: '000020', name: '동화약품' },
   { code: '000040', name: 'KR모터스' },
   { code: '000050', name: '경방' },
+  { code: '000020', name: '동화약품' },
 ];
 
 afterEach(cleanup);
@@ -44,6 +45,38 @@ it('고른 종목을 따로 보여주고 목록을 뒤지지 않고 해제할 �
 
   await user.click(screen.getByRole('button', { name: '선택 완료' }));
   expect(onConfirm).toHaveBeenCalledWith(['000050']);
+});
+
+it('기본은 서버가 준 규모순이고 코드순·이름순으로 다시 정렬한다', async () => {
+  const user = userEvent.setup();
+  setup();
+
+  const names = () =>
+    screen
+      .getAllByRole('checkbox')
+      .map((box) => box.closest('label')?.textContent);
+
+  expect(names()).toEqual(['KR모터스000040', '경방000050', '동화약품000020']);
+
+  await user.click(screen.getByRole('button', { name: '코드순' }));
+  expect(names()).toEqual(['동화약품000020', 'KR모터스000040', '경방000050']);
+
+  await user.click(screen.getByRole('button', { name: '이름순' }));
+  expect(names()).toEqual(['경방000050', '동화약품000020', 'KR모터스000040']);
+
+  // 규모순으로 돌아오면 다시 서버 순서다.
+  await user.click(screen.getByRole('button', { name: '규모순' }));
+  expect(names()).toEqual(['KR모터스000040', '경방000050', '동화약품000020']);
+});
+
+it('규모 기준이 분석 시작일이 아니라는 것을 규모순일 때만 알린다', async () => {
+  const user = userEvent.setup();
+  setup();
+
+  expect(screen.getByText(/시가총액이 큰 순이고/)).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: '이름순' }));
+  expect(screen.queryByText(/시가총액이 큰 순이고/)).toBeNull();
 });
 
 it('아무것도 고르지 않았으면 빈 안내를 보여준다', () => {

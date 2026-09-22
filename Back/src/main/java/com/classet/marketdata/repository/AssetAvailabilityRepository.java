@@ -14,7 +14,14 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** 요청한 전체 계산 기간에 사용 가능한 종목을 기간 한정 SQL로 조회한다. */
+/**
+ * 요청한 전체 계산 기간에 사용 가능한 종목을 기간 한정 SQL로 조회한다.
+ *
+ * <p>정렬은 규모(주식 시가총액·ETF 순자산총액) 내림차순이고, 규모를 모르는 종목은 뒤로 보낸 뒤
+ * 이름·코드순으로 잇는다. 목록이 수백 개라 이름순으로는 사용자가 담으려는 주요 종목에 닿지 못한다.
+ * {@code asset_size}는 표시 순서 전용 참조 데이터이며 LEFT JOIN이라, 그 표에 없는 종목도
+ * 목록에서 빠지지 않는다 (S15P21A607-219).
+ */
 @Repository
 public class AssetAvailabilityRepository {
 
@@ -112,11 +119,18 @@ public class AssetAvailabilityRepository {
                     :ffillLimitDays
                 ) raw
                 WHERE NOT route.use_precomputed
+            ),
+            selectable AS (
+                SELECT code, name FROM optimized
+                UNION ALL
+                SELECT code, name FROM fallback
             )
-            SELECT code, name FROM optimized
-            UNION ALL
-            SELECT code, name FROM fallback
-            ORDER BY name ASC, code ASC
+            SELECT selectable.code, selectable.name
+            FROM selectable
+            LEFT JOIN asset_size ON asset_size.symbol = selectable.code
+            ORDER BY asset_size.size_won DESC NULLS LAST,
+                     selectable.name ASC,
+                     selectable.code ASC
             """;
 
     private final NamedParameterJdbcTemplate jdbc;

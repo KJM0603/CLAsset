@@ -123,11 +123,18 @@ fallback AS (
         $4
     ) raw
     WHERE NOT route.use_precomputed
+),
+selectable AS (
+    SELECT code, name FROM optimized
+    UNION ALL
+    SELECT code, name FROM fallback
 )
-SELECT code, name FROM optimized
-UNION ALL
-SELECT code, name FROM fallback
-ORDER BY name ASC, code ASC;
+SELECT selectable.code, selectable.name
+FROM selectable
+LEFT JOIN asset_size ON asset_size.symbol = selectable.code
+ORDER BY asset_size.size_won DESC NULLS LAST,
+         selectable.name ASC,
+         selectable.code ASC;
 
 \echo 'route observation'
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS)

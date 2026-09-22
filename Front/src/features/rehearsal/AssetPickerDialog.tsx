@@ -23,7 +23,9 @@ export default function AssetPickerDialog({
   onConfirm,
 }: AssetPickerDialogProps) {
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<'code' | 'name'>('code');
+  // 목록이 수백 개라 코드순·이름순으로는 담으려는 주요 종목에 닿지 못한다. 서버가 규모
+  // (시가총액·순자산총액) 내림차순으로 내려주므로 기본값은 그 순서를 그대로 쓴다.
+  const [sort, setSort] = useState<'size' | 'code' | 'name'>('size');
   const [selected, setSelected] = useState(selectedCodes);
   const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
     useModalDialog<HTMLDivElement>(onClose);
@@ -36,19 +38,23 @@ export default function AssetPickerDialog({
     );
   const visibleItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('ko-KR');
-    return items
-      .filter(
-        (item) =>
-          !needle ||
-          item.code.toLocaleLowerCase('ko-KR').includes(needle) ||
-          item.name.toLocaleLowerCase('ko-KR').includes(needle),
-      )
-      .slice()
-      .sort((a, b) =>
-        sort === 'code'
-          ? a.code.localeCompare(b.code)
-          : a.name.localeCompare(b.name, 'ko-KR'),
-      );
+    return (
+      items
+        .filter(
+          (item) =>
+            !needle ||
+            item.code.toLocaleLowerCase('ko-KR').includes(needle) ||
+            item.name.toLocaleLowerCase('ko-KR').includes(needle),
+        )
+        .slice()
+        // 규모순은 서버가 준 순서다. Array.prototype.sort 는 안정 정렬이라 0을 주면 그대로 남는다.
+        .sort((a, b) => {
+          if (sort === 'size') return 0;
+          return sort === 'code'
+            ? a.code.localeCompare(b.code)
+            : a.name.localeCompare(b.name, 'ko-KR');
+        })
+    );
   }, [items, query, sort]);
 
   return (
@@ -87,11 +93,19 @@ export default function AssetPickerDialog({
             onChange={(event) => setQuery(event.target.value)}
             className="mt-4 h-control w-full rounded-control border border-border px-4"
           />
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <span className="text-caption text-text-3">
               {visibleItems.length}개 · {selected.length}개 선택
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={sort === 'size' ? 'primary' : 'secondary'}
+                onClick={() => setSort('size')}
+              >
+                규모순
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -110,6 +124,13 @@ export default function AssetPickerDialog({
               </Button>
             </div>
           </div>
+          {/* 규모는 분석 시작일 시점 값이 아니다. 기준을 밝히지 않으면 2015년 구간에서 오해를 부른다. */}
+          {sort === 'size' && (
+            <p className="mt-2 text-caption text-text-3">
+              규모는 {type === 'ETF' ? '순자산총액' : '시가총액'}이 큰 순이고,
+              분석 시작일이 아니라 최근 시점 기준이에요.
+            </p>
+          )}
         </div>
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <div className="min-h-0 flex-1 overflow-y-auto p-5">

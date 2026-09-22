@@ -24,7 +24,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
-/** 리허설 종목 조회가 전체 기간의 범위·연속 결측·유형·정렬 규칙을 DB에서 지키는지 검증한다. */
+/** 리허설 종목 조회가 전체 기간의 범위·연속 결측·유형과 규모 우선 정렬 규칙을 DB에서 지키는지 검증한다. */
 @ActiveProfiles("prod")
 @SpringBootTest
 @Testcontainers
@@ -114,7 +114,9 @@ class AssetQueryIntegrationTest {
     }
 
     @Test
-    void 전체_기간_범위와_연속_결측_한도를_적용해_이름과_코드순으로_반환한다() {
+    void 규모를_모르는_종목끼리는_전체_기간_규칙을_적용해_이름과_코드순으로_반환한다() {
+        clearAssetSizes();
+
         assertThat(service.findSelectable(query(
                 AssetQueryRequest.Type.ETF,
                 LocalDate.of(2020, 2, 19),
@@ -123,6 +125,38 @@ class AssetQueryIntegrationTest {
                         new AssetResponse("000001", "공통 이름"),
                         new AssetResponse("069500", "공통 이름"),
                         new AssetResponse("111111", "허용 결측"));
+    }
+
+    /** 목록이 수백 개라 이름순으로는 담으려는 주요 종목에 닿지 못한다. 규모가 큰 것부터 준다. */
+    @Test
+    void 규모가_큰_종목부터_반환하고_규모를_모르는_종목은_뒤로_보낸다() {
+        clearAssetSizes();
+        jdbc.update("""
+                INSERT INTO asset_size (symbol, type, size_won, as_of) VALUES
+                    ('069500', 'ETF', 1000000000000, DATE '2026-09-22'),
+                    ('111111', 'ETF', 3000000000000, DATE '2026-09-22')
+                """);
+
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.ETF,
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23))))
+                .extracting(AssetResponse::code)
+                .containsExactly("111111", "069500", "000001");
+    }
+
+    /** 규모 스냅샷은 마이그레이션이 싣고 온다. 재생성이 어긋나면 화면 기본 정렬이 통째로 빈다. */
+    @Test
+    void 마이그레이션이_실어_온_규모_스냅샷을_그대로_쓴다() {
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM asset_size WHERE type = 'ETF'", Integer.class))
+                .isGreaterThan(100);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM asset_size WHERE type = 'STOCK'", Integer.class))
+                .isGreaterThan(100);
+        assertThat(jdbc.queryForObject(
+                "SELECT size_won FROM asset_size WHERE symbol = '069500'", Long.class))
+                .isPositive();
     }
 
     @Test
@@ -142,6 +176,11 @@ class AssetQueryIntegrationTest {
                 LocalDate.of(2020, 2, 19),
                 LocalDate.of(2020, 3, 23))))
                 .containsExactly(new AssetResponse("005930", "삼성전자"));
+    }
+
+    /** V15 가 실제 시장 규모를 싣고 온다. 순서를 직접 지정하는 검증은 그 값에서 출발하지 않는다. */
+    private void clearAssetSizes() {
+        jdbc.update("DELETE FROM asset_size");
     }
 
     private List<LocalDate> withoutRange(int fromInclusive, int toInclusive) {

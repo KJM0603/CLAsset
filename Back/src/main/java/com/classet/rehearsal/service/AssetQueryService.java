@@ -36,7 +36,9 @@ public class AssetQueryService {
 
     /**
      * @param query 유형과 분석 시작일·종료일. 형식·필수 검증은 Controller 바인딩이 끝낸 상태다
-     * @return 이름순(동명이면 코드순) 선택 가능 목록. 없으면 빈 목록
+     * @return 규모(주식 시가총액·ETF 순자산총액) 내림차순 선택 가능 목록. 규모를 모르는 종목은 뒤로
+     *         밀린 뒤 이름순(동명이면 코드순)으로 잇는다. 없으면 빈 목록
+     *         — 화면 기본 정렬이 이 순서를 그대로 쓴다 (S15P21A607-219)
      * @throws BusinessException {@code INVALID_REQUEST} — 날짜 범위나 거래일 보정이 유효하지 않음
      */
     @Transactional(readOnly = true)
