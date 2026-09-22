@@ -12,6 +12,7 @@ SHA=$(git rev-parse --short HEAD)
 SAMP=$!
 vmstat 30 > "$DIR/vmstat.log" 2>&1 &
 VM=$!
+# cluster 모드(hdfs 호스트가 localhost 가 아닐 때): 서비스 executor 가 driver 에 닿도록 주소·포트 고정 (08 §4.1·§4.3). UFW 허용 목록과 같아야 한다NET=()if [ "$HH" != localhost ]; then  NET=(--conf spark.driver.host=172.26.0.178 --conf spark.driver.bindAddress=172.26.0.178       --conf spark.driver.port=7078 --conf spark.driver.blockManager.port=7079       --conf spark.blockManager.port=7080 --conf spark.port.maxRetries=8       --conf spark.yarn.am.nodeLabelExpression=data)fi
 START=$(date +%s); date -Is > "$DIR/started-at"
 ~/venv/bin/spark-submit --master yarn --deploy-mode client \
   --num-executors "$EXECS" --executor-cores "$CORES" --executor-memory "$EMEM" --driver-memory 2g \
@@ -19,6 +20,7 @@ START=$(date +%s); date -Is > "$DIR/started-at"
   --conf spark.dynamicAllocation.enabled=false \
   --conf spark.executorEnv.PYSPARK_PYTHON=/home/ubuntu/venv/bin/python \
   --conf spark.eventLog.enabled=true --conf spark.eventLog.dir="hdfs://$HH:9000/classet/spark-events" \
+  "${NET[@]}" 
   run_pipeline.py \
   --input "hdfs://$HH:9000/classet/gdelt/raw/date=2024-12-03/*.zip" \
   --input-format gdelt-zip --shuffle-partitions 96 \
