@@ -58,6 +58,12 @@ scrape_configs:
     static_configs:
       - targets: ["cadvisor:8080"]
 
+  # DB 자체 상태 (S15P21A607-214, 05 §15.11). exporter 가 감시 전용 계정으로 db:5432 에 붙어 통계를 읽는다.
+  # pg_up 이 0 이면 exporter 는 살아 있는데 DB 에 못 붙은 것이다 (알림 "DB 응답 없음")
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
   # 수집기 자신. 이 job 이 down 이면 Prometheus 문제다
   - job_name: prometheus
     static_configs:
