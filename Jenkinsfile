@@ -12,6 +12,7 @@
 // 운영 변경 전(prev)·후(result) 를 순서대로 적는다. 수동 롤백은 마지막 성공 기록(latest.json)의 backend.tag·frontend.dir 을 쓴다 (05 §14).
 //
 // 4 테스트와 6 이미지 스캔은 경고 모드다 (깨져도 배포를 막지 않고 UNSTABLE 로 알린다). 자동 복구는 하지 않는다 — 실패하면 Mattermost 로 알리고 사람이 05 §14 로 되돌린다.
+// 10a SonarQube 는 참고용이라 실패해도 빌드 결과를 바꾸지 않는다 (그 단계만 UNSTABLE 표시. 11 정리와 같다).
 // 결과는 배포한 커밋에 GitLab 커밋 상태 deploy 로 남긴다. SUCCESS 만 success 이고 UNSTABLE·FAILURE·ABORTED 는 failed 다.
 // 배포는 막지 않지만 릴리스 MR(dev → master)은 이 상태가 success 인 커밋만 병합할 수 있다 (05 §14.4·§19.4).
 // jenkins 자기 자신은 이 파이프라인이 갱신하지 않는다. 이미지·casc.yaml·compose 의 jenkins/nginx 정의가 바뀌면 사람이 05 §13.3 을 다시 한다.
@@ -654,19 +655,35 @@ pipeline {
       }
     }
 
-    // 배포와 기록이 끝난 뒤 분석한다. 서버 미설정은 건너뛰고 실패는 경고로만 남긴다.
+    // 배포와 기록이 끝난 뒤 참고용으로 분석한다. 토큰 미설정은 스크립트가 건너뛴다 (Infra/sonarqube/README.md).
+    // 분석 실패·품질 기준 미달·시간 초과는 이 단계만 UNSTABLE 로 표시하고 빌드 결과는 바꾸지 않는다 — 빌드가 UNSTABLE 이면
+    // deploy 상태가 failed 라 릴리스 MR 이 막힌다 (11 정리와 같은 이유). unstable() 은 빌드 결과까지 바꾸므로 쓰지 않고
+    // error 를 던져 catchError(buildResult: 'SUCCESS') 가 잡게 한다. 앞 단계에서 이미 UNSTABLE 이면 그 결과는 그대로다.
+    // 시간 제한은 Jenkins timeout 단계가 아니라 셸 timeout 으로 건다. timeout 단계는 '중단'으로 분류돼 catchError 가 다시 던지고
+    // 빌드가 ABORTED 가 된다. 사람이 누른 중단만 그대로 전파한다 (catchInterruptions: false)
     stage('10a SonarQube 분석') {
       when { expression { env.BE_CHANGED == 'true' || env.FE_CHANGED == 'true' } }
       steps {
         script {
           env.FAILED_STAGE = env.STAGE_NAME
-          catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', catchInterruptions: false) {
-            timeout(time: 12, unit: 'MINUTES') {
-              def rc = sh(script: 'bash "$REPO/Infra/scripts/sonar-scan.sh"', returnStatus: true)
-              if (rc != 0) {
-                env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube 분석/품질 기준 실패(rc=${rc}); "
-                unstable('SonarQube 경고. 서비스 배포는 완료됨. /sonar/에서 결과 확인')
-              }
+          // 전체 제한(options timeout 40분) 안에 분석(최대 12분 30초)과 11 정리·post 가 들어가야 한다. 6a 승인 대기가 길었으면 건너뛴다.
+          // 40 - 12.5 - 2.5(여유) = 25분. 비교는 셸에서 한다 (Groovy 숫자 변환은 샌드박스 승인이 필요할 수 있다. 6단계와 같은 방식)
+          def t = sh(script: """
+            m=\$(( (\$(date +%s) * 1000 - ${currentBuild.startTimeInMillis}) / 60000 ))
+            if [ "\$m" -gt 25 ]; then echo "\$m skip"; else echo "\$m run"; fi
+          """, returnStdout: true).trim().split(' ')
+          if (t[1] == 'skip') {
+            echo "SonarQube: 빌드 시작 뒤 ${t[0]}분이 지나 전체 제한(40분) 안에 끝나지 않을 수 있어 분석을 건너뛴다"
+            env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube 건너뜀(${t[0]}분 경과); "
+            return
+          }
+          catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE', catchInterruptions: false) {
+            // 스크립트 안의 분석 컨테이너 제한(600초 + 20초)보다 길게 둔 뒷받침이다. 124 는 시간 초과, 137 은 유예 뒤 강제 종료
+            def rc = sh(script: 'timeout --kill-after=30s 12m bash "$REPO/Infra/scripts/sonar-scan.sh"', returnStatus: true)
+            if (rc != 0) {
+              def why = (rc == 124 || rc == 137) ? '시간 초과' : '분석 또는 품질 기준 실패'
+              env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube ${why}(rc=${rc}, 빌드 결과 영향 없음); "
+              error("SonarQube ${why} (rc=${rc}). 배포는 끝났고 빌드 결과는 바꾸지 않는다. 이번 분석은 /sonar/ 에 반영되지 않았을 수 있다")
             }
           }
         }
