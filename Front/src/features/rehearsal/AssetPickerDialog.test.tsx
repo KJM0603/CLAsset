@@ -198,17 +198,22 @@ it('거른 분류에 맞는 종목이 없으면 거르기를 되돌리라고 알
 it('ETF 목록은 분류가 셋뿐이라 칩으로 거른다', async () => {
   const user = userEvent.setup();
   const etfItems = [
-    { code: '069500', name: 'KODEX 200', category: '시장대표', industry: null },
+    {
+      code: '069500',
+      name: 'KODEX 200',
+      category: '국내 시장지수',
+      industry: null,
+    },
     {
       code: '133690',
       name: 'TIGER 미국나스닥100',
-      category: '해외주식',
+      category: '해외 주식',
       industry: null,
     },
     {
       code: '091160',
       name: 'KODEX 반도체',
-      category: '섹터·테마',
+      category: '국내 업종·테마',
       industry: null,
     },
   ];
@@ -223,7 +228,7 @@ it('ETF 목록은 분류가 셋뿐이라 칩으로 거른다', async () => {
   );
 
   expect(screen.queryByRole('combobox', { name: '업종 거르기' })).toBeNull();
-  await user.click(screen.getByRole('button', { name: '해외주식 1' }));
+  await user.click(screen.getByRole('button', { name: '해외 주식 1' }));
   expect(
     screen
       .getAllByRole('checkbox')

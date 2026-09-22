@@ -58,8 +58,8 @@ class Chapter3AssetControllerTest {
         when(chapter3AssetQueryService.findAssets(
                 "SCENARIO_01", new Chapter3AssetQuery("ETF")))
                 .thenReturn(List.of(
-                        new Chapter3AssetResponse("069500", "KODEX 200", "시장대표", null),
-                        new Chapter3AssetResponse("102110", "TIGER 200", "시장대표", null)));
+                        new Chapter3AssetResponse("069500", "KODEX 200", "국내 시장지수", null),
+                        new Chapter3AssetResponse("102110", "TIGER 200", "국내 시장지수", null)));
 
         mvc.perform(get(PATH)
                         .param("type", "ETF")

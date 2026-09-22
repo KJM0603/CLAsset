@@ -153,8 +153,8 @@ class AssetQueryIntegrationTest {
                 .extracting(
                         AssetResponse::code, AssetResponse::category, AssetResponse::industry)
                 .containsExactly(
-                        tuple("111111", "섹터·테마", null),
-                        tuple("069500", "시장대표", null),
+                        tuple("111111", "국내 업종·테마", null),
+                        tuple("069500", "국내 시장지수", null),
                         tuple("000001", null, null));
     }
 
@@ -173,11 +173,11 @@ class AssetQueryIntegrationTest {
         // 분류 어휘는 type 마다 다르다. 두 축이 섞이지 않았는지 본다.
         assertThat(jdbc.queryForList(
                 "SELECT DISTINCT category FROM asset_profile WHERE type = 'ETF'", String.class))
-                .containsExactlyInAnyOrder("시장대표", "섹터·테마", "해외주식");
+                .containsExactlyInAnyOrder("국내 시장지수", "국내 업종·테마", "해외 주식");
         assertThat(jdbc.queryForList(
                 "SELECT DISTINCT category FROM asset_profile WHERE type = 'STOCK'", String.class))
                 .contains("금융", "IT", "소재", "산업재")
-                .doesNotContain("시장대표");
+                .doesNotContain("국내 시장지수");
         // 소분류는 단일종목에만 있다. WICS 를 받아 그대로 싣는다.
         assertThat(jdbc.queryForObject(
                 "SELECT industry FROM asset_profile WHERE symbol = '005930'", String.class))
@@ -218,8 +218,8 @@ class AssetQueryIntegrationTest {
         jdbc.update("""
                 INSERT INTO asset_profile
                     (symbol, type, size_won, category, industry, as_of) VALUES
-                    ('069500', 'ETF', 1000000000000, '시장대표', NULL, DATE '2026-09-22'),
-                    ('111111', 'ETF', 3000000000000, '섹터·테마', NULL, DATE '2026-09-22')
+                    ('069500', 'ETF', 1000000000000, '국내 시장지수', NULL, DATE '2026-09-22'),
+                    ('111111', 'ETF', 3000000000000, '국내 업종·테마', NULL, DATE '2026-09-22')
                 """);
     }
 

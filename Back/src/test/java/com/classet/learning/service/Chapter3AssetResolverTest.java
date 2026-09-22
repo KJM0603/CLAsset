@@ -104,8 +104,8 @@ class Chapter3AssetResolverTest {
                 eq(AssetMasterType.ETF), eq(List.of("069500", "102110")),
                 eq(START), eq(END), eq(CONFIG.ffillLimitDays())))
                 .thenReturn(List.of(
-                        new AvailableAsset("069500", "KODEX 200", "시장대표", null),
-                        new AvailableAsset("102110", "TIGER 200", "시장대표", null)));
+                        new AvailableAsset("069500", "KODEX 200", "국내 시장지수", null),
+                        new AvailableAsset("102110", "TIGER 200", "국내 시장지수", null)));
         when(availabilityRepository.findAvailableAcrossPeriod(
                 eq(AssetMasterType.STOCK), eq(List.of("005930")),
                 eq(START), eq(END), eq(CONFIG.ffillLimitDays())))
@@ -160,7 +160,7 @@ class Chapter3AssetResolverTest {
                 actualStart,
                 actualEnd,
                 CONFIG.ffillLimitDays()))
-                .thenReturn(List.of(new AvailableAsset("069500", "KODEX 200", "시장대표", null)));
+                .thenReturn(List.of(new AvailableAsset("069500", "KODEX 200", "국내 시장지수", null)));
 
         ResolvedChapter3Backtest resolved = resolver.resolve("SCENARIO_01", request);
 

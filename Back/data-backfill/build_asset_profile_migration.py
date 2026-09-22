@@ -24,6 +24,8 @@ from collectors import asset_sector, asset_size, listing
 
 MIGRATION_DIR = Path("..") / "src" / "main" / "resources" / "db" / "migration"
 MIGRATION_NAME = "V15__asset_profile.sql"
+# 이름으로 업종까지 쪼갤 수 있는지 살펴보는 것은 이 탭뿐이다. 리터럴로 적으면 분류표와 갈라진다.
+SECTOR_THEME = asset_sector.ETF_CATEGORIES[2]
 
 HEADER = """\
 -- S15P21A607-219
@@ -39,15 +41,16 @@ HEADER = """\
 -- size_won: 단일종목은 시가총액, ETF 는 순자산총액. 원 단위.
 -- category: 거르기 칩에 쓰는 값. **type 마다 어휘가 다르다.**
 --   STOCK → WICS 대분류 {sector_count}개 (에너지·소재·산업재·…)
---   ETF   → 네이버 금융 ETF 분류 (시장대표 · 섹터·테마 · 해외주식)
---   ETF 는 바스켓이라 시장대표 상품에 업종이 아예 없다. 실측으로도 섹터·테마 ETF 중
+--   ETF   → 네이버 금융 ETF 탭 (국내 시장지수 · 국내 업종·테마 · 해외 주식)
+--   ETF 는 바스켓이라 시장지수 상품에 업종이 아예 없다. 실측으로도 업종·테마 ETF 중
 --   이름에서 업종이 잡히는 것은 {theme_hit_rate}% 뿐이고, 나머지는 ESG·주주환원·삼성그룹처럼
 --   업종이 아니라 테마다. 한 축에 밀어넣으면 커버리지가 아니라 정확도가 깨진다.
 -- industry: 단일종목의 WICS 소분류 {industry_count}종. 목록 한 줄에 그대로 보여준다.
 --   대분류만 남기면 '반도체와반도체장비'처럼 쓸모 있는 이름을 버리게 된다. ETF 는 NULL.
 --
--- 둘 다 우리가 만든 분류가 아니다. WICS 는 FnGuide·한국거래소 업종 분류(GICS 와 층위가 같고
--- 증권사 HTS 가 쓰는 그것)이고, ETF 분류는 네이버 금융 ETF 탭이다.
+-- WICS 는 FnGuide·한국거래소 업종 분류(GICS 와 층위가 같고 증권사 HTS 가 쓰는 그것)를 그대로
+-- 가져온 것이다. ETF 는 네이버 금융 ETF 탭 코드로 가르되, 네이버 API 가 이름은 주지 않으므로
+-- 표시 이름은 우리가 정한다. 탭이 실제로 가르는 축이 국내/해외라 이름에 그것을 드러냈다.
 --
 -- asset_master 를 참조하지 않는다(FK 없음). 가격 데이터셋을 다시 반입할 때
 -- asset_master 가 TRUNCATE 되어도 이 표는 남고, 반대로 이 표를 갱신해도
@@ -142,7 +145,7 @@ def main() -> int:
         return 1
 
     theme_hits = [asset_sector.guess_etf_theme(row["name"]) for row in rows
-                  if row["category"] == "섹터·테마"]
+                  if row["category"] == SECTOR_THEME]
     theme_rate = round(100 * sum(1 for t in theme_hits if t) / max(len(theme_hits), 1))
 
     values = ",\n".join(
@@ -225,7 +228,7 @@ def _report(rows: list[dict], as_of: str, theme_rate: int) -> str:
             lines.append("")
 
     lines += [
-        "## 참고 — 섹터·테마 ETF 를 이름으로 업종까지 쪼개면",
+        f"## 참고 — {SECTOR_THEME} ETF 를 이름으로 업종까지 쪼개면",
         "",
         f"이름 키워드로 업종이 잡히는 비율은 **{theme_rate}%** 다. 스키마에는 넣지 않았다.",
         "안 잡히는 쪽이 커버리지 부족이 아니라 애초에 업종이 아닌 테마라, 억지로 넣으면 틀린 분류가 된다.",
@@ -234,7 +237,7 @@ def _report(rows: list[dict], as_of: str, theme_rate: int) -> str:
     themed: dict[str, list[dict]] = defaultdict(list)
     unthemed: list[dict] = []
     for row in rows:
-        if row["category"] != "섹터·테마":
+        if row["category"] != SECTOR_THEME:
             continue
         theme = asset_sector.guess_etf_theme(row["name"])
         (themed[theme] if theme else unthemed).append(row)

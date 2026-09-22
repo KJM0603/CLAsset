@@ -61,8 +61,18 @@ export const mockChapter3Scenario: Chapter3ScenarioResponse = {
 /** 시나리오 전체 기간에 계산 가능한 종목. 서버가 기간을 적용한 결과를 흉내 낸다. */
 export const mockChapter3Assets: Record<AssetType, AssetResponse[]> = {
   ETF: [
-    { code: '069500', name: 'KODEX 200', category: '시장대표', industry: null },
-    { code: '102110', name: 'TIGER 200', category: '시장대표', industry: null },
+    {
+      code: '069500',
+      name: 'KODEX 200',
+      category: '국내 시장지수',
+      industry: null,
+    },
+    {
+      code: '102110',
+      name: 'TIGER 200',
+      category: '국내 시장지수',
+      industry: null,
+    },
   ],
   STOCK: [
     {

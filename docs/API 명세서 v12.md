@@ -1093,8 +1093,8 @@ Authorization: Bearer {accessToken}
 
 ```json
 [
-  { "code": "069500", "name": "KODEX 200", "category": "시장대표", "industry": null },
-  { "code": "102110", "name": "TIGER 200", "category": "시장대표", "industry": null }
+  { "code": "069500", "name": "KODEX 200", "category": "국내 시장지수", "industry": null },
+  { "code": "102110", "name": "TIGER 200", "category": "국내 시장지수", "industry": null }
 ]
 ```
 
@@ -1785,7 +1785,7 @@ Authorization: Bearer {accessToken}
 3. 종목의 실제 가격 범위가 `data_start ≤ actualStart` 이고 `data_end ≥ actualEnd`인 종목만 후보로 선정한다. 현재 상장 상태나 상장일만으로 과거 거래 가능 여부를 판단하지 않는다.
 4. KRX 거래일 축에서 전체 기간의 가격을 검증하고, 엔진 정책상 허용치를 초과하는 연속 결측이 있는 종목을 제외한다.
 5. 규모 내림차순으로 선택 가능한 전체 목록을 반환한다. 규모는 단일종목이 시가총액, ETF가 순자산총액이며, 규모를 모르는 종목은 뒤로 보낸 뒤 이름 오름차순·동일 이름은 종목 코드 오름차순으로 잇는다. 규모 값 자체는 화면에 쓰지 않아 응답 본문에 싣지 않는다.
-6. 각 항목에 화면 거르기용 `category`와 `industry`를 함께 싣는다. **`type`마다 어휘가 다르다.** 단일종목의 `category`는 WICS 대분류(`에너지`·`소재`·`산업재`·`경기관련소비재`·`필수소비재`·`건강관리`·`금융`·`IT`·`커뮤니케이션서비스`·`유틸리티`)이고, ETF는 네이버 금융 ETF 분류(`시장대표`·`섹터·테마`·`해외주식`)다. ETF는 바스켓이라 시장대표 상품에 업종이 아예 없어 단일종목과 같은 축으로 묶지 않는다.
+6. 각 항목에 화면 거르기용 `category`와 `industry`를 함께 싣는다. **`type`마다 어휘가 다르다.** 단일종목의 `category`는 WICS 대분류(`에너지`·`소재`·`산업재`·`경기관련소비재`·`필수소비재`·`건강관리`·`금융`·`IT`·`커뮤니케이션서비스`·`유틸리티`)이고, ETF는 네이버 금융 ETF 탭(`국내 시장지수`·`국내 업종·테마`·`해외 주식`)이다. ETF는 바스켓이라 시장지수 상품에 업종이 아예 없어 단일종목과 같은 축으로 묶지 않는다. 탭 코드는 네이버 것이지만 표시 이름은 서비스가 정한다 — 탭이 가르는 축이 국내/해외라 이름에 그것을 드러냈다.
 7. `industry`는 단일종목의 WICS 소분류(예: `반도체와반도체장비`)이며 ETF는 `null`이다. 단일종목 목록은 `category`·`industry`를 연동 드롭다운으로 거르고, 분류가 셋뿐인 ETF 목록은 `category` 칩으로 거른다. 두 분류 모두 우리가 만든 것이 아니라 WICS(FnGuide·한국거래소)와 네이버 금융 분류를 그대로 가져온 값이다. 모르는 종목은 `null`이며 목록에서 빠지지는 않는다.
 8. 규모와 분류 모두 표시 전용이고 백테스트 계산에는 쓰지 않는다. 분석 시작일 시점이 아니라 수집 시점 스냅샷이다(ETF 순자산총액은 과거 시점 값을 구할 수 없다).
 
@@ -1793,8 +1793,8 @@ Authorization: Bearer {accessToken}
 
 ```json
 [
-  { "code": "069500", "name": "KODEX 200", "category": "시장대표", "industry": null },
-  { "code": "102110", "name": "TIGER 200", "category": "시장대표", "industry": null }
+  { "code": "069500", "name": "KODEX 200", "category": "국내 시장지수", "industry": null },
+  { "code": "102110", "name": "TIGER 200", "category": "국내 시장지수", "industry": null }
 ]
 ```
 
