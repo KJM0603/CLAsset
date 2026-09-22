@@ -114,7 +114,7 @@ pipeline {
     skipDefaultCheckout()
     disableConcurrentBuilds()
     timestamps()
-    timeout(time: 30, unit: 'MINUTES')
+    timeout(time: 40, unit: 'MINUTES')
     // 커밋 상태 게시에 쓰는 GitLab 연결 (casc.yaml gitLabConnectionConfig). deployStatus 참고
     gitLabConnection('classet-gitlab')
   }
@@ -182,7 +182,7 @@ pipeline {
           env.FE_CHANGED = (all || files.any { it.startsWith('Front/') }) ? 'true' : 'false'
           // nginx conf 만 자동 반영(reload). compose 의 nginx 서비스 정의·db/init·jenkins 는 사람이 반영한다 (05 §13.3, §14.6)
           env.NGINX_CHANGED = (!all && files.any { it.startsWith('Infra/nginx/') }) ? 'true' : 'false'
-          def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') || it == 'Infra/docker-compose.monitoring.yml' || it.startsWith('Infra/monitoring/') }
+          def manual = files.findAll { it.startsWith('Infra/db/') || it.startsWith('Infra/jenkins/') || it == 'Infra/docker-compose.monitoring.yml' || it.startsWith('Infra/monitoring/') || it.startsWith('Infra/sonarqube/') }
           if (manual) { echo "수동 반영 필요 (파이프라인이 다루지 않음): ${manual.join(', ')} → 05 §13.3 / §14.6 / 모니터링은 §15" }
           // 6a 가 멈추는 조건. 선행 작업(마이그레이션 뒤 백필·refresh 같은 것)이 실제로 필요할 수 있는 변경만 고른다.
           // 마이그레이션 파일은 위 diff 에 들어 있고, data-backfill 은 배포 대상이 아니라 제외돼 있어 따로 본다.
@@ -650,6 +650,25 @@ pipeline {
           archiveArtifacts artifacts: 'deploy-record.json', allowEmptyArchive: true
           // 여기까지 왔으면 이번 커밋의 배포 대상은 전부 반영됐다 (바뀐 게 없어도 성립). post 가 마커·latest.json 을 갱신한다
           env.DEPLOY_DONE = 'true'
+        }
+      }
+    }
+
+    // 배포와 기록이 끝난 뒤 분석한다. 서버 미설정은 건너뛰고 실패는 경고로만 남긴다.
+    stage('10a SonarQube 분석') {
+      when { expression { env.BE_CHANGED == 'true' || env.FE_CHANGED == 'true' } }
+      steps {
+        script {
+          env.FAILED_STAGE = env.STAGE_NAME
+          catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', catchInterruptions: false) {
+            timeout(time: 12, unit: 'MINUTES') {
+              def rc = sh(script: 'bash "$REPO/Infra/scripts/sonar-scan.sh"', returnStatus: true)
+              if (rc != 0) {
+                env.WARNINGS = "${env.WARNINGS ?: ''}SonarQube 분석/품질 기준 실패(rc=${rc}); "
+                unstable('SonarQube 경고. 서비스 배포는 완료됨. /sonar/에서 결과 확인')
+              }
+            }
+          }
         }
       }
     }
