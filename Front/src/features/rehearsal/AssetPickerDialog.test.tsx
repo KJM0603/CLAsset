@@ -115,7 +115,7 @@ it('아무것도 고르지 않았으면 빈 안내를 보여준다', () => {
   expect(screen.getByText(/아직 고른 종목이 없어요/)).toBeTruthy();
 });
 
-it('분류로 걸러내고 전체로 되돌린다', async () => {
+it('업종으로 걸러내고 전체로 되돌린다', async () => {
   const user = userEvent.setup();
   setup();
 
@@ -123,32 +123,110 @@ it('분류로 걸러내고 전체로 되돌린다', async () => {
     screen
       .getAllByRole('checkbox')
       .map((box) => box.closest('label')?.textContent);
+  const sector = () => screen.getByRole('combobox', { name: '업종 거르기' });
 
   // 분류를 모르는 종목도 '기타'로 닿을 수 있어야 목록에서 사라지지 않는다.
-  expect(screen.getByRole('button', { name: '전체 4' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '기타 1' })).toBeTruthy();
+  expect([...sector().options].map((option) => option.textContent)).toEqual([
+    '전체 4개',
+    '경기관련소비재 2개',
+    '건강관리 1개',
+    '기타 1개',
+  ]);
 
-  await user.click(screen.getByRole('button', { name: '건강관리 1' }));
+  await user.selectOptions(sector(), '건강관리');
   expect(names()).toEqual(['동화약품000020 · 제약']);
   expect(screen.getByText('1개 · 0개 선택')).toBeTruthy();
 
-  // 분류는 겹치지 않으므로 여러 개를 고르면 합집합이다.
-  await user.click(screen.getByRole('button', { name: '기타 1' }));
-  expect(names()).toEqual(['동화약품000020 · 제약', '프로필 없음000030']);
+  await user.selectOptions(sector(), '기타');
+  expect(names()).toEqual(['프로필 없음000030']);
 
-  await user.click(screen.getByRole('button', { name: '전체 4' }));
+  await user.selectOptions(sector(), '');
   expect(names()).toEqual(SERVER_ORDER);
+});
+
+it('세부 업종은 업종을 고른 뒤에만 고를 수 있다', async () => {
+  const user = userEvent.setup();
+  setup();
+
+  const names = () =>
+    screen
+      .getAllByRole('checkbox')
+      .map((box) => box.closest('label')?.textContent);
+  const detail = () =>
+    screen.getByRole('combobox', { name: '세부 업종 거르기' });
+
+  expect((detail() as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.getByText('업종을 먼저 골라 주세요')).toBeTruthy();
+
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: '업종 거르기' }),
+    '경기관련소비재',
+  );
+  expect((detail() as HTMLSelectElement).disabled).toBe(false);
+  expect(
+    [...(detail() as HTMLSelectElement).options].map((o) => o.textContent),
+  ).toEqual(['전체', '자동차 1개', '섬유,의류,신발,호화품 1개']);
+
+  await user.selectOptions(detail(), '자동차');
+  expect(names()).toEqual(['KR모터스000040 · 자동차']);
+
+  // 업종을 바꾸면 이전 세부 업종은 그 안에 없다. 빈 목록 대신 풀린 상태로 돌아간다.
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: '업종 거르기' }),
+    '건강관리',
+  );
+  expect((detail() as HTMLSelectElement).value).toBe('');
+  expect(names()).toEqual(['동화약품000020 · 제약']);
 });
 
 it('거른 분류에 맞는 종목이 없으면 거르기를 되돌리라고 알린다', async () => {
   const user = userEvent.setup();
   setup();
 
-  await user.click(screen.getByRole('button', { name: '건강관리 1' }));
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: '업종 거르기' }),
+    '건강관리',
+  );
   await user.type(
     screen.getByRole('textbox', { name: '종목명 또는 코드 검색' }),
     '경방',
   );
 
   expect(screen.getByText(/고른 분류에 맞는 종목이 없어요/)).toBeTruthy();
+});
+
+it('ETF 목록은 분류가 셋뿐이라 칩으로 거른다', async () => {
+  const user = userEvent.setup();
+  const etfItems = [
+    { code: '069500', name: 'KODEX 200', category: '시장대표', industry: null },
+    {
+      code: '133690',
+      name: 'TIGER 미국나스닥100',
+      category: '해외주식',
+      industry: null,
+    },
+    {
+      code: '091160',
+      name: 'KODEX 반도체',
+      category: '섹터·테마',
+      industry: null,
+    },
+  ];
+  render(
+    <AssetPickerDialog
+      type="ETF"
+      items={etfItems}
+      selectedCodes={[]}
+      onClose={vi.fn()}
+      onConfirm={vi.fn()}
+    />,
+  );
+
+  expect(screen.queryByRole('combobox', { name: '업종 거르기' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: '해외주식 1' }));
+  expect(
+    screen
+      .getAllByRole('checkbox')
+      .map((box) => box.closest('label')?.textContent),
+  ).toEqual(['TIGER 미국나스닥100133690']);
 });
