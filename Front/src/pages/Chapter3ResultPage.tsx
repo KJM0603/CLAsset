@@ -24,7 +24,7 @@ import {
   valueTone,
 } from '@/features/rehearsal/format';
 import { assetGroupNames } from '@/features/rehearsal/issueLabels';
-import queenAntPop from '@/assets/learning/char-queen-pop.png';
+import { imageAssets } from '@/assets/imageAssets';
 import type { AssetGroup } from '@/features/rehearsal/types';
 import type { Chapter3BacktestResponse } from '@/features/learning/types';
 
@@ -331,7 +331,7 @@ function CompletionDialog({
 }) {
   return (
     <ChapterCompletionDialog
-      image={queenAntPop}
+      image={imageAssets.charQueenPop.src}
       imageAlt="여왕개미 캐릭터"
       title={
         <>

@@ -14,8 +14,25 @@ describe('questionVisuals', () => {
       expect(visual, question.id).toBeDefined();
       expect(visual?.symbol).toBeTruthy();
       expect(visual?.description).toBeTruthy();
-      expect(visual?.image?.src).toBeTruthy();
+      expect(visual?.image?.asset.src).toBeTruthy();
       expect(visual?.image?.alt).toBeTruthy();
+    }
+  });
+
+  /*
+   * 폭 후보와 sizes 가 빠지면 브라우저가 늘 가장 큰 파일을 고른다. 파일만 작아지고
+   * 실제로 받는 바이트는 그대로인 상태라, 변환했다는 사실만으로 통과시키지 않는다.
+   */
+  it('문항 이미지에 폭 후보와 표시 폭을 함께 제공한다', () => {
+    for (const question of mockTestContent.questions) {
+      const image = questionVisuals[question.id]?.image;
+      if (!image) continue;
+
+      expect(image.asset.srcSet, question.id).toMatch(/\d+w/);
+      expect(image.asset.sizes, question.id).toBeTruthy();
+      expect(image.asset.sizes, question.id).not.toBe('100vw');
+      expect(image.asset.width, question.id).toBeGreaterThan(0);
+      expect(image.asset.height, question.id).toBeGreaterThan(0);
     }
   });
 

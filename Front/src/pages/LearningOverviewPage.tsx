@@ -35,10 +35,8 @@ import type {
   ChapterContentResponse,
   LearningProgress,
 } from '@/features/learning/types';
-import eggImage from '@/assets/landing/char-egg-v3.png';
-import littleAntImage from '@/assets/landing/char-little-v2.png';
-import queenAntImage from '@/assets/landing/char-queen-v4.png';
-import workerAntImage from '@/assets/landing/char-worker-v2.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 
 /** 진도 API가 늦어도 전체 화면 진입을 계속 막지 않는 최대 시간. */
 const PROGRESS_WAIT_MS = 5000;
@@ -243,12 +241,20 @@ export default function LearningOverviewPage() {
       ? '/learning/chapters/1'
       : learningPath(currentPage.page.pageId);
   const stage = chapter3Completed
-    ? { name: '여왕개미', image: queenAntImage, alt: '여왕개미 캐릭터' }
+    ? { name: '여왕개미', image: imageAssets.charQueen, alt: '여왕개미 캐릭터' }
     : chapter2Completed
-      ? { name: '일개미', image: workerAntImage, alt: '일개미 캐릭터' }
+      ? {
+          name: '일개미',
+          image: imageAssets.charWorkerV2,
+          alt: '일개미 캐릭터',
+        }
       : chapter1Completed
-        ? { name: '작은 개미', image: littleAntImage, alt: '작은 개미 캐릭터' }
-        : { name: '알', image: eggImage, alt: '알 캐릭터' };
+        ? {
+            name: '작은 개미',
+            image: imageAssets.charLittleV2,
+            alt: '작은 개미 캐릭터',
+          }
+        : { name: '알', image: imageAssets.charEgg, alt: '알 캐릭터' };
   const next = chapter3Completed
     ? {
         label: '학습 전 과정 수료',
@@ -292,8 +298,8 @@ export default function LearningOverviewPage() {
           </p>
         </div>
         <div className="col-start-2 row-start-1 flex size-22 shrink-0 items-end justify-center overflow-hidden rounded-full bg-tint md:row-span-2 md:size-38">
-          <img
-            src={stage.image}
+          <ResponsiveImage
+            asset={stage.image}
             alt={stage.alt}
             className="max-h-[88%] w-auto"
           />

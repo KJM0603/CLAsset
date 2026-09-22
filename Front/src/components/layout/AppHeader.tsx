@@ -5,7 +5,8 @@ import {
   useNavigate,
   type NavLinkRenderProps,
 } from 'react-router';
-import logoImage from '@/assets/landing/logo-classet.png';
+import { imageAssets } from '@/assets/imageAssets';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 import { useAuth } from '@/features/auth/AuthProvider';
 
 const guestNavLinkClassName = ({ isActive }: NavLinkRenderProps) =>
@@ -63,11 +64,9 @@ export default function AppHeader() {
           aria-label="CLAsset 홈"
           className="inline-flex h-full w-fit shrink-0 items-center"
         >
-          <img
-            src={logoImage}
+          <ResponsiveImage
+            asset={imageAssets.logo}
             alt="CLAsset"
-            width="2576"
-            height="630"
             className="h-5.5 w-auto md:h-7"
           />
         </Link>

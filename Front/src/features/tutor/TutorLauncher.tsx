@@ -1,6 +1,5 @@
 import type { Ref } from 'react';
-import antIdle from '@/assets/tutor/tutor-ant-idle.png';
-import antSmile from '@/assets/tutor/tutor-ant-smile.png';
+import { imageAssets } from '@/assets/imageAssets';
 
 /** 기본 얼굴과 웃는 얼굴을 같은 자리에 겹친다. 글자 대신 버튼의 `aria-label`이 이름이라 그림은 장식이다. */
 const ANT_CLASS_NAME =
@@ -69,13 +68,13 @@ export default function TutorLauncher({
         <span className="absolute inset-0 overflow-hidden rounded-full border-2 border-primary bg-tint shadow-lg">
           {/* 두 장을 겹쳐 두고 투명도만 바꿔서, 올렸을 때 웃는 얼굴을 새로 내려받느라 깜빡이지 않게 한다. */}
           <img
-            src={antIdle}
+            src={imageAssets.tutorAntIdle.src}
             alt=""
             draggable={false}
             className={`${ANT_CLASS_NAME} group-hover/launcher:opacity-0 group-focus-visible/button:opacity-0 group-active/button:opacity-0`}
           />
           <img
-            src={antSmile}
+            src={imageAssets.tutorAntSmile.src}
             alt=""
             draggable={false}
             className={`${ANT_CLASS_NAME} opacity-0 group-hover/launcher:opacity-100 group-focus-visible/button:opacity-100 group-active/button:opacity-100`}
