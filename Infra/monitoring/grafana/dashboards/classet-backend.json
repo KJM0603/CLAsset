@@ -170,6 +170,42 @@
           "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\",fstype=~\"ext4|xfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype=~\"ext4|xfs\"}) * 100"
         }
       ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "컨테이너별 CPU (서비스 서버, 코어 1개 = 100%)",
+      "description": "cAdvisor. 4코어라 최대 400%. Jenkins 빌드가 docker run 으로 띄우는 테스트·빌드 컨테이너는 이름이 무작위라 빌드 동안만 따로 보인다 (05 §15.10)",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        {
+          "refId": "cpu",
+          "legendFormat": "{{name}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name!=\"\"}[1m])) * 100"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "컨테이너별 메모리 (서비스 서버)",
+      "description": "cAdvisor working set = 커널이 쉽게 되찾을 수 없는 메모리. 메모리 부족 강제 종료(OOM) 알림이 오면 여기서 누가 늘었는지 본다 (05 §15.10)",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        {
+          "refId": "mem",
+          "legendFormat": "{{name}}",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"})"
+        }
+      ]
     }
   ]
 }
