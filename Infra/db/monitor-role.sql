@@ -1,6 +1,8 @@
 -- 감시 전용 DB 계정 classet_monitor (S15P21A607-214, 05 §15.11). postgres_exporter 가 이 계정으로 통계만 읽는다.
 --
--- 권한: pg_monitor 멤버(통계 뷰·설정 읽기)뿐이다. 앱 테이블은 읽지 못하고, 기본 트랜잭션도 읽기 전용이다. 동시 연결은 3개까지.
+-- 권한: pg_monitor 멤버(통계 뷰·설정 읽기)뿐이다. 앱 테이블·스키마에 아무 권한도 주지 않는 것이 실제 방어선이다.
+--   default_transaction_read_only 는 실수 방지용 기본값일 뿐이다 — 세션에서 SET 으로 끌 수 있다. 이 계정에 권한을 더할 때는 그 점을 전제로 본다.
+--   동시 연결은 3개까지.
 -- 실행: 관리자 계정으로 한 번. 이미 있으면 비밀번호·연결 한도만 다시 맞춘다(여러 번 돌려도 된다).
 --   서버 Infra/ 에서 (.env 를 셸에 올리지 않고 컨테이너에 키 이름만 넘긴다):
 --     C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
@@ -13,7 +15,12 @@
 \getenv pw MONITOR_DB_PASSWORD
 \if :{?pw}
 \else
-DO $$ BEGIN RAISE EXCEPTION 'MONITOR_DB_PASSWORD 가 없다. exec -e MONITOR_DB_PASSWORD 로 넘긴다'; END $$;
+\set pw ''
+\endif
+-- 없을 때와 빈 값일 때 모두 멈춘다. 빈 비밀번호로 계정을 만들면 로그인이 안 돼 exporter 가 "DB 응답 없음"을 울린다
+SELECT length(:'pw') = 0 AS pw_empty \gset
+\if :pw_empty
+DO $$ BEGIN RAISE EXCEPTION 'MONITOR_DB_PASSWORD 가 없거나 비었다. .env 값을 확인하고 exec -e MONITOR_DB_PASSWORD 로 넘긴다'; END $$;
 \endif
 
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'classet_monitor') AS need_create \gset

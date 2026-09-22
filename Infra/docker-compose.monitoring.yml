@@ -114,7 +114,7 @@ services:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
     restart: unless-stopped
     # DB 자체 상태 — 살아 있는지, 연결 수, 크기, 잠금, 트랜잭션 (S15P21A607-214, 05 §15.11). backend 지표는 앱 쪽 커넥션 풀만 보여서
-    # DB 가 멈추거나 다른 클라이언트가 연결을 다 잡아도 몰랐다. 감시 전용 계정 classet_monitor(pg_monitor, 읽기 전용,
+    # DB 가 멈추거나 다른 클라이언트가 연결을 다 잡아도 몰랐다. 감시 전용 계정 classet_monitor(pg_monitor 외 권한 없음,
     # 연결 3개)로 붙는다 — 계정은 Infra/db/monitor-role.sql 로 한 번 만든다. 포트를 열지 않는다
     environment:
       DATA_SOURCE_URI: db:5432/${POSTGRES_DB:?POSTGRES_DB is required}?sslmode=disable
