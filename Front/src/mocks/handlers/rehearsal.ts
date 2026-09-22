@@ -31,6 +31,30 @@ const assets: Record<AssetType, Array<AssetResponse & { since: string }>> = {
       category: '시장대표',
       since: '2008-04-03',
     },
+    {
+      code: '133690',
+      name: 'TIGER 미국나스닥100',
+      category: '해외주식',
+      since: '2010-10-18',
+    },
+    {
+      code: '360750',
+      name: 'TIGER 미국S&P500',
+      category: '해외주식',
+      since: '2020-08-07',
+    },
+    {
+      code: '091160',
+      name: 'KODEX 반도체',
+      category: '섹터·테마',
+      since: '2006-06-27',
+    },
+    {
+      code: '091170',
+      name: 'KODEX 은행',
+      category: '섹터·테마',
+      since: '2006-06-27',
+    },
   ],
   STOCK: [
     {
