@@ -89,6 +89,6 @@ class LearningOpenApiSchemaTest {
         assertThat(chapter3.referencedSchemas.get("Chapter3BacktestAssetResponse").getProperties())
                 .containsKeys("type", "code", "name", "amount");
         assertThat(rehearsal.referencedSchemas.get("AssetResponse").getProperties())
-                .containsOnlyKeys("code", "name");
+                .containsOnlyKeys("code", "name", "category", "industry");
     }
 }
