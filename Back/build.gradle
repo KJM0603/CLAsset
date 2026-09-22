@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'jacoco'
+    id 'org.sonarqube' version '7.5.0.8588'
     id 'org.springframework.boot' version '3.5.16'
     id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -113,5 +114,24 @@ tasks.named('jacocoTestReport') {
         xml.required = true
         csv.required = true
         html.required = true
+    }
+}
+
+// dev 한 브랜치만 분석. FE 테스트는 소스와 중복 집계하지 않는다.
+sonar {
+    properties {
+        property 'sonar.projectKey', 'classet-dev'
+        property 'sonar.projectName', 'Classet dev'
+        property 'sonar.projectBaseDir', projectDir.parentFile.absolutePath
+        property 'sonar.sources', 'Back/src/main/java,Back/backtest-engine/src/main/java,Front/src'
+        property 'sonar.tests', 'Back/src/test/java,Back/backtest-engine/src/test/java,Front/src'
+        property 'sonar.test.inclusions', '**/src/test/**,**/*.test.*,**/*.spec.*'
+        property 'sonar.exclusions', '**/*.test.*,**/*.spec.*'
+        property 'sonar.java.binaries', 'Back/build/classes/java/main,Back/backtest-engine/build/classes/java/main'
+        property 'sonar.java.test.binaries', 'Back/build/classes/java/test,Back/backtest-engine/build/classes/java/test'
+        property 'sonar.coverage.jacoco.xmlReportPaths', 'Back/build/reports/jacoco/test/jacocoTestReport.xml'
+        property 'sonar.sourceEncoding', 'UTF-8'
+        // 계산 엔진·FE는 아직 커버리지를 수집하지 않는다. 앱 JaCoCo만 표시한다.
+        property 'sonar.coverage.exclusions', 'Front/**,Back/backtest-engine/**'
     }
 }
