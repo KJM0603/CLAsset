@@ -38,7 +38,7 @@
 S15P21A607
 ├── Front    프론트엔드 (React + Vite)
 ├── Back     백엔드 (Spring Boot)
-├── Infra    인프라 및 배포 (compose, nginx, Jenkins, docs)
+├── Infra    인프라 및 배포 (compose, nginx, Jenkins, 모니터링, SonarQube, 운영 스크립트, docs)
 ├── AI       AI 서버(FastAPI) 및 데이터 파이프라인(PySpark)
 └── CONVENTION.md
 ```
@@ -51,10 +51,10 @@ S15P21A607
 | 백엔드 | Java, Spring Boot, Spring Security(JWT), JPA, Flyway | Java 21, Spring Boot 3.5.x |
 | 데이터베이스 | PostgreSQL | 17 |
 | AI 서버 | Python, FastAPI, SSAFY GMS API (오프라인 파이프라인 안에서만 사용) | Python 3.12 |
-| 데이터 파이프라인 | Hadoop 싱글노드, PySpark | Hadoop 3.5 이상, Spark 3.5.x 이상, Java 17 |
-| 인프라 | AWS EC2 2대(서비스/데이터), Docker Compose, nginx, Jenkins, Let's Encrypt | |
-| 모니터링 | Prometheus, Grafana | |
-| 코드 품질 | Husky, commitlint, ESLint (구현됨) / gitleaks, JUnit + JaCoCo, Trivy (도입 예정) | |
+| 데이터 파이프라인 | Hadoop 싱글노드(HDFS·YARN), PySpark | Hadoop 3.5.0, PySpark 4.1.3, Java 17 (데이터 서버 호스트) |
+| 인프라 | AWS EC2 2대(서비스/데이터), Docker Compose, nginx, Jenkins(배포 잡·MR 검증 잡), Let's Encrypt | nginx 1.30.4 |
+| 모니터링 | Prometheus, Grafana(알림 → Mattermost), node-exporter, Blackbox exporter, cAdvisor, postgres_exporter, Loki, Alloy, 데이터 서버의 서비스 서버 바깥 감시 | Prometheus 3.14.0, Grafana 13.0.8, Loki 3.7.8 |
+| 코드 품질 | Husky, commitlint, ESLint (로컬 커밋) / JUnit + JaCoCo, Trivy, SonarQube (배포 잡) / gitleaks (MR 검증 잡) | Trivy 0.74.0, gitleaks 8.30.1, SonarQube 26.9 Community |
 
 버전 열은 목표값이며 각 파트 초기 설정 시 호환성을 확인해 확정합니다. 요약 기준은 [Infra/docs/03-개발환경-가이드.md](./Infra/docs/03-개발환경-가이드.md) §1이며, 파트별 설정 파일이 생기면 그 파일이 정본입니다.
 
@@ -65,7 +65,7 @@ S15P21A607
 **공통**
 
 - 루트에서 `npm install` 1회 → 커밋 검사 훅 활성화. 커밋 메시지는 `type(S15P21A607-티켓): 내용`.
-- 새 환경변수를 코드에 추가하면 같은 커밋에서 `Infra/.env.example`에도 추가합니다. 빠지면 배포가 실패합니다(환경변수 검사 스크립트 도입 후. 그 전까지는 PR 리뷰에서 확인).
+- 새 환경변수를 코드에 추가하면 같은 커밋에서 `Infra/.env.example`에도 추가합니다. 빠지면 커밋 검사(pre-commit)와 배포 3단계 환경변수 검사(`Infra/scripts/check-env.sh`)에서 막힙니다.
 - `.env`, `*.pem`, `.htpasswd`, 데이터 파일(`*.csv`, `*.parquet`)은 커밋하지 않습니다.
 - 로컬 DB는 `docker compose -f Infra/docker-compose.yml -f Infra/docker-compose.dev.yml up -d` (PostgreSQL이 `127.0.0.1:15432`).
 
@@ -89,6 +89,8 @@ S15P21A607
 **서버**
 
 - EC2에 접속하는 사람은 [Infra/docs/02-EC2-운영-주의사항.md](./Infra/docs/02-EC2-운영-주의사항.md)를 반드시 읽습니다. 22번 포트 차단·UFW disable·공개키 삭제는 복구 불가입니다.
+- 열린 포트는 서비스 서버 22·80·443, 데이터 서버 22(9100은 서비스 서버에서만)뿐입니다. 관리 화면은 nginx 경로 `/jenkins/`·`/grafana/`·`/sonar/`로만 들어갑니다(호스트 포트 없음).
+- dev에 병합하면 Jenkins(`classet-deploy`)가 운영에 자동 배포합니다. dev로 가는 MR은 검증 잡(`classet-verify`: 테스트·마이그레이션 번호·비밀값 검사)을 통과해야 병합되고, 마이그레이션·백필이 바뀐 배포는 인프라 담당이 승인해야 나갑니다. 자세한 흐름은 [Infra/docs/01-인프라-아키텍처.md](./Infra/docs/01-인프라-아키텍처.md) §5입니다.
 
 ## 협업 컨벤션
 

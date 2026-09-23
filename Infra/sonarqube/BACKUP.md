@@ -20,7 +20,7 @@ install -m 700 Infra/scripts/backup-sonar-pull.sh ~/classet-ops/backup-sonar-pul
 
 `pg_dump -Fc` 결과를 `.partial`에 쓰고 목록 검사에 성공한 경우에만 `.dump`로 공개한다. SHA-256 파일도 생성한다. 데이터 서버는 기존 `classet-service` SSH 별칭으로 전송하고, 최신 사본의 원본/사본 SHA-256과 26시간 신선도를 확인한다. 원본의 삭제를 사본에 전파하지 않는다. 두 스크립트 모두 flock으로 중복 실행을 방지한다.
 
-실행 결과는 각 폴더의 `backup.log`, `pull.log`에 남긴다. 데이터 서버의 node_exporter 텍스트파일 `classet_sonar_backup.prom`에서 마지막 전송 성공 여부와 최신 덤프 시각을 수집한다. Grafana의 **SonarQube 오프사이트 백업 오래됨** 규칙은 사본이 30시간 이상 오래되거나 지표가 사라진 상태가 30분 지속되면 기존 운영 알림 채널로 알린다. 백업 완료와 매일 예약 실행의 첫 관측은 구분한다.
+실행 결과는 각 폴더의 `backup.log`, `pull.log`에 남긴다. 데이터 서버의 node_exporter 텍스트파일 `classet_sonar_backup.prom`에서 마지막 전송 성공 여부와 최신 덤프 시각을 수집한다. Grafana의 **SonarQube 오프사이트 백업 오래됨** 규칙은 사본이 30시간 이상 오래되거나 지표가 사라진 상태가 30분 지속되면 기존 운영 알림 채널로 알린다. 백업 완료와 매일 예약 실행의 첫 관측은 구분한다. 첫 예약 실행은 2026-09-23에 확인했다: 서비스 서버 04:45 `sonar-20260923-044501.dump`(10,729,159바이트) OK, 데이터 서버 05:15 같은 덤프 SHA-256 확인 OK(각 `backup.log`·`pull.log` 마지막 줄).
 
 수동 실행은 위 설치 경로의 스크립트를 호출한다. 장애 시 원본/사본 로그와 Docker 상태, 데이터 서버의 서비스 서버 SSH 접속부터 점검한다. 운영 DB 비밀번호는 로그나 명령 인자로 출력하지 않는다.
 
