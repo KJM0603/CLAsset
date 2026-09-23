@@ -1060,7 +1060,7 @@ interface HoldingInput {
 }
 
 /**
- * 시연용 종목 분해. 담은 순서에 따라 수익률을 벌려 종목마다 다르게 보이게 하되,
+ * 시연용 종목 분해. 담은 순서에 따라 수익률을 벌려(배율 0.2~1.8) 종목마다 다르게 보이게 하되,
  * 금액 가중 평균이 주식 자산군 수익률(rate)과 같아 기여 합이 STOCK 기여와 맞는다.
  */
 function mockHoldings(
@@ -1074,11 +1074,12 @@ function mockHoldings(
     (sum, item, index) => sum + (item.amount / stockTotal) * index,
     0,
   );
+  const spread = Math.max(items.length - 1, 1);
   return items
     .filter((item) => item.amount > 0)
     .map((item) => {
       const index = items.indexOf(item);
-      const returnRate = rate * (1 + 0.8 * (index - center));
+      const returnRate = rate * (1 + (0.8 * (index - center)) / spread);
       const ratio = item.amount / totalAmount;
       return {
         type: item.type,

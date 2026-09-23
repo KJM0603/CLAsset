@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import HoldingContributionList, {
-  hasHoldingBreakdown,
-} from './HoldingContributionList';
+import userEvent from '@testing-library/user-event';
+import HoldingContributionList from './HoldingContributionList';
+import { hasHoldingBreakdown } from './holdingBreakdown';
 import type { HoldingContribution } from './types';
 
 /** 담은 순서: ETF → 단일종목. 기여 크기 순서(B가 가장 큼)와 다르다. */
@@ -56,4 +56,35 @@ it('종목이 둘 이상일 때만 나눠 보여 줄 대상이다', () => {
   expect(hasHoldingBreakdown([])).toBe(false);
   expect(hasHoldingBreakdown(holdings.slice(0, 1))).toBe(false);
   expect(hasHoldingBreakdown(holdings)).toBe(true);
+});
+
+it('많이 담으면 앞쪽만 펼치고, 합계는 펼치기 전에도 전체 종목 기준이다', async () => {
+  const many: HoldingContribution[] = Array.from({ length: 12 }, (_, i) => ({
+    type: 'STOCK',
+    code: String(i).padStart(6, '0'),
+    name: `종목${i}`,
+    ratio: 0.05,
+    returnRate: 0.2,
+    contribution: 0.01,
+  }));
+  render(<HoldingContributionList holdings={many} visibleCount={5} />);
+  expect(screen.getAllByRole('listitem')).toHaveLength(5);
+  expect(
+    screen.getByText('종목 기여 합계 = 주식 자산군 기여').parentElement
+      ?.textContent,
+  ).toContain('+12.0%p');
+
+  await userEvent.click(
+    screen.getByRole('button', { name: '나머지 7개 더 보기' }),
+  );
+  expect(screen.getAllByRole('listitem')).toHaveLength(12);
+  expect(screen.getAllByRole('listitem')[11]?.textContent).toContain('종목11');
+
+  await userEvent.click(screen.getByRole('button', { name: '접기' }));
+  expect(screen.getAllByRole('listitem')).toHaveLength(5);
+});
+
+it('기준 개수 이하면 펼치기 버튼이 없다', () => {
+  render(<HoldingContributionList holdings={holdings} />);
+  expect(screen.queryByRole('button')).toBeNull();
 });

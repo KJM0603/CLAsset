@@ -24,9 +24,8 @@ import {
 } from '@/features/interpretation/model';
 import { useResultInterpretation } from '@/features/interpretation/useResultInterpretation';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
-import HoldingContributionList, {
-  hasHoldingBreakdown,
-} from '@/features/rehearsal/HoldingContributionList';
+import HoldingContributionList from '@/features/rehearsal/HoldingContributionList';
+import { hasHoldingBreakdown } from '@/features/rehearsal/holdingBreakdown';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
 import { comparisonName } from '@/features/rehearsal/comparisonLabels';
 import {
@@ -339,7 +338,7 @@ function IntervalSection({
           표시할 주요 변동 구간이 없어요.
         </p>
       ) : (
-        <ol className="mt-5 grid gap-3 md:grid-cols-2">
+        <ol className="mt-5 grid items-start gap-3 md:grid-cols-2">
           {intervals.map((interval, index) => (
             <li
               key={interval.intervalId}
@@ -378,7 +377,10 @@ function IntervalSection({
                     주식 안에서 종목별로 보기 ({interval.holdings.length}개)
                   </summary>
                   <div className="mt-3">
-                    <HoldingContributionList holdings={interval.holdings} />
+                    <HoldingContributionList
+                      holdings={interval.holdings}
+                      visibleCount={5}
+                    />
                   </div>
                 </details>
               )}
@@ -1014,7 +1016,7 @@ function RehearsalResultPageContent({
             수익률이 커도 비중이 작으면 포트폴리오에 더해진 몫(기여)은 작아요.
           </p>
           <div className="mt-5">
-            <HoldingContributionList holdings={execution.holdings} />
+            <HoldingContributionList holdings={execution.holdings} wide />
           </div>
         </Card>
       )}
