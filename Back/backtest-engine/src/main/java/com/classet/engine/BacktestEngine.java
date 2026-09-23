@@ -13,12 +13,14 @@ import com.classet.engine.api.EngineConfig;
 import com.classet.engine.api.EngineException;
 import com.classet.engine.api.ErrorCode;
 import com.classet.engine.api.Holding;
+import com.classet.engine.api.HoldingContribution;
 import com.classet.engine.api.IntervalReport;
 import com.classet.engine.api.IntervalType;
 import com.classet.engine.api.RebalanceSummary;
 import com.classet.engine.api.RebalancingPolicy;
 import com.classet.engine.core.ContributionCalc;
 import com.classet.engine.core.GridComparator;
+import com.classet.engine.core.HoldingContributionCalc;
 import com.classet.engine.core.IntervalMerger;
 import com.classet.engine.core.Metrics;
 import com.classet.engine.core.PeriodResolver;
@@ -261,7 +263,8 @@ public final class BacktestEngine {
                     axis.get(m.start()),
                     axis.get(m.end()),
                     total[m.end()] / total[m.start()] - 1.0,
-                    contributions
+                    contributions,
+                    HoldingContributionCalc.compute(classValues, up, sim.flows(), total, m.start(), m.end())
             ));
         }
 
@@ -294,6 +297,8 @@ public final class BacktestEngine {
         RebalanceSummary summary = rebalanced
                 ? new RebalanceSummary(rebalanceDates, Rounding.won(sim.turnover()))
                 : RebalanceSummary.none();
+        List<HoldingContribution> holdings =
+                HoldingContributionCalc.compute(classValues, up, sim.flows(), total, 0, last);
 
         return new BacktestResult(
                 axis.get(0),
@@ -305,7 +310,8 @@ public final class BacktestEngine {
                 dd.mdd(),
                 intervals,
                 endAssets,
-                summary
+                summary,
+                holdings
         );
     }
 }

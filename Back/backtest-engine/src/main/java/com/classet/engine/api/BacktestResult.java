@@ -15,6 +15,7 @@ import java.util.Map;
  *   <li>endAssets: 기간 끝 자산군별 비중·수익률·평가금.
  *       비중 합 = 1, 평가금 합 = finalValue가 보장된다 (ERD result_asset_ratio)</li>
  *   <li>rebalancing: 리밸런싱 실행일·누적 매매금액 (계산 정책 v1.3 §4-2). 없음 정책이면 {@link RebalanceSummary#none()}</li>
+ *   <li>holdings: 전체 기간(첫 거래일 ~ 마지막 거래일)의 종목별 성과 분해. 주식에 투자하지 않았으면 비어 있다</li>
  * </ul>
  */
 public record BacktestResult(
@@ -27,10 +28,21 @@ public record BacktestResult(
         double maxDrawdown,
         List<IntervalReport> intervals,
         Map<AssetClass, AssetOutcome> endAssets,
-        RebalanceSummary rebalancing
+        RebalanceSummary rebalancing,
+        List<HoldingContribution> holdings
 ) {
     public BacktestResult {
         rebalancing = rebalancing == null ? RebalanceSummary.none() : rebalancing;
+        holdings = holdings == null ? List.of() : List.copyOf(holdings);
+    }
+
+    /** 종목 분해 없는 결과. 종목 분해 이전 호출 지점(테스트·어댑터)과 호환된다. */
+    public BacktestResult(LocalDate actualStart, LocalDate actualEnd, List<LocalDate> dates, double[] dailyValues,
+                          long finalValue, double returnRate, double maxDrawdown,
+                          List<IntervalReport> intervals, Map<AssetClass, AssetOutcome> endAssets,
+                          RebalanceSummary rebalancing) {
+        this(actualStart, actualEnd, dates, dailyValues, finalValue, returnRate, maxDrawdown, intervals, endAssets,
+                rebalancing, List.of());
     }
 
     /** 리밸런싱 없는 결과. v1.2 이전 호출 지점(테스트·어댑터)과 호환된다. */

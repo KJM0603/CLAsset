@@ -10,8 +10,10 @@ import com.classet.engine.spi.CashRateProvider;
 import com.classet.engine.spi.PriceProvider;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +35,21 @@ public final class PortfolioSimulator {
     private PortfolioSimulator() {
     }
 
-    /** 자산군별 정규화(시작=1) 가치 경로. 주식 총액이 0원이면 stock은 null. */
-    public record UnitPaths(double[] stock, double[] bond, double[] gold, double[] cash) {
+    /**
+     * 자산군별 정규화(시작=1) 가치 경로. 주식 총액이 0원이면 stock은 null이고 holdings는 비어 있다.
+     *
+     * @param holdings 주식 자산군을 이루는 종목별 경로. {@code stock[t] = Σ weight × unit[t]}
+     */
+    public record UnitPaths(double[] stock, double[] bond, double[] gold, double[] cash, List<HoldingPath> holdings) {
+        public UnitPaths {
+            holdings = holdings == null ? List.of() : List.copyOf(holdings);
+        }
+
+        /** 종목 분해가 필요 없는 호출 지점(격자 비교 테스트 등)용. */
+        public UnitPaths(double[] stock, double[] bond, double[] gold, double[] cash) {
+            this(stock, bond, gold, cash, List.of());
+        }
+
         public int length() {
             return bond.length;
         }
@@ -43,6 +58,15 @@ public final class PortfolioSimulator {
         double[][] byClass() {
             return new double[][]{stock, bond, gold, cash};
         }
+    }
+
+    /**
+     * 주식 자산군 안의 한 종목. 같은 종목이 여러 번 들어오면 하나로 합쳐 비중을 더한다.
+     *
+     * @param weight 주식 총액 대비 투자 금액 비중 (합 1)
+     * @param unit   종목 정규화(시작=1) 가격 경로
+     */
+    public record HoldingPath(String assetId, double weight, double[] unit) {
     }
 
     /**
@@ -72,15 +96,18 @@ public final class PortfolioSimulator {
                 assetIds, axis.getFirst(), axis.getLast());
 
         double[] stockUnit = null;
+        List<HoldingPath> holdingPaths = List.of();
         if (stockTotal > 0) {
             stockUnit = new double[n];
-            addWeightedHoldings(stockUnit, spec.etfHoldings(), stockTotal, priceSeries, axis, ffillLimit);
-            addWeightedHoldings(stockUnit, spec.stockHoldings(), stockTotal, priceSeries, axis, ffillLimit);
+            Map<String, HoldingPath> merged = new LinkedHashMap<>();
+            addWeightedHoldings(stockUnit, merged, spec.etfHoldings(), stockTotal, priceSeries, axis, ffillLimit);
+            addWeightedHoldings(stockUnit, merged, spec.stockHoldings(), stockTotal, priceSeries, axis, ffillLimit);
+            holdingPaths = new ArrayList<>(merged.values());
         }
         double[] bondUnit = normalizedSeries(cfg.bondRepAssetId(), priceSeries, axis, ffillLimit);
         double[] goldUnit = normalizedSeries(cfg.goldRepAssetId(), priceSeries, axis, ffillLimit);
         double[] cashUnit = CashSeries.unitPath(axis, rates);
-        return new UnitPaths(stockUnit, bondUnit, goldUnit, cashUnit);
+        return new UnitPaths(stockUnit, bondUnit, goldUnit, cashUnit, holdingPaths);
     }
 
     private static void addInvestedAssetIds(Set<String> assetIds, List<Holding> holdings) {
@@ -90,7 +117,8 @@ public final class PortfolioSimulator {
                 .forEach(assetIds::add);
     }
 
-    private static void addWeightedHoldings(double[] acc, List<Holding> holdings, long stockTotal,
+    private static void addWeightedHoldings(double[] acc, Map<String, HoldingPath> merged,
+                                            List<Holding> holdings, long stockTotal,
                                             Map<String, NavigableMap<LocalDate, Double>> priceSeries,
                                             List<LocalDate> axis, int ffillLimit) {
         for (Holding h : holdings) {
@@ -99,9 +127,13 @@ public final class PortfolioSimulator {
                     h.assetId(), seriesFor(priceSeries, h.assetId()), axis, ffillLimit);
             requirePositiveStart(h.assetId(), p);
             double w = (double) h.amount() / stockTotal;
+            double[] unit = new double[p.length];
             for (int t = 0; t < acc.length; t++) {
-                acc[t] += w * (p[t] / p[0]);
+                unit[t] = p[t] / p[0];
+                acc[t] += w * unit[t];
             }
+            merged.merge(h.assetId(), new HoldingPath(h.assetId(), w, unit),
+                    (a, b) -> new HoldingPath(a.assetId(), a.weight() + b.weight(), a.unit()));
         }
     }
 

@@ -10,7 +10,7 @@ package com.classet.engine.api;
  *   <li>endValue: 자산군 최종 평가금액(원). 네 자산군의 합은 정확히 {@link BacktestResult#finalValue()}다 (규칙 A)</li>
  * </ul>
  *
- * <p>주식은 ETF·단일종목을 합산한 하나의 자산군이다. 종목별 분해는 제공하지 않는다.
+ * <p>주식은 ETF·단일종목을 합산한 하나의 자산군이다. 종목별 분해는 {@link BacktestResult#holdings()}에 있다.
  */
 public record AssetOutcome(
         double endRatio,
