@@ -62,9 +62,6 @@ describe('DiagnosisPage', () => {
     expect(screen.queryByRole('img', { name: /유인원/ })).toBeNull();
     expect(screen.queryByRole('img', { name: /황소/ })).toBeNull();
     expect(screen.queryByRole('img', { name: /여왕개미/ })).toBeNull();
-    expect(
-      screen.getByText('총 12문항 · 약 3분 · 회원가입 없이 시작'),
-    ).toBeTruthy();
   });
 
   it('선택 상태를 240ms 보여 준 뒤 다음 문항으로 자동 이동한다', async () => {

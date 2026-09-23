@@ -183,23 +183,6 @@ const LAB_STEPS = [
   },
 ] as const;
 
-/*
- * 구성 요약. '정답 0개'는 기초 개념 확인 문제에 정답이 있는 것과 어긋나 빼 두었다.
- */
-const FACTS = [
-  {
-    value: '3',
-    unit: '개 챕터',
-    description: '개념 이해부터 과거 상황에서의 판단까지',
-  },
-  { value: '4', unit: '종 자산', description: '주식 · 채권 · 금 · 현금' },
-  {
-    value: '1',
-    unit: '번의 테스트',
-    description: '성향과 기초 지식을 함께 확인',
-  },
-] as const;
-
 const hideBrokenImage = (event: SyntheticEvent<HTMLImageElement>) => {
   event.currentTarget.hidden = true;
 };
@@ -909,17 +892,6 @@ const LearningSection = memo(function LearningSection({
             </li>
           ))}
         </ol>
-
-        {/*
-         * 캐릭터 설명은 학습 가치보다 뒤에 온다. 레일을 본 다음에야 '자란다'는 말이 와닿고,
-         * 구역의 첫 문장을 캐릭터가 가져가면 무엇을 배우는지가 밀려난다.
-         */}
-        <div className="landing-rail-note" data-reveal>
-          <p>챕터를 마칠 때마다 개미도 한 단계씩 자라요.</p>
-          <p className="landing-rail-note__sub">
-            캐릭터는 완료한 학습 단계를 나타내요.
-          </p>
-        </div>
       </div>
     </section>
   );
@@ -1166,28 +1138,6 @@ const LabSection = memo(function LabSection() {
   );
 });
 
-const FactSection = memo(function FactSection() {
-  return (
-    <section className="landing-facts" aria-label="클라셋 구성 요약">
-      <div className="landing-container landing-facts__grid">
-        {FACTS.map((fact, index) => (
-          <div
-            key={fact.unit}
-            data-reveal
-            style={{ '--index': index } as CSSProperties}
-          >
-            <strong>
-              {fact.value}
-              <span>{fact.unit}</span>
-            </strong>
-            <p>{fact.description}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-});
-
 const FinalCtaSection = memo(function FinalCtaSection() {
   return (
     <section className="landing-final" aria-labelledby="landing-final-title">
@@ -1220,9 +1170,6 @@ const FinalCtaSection = memo(function FinalCtaSection() {
           내 투자 성향 알아보기
         </Link>
         {/* 테스트 소개 화면(DiagnosisPage)이 같은 문항 수와 소요 시간을 안내한다. */}
-        <p className="landing-final__note">
-          12문항 · 약 3분 · 회원가입 없이 시작
-        </p>
       </div>
     </section>
   );
@@ -1314,7 +1261,6 @@ export default function LandingPage() {
         />
         <LabSection />
         <FeatureSection />
-        <FactSection />
         <FinalCtaSection />
       </main>
       <LandingFooter />
