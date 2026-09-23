@@ -61,6 +61,27 @@ erDiagram
 
 원본 이미지에는 `learning_progress_detail`과 학습 상태 컬럼도 남아 있다. 이는 전체 설계 참고용이며 V1 포함을 뜻하지 않는다. 테스트 답변·Chapter 1 확인 문제 응답은 API v4대로 DB에 저장하지 않는다.
 
+## V16 종목별 성과 분해 (S15P21A607-226)
+
+`result_interval_asset`·`result_asset_ratio`는 ETF·단일종목을 STOCK 하나로 합산한다. V16은 이를 실행 당시 담은 종목(`stock_asset`) 단위로 나누는 2개 표를 더한다. 상세는 [holding-contribution-226.md](../holding-contribution-226.md)에 있다.
+
+| 테이블 | 역할 | 관계·제약 |
+| --- | --- | --- |
+| `result_holding` | 전체 기간 종목별 비중·수익률·기여 | PK `(result_id, stock_asset_id)`, Result·StockAsset FK |
+| `result_interval_holding` | 구간별 종목별 비중·수익률·기여 | PK `(interval_id, stock_asset_id)`, ResultInterval·StockAsset FK |
+
+```mermaid
+erDiagram
+    result ||--o{ result_holding : "전체 기간 종목 분해"
+    result_interval ||--o{ result_interval_holding : "구간 종목 분해"
+    stock_asset ||--o{ result_holding : "담은 종목"
+    stock_asset ||--o{ result_interval_holding : "담은 종목"
+```
+
+- 사용자 실행 결과만 저장한다. 비교 결과(자식 Portfolio)에는 행이 없다.
+- 한 구간 종목 행의 `start_ratio`·`contribution` 합은 같은 구간 `result_interval_asset` STOCK 행의 값과 같다.
+- `return_rate`는 종목 가격 수익률이라 NOT NULL이다.
+
 ## 담당자 간 구현 경계
 
 - 백엔드 1 최동욱: `users`, `learning_progress`의 Entity·기능 API와 학습 상태 후속 설계.
