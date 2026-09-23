@@ -39,6 +39,7 @@ import {
   valueTone,
 } from '@/features/rehearsal/format';
 
+import DataSourceNotice from '@/features/rehearsal/DataSourceNotice';
 import IssueSelectionHint from '@/features/rehearsal/IssueSelectionHint';
 import SaveStrategyDialog from '@/features/rehearsal/SaveStrategyDialog';
 import {
@@ -1123,6 +1124,8 @@ function RehearsalResultPageContent({
           }}
         />
       )}
+
+      <DataSourceNotice className="mt-6" />
 
       <TutorWidget
         state={interpretation.state}
