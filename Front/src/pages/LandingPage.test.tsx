@@ -118,16 +118,6 @@ describe('LandingPage', () => {
     );
   });
 
-  // 학습 확인 문제에는 정답이 있어 '정답 0개'는 쓰지 않는다. 빈 네 번째 칸도 남기지 않는다.
-  it('구성 요약을 세 항목으로만 보여 준다', () => {
-    renderPage();
-
-    const grid = document.querySelector('.landing-facts__grid')!;
-
-    expect(grid.children).toHaveLength(3);
-    expect(grid.textContent).not.toContain('정답');
-  });
-
   // 예시 수치가 서비스가 계산해 준 결과처럼 읽히면 안 된다.
   it('실험실 미리보기의 예시 데이터임을 지표와 이슈 카드에서 밝힌다', () => {
     renderPage();

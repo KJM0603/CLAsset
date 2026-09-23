@@ -271,9 +271,6 @@ export default function DiagnosisPage() {
             >
               테스트 시작하기
             </Button>
-            <p className="mt-3 text-center text-caption text-text-4">
-              총 {questions.length}문항 · 약 3분 · 회원가입 없이 시작
-            </p>
           </section>
         ) : (
           <section

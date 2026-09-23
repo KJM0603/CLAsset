@@ -845,28 +845,6 @@
   line-height: 1.55;
 }
 
-/*
- * 캐릭터 안내. 레일을 다 본 뒤에 읽는 보조 문구라 크기와 대비를 본문 아래에 둔다.
- * 다만 각주로 묻히지 않게 text-3까지만 내리고, 두 줄 사이에 위계를 한 번 더 준다.
- */
-.landing-rail-note {
-  margin-top: 3rem;
-  text-align: center;
-}
-
-.landing-rail-note p {
-  margin: 0;
-  color: var(--color-text-3);
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-.landing-rail-note .landing-rail-note__sub {
-  margin-top: 0.25rem;
-  color: var(--color-text-4);
-  font-size: 0.875rem;
-}
-
 /* --------------------------------------------------------------------- lab */
 
 .landing-lab {
@@ -1223,49 +1201,6 @@
   font-size: 0.875rem;
 }
 
-/* ------------------------------------------------------------------- facts */
-
-.landing-facts {
-  padding-block: 4rem;
-  background: var(--color-card);
-}
-
-/* 항목이 셋이라 3열로 나눈다. 4열로 두면 마지막 칸이 비어 균형이 깨진다. */
-.landing-facts__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem 2rem;
-}
-
-.landing-facts__grid > div {
-  padding-left: 1.25rem;
-  border-left: 2px solid var(--color-tint-border);
-}
-
-.landing-facts strong {
-  display: flex;
-  align-items: baseline;
-  color: var(--color-primary-hover);
-  font-size: 2.5625rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  gap: 0.375rem;
-  letter-spacing: -0.03em;
-}
-
-.landing-facts strong span {
-  color: var(--color-text-1);
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-.landing-facts p {
-  margin: 0.5rem 0 0;
-  color: var(--color-text-3);
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
 /* ------------------------------------------------------------------ final */
 
 .landing-final {
@@ -1498,10 +1433,6 @@
     margin-top: 0.125rem;
   }
 
-  .landing-rail-note {
-    margin-top: 2.25rem;
-  }
-
   .landing-lab__issue-meta > div {
     flex-direction: column;
     gap: 0.125rem;
@@ -1509,16 +1440,6 @@
 
   .landing-lab__issue-meta dt {
     width: auto;
-  }
-}
-
-/*
- * 구성 요약은 항목이 셋이라 2열로 접으면 마지막 칸이 빈다. 3열을 태블릿까지 끌고 가다가
- * 한 칸이 좁아 읽기 어려워지는 폭에서 곧장 1열로 떨어뜨린다.
- */
-@media (max-width: 34rem) {
-  .landing-facts__grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
