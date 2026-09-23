@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HoldingContributionList from './HoldingContributionList';
@@ -26,7 +26,10 @@ const holdings: HoldingContribution[] = [
   },
 ];
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 it('담은 순서를 지키고 기여 순으로 다시 줄 세우지 않는다', () => {
   render(<HoldingContributionList holdings={holdings} />);
@@ -87,4 +90,28 @@ it('많이 담으면 앞쪽만 펼치고, 합계는 펼치기 전에도 전체 �
 it('기준 개수 이하면 펼치기 버튼이 없다', () => {
   render(<HoldingContributionList holdings={holdings} />);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('접으면 버튼을 펼치기 전 화면 위치로 되돌린다', async () => {
+  const many: HoldingContribution[] = Array.from({ length: 8 }, (_, i) => ({
+    type: 'STOCK',
+    code: String(i).padStart(6, '0'),
+    name: `종목${i}`,
+    ratio: 0.05,
+    returnRate: 0.2,
+    contribution: 0.01,
+  }));
+  const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  render(<HoldingContributionList holdings={many} />);
+  const button = screen.getByRole('button', { name: '나머지 3개 더 보기' });
+  // 펼칠 때 버튼은 화면 위에서 500px, 접은 직후에는 목록이 줄어 120px로 끌려 올라온다
+  const top = vi.spyOn(button, 'getBoundingClientRect');
+  top.mockReturnValue({ top: 500 } as DOMRect);
+  await userEvent.click(button);
+  expect(scrollBy).not.toHaveBeenCalled();
+
+  top.mockReturnValue({ top: 120 } as DOMRect);
+  await userEvent.click(screen.getByRole('button', { name: '접기' }));
+  expect(scrollBy).toHaveBeenCalledOnce();
+  expect(scrollBy).toHaveBeenCalledWith({ top: -380, behavior: 'instant' });
 });

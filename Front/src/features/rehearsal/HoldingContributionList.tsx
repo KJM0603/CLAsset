@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import { percent, percentPoint, valueTone } from '@/features/rehearsal/format';
 import type { HoldingContribution } from '@/features/rehearsal/types';
@@ -17,18 +17,36 @@ const typeNames: Record<HoldingContribution['type'], string> = {
  *
  * 종목을 수십 개 담을 수 있어 처음에는 앞쪽 `visibleCount`개만 펼친다.
  * 막대 기준(가장 큰 기여)과 합계는 늘 전체 종목으로 계산해 펼치기 전후 값이 같다.
- * `wide`는 넓은 카드에서 두 줄로 나눠 세로 길이를 절반으로 줄인다.
+ *
+ * 접으면 목록이 짧아진 만큼 아래 내용이 끌려 올라와 지금 어디를 보는지 잃는다.
+ * 그래서 펼칠 때 버튼의 화면 위치를 기억해 두고, 접은 뒤 버튼을 그 자리로 되돌려
+ * 펼치기 전 화면이 그대로 보이게 한다.
  */
 export default function HoldingContributionList({
   holdings,
-  visibleCount = 10,
-  wide = false,
+  visibleCount = 5,
 }: {
   holdings: HoldingContribution[];
   visibleCount?: number;
-  wide?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const anchorTop = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (expanded || anchorTop.current === null || !toggleRef.current) return;
+    const drift =
+      toggleRef.current.getBoundingClientRect().top - anchorTop.current;
+    anchorTop.current = null;
+    if (drift !== 0) window.scrollBy({ top: drift, behavior: 'instant' });
+  }, [expanded]);
+
+  function toggle() {
+    if (!expanded && toggleRef.current)
+      anchorTop.current = toggleRef.current.getBoundingClientRect().top;
+    setExpanded((value) => !value);
+  }
+
   const largest = Math.max(...holdings.map((h) => Math.abs(h.contribution)), 0);
   const total = holdings.reduce((sum, h) => sum + h.contribution, 0);
   const hiddenCount = Math.max(holdings.length - visibleCount, 0);
@@ -36,11 +54,7 @@ export default function HoldingContributionList({
     expanded || hiddenCount === 0 ? holdings : holdings.slice(0, visibleCount);
   return (
     <div>
-      <ul
-        className={
-          wide ? 'grid gap-x-8 gap-y-3 lg:grid-cols-2' : 'grid gap-y-3'
-        }
-      >
+      <ul className="grid gap-y-3">
         {shown.map((holding) => {
           const width =
             largest > 0 ? (Math.abs(holding.contribution) / largest) * 50 : 0;
@@ -88,11 +102,12 @@ export default function HoldingContributionList({
       </ul>
       {hiddenCount > 0 && (
         <Button
+          ref={toggleRef}
           size="sm"
           variant="text"
           className="mt-2 w-full"
           aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={toggle}
         >
           {expanded ? '접기' : `나머지 ${hiddenCount}개 더 보기`}
         </Button>
