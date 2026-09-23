@@ -98,7 +98,7 @@ describe('Chapter 2 자산 배분', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: '전체 돈 100%를 네 자산에 나눠보세요',
+        name: '전체 돈 100원을 각 자산에 나눠보세요',
       }),
     ).toBeTruthy();
     expect(

@@ -306,7 +306,7 @@ function SituationForm({
           </div>
         </section>
         <p className="border-t border-border pt-4 text-lg font-semibold text-text-1">
-          확인된 조건과 가능한 영향 경로를 읽은 뒤, 전체 돈 100%를 네 자산에
+          확인된 조건과 가능한 영향 경로를 읽은 뒤, 전체 돈 100원을 각 자산에
           나눠보세요.
         </p>
       </Card>
@@ -632,7 +632,7 @@ export default function Chapter2AllocationPage() {
             tabIndex={-1}
             className="text-display text-text-1 outline-none"
           >
-            전체 돈 100%를 네 자산에 나눠보세요
+            전체 돈 100원을 각 자산에 나눠보세요
           </h1>
           {situation && (
             <Progress
