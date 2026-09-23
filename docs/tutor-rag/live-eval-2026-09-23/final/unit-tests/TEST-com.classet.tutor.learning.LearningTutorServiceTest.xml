@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorServiceTest" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:47.517Z" hostname="DESKTOP-MS327CL" time="3.562">
+  <properties/>
+  <testcase name="unknownPageAndMixedModePayloadRejected()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.246"/>
+  <testcase name="c2RecomputesFactsUsingRealModelAndMarksSyntheticDrawdown()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.1"/>
+  <testcase name="[1] mode=C1" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.061"/>
+  <testcase name="[2] mode=C2_PRE" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.041"/>
+  <testcase name="[3] mode=C2_RESULT" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.053"/>
+  <testcase name="[4] mode=C3_PRE" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.042"/>
+  <testcase name="[5] mode=C3_RESULT" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.041"/>
+  <testcase name="c1UsesRealPageTitleWithoutAnswersOrPersonalIdentifiers()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.025"/>
+  <testcase name="c2BeforeCalculationHasNoInventedFacts()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.027"/>
+  <testcase name="lockedChapterRejectedBeforeSearchOrModel()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.029"/>
+  <testcase name="[1] question=WHO 국제적 공중보건 비상사태" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.026"/>
+  <testcase name="[2] question=분산 투자" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.022"/>
+  <testcase name="[3] question=2020년 3월 폭락과 팬데믹 이후 수익률을 알려줘" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.05"/>
+  <testcase name="boundedCacheEvictsOldResultsPerUserAndGlobally()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="2.279"/>
+  <testcase name="stolenMismatchedMissingAndExpiredTokensRejected()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.037"/>
+  <testcase name="disabledAndKnownGapNeverCallModel()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.057"/>
+  <testcase name="followUpsKeepGapAdviceAndPreDecisionRestrictions()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.026"/>
+  <testcase name="officialKoreanCountsAreShownAsReviewedMaterialBeforeDecision()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.03"/>
+  <testcase name="c3PolicyComesOnlyFromServerTokenAndLegacyIsUnknown()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.023"/>
+  <testcase name="followUpChainKeepsEvidenceAndNewQuestionReplacesTopic()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.042"/>
+  <testcase name="factoryDisclosureDoesNotClaimConfirmedDurationOrLoss()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.034"/>
+  <testcase name="resultUsesUserBoundServerSnapshot()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.037"/>
+  <testcase name="c2PolicyIsEducationalAndNeverClaimsMarketReturns()" classname="com.classet.tutor.learning.LearningTutorServiceTest" time="0.072"/>
+  <system-out><![CDATA[2026-09-23T08:59:47.865+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=47d430f4-d98a-4e8b-a88b-37030740aa60 source=LLM model=gpt-test latencyMs=14 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:47.932+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=96303cb8-5aa1-4e51-aea8-72f692697816 source=LLM model=gpt-test latencyMs=2 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:47.935+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=1ceb50a6-2b1e-4048-b4e4-dd527ef07d09 source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:47.988+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=3e6ecbba-f2f6-4ebf-ad9a-4d3d40c66cc2 source=LLM model=gpt-test latencyMs=2 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:47.993+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=78b8e1d0-894b-42b7-b2d6-9325af5fbcfe source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:48.042+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=4d30b57f-708d-4961-9761-1d3beb79f9e3 source=LLM model=gpt-test latencyMs=6 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:48.045+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=6a3a9f89-2c70-48f3-89ce-7df64f33d7c4 source=LLM model=gpt-test latencyMs=1 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:48.151+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=55b776e5-828e-42f5-9630-1e55f19e06da source=LLM model=gpt-test latencyMs=3 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:48.151+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=4aa92abe-dbc5-498d-8490-05af11d8c7fd source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:48.184+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=551b799e-4eda-46b1-b550-6ba34a9e600c source=LLM model=gpt-test latencyMs=1 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:48.214+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=29134bfe-fdee-465c-8606-70e5efe323b4 source=LLM model=gpt-test latencyMs=1 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.890+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=62683816-9da4-4126-9642-531784fb94b2 source=LLM model=gpt-test latencyMs=4 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.899+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=ea758fa2-c233-40eb-a63b-648765daea57 source=LLM model=gpt-test latencyMs=2 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.904+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=a967b03b-588f-4d78-aeb8-d29bd1547014 source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.906+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=e358540c-cf88-4b9a-b866-0c9982e96980 source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.906+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=aadc70bd-9ce2-4987-b4cd-056b264134c2 source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.906+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=aac7c373-d33c-4987-8283-8101b473f25e source=LLM model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+2026-09-23T08:59:50.995+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=96fe88d7-a4c7-49a3-bb06-507ef8b8535e source=LLM model=gpt-test latencyMs=6 promptTokens=null completionTokens=null reasoningTokens=null codes=[]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

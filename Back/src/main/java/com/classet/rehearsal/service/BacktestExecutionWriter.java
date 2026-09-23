@@ -161,7 +161,7 @@ public class BacktestExecutionWriter {
             String financialDataVersion,
             String calculationPolicyVersion,
             String issueDataVersion) {
-        Result result = resultRepository.saveAndFlush(new Result(
+        Result newResult = new Result(
                 portfolioId,
                 engineResult.actualStart(),
                 engineResult.actualEnd(),
@@ -173,7 +173,9 @@ public class BacktestExecutionWriter {
                 calculationPolicyVersion,
                 issueDataVersion,
                 engineResult.rebalancing().count(),
-                engineResult.rebalancing().turnover()));
+                engineResult.rebalancing().turnover());
+        newResult.recordCalculationPolicy(com.classet.result.dto.CalculationPolicyResponse.ENGINE_V1);
+        Result result = resultRepository.saveAndFlush(newResult);
 
         List<ResultAssetRatio> endAssetRatios = saveEndAssetRatios(result.getId(), engineResult);
         if (persistDailyValues) {

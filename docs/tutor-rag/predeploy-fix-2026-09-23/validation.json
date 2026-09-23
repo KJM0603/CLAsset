@@ -1,0 +1,72 @@
+{
+  "timestamp": "2026-09-23T10:16:29.4869504+09:00",
+  "status": "LOCAL_ANSWER_FIX_VERIFIED",
+  "regression": {
+    "tests": 263.0,
+    "skipped": 0.0,
+    "errors": 0.0,
+    "failures": 0.0
+  },
+  "liveFixture": {
+    "cases": 17,
+    "modelCalls": 13,
+    "junitPassed": 2
+  },
+  "localHttp": {
+    "passed": 18,
+    "cases": 18,
+    "modelCalls": 14,
+    "labVolatilitySources": [
+      "LLM",
+      "REVIEWED_MATERIAL",
+      "LLM"
+    ]
+  },
+  "browser": {
+    "labVolatility": "REVIEWED_MATERIAL N09 explanation visible",
+    "chapter2Situation": "LLM explanation and sources visible"
+  },
+  "runtime": {
+    "health": "UP",
+    "preservedDatabase": "classet_tutor_local",
+    "migrations": [
+      "V15__asset_profile.sql",
+      "V16__result_calculation_policy.sql"
+    ],
+    "deployed": false,
+    "syntheticMarketData": true,
+    "backend": "http://127.0.0.1:8080",
+    "frontend": "http://127.0.0.1:5173",
+    "database": "classet_tutor_v16_local"
+  },
+  "sha256": [
+    {
+      "path": "Back/src/main/java/com/classet/tutor/domain/TutorOutputValidator.java",
+      "sha256": "FF1BF7C04E590101F7A1329FA598563641E7910E72333BC62B9AB322891AF0EE"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/domain/TutorPromptFactory.java",
+      "sha256": "709F32894B2786D43E6BBA88952F1D1E4532D03DE7DD0C7AFDC1E134792E64B4"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/domain/TutorTemplates.java",
+      "sha256": "B176A9FCB986FC0A17A258AB79F07E5EC4843C9D6645DC20A62AC491109A6101"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/service/TutorService.java",
+      "sha256": "D98A784161A392B80809B6EA07FF27F34A4914128D8124A2D48A56333832970F"
+    },
+    {
+      "path": "Back/src/main/resources/tutor/prompt/tutor-v2.md",
+      "sha256": "0B8C645A0D257FAA2117237E82658B044FD73FBD8179940B775FA43F0C055B99"
+    },
+    {
+      "path": "Back/src/main/resources/db/migration/V16__result_calculation_policy.sql",
+      "sha256": "4FE7ACB3CC98A89240C5A6EBCE122CA6E26799B7752CF68B788DCB7E1B7E88D1"
+    },
+    {
+      "path": "Back/build/libs/classet-backend.jar",
+      "sha256": "29E05A0B8C5BAE5D8214C3F49FD0854EE5BE2AB57ABBE06588D403D31D076CFC"
+    }
+  ]
+}

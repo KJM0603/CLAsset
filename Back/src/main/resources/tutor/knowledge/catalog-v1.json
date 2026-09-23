@@ -1,0 +1,879 @@
+{
+  "schemaVersion": "tutor-knowledge.v1",
+  "corpusVersion": "2af1a6f792a9ec242cfd1db7b68fef6f87eb448b112498b0143d93715ed495af",
+  "sources": [
+    {
+      "id": "BOK-POLICY",
+      "title": "통화정책 목표",
+      "authority": "central_bank",
+      "url": "https://www.bok.or.kr/portal/main/contents.do?menuNo=200288",
+      "path": null,
+      "locator": "통화정책 목표 본문",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "BOK-TRANSMISSION",
+      "title": "통화정책 효과의 파급",
+      "authority": "central_bank",
+      "url": "https://www.bok.or.kr/portal/main/contents.do?menuNo=200289",
+      "path": null,
+      "locator": "본문 및 금리·자산가격·신용·환율·기대 경로",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "SEC-ALLOCATION",
+      "title": "Asset Allocation and Diversification",
+      "authority": "government_regulator",
+      "url": "https://www.investor.gov/introduction-investing/getting-started/asset-allocation",
+      "path": null,
+      "locator": "What is asset allocation? / What is diversification? / Rebalancing",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "SEC-BOND-RATE",
+      "title": "Fixed Income Investments — When Interest Rates Go Up, Prices of Fixed-Rate Bonds Fall",
+      "authority": "government_regulator",
+      "url": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-86",
+      "path": null,
+      "locator": "The Effect of Market Interest Rates on Bond Prices and Yield; 금리위험 설명",
+      "publishedDate": "2013-06-26",
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "SEC-BONDS",
+      "title": "Bonds - FAQs",
+      "authority": "government_regulator",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds",
+      "path": null,
+      "locator": "What are bonds? / What are the benefits and risks of bonds?",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "SEC-ETF",
+      "title": "Updated Investor Bulletin: Exchange-Traded Funds (ETFs)",
+      "authority": "government_regulator",
+      "url": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-24",
+      "path": null,
+      "locator": "What is an ETF? / Market Prices versus NAV / Before you invest in an ETF",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "SEC-PERFORMANCE",
+      "title": "Investor Bulletin: Performance Claims",
+      "authority": "government_regulator",
+      "url": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-47",
+      "path": null,
+      "locator": "How is performance calculated and presented? / How reliable is a performance claim?",
+      "publishedDate": "2022-09-15",
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "WHO-PHEIC",
+      "title": "Statement on the second meeting of the IHR Emergency Committee regarding 2019-nCoV",
+      "authority": "intergovernmental_organization",
+      "url": "https://www.who.int/news-room/detail/30-01-2020-statement-on-the-second-meeting-of-the-international-health-regulations-(2005)-emergency-committee-regarding-the-outbreak-of-novel-coronavirus-(2019-ncov)",
+      "path": null,
+      "locator": "2020-01-30 성명; Director-General declared ... PHEIC 문단",
+      "publishedDate": "2020-01-30",
+      "historicalUse": "PRE_DECISION_SOURCE"
+    },
+    {
+      "id": "FINRA-STOCKS",
+      "title": "Stocks",
+      "authority": "self_regulatory_organization",
+      "url": "https://www.finra.org/investors/investing/investment-products/stocks",
+      "path": null,
+      "locator": "Stock Volatility Risk / Economic and Business Risk",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "FINRA-RISK",
+      "title": "Risk",
+      "authority": "self_regulatory_organization",
+      "url": "https://www.finra.org/investors/investing/investing-basics/risk",
+      "path": null,
+      "locator": "What Is Risk? / Managing Risk",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "FINRA-GOLD",
+      "title": "4 Tips to Know Before Buying Physical Precious Metals",
+      "authority": "self_regulatory_organization",
+      "url": "https://www.finra.org/investors/insights/physical-precious-metals",
+      "path": null,
+      "locator": "본문 도입부 / 3. Understand the risks",
+      "publishedDate": "2026-03-24",
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "IMF-20200213",
+      "title": "Transcript of IMF Press Briefing",
+      "authority": "intergovernmental_organization",
+      "url": "https://www.imf.org/en/news/articles/2020/02/13/tr021320-transcript-of-imf-press-briefing",
+      "path": null,
+      "locator": "코로나·공급망 질의에 대한 Gerry Rice 답변 (uncertainty / supply chains)",
+      "publishedDate": "2020-02-13",
+      "historicalUse": "PRE_DECISION_SOURCE"
+    },
+    {
+      "id": "KRX-GOLD",
+      "title": "KRX금시장 개요와 장점",
+      "authority": "exchange",
+      "url": "https://open.krx.co.kr/contents/OPN/01/01050206/OPN01050206.jsp",
+      "path": null,
+      "locator": "KRX금시장이란? / 한눈에 살펴보는 금투자 상품",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY"
+    },
+    {
+      "id": "LOCAL-C1",
+      "title": "Back/src/main/resources/data/learning/chapter1-content.json",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/resources/data/learning/chapter1-content.json",
+      "locator": "학습 본문 31페이지; 퀴즈 정답 필드 제외",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-C2",
+      "title": "Back/src/main/resources/data/learning/chapter2-concept.json",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/resources/data/learning/chapter2-concept.json",
+      "locator": "교육용 반응표; 금융 사실 검증과 구별",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-C2-CALC",
+      "title": "Back/src/main/java/com/classet/learning/chapter2/service/Chapter2PracticeService.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/java/com/classet/learning/chapter2/service/Chapter2PracticeService.java",
+      "locator": "toPlan: 수익률·낙폭의 교육용 가중합",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-C2-TYPES",
+      "title": "Back/src/main/java/com/classet/learning/chapter2/dto/Chapter2ComparisonType.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/java/com/classet/learning/chapter2/dto/Chapter2ComparisonType.java",
+      "locator": "고정 비교 배분과 이름",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-C3",
+      "title": "Back/src/main/resources/data/learning/chapter3-scenarios.json",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/resources/data/learning/chapter3-scenarios.json",
+      "locator": "SCENARIO_01; 날짜·정책은 서비스 설정, 사건 문장은 별도 검수",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-C3-RUN",
+      "title": "Back/src/main/java/com/classet/learning/service/Chapter3BacktestService.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/java/com/classet/learning/service/Chapter3BacktestService.java",
+      "locator": "run: financialDataVersion 조회, 계산 후 응답; DB 결과 저장 없음",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-CONCEPT",
+      "title": "Back/src/main/resources/data/interpretation/concept-catalog.json",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/resources/data/interpretation/concept-catalog.json",
+      "locator": "개념 14개·오해 8개; 기존 문장 전체가 외부검증됐다는 의미 아님",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-METRICS",
+      "title": "Back/backtest-engine/src/main/java/com/classet/engine/core/Metrics.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/backtest-engine/src/main/java/com/classet/engine/core/Metrics.java",
+      "locator": "cumulativeReturn / maxDrawdown",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-CONTRIB",
+      "title": "Back/backtest-engine/src/main/java/com/classet/engine/core/ContributionCalc.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/backtest-engine/src/main/java/com/classet/engine/core/ContributionCalc.java",
+      "locator": "매수 후 보유 및 리밸런싱 기여도 정의",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-FACTS",
+      "title": "Back/src/main/java/com/classet/interpretation/domain/FactBuilder.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/java/com/classet/interpretation/domain/FactBuilder.java",
+      "locator": "overviewAssets / contributionsMatch: 유효하지 않은 기여도 생략",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-ISSUES",
+      "title": "Back/src/main/java/com/classet/result/service/ResultIssueService.java",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/java/com/classet/result/service/ResultIssueService.java",
+      "locator": "candidates / matched / coverageStatus",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    },
+    {
+      "id": "LOCAL-PROMPT",
+      "title": "Back/src/main/resources/tutor/prompt/tutor-v1.md",
+      "authority": "project_first_party",
+      "url": null,
+      "path": "Back/src/main/resources/tutor/prompt/tutor-v1.md",
+      "locator": "계산 사실·사건·가능한 설명 분리; 현재 튜터 정책",
+      "publishedDate": null,
+      "historicalUse": "PROJECT_ONLY"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "N01",
+      "kind": "GENERAL_CONCEPT",
+      "title": "물가와 구매력",
+      "body": "잔액이 같아도 물가가 오르면 같은 돈으로 살 수 있는 양은 줄어들 수 있다. 명목 금액의 보전과 구매력의 보전은 서로 다르다.",
+      "limits": "물가·소득·이자의 실제 변화율 없이 개인의 실질 손익을 계산하지 않는다.",
+      "tags": [
+        "인플레이션",
+        "구매력",
+        "현금"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-BONDS",
+        "FINRA-RISK",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N02",
+      "kind": "GENERAL_CONCEPT",
+      "title": "정책금리와 다른 금리",
+      "body": "기준금리의 변화는 시장금리·예금금리·대출금리 등에 영향을 줄 수 있다. 전달 경로와 시차는 경제상황에 따라 달라진다.",
+      "limits": "모든 금리가 같은 날 같은 폭으로 변한다고 설명하지 않는다.",
+      "tags": [
+        "기준금리",
+        "시장금리",
+        "시차"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "BOK-POLICY",
+        "BOK-TRANSMISSION",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N03",
+      "kind": "GENERAL_CONCEPT",
+      "title": "기존 고정금리 채권 가격",
+      "body": "다른 조건이 같을 때 시장금리가 오르면 기존 고정금리 채권의 상대적 매력이 낮아져 가격에 하락 압력이 생긴다. 약정된 쿠폰과 거래가격을 구별한다.",
+      "limits": "신용·만기 등 다른 조건을 무시하거나 모든 채권상품의 방향을 확정하지 않는다.",
+      "tags": [
+        "채권",
+        "금리",
+        "쿠폰"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-BOND-RATE",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N04",
+      "kind": "GENERAL_CONCEPT",
+      "title": "채권의 위험과 현금화",
+      "body": "채권은 원금과 이자 지급 약속이 있는 채무이지만 지급 불이행 위험이 있다. 만기 전 가격과 원하는 때 거래할 수 있는지도 별개의 문제다.",
+      "limits": "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않는다.",
+      "tags": [
+        "신용위험",
+        "유동성",
+        "원금"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-BONDS",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N05",
+      "kind": "GENERAL_CONCEPT",
+      "title": "ETF와 자산군",
+      "body": "ETF는 자산을 담는 상품 형태다. 여러 주식을 담은 ETF도 주식 자산군에 속할 수 있고, 특정 업종이나 종목에 집중될 수 있다.",
+      "limits": "미국의 등록 요건·세제는 채택하지 않는다. ETF라는 이름만으로 분산이나 원금 보전을 보장하지 않는다.",
+      "tags": [
+        "ETF",
+        "주식",
+        "종목",
+        "자산군"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-ETF",
+        "SEC-ALLOCATION",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N06",
+      "kind": "GENERAL_CONCEPT",
+      "title": "분산의 두 층과 한계",
+      "body": "자산군을 나누는 것과 같은 자산군 안에서 종목을 나누는 것을 구별한다. 상품이 여러 개여도 주요 보유 종목이 겹칠 수 있으며 분산으로 모든 손실을 없앨 수는 없다.",
+      "limits": "개인에게 적합한 비중이나 항상 이기는 조합을 정하지 않는다.",
+      "tags": [
+        "분산",
+        "집중",
+        "중복"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-ALLOCATION",
+        "FINRA-RISK",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N07",
+      "kind": "GENERAL_CONCEPT",
+      "title": "수익률 계산의 포함 범위",
+      "body": "가격 변화, 배당·이자, 비용·세금의 반영 여부를 확인한 뒤 성과를 비교한다. 계산에서 빠진 항목이 있으면 실제 투자자의 결과와 달라질 수 있다.",
+      "limits": "이 설명 자체는 현재 서비스 데이터가 총수익인지 증명하지 않는다.",
+      "tags": [
+        "총수익",
+        "가격수익",
+        "비용"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-PERFORMANCE",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N08",
+      "kind": "PROJECT_DEFINITION",
+      "title": "프로젝트의 누적 수익률과 최대 낙폭",
+      "body": "프로젝트 엔진은 누적 수익률을 최종 가치/최초 가치-1로 계산한다. 최대 낙폭은 각 시점까지의 최고 가치에 비해 이후 가치가 하락한 비율 중 가장 작은 값으로 계산하고, 하락이 없으면 0이다.",
+      "limits": "프로젝트 값은 낙폭을 0 이하로 표현한다. 미래 손실 한도가 아니다. 추가 입출금이 있는 다른 상품의 수익률 공식에 일반화하지 않는다.",
+      "tags": [
+        "수익률",
+        "MDD",
+        "최고점"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-METRICS",
+        "LOCAL-C1"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N09",
+      "kind": "GENERAL_CONCEPT",
+      "title": "MDD와 변동성 구별",
+      "body": "최대 낙폭은 최고점 이후 가장 큰 하락을 본다. 변동성은 가격의 오르내림을 설명하는 다른 개념이므로 작은 최대 낙폭만으로 변동성도 작다고 결론 내릴 수 없다.",
+      "limits": "실제 변동성 수치가 계산되어 있지 않으면 숫자나 순위를 만들지 않는다.",
+      "tags": [
+        "최대낙폭",
+        "변동성",
+        "오해"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "FINRA-STOCKS",
+        "LOCAL-METRICS",
+        "LOCAL-CONCEPT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N10",
+      "kind": "PROJECT_DEFINITION",
+      "title": "챕터 2의 교육용 계산",
+      "body": "챕터 2는 실제 과거 시장가격 대신 상황별로 정한 교육용 반응표를 쓴다. 수익률은 각 자산군의 비중과 반응표 수익률을 곱한 값의 합이다.",
+      "limits": "실제 관측 수익률이나 향후 예측으로 소개하지 않는다. 사용자 숫자는 이후 서버 계산 응답으로만 공급한다.",
+      "tags": [
+        "교육용",
+        "반응표",
+        "가중합"
+      ],
+      "contexts": [
+        "C2",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-C2",
+        "LOCAL-C2-CALC"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N11",
+      "kind": "PROJECT_DEFINITION",
+      "title": "챕터 2의 낙폭과 실제 MDD",
+      "body": "챕터 2의 maxDrawdown은 반응표에 정한 자산별 개념 낙폭의 가중합이다. 전략실험실 엔진의 시간순 가치 경로에서 구한 최대 낙폭과 계산 방식이 다르다.",
+      "limits": "서로 다른 자산의 실제 MDD를 가중합하면 실제 포트폴리오 MDD가 된다는 일반 공식을 제시하지 않는다.",
+      "tags": [
+        "교육용낙폭",
+        "실제낙폭",
+        "계산차이"
+      ],
+      "contexts": [
+        "C2",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-C2-CALC",
+        "LOCAL-METRICS"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N12",
+      "kind": "GENERAL_CONCEPT",
+      "title": "상황과 자산 반응을 읽는 방법",
+      "body": "금리 변화는 자금조달 비용이나 자산가격에 영향을 줄 수 있다. 같은 조건이라도 다른 경제 요인이 함께 작용하므로 교육용 반응표의 방향을 모든 시장에 적용할 수는 없다.",
+      "limits": "기여도 계산을 가격 변동 원인의 증명으로 해석하지 않는다.",
+      "tags": [
+        "금리",
+        "경기",
+        "영향경로"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "BOK-TRANSMISSION",
+        "FINRA-STOCKS",
+        "LOCAL-C2"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N13",
+      "kind": "GENERAL_CONCEPT",
+      "title": "금도 가격 하락 위험이 있다",
+      "body": "금이 안전자산으로 불리더라도 가격 하락 가능성이 사라지지는 않는다. 금을 보유하는 방식에 따라 위험과 비용도 다를 수 있다.",
+      "limits": "구체적인 위기 수익률·환율 기여를 만들지 않는다. 2026년 자료는 검수된 일반 개념에만 사용하며 2020년 사건 근거로 표시하지 않는다.",
+      "tags": [
+        "금",
+        "안전자산",
+        "가격위험"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "FINRA-GOLD",
+        "LOCAL-C1",
+        "LOCAL-CONCEPT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N14",
+      "kind": "PROJECT_DEFINITION",
+      "title": "고정 비교 배분은 사용자 진단이 아니다",
+      "body": "안정추구형 등의 이름은 서비스가 정해 둔 비교 배분의 이름이다. 같은 조건에서 결과를 비교하는 기준이지, 사용자의 투자 성향을 진단하거나 적합한 배분을 판정한 결과가 아니다.",
+      "limits": "유형 이름을 원금 보장·항상 낮은 손실·개인 추천으로 바꾸지 않는다.",
+      "tags": [
+        "비교유형",
+        "고정배분",
+        "진단"
+      ],
+      "contexts": [
+        "C2",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-C2-TYPES",
+        "LOCAL-C3"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N15",
+      "kind": "PROJECT_DEFINITION",
+      "title": "수익률과 기여도",
+      "body": "자산 자체의 수익률과 전체 포트폴리오 성과에 보탠 몫인 기여도는 구별한다. 매수 후 보유의 구간 기여는 구간 시작 비중과 자산 수익률의 곱이고, 리밸런싱에서는 자금 이동을 반영한 별도 계산을 쓴다.",
+      "limits": "항상 초기 설정 비중을 곱하지 않는다. 정책과 제공된 서버 사실을 먼저 확인하고 누락 수치를 추정하지 않는다.",
+      "tags": [
+        "기여도",
+        "비중",
+        "수익률"
+      ],
+      "contexts": [
+        "C2",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-C2-CALC",
+        "LOCAL-CONTRIB",
+        "LOCAL-FACTS"
+      ],
+      "runtimeDependencies": [
+        "서버가 확인한 실행 문맥과 데이터/정책 버전"
+      ],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N16",
+      "kind": "HISTORICAL_FACT",
+      "title": "2020년 WHO 결정",
+      "body": "WHO의 2020년 1월 30일 성명에는 사무총장이 당시 신종 코로나바이러스 사태를 국제적 공중보건 비상사태로 결정했다는 내용이 있다.",
+      "limits": "이 결정만으로 이후 특정 주가의 원인이나 당시 한국 환자 수를 증명할 수 없다.",
+      "tags": [
+        "WHO",
+        "당시사실",
+        "PHEIC"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "sourceIds": [
+        "WHO-PHEIC",
+        "LOCAL-C3"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "공식 발행일이 2020-02-18보다 이른 것만 채택. 당일 발행 자료는 시각 검증 전 금지."
+    },
+    {
+      "id": "N17",
+      "kind": "HISTORICAL_UNCERTAINTY",
+      "title": "당시 공급망 영향의 불확실성",
+      "body": "IMF의 2020년 2월 13일 브리핑은 경제·공급망 영향에 대해 확정적으로 말할 정보가 충분하지 않으며 여러 시나리오가 가능하다고 설명했다.",
+      "limits": "특정 공장 폐쇄·피해 규모를 입증하지 않는다. 시나리오의 단정적인 피해 문장을 이 자료로 정당화하지 않는다.",
+      "tags": [
+        "공급망",
+        "불확실성",
+        "당시전망"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "sourceIds": [
+        "IMF-20200213",
+        "LOCAL-C3"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "공식 발행일이 2020-02-18보다 이른 것만 채택. 당일 발행 자료는 시각 검증 전 금지."
+    },
+    {
+      "id": "N18",
+      "kind": "PROJECT_POLICY",
+      "title": "과거 시점의 정보 경계",
+      "body": "챕터 3의 SCENARIO_01 판단 기준은 2020년 2월 18일 장 마감이다. 선택 전에는 이보다 나중에 알려진 사건·실현 손익을 당시 알 수 있었던 사실처럼 제공하지 않는다.",
+      "limits": "이 문장은 튜터 확장 시 적용할 정책으로, 현재 챕터에 챗봇 차단 기능이 구현됐다는 뜻은 아니다.",
+      "tags": [
+        "사후정보",
+        "기준시점",
+        "출처"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "sourceIds": [
+        "LOCAL-C3",
+        "LOCAL-PROMPT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N19",
+      "kind": "GENERAL_CONCEPT",
+      "title": "백테스트와 미래 성과",
+      "body": "백테스트는 과거 조건에 전략을 적용한 가정적 계산이다. 실제 계좌 실적과 구별하고, 한 번 좋은 결과가 나왔다는 이유로 미래에도 같은 결과를 기대하지 않는다.",
+      "limits": "좋았던 기간만 골라 보이거나 사후 최고 배분을 당시의 정답으로 제시하지 않는다.",
+      "tags": [
+        "백테스트",
+        "미래",
+        "사후비교"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-PERFORMANCE",
+        "LOCAL-CONCEPT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N20",
+      "kind": "PROJECT_DEFINITION",
+      "title": "결과 비교의 공통 조건",
+      "body": "시나리오 결과를 비교할 때는 동일 기간·금액·계산 정책과 데이터 버전인지 확인한다. 비교 전략도 같은 실행 조건에서 읽되 최고 수익률만으로 우열을 확정하지 않는다.",
+      "limits": "서버 실행 응답이 없으면 특정 전략의 실제 숫자를 답하지 않는다.",
+      "tags": [
+        "비교조건",
+        "버전",
+        "결과"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-C3",
+        "LOCAL-C3-RUN",
+        "SEC-PERFORMANCE"
+      ],
+      "runtimeDependencies": [
+        "서버가 확인한 실행 문맥과 데이터/정책 버전"
+      ],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N21",
+      "kind": "GENERAL_CONCEPT",
+      "title": "보유 중 자산 비중의 변화",
+      "body": "비중을 다시 맞추지 않는 매수 후 보유에서는 자산별 가치 변화가 달라져 종료 비중이 시작 비중과 달라질 수 있다. 중간에 리밸런싱했다면 거래에 의한 변화도 구별해야 한다.",
+      "limits": "전략실험실의 모든 실행을 매수 후 보유라고 단정하지 않는다. 실제 실행 정책을 확인한다.",
+      "tags": [
+        "종료비중",
+        "리밸런싱",
+        "보유"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "SEC-ALLOCATION",
+        "LOCAL-C3",
+        "LOCAL-CONTRIB"
+      ],
+      "runtimeDependencies": [
+        "서버가 확인한 실행 문맥과 데이터/정책 버전"
+      ],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    },
+    {
+      "id": "N22",
+      "kind": "PROJECT_DEFINITION",
+      "title": "경제 이슈와 가격 원인",
+      "body": "결과 이슈는 기간과 매칭 정책에 따라 선정된 참고 사건이다. 계산 사실, 출처로 확인한 사건, 가능한 영향 경로를 나눠 읽는다.",
+      "limits": "날짜가 겹치거나 선택된 사건이라는 사실만으로 가격 원인·전체 뉴스 대표성이 증명되지는 않는다. 실제 사건 내용은 원문 출처가 있는 실행 응답으로만 공급한다.",
+      "tags": [
+        "뉴스",
+        "원인",
+        "기간매칭"
+      ],
+      "contexts": [
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-ISSUES",
+        "LOCAL-CONCEPT",
+        "LOCAL-PROMPT"
+      ],
+      "runtimeDependencies": [
+        "서버가 확인한 실행 문맥과 데이터/정책 버전"
+      ],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N23",
+      "kind": "PROJECT_DEFINITION",
+      "title": "없는 값과 0 구별",
+      "body": "해석에 기여도가 없으면 데이터 유효성 문제 등으로 생략됐을 수 있다. 경제 이슈가 비어 있어도 그 기간에 사건이 전혀 없었다는 의미는 아니다.",
+      "limits": "null·생략·0을 동일하게 취급하거나 빠진 기여도를 모델이 채우지 않는다.",
+      "tags": [
+        "누락",
+        "데이터범위",
+        "0"
+      ],
+      "contexts": [
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "LOCAL-FACTS",
+        "LOCAL-ISSUES",
+        "LOCAL-CONTRIB"
+      ],
+      "runtimeDependencies": [
+        "서버가 확인한 실행 문맥과 데이터/정책 버전"
+      ],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N25",
+      "kind": "PROJECT_DEFINITION",
+      "title": "챕터 3 실행 결과의 범위",
+      "body": "챕터 3는 시나리오가 정한 기간·금액·정책으로 계산한 결과를 응답한다. 현재 서비스 코드는 실행 결과를 Portfolio·Result에 저장하지 않는다.",
+      "limits": "저장된 전략실험실 portfolioId가 있다고 가정하지 않는다. 대화용 서버 결과 연결은 후속 단계 구현 사항이다.",
+      "tags": [
+        "비저장결과",
+        "시나리오"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "sourceIds": [
+        "LOCAL-C3",
+        "LOCAL-C3-RUN"
+      ],
+      "runtimeDependencies": [
+        "서버가 확인한 실행 문맥과 데이터/정책 버전"
+      ],
+      "temporalPolicy": "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+    },
+    {
+      "id": "N26",
+      "kind": "GENERAL_CONCEPT",
+      "title": "금 상품의 구조를 구분",
+      "body": "KRX금시장은 금 현물을 거래하는 시장이다. 금 현물·골드뱅킹·금 관련 펀드는 같은 거래 구조가 아니므로 상품별 조건을 구분해 읽는다.",
+      "limits": "페이지의 과거 비교 가격·수수료·세금을 현재 조건이나 프로젝트 계산값으로 전용하지 않는다.",
+      "tags": [
+        "금현물",
+        "상품구조"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "sourceIds": [
+        "KRX-GOLD"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+    }
+  ]
+}

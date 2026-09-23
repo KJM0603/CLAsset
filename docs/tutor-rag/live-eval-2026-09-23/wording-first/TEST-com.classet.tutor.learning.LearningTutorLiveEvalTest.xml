@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-22T23:55:20.497Z" hostname="DESKTOP-MS327CL" time="11.603">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="11.603">
+    <failure message="org.opentest4j.AssertionFailedError: [Mode C2_RESULT] &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: [Mode C2_RESULT] 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.learning.LearningTutorLiveEvalTest.chapterSmoke(LearningTutorLiveEvalTest.java:83)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[08:55:23.234 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=8ad4bc4c-97d2-4091-b98d-d9ba82c874c1 source=LLM model=gpt-5.4-mini latencyMs=2567 promptTokens=3776 completionTokens=253 reasoningTokens=13 codes=[]
+08:55:25.780 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=e35f3722-7341-42a5-aa12-c085d6ca0d30 source=LLM model=gpt-5.4-mini latencyMs=2544 promptTokens=3797 completionTokens=276 reasoningTokens=19 codes=[]
+08:55:28.952 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=0324e325-1ae4-4569-be51-39d08fdfabf3 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3165 promptTokens=4576 completionTokens=318 reasoningTokens=52 codes=[explanation:NOT_HEDGED]
+08:55:32.042 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=6a4c92af-8644-4df7-9366-4080cc00c1cd source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3085 promptTokens=4033 completionTokens=324 reasoningTokens=72 codes=[explanation:UNCOMPUTED_METRIC]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "source-policy-audit.v1",
+  "status": "FIXTURE_PASS",
+  "scope": "SYNTHETIC_TEST",
+  "datasetIntegrity": "MATCHED",
+  "deploymentStatus": "UNVERIFIED",
+  "portfolioReady": false,
+  "series": [
+    {
+      "assetId": "SYNTH_STOCK",
+      "assetType": "STOCK",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "rowCount": 3,
+      "missingTradingDaysWithinRange": 0,
+      "status": "REVIEWED_DECLARATION_MATCHED",
+      "policy": {
+        "priceBasis": "SPLIT_ADJUSTED_CLOSE",
+        "incomeTreatment": "EXCLUDED",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "evidenceSourceIds": [
+        "fixture"
+      ]
+    },
+    {
+      "assetId": "SYNTH_ETF",
+      "assetType": "ETF",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "rowCount": 3,
+      "missingTradingDaysWithinRange": 0,
+      "status": "REVIEWED_DECLARATION_MATCHED",
+      "policy": {
+        "priceBasis": "SPLIT_ADJUSTED_CLOSE",
+        "incomeTreatment": "EXCLUDED",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "evidenceSourceIds": [
+        "fixture"
+      ]
+    },
+    {
+      "assetId": "SYNTH_BOND",
+      "assetType": "BOND_REP",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "rowCount": 3,
+      "missingTradingDaysWithinRange": 0,
+      "status": "REVIEWED_DECLARATION_MATCHED",
+      "policy": {
+        "priceBasis": "TOTAL_RETURN_INDEX",
+        "incomeTreatment": "REINVESTED",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "evidenceSourceIds": [
+        "fixture"
+      ]
+    },
+    {
+      "assetId": "SYNTH_GOLD",
+      "assetType": "GOLD_REP",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "rowCount": 3,
+      "missingTradingDaysWithinRange": 0,
+      "status": "REVIEWED_DECLARATION_MATCHED",
+      "policy": {
+        "priceBasis": "RAW_CLOSE",
+        "incomeTreatment": "NOT_APPLICABLE",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "evidenceSourceIds": [
+        "fixture"
+      ]
+    },
+    {
+      "assetId": "CASH",
+      "assetType": "CASH",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "rowCount": 3,
+      "status": "REVIEWED_DECLARATION_MATCHED",
+      "policy": {
+        "priceBasis": "ANNUAL_RATE",
+        "incomeTreatment": "NOT_APPLICABLE",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "evidenceSourceIds": [
+        "fixture"
+      ]
+    }
+  ],
+  "findings": [],
+  "limits": [
+    "파일 해시는 제출된 근거와 데이터의 일치만 검사합니다. 공식 문서의 진위와 검수자의 판단을 독립적으로 증명하지 않습니다.",
+    "정책 근거가 연결돼도 배당 원장·거래일의 완전성, 실제 DB 적재·배포·실행 결과와의 일치는 별도 검증이 필요합니다.",
+    "가격 움직임이나 close_adj 같은 열 이름으로 배당·비용 반영 여부를 추정하지 않습니다. 운영 정책을 자동 변경하지 않습니다."
+  ],
+  "financialDataVersion": "synthetic-policy-test.v1",
+  "versionSha256": "87b359779b45a71c6e6e4a4b1ceadd015cfa8b7917e1e1380059493deae833a0",
+  "files": {
+    "asset_master.csv": "8e53a0914de2f45c6239860317f5f4b513e0b2c87647b924cc4302965ec39f96",
+    "daily_price.csv": "6522fdc85f9acd56cb5cf84bbe24ff82fbd19f9684ea79c5ddf45332ef9b6446",
+    "trading_calendar.csv": "f75f6285690fb60102b44c483ea89c24e07d2368ef49c4809691e5f32bdf54b0",
+    "cash_rate.csv": "0009ee3b6702087d0d77a7bd6c360ba29c4be6fde1e9254e5a5428d64ca0355b"
+  },
+  "calendarDays": 3,
+  "policyManifestSha256": "eef33c1d8f3a8b2887a6d925796fe4f7fec278d7685c0f1e179e0782f3e2025b",
+  "sourcesMatched": [
+    {
+      "sourceId": "fixture",
+      "sha256": "23f0a8846844b6f80bf44070b2c3a81fe9639cd8b38a5bb76f8c27adcf6c1254"
+    }
+  ],
+  "summary": {
+    "seriesCount": 5,
+    "matched": 5,
+    "unknown": 0
+  }
+}

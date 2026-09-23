@@ -1,3 +1,4 @@
+import CalculationPolicyNotice from '@/features/rehearsal/CalculationPolicyNotice';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -87,6 +88,10 @@ function ComparisonCard({
           </dd>
         </div>
       </dl>
+      <CalculationPolicyNotice
+        policy={comparison.result.versions?.calculationPolicy}
+        compact
+      />
       <div className="mt-4 border-t border-border pt-4">
         <p className="text-caption text-text-3">
           {isRebalancingToggle ? '리밸런싱 차이' : '내 비중과의 차이'}

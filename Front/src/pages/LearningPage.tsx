@@ -1,3 +1,4 @@
+import LearningTutor from '@/features/tutor/LearningTutor';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import Button from '@/components/ui/Button';
@@ -322,6 +323,12 @@ export default function LearningPage() {
       aria-labelledby="learning-title"
     >
       <ChapterBreadcrumb current={1} />
+      {!complete && (
+        <LearningTutor
+          target={{ mode: 'C1', pageId: current.page.pageId }}
+          label={current.page.title}
+        />
+      )}
       <Card className="space-y-4 min-[1400px]:fixed min-[1400px]:left-[calc(50vw-42rem)] min-[1400px]:top-28 min-[1400px]:w-52 min-[1400px]:space-y-3">
         <p className="text-caption font-bold text-primary-hover">
           CHAPTER 1 · {content.title}

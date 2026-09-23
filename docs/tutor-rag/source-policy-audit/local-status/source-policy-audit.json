@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "source-policy-audit.v1",
+  "status": "INCOMPLETE",
+  "scope": "LOCAL_BUNDLE_ONLY",
+  "datasetIntegrity": "UNCONFIRMED",
+  "deploymentStatus": "UNVERIFIED",
+  "portfolioReady": false,
+  "series": [],
+  "findings": [
+    {
+      "code": "INPUT_FILE_MISSING",
+      "severity": "MISSING",
+      "file": "version.json"
+    }
+  ],
+  "limits": [
+    "파일 해시는 제출된 근거와 데이터의 일치만 검사합니다. 공식 문서의 진위와 검수자의 판단을 독립적으로 증명하지 않습니다.",
+    "정책 근거가 연결돼도 배당 원장·거래일의 완전성, 실제 DB 적재·배포·실행 결과와의 일치는 별도 검증이 필요합니다.",
+    "가격 움직임이나 close_adj 같은 열 이름으로 배당·비용 반영 여부를 추정하지 않습니다. 운영 정책을 자동 변경하지 않습니다."
+  ],
+  "summary": {
+    "seriesCount": 0,
+    "matched": 0,
+    "unknown": 0
+  }
+}

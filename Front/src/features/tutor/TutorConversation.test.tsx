@@ -22,7 +22,7 @@ const scope = mockResultInterpretation.intervals[0]!;
 const PRIVACY_NOTICE =
   '입력한 내용은 답변을 만들기 위해 외부 AI(SSAFY GMS)로 전송돼요. 개인정보는 적지 마세요. AI 답변은 틀릴 수 있고 투자 조언이 아니에요.';
 const CHECK_QUESTION = '이 설명에서 새롭게 알게 된 점은 무엇인가요?';
-const PENDING_TEXT = '챗봇이 답을 준비하고 있어요.';
+const PENDING_TEXT = '답변을 생성하고 있어요';
 
 function reply(overrides: Partial<TutorTurnResponse> = {}): TutorTurnResponse {
   return {
@@ -175,6 +175,13 @@ it('답을 기다리는 동안 대기 표시를 보여주고 칩과 보내기를
   await clickChip(panel, '잘 모르겠어요');
 
   expect(within(panel).getByText(PENDING_TEXT)).toBeTruthy();
+  expect(within(panel).getByText('잘 모르겠어요')).toBeTruthy();
+  expect(
+    within(panel)
+      .getByText('잘 모르겠어요')
+      .compareDocumentPosition(within(panel).getByText(PENDING_TEXT)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(chipGroup(panel)).toBeNull();
   await userEvent.type(within(panel).getByRole('textbox'), '질문');
   expect(
@@ -461,4 +468,21 @@ it.each([
   expect(scrollTo).toHaveBeenCalledTimes(2);
   expect(scrollTo).toHaveBeenLastCalledWith({ top: expected });
   vi.restoreAllMocks();
+});
+
+it('returns the server topic even after substantive text leaves the two-turn history', async () => {
+  vi.mocked(postTutorTurn).mockResolvedValue(
+    reply({ searchTopic: '채권 원금 보장', next: null }),
+  );
+  const panel = renderPanel();
+  await sendText(panel, '채권 원금 보장');
+  for (let i = 0; i < 3; i++) {
+    await sendText(panel, '왜요?');
+    expect(requestAt(i + 1)?.searchTopic).toBe('채권 원금 보장');
+  }
+  expect(requestAt(3)?.prior).toHaveLength(2);
+  expect(requestAt(3)?.prior.map((item) => item.userAnswer)).toEqual([
+    '왜요?',
+    '왜요?',
+  ]);
 });

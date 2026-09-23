@@ -1,0 +1,247 @@
+{
+  "hitAt3" : 37,
+  "rows" : [ {
+    "baselineExpected" : [ "N01" ],
+    "top3" : [ "N01", "N08", "N21" ],
+    "id" : "C1-01",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N02" ],
+    "top3" : [ "N02", "N03" ],
+    "id" : "C1-02",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N04" ],
+    "top3" : [ "N04", "N03", "N07" ],
+    "id" : "C1-03",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N05" ],
+    "top3" : [ "N05", "N30", "N06" ],
+    "id" : "C1-04",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N05", "N06" ],
+    "top3" : [ "N30", "N05", "N06" ],
+    "id" : "C1-05",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N06" ],
+    "top3" : [ "N06", "N02", "N08" ],
+    "id" : "C1-06",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N04" ],
+    "top3" : [ "N13", "N04", "N07" ],
+    "id" : "C1-07",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N07" ],
+    "top3" : [ "N08", "N07", "N13" ],
+    "id" : "C1-08",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N08" ],
+    "top3" : [ "N08", "N09", "N13" ],
+    "id" : "C1-09",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N09" ],
+    "top3" : [ "N09", "N08" ],
+    "id" : "C1-10",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N10" ],
+    "top3" : [ "N10", "N08", "N12" ],
+    "id" : "C2-01",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N10", "N15" ],
+    "top3" : [ "N08", "N10", "N15" ],
+    "id" : "C2-02",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N11" ],
+    "top3" : [ "N11", "N08", "N09" ],
+    "id" : "C2-03",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N03", "N12" ],
+    "top3" : [ "N03", "N12", "N04" ],
+    "id" : "C2-04",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N12" ],
+    "top3" : [ "N03", "N12", "N04" ],
+    "id" : "C2-05",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N01", "N12" ],
+    "top3" : [ "N01", "N03", "N12" ],
+    "id" : "C2-06",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N13" ],
+    "top3" : [ "N13", "N26", "N06" ],
+    "id" : "C2-07",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N14" ],
+    "top3" : [ "N14", "N06" ],
+    "id" : "C2-08",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N15", "N12" ],
+    "top3" : [ "N15", "N05", "N12" ],
+    "id" : "C2-09",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N10", "N11", "N14" ],
+    "top3" : [ "N20", "N14", "N19" ],
+    "id" : "C2-10",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N16" ],
+    "top3" : [ "N16", "N18", "N27" ],
+    "id" : "C3-01",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N17" ],
+    "top3" : [ "N18", "N28", "N30" ],
+    "id" : "C3-02",
+    "scored" : false,
+    "hitAt3" : false
+  }, {
+    "baselineExpected" : [ ],
+    "top3" : [ "N27" ],
+    "id" : "C3-03",
+    "scored" : false,
+    "hitAt3" : false
+  }, {
+    "baselineExpected" : [ "N18" ],
+    "top3" : [ "N18", "N29", "N27" ],
+    "id" : "C3-04",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N05", "N06" ],
+    "top3" : [ "N05", "N30", "N21" ],
+    "id" : "C3-05",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N08", "N09" ],
+    "top3" : [ "N08", "N09", "N11" ],
+    "id" : "C3-06",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N19", "N20" ],
+    "top3" : [ "N20", "N08", "N07" ],
+    "id" : "C3-07",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N19", "N25" ],
+    "top3" : [ "N19", "N07", "N25" ],
+    "id" : "C3-08",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N20" ],
+    "top3" : [ "N20", "N19", "N25" ],
+    "id" : "C3-09",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N21" ],
+    "top3" : [ "N14", "N21", "N15" ],
+    "id" : "C3-10",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N08", "N09" ],
+    "top3" : [ "N08", "N09", "N11" ],
+    "id" : "LAB-01",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N15" ],
+    "top3" : [ "N15", "N08", "N13" ],
+    "id" : "LAB-02",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N15", "N22" ],
+    "top3" : [ "N23", "N03", "N22" ],
+    "id" : "LAB-03",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N22" ],
+    "top3" : [ "N22", "N15", "N13" ],
+    "id" : "LAB-04",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N21" ],
+    "top3" : [ "N21", "N10", "N15" ],
+    "id" : "LAB-05",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N09" ],
+    "top3" : [ "N09", "N08", "N11" ],
+    "id" : "LAB-06",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N07", "N24" ],
+    "top3" : [ "N07", "N21", "N13" ],
+    "id" : "LAB-07",
+    "scored" : false,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N19" ],
+    "top3" : [ "N14", "N19", "N20" ],
+    "id" : "LAB-08",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N20", "N07" ],
+    "top3" : [ "N20", "N15", "N08" ],
+    "id" : "LAB-09",
+    "scored" : true,
+    "hitAt3" : true
+  }, {
+    "baselineExpected" : [ "N23" ],
+    "top3" : [ "N23", "N15", "N22" ],
+    "id" : "LAB-10",
+    "scored" : true,
+    "hitAt3" : true
+  } ],
+  "scope" : "Previously seen questions; regression only, not a new holdout or answer accuracy",
+  "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+  "scored" : 37
+}

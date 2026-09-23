@@ -1,7 +1,8 @@
 import type { Chapter3BacktestResponse } from './types';
 
 /**
- * Chapter 3 결과는 서버에 저장되지 않아 URL로 되불러올 수 없다.
+ * Chapter 3 전체 결과는 영구 저장하지 않아 URL로 되불러올 수 없다.
+ * 튜터용 요약은 서버에서 잠시 보관하며 이 응답의 tutorToken으로만 조회한다.
  * 실행한 탭이 응답을 그대로 들고 있다가 결과 화면에 넘긴다.
  */
 function resultKey(scenarioId: string) {

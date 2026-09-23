@@ -19,18 +19,80 @@ import type {
   MatchedEconomicIssue,
   ResultIssuesResponse,
 } from '@/features/rehearsal/types';
-import type { TutorSource, TutorTurnResponse } from './types';
+import type {
+  TutorKnowledgeReference,
+  TutorSource,
+  TutorTurnResponse,
+} from './types';
 
 const sourceBadges: Record<
   TutorSource,
   { label: string; variant: BadgeVariant }
 > = {
+  SERVER_POLICY: { label: '이 결과의 계산 기준', variant: 'complete' },
+  REVIEWED_MATERIAL: { label: '검수된 학습 자료', variant: 'complete' },
   LLM: { label: 'AI 답변', variant: 'progress' },
   TEMPLATE_FALLBACK: { label: '준비된 설명', variant: 'locked' },
   TEMPLATE_REDIRECT: { label: '학습 안내', variant: 'complete' },
+  TEMPLATE_ABSTAIN: { label: '추가 확인 필요', variant: 'locked' },
 };
 
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const;
+
+const KNOWLEDGE_HOSTS = new Set([
+  'www.bok.or.kr',
+  'www.investor.gov',
+  'www.who.int',
+  'www.imf.org',
+  'www.finra.org',
+  'open.krx.co.kr',
+  'kind.krx.co.kr',
+  'm.krx.co.kr',
+]);
+
+function approvedKnowledgeUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' &&
+      KNOWLEDGE_HOSTS.has(url.hostname) &&
+      !url.username &&
+      !url.password &&
+      !url.port
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function KnowledgeFold({ reference }: { reference: TutorKnowledgeReference }) {
+  return (
+    <FoldedCard kind="설명 근거" title={reference.title}>
+      <p className="text-caption text-text-4">적용 범위 · {reference.limit}</p>
+      <ul className="mt-2 space-y-1 text-caption text-text-2">
+        {reference.citations.map((citation) => {
+          const url = approvedKnowledgeUrl(citation.url);
+          return (
+            <li key={citation.id}>
+              {url ? (
+                <a
+                  {...NEW_TAB}
+                  href={url}
+                  className="text-primary-hover underline underline-offset-2"
+                >
+                  {citation.title}
+                </a>
+              ) : (
+                <span>{citation.title}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </FoldedCard>
+  );
+}
 
 /** 튜터 답이 ID로 가리키는 자료. 결과 화면이 이미 받은 해석 묶음과 경제 이슈 응답이다. */
 export interface TutorReferences {
@@ -148,7 +210,11 @@ function IssueRow({ issue, portfolioId, issueDataVersion }: IssueRowProps) {
   );
 }
 
-type TutorReplyProps = TutorReferences & { response: TutorTurnResponse };
+type TutorReplyProps = Omit<TutorReferences, 'portfolioId' | 'scope'> & {
+  portfolioId?: number;
+  scope: Pick<InterpretationScope, 'facts'>;
+  response: TutorTurnResponse;
+};
 
 /** 답이 ID로 가리킨 사실·개념·오해·사건을 이미 가진 자료에서 찾는다. 없는 ID는 조용히 뺀다. */
 function referencedBy({
@@ -180,7 +246,7 @@ function ReplyFacts({
   scope,
 }: {
   facts: InterpretationFact[];
-  scope: InterpretationScope;
+  scope: Pick<InterpretationScope, 'facts'>;
 }) {
   if (facts.length === 0) return null;
   return (
@@ -201,10 +267,10 @@ function ReplyIssues({
   issues,
 }: {
   matched: MatchedEconomicIssue[];
-  portfolioId: number;
+  portfolioId?: number;
   issues: ResultIssuesResponse | null;
 }) {
-  if (matched.length === 0) return null;
+  if (matched.length === 0 || portfolioId == null) return null;
   return (
     <div className="mt-3">
       <p className="text-xs font-semibold text-text-2">출처로 확인한 사건</p>
@@ -245,11 +311,19 @@ export default function TutorReply(props: TutorReplyProps) {
         </p>
       )}
       {explanation.body && (
-        <p className="mt-2 text-caption break-words text-text-2">
+        <p className="mt-2 text-caption break-words whitespace-pre-line text-text-2">
           {renderWithFacts(explanation.body, scope.facts)}
         </p>
       )}
       <ReplyFacts facts={referenced.facts} scope={scope} />
+      {(response.source === 'LLM' || response.source === 'REVIEWED_MATERIAL') &&
+        response.knowledge?.status === 'CITED' && (
+          <div className="mt-3 space-y-2">
+            {response.knowledge.references.map((reference) => (
+              <KnowledgeFold key={reference.id} reference={reference} />
+            ))}
+          </div>
+        )}
       {hasCards && (
         <div className="mt-3 space-y-2">
           {referenced.concepts.map((concept) => (

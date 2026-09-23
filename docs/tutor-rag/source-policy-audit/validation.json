@@ -1,0 +1,47 @@
+{
+  "date": "2026-09-22",
+  "scope": "Offline tool tests and explicitly synthetic data; no production verification",
+  "tests": {
+    "total": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "newAuditorTests": 30,
+    "existingFinanceRegressionTests": 18,
+    "seconds": 1.148
+  },
+  "cli": [
+    {
+      "case": "synthetic-bundle",
+      "exitCode": 0,
+      "summary": {
+        "status": "FIXTURE_PASS",
+        "scope": "SYNTHETIC_TEST",
+        "summary": {
+          "seriesCount": 5,
+          "matched": 5,
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "case": "local-export-absent",
+      "exitCode": 2,
+      "summary": {
+        "status": "INCOMPLETE",
+        "scope": "LOCAL_BUNDLE_ONLY",
+        "summary": {
+          "seriesCount": 0,
+          "matched": 0,
+          "unknown": 0
+        }
+      }
+    }
+  ],
+  "toolSha256": "d0032425305d392fa23302f76daf24fdedf38e3e62b932d2c5d53fed21a6b414",
+  "limits": [
+    "No live market export present at Back/data-backfill/out",
+    "No official data collected or source policy certified by this run",
+    "No DB migration, model call or deployment performed"
+  ]
+}

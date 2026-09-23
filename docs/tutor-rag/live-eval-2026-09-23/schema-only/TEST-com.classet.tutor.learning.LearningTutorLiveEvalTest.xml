@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-22T23:52:01.902Z" hostname="DESKTOP-MS327CL" time="13.157">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="13.157">
+    <failure message="org.opentest4j.AssertionFailedError: [Mode C2_RESULT] &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: [Mode C2_RESULT] 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.learning.LearningTutorLiveEvalTest.chapterSmoke(LearningTutorLiveEvalTest.java:83)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[08:52:05.802 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=63133067-6d6d-4efe-920f-961fc0502a11 source=LLM model=gpt-5.4-mini latencyMs=3678 promptTokens=3322 completionTokens=277 reasoningTokens=26 codes=[]
+08:52:08.354 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=4360eff8-2335-4a07-a237-0105c8d83d39 source=LLM model=gpt-5.4-mini latencyMs=2548 promptTokens=3343 completionTokens=277 reasoningTokens=28 codes=[]
+08:52:11.322 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=33c9519d-25ba-4f55-898f-18a0c71c3f8c source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=2963 promptTokens=4028 completionTokens=322 reasoningTokens=37 codes=[explanation:UNCOMPUTED_METRIC, explanation:NOT_HEDGED]
+08:52:15.019 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=4e5fdda5-d571-44c9-8b8b-d678294e84b8 source=LLM model=gpt-5.4-mini latencyMs=3694 promptTokens=3485 completionTokens=294 reasoningTokens=23 codes=[]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

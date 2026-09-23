@@ -13,6 +13,8 @@ KRX·ECOS / GDELT·기사 원문
 
 ## 설치
 
+원천 가격의 배당·비용 정책과 근거 파일은 [오프라인 정책 점검 도구](../docs/tutor-rag/source-policy-audit/README.md)로 확인할 수 있습니다. Python 표준 라이브러리만 사용하며 서비스 키가 필요하지 않습니다. 정책 명세·검수 근거가 없으면 미확인 상태를 유지합니다.
+
 저장소 루트 기준입니다. Python 3.12 이상이 필요합니다. lock은 데이터 서버 버전에 맞춘 Python 3.12 의존성 고정 목록이며 Windows / CPython 3.12.14에서 깨끗한 설치와 자동 테스트를 검증했습니다. Linux·Hadoop/Spark 실행은 데이터 서버에서 별도 검증해야 합니다.
 
 ```powershell

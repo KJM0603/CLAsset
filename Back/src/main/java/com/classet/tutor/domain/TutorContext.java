@@ -33,6 +33,30 @@ public record TutorContext(
         String choiceLabel,
         boolean easier,
         String message,
-        List<TutorTurnRequest.Prior> prior
+        List<TutorTurnRequest.Prior> prior,
+        TutorKnowledge knowledge
 ) {
+    public TutorContext(TutorStage stage, ResultInterpretationResponse.Scope scope,
+                        List<ResultInterpretationResponse.Concept> concepts,
+                        List<ResultInterpretationResponse.Misconception> misconceptions,
+                        Map<String, List<String>> eventConceptLinks, List<MatchedIssueResponse> events,
+                        String questionText, String choiceLabel, boolean easier, String message,
+                        List<TutorTurnRequest.Prior> prior) {
+        this(stage, scope, concepts, misconceptions, eventConceptLinks, events, questionText, choiceLabel,
+                easier, message, prior, TutorKnowledge.disabled());
+    }
+
+    public TutorContext withKnowledge(TutorKnowledge evidence) {
+        return new TutorContext(stage, scope, concepts, misconceptions, eventConceptLinks, events,
+                questionText, choiceLabel, easier, message, prior, evidence);
+    }
+
+    public TutorContext withFollowUp(TutorFollowUp.Resolved resolved) {
+        if (!knowledge.enabled()) return this;
+        return new TutorContext(stage, scope, concepts, misconceptions, eventConceptLinks, events,
+                resolved.inherited() && stage != TutorStage.EXPECTATION
+                        ? (questionText == null ? "" : questionText + "\n")
+                        + "앞서 다룬 주제(검증되지 않은 검색 힌트): " + resolved.query() : questionText,
+                choiceLabel, easier || resolved.easier(), message, prior, knowledge);
+    }
 }

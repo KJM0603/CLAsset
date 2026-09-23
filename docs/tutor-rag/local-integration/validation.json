@@ -1,0 +1,792 @@
+{
+  "date": "2026-09-23",
+  "environment": "local-only",
+  "syntheticMarketData": true,
+  "backendCommand": "./gradlew.bat --no-daemon test",
+  "backend": {
+    "classes": 95,
+    "tests": 846.0,
+    "failures": 0.0,
+    "errors": 0.0,
+    "skipped": 0.0
+  },
+  "engineTask": "UP-TO-DATE",
+  "checks": {
+    "chapter3Tutor": "LLM / CITED",
+    "policyRoundtrip": "PASS",
+    "browser": [
+      "login",
+      "C1 bond question with citation",
+      "C1 short follow-up retains bond topic",
+      "result policy display",
+      "portfolio save",
+      "policy tutor response"
+    ],
+    "upgradeMigration": "V14-V15 legacy UNKNOWN and new RECORDED PASS",
+    "freshMigration": "V1-V15 PASS",
+    "secretScan": "PASS",
+    "rehearsalTutor": "SERVER_POLICY"
+  },
+  "suites": [
+    {
+      "name": "com.classet.archive.controller.ArchiveControllerTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "35F063E7D708DEEA071EC0E414F8855AD5F6391F8A5AA7092F2A54FB90B1EC50"
+    },
+    {
+      "name": "com.classet.archive.service.ArchiveServiceTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "CB90CA768CF0EC1238C6460F4E08F4D2862FCB2F880810A2BEE3B6456AC0F9ED"
+    },
+    {
+      "name": "com.classet.auth.controller.AuthControllerTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "C9C85AA1E43FAFE62111400D34BBDAD38993F9AE0B4BE5F303A10F83EDDA40D1"
+    },
+    {
+      "name": "com.classet.auth.service.AuthServiceTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "3110C0F10DEBB59C744F6202C241DDFA6D16178F13AA2EEC6BA9C7EFF2EFB9E7"
+    },
+    {
+      "name": "com.classet.calculation.EngineDependencyTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "187DB0F6B7A7826388BE3F58DFCA84C4B5ECBFAF9378411626D5AB5AC1C036BD"
+    },
+    {
+      "name": "com.classet.calculation.error.EngineErrorMapperTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "A5E397AECDAF6EEF80700C647D14B3D132FF7ED312989BBABC429CDBA30A731F"
+    },
+    {
+      "name": "com.classet.calculation.MarketDataSpiTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "EDB6E839356B8C4733DBF7004F7A8DC8AB4526B1ACA90352403E0DF12D96C57E"
+    },
+    {
+      "name": "com.classet.ClassetApplicationTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "2487A02C1F1EB116E16A78E45FDC6EDA568828973078A69FA7AA5BB5B877B1F5"
+    },
+    {
+      "name": "com.classet.global.config.OpenApiConfigTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "8515013B16FA7AFA3749FD286F631813A35150EB6378D770C38C87FD725461C6"
+    },
+    {
+      "name": "com.classet.global.exception.GlobalExceptionHandlerTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "045C097EB30AEBF2B9C1EB44CDEBC4B278FF005D29960A84782752D48728118A"
+    },
+    {
+      "name": "com.classet.global.security.JwtAuthenticationFilterTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "C6F3C51DDB1758FCBAF95ED583E8032E82394B8C1AA3E8700F5B97F9D82719AB"
+    },
+    {
+      "name": "com.classet.global.security.JwtTokenProviderTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "3BA3F28912D63D11F7C98C1693002E9AB90F73E9C4D3F911E4A2DCD25D12D127"
+    },
+    {
+      "name": "com.classet.global.security.SecurityConfigTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "84C66323D5A1B24515EF7283F5F746CFBB30D0CEC7C2082CB2F9518CD2C643BB"
+    },
+    {
+      "name": "com.classet.interpretation.catalog.ConceptCatalogStoreTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "5D849C72A4A56BD6E6B4C13FFAEF7409567B35EC95749E352D401A72EF5351E2"
+    },
+    {
+      "name": "com.classet.interpretation.controller.InterpretationControllerTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "DC5381E6F5F4C60B2616AD2290EF5BBA648511B27A11198030CAE4BB2416E921"
+    },
+    {
+      "name": "com.classet.interpretation.domain.ConceptRuleEngineTest",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "68065EEAFCC70EDF6CADACCAA45A58F851FDB34EE53FBC9CB3C89DD41E70A58C"
+    },
+    {
+      "name": "com.classet.interpretation.domain.FactBuilderTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "AEA4F2B5823CC9A4C2397A6A2C4A54E73764C84B7251BBC984CB4815EE11CACD"
+    },
+    {
+      "name": "com.classet.interpretation.domain.QuestionFactoryTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F2F0920DC4D2D4A640FE886A6E25B38FE42D2E2B614033B7560BB15525F64E14"
+    },
+    {
+      "name": "com.classet.interpretation.service.InterpretationServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "6D92674E2452608D5424B4B9EC368BF1AF5F8A31501BCF1B8BDD029AD1CD51A0"
+    },
+    {
+      "name": "com.classet.issue.controller.IssueApiControllerTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F25FC10D4C423CE5762973C811C0F0716CDD15C8CFA640104F4D6A3672FDA192"
+    },
+    {
+      "name": "com.classet.issue.importer.HandoffBundleTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "2DA8E528E06A4ADFB6B7359541CE5C046B3BDEF06DBD6DC6C6A537BC60EC45E1"
+    },
+    {
+      "name": "com.classet.issue.importer.HandoffSchemaSyncTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "E297AE409A3A58FBD79150425491659E6CB1900EAED419B5238C9A2C30B6B606"
+    },
+    {
+      "name": "com.classet.issue.importer.IssueImportCommandTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "97A24317639372A8F3404C5054F2413685115328350F75D8B77B90DCDE060208"
+    },
+    {
+      "name": "com.classet.issue.importer.IssueImportIntegrationTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "07CD419B78AC701E1D15F7A60AA75F7710E02E97D436C438A158AFD2D3B150BA"
+    },
+    {
+      "name": "com.classet.issue.service.IssueDetailServiceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "86B621E9B46632B671B2B6BC028BAD2BFE2A5F258E579B06E8C2AD37487C5F82"
+    },
+    {
+      "name": "com.classet.learning.chapter2.controller.Chapter2PracticeControllerTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F72349EFF21B54161A4F9A0A669E40C9D2D1F9847A5C7450BD2BE49388BD5842"
+    },
+    {
+      "name": "com.classet.learning.chapter2.model.Chapter2ConceptStoreTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "BBDBAFE1972BCCE609E2F6E8AFCA877918A6021AD53D721A680F5D3C4CA472C3"
+    },
+    {
+      "name": "com.classet.learning.chapter2.service.Chapter2PracticeServiceTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "FBAD6C23DB2D02879B6AA1FE6ED3676C2B729B5747DC29ACE6A4610D171E9BAA"
+    },
+    {
+      "name": "com.classet.learning.Chapter3AssetQueryIntegrationTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "FB02CC32AF2A920494302061590178F903FC738675533F5E590CB4F764D6ADEE"
+    },
+    {
+      "name": "com.classet.learning.content.schema.LearningOpenApiSchemaTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "A4D889BF992E582564A3B33B294F4B2E5F5FFC1BE4825542328E686A932FEE4F"
+    },
+    {
+      "name": "com.classet.learning.controller.Chapter3AssetControllerTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "BE5521F7693FF87FF1A72E62F8B051B4141628F887489A9D1AFA029E4EDFAB44"
+    },
+    {
+      "name": "com.classet.learning.controller.Chapter3BacktestControllerTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "6199A94C79D90B0E20D87021B0AE0C53C3CD40608942053170A751CA8C277D18"
+    },
+    {
+      "name": "com.classet.learning.controller.Chapter3ScenarioControllerTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "94EA844647826D58719FB0E753D5DB1D2CB85B0709B69B81F92206DE8A3968BA"
+    },
+    {
+      "name": "com.classet.learning.controller.LearningChapterCompletionControllerTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "A306833266310B1BBA990B6593F5AF3EA04161BFAE487742AC9436AEB53C9099"
+    },
+    {
+      "name": "com.classet.learning.controller.LearningChapterControllerTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "1C45643C229E918E1FC9BA63AFF179AA32A89236AE65F0B509A199BDE7813C00"
+    },
+    {
+      "name": "com.classet.learning.controller.LearningProgressControllerTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "77C1EB63F6E7A9410812A3E507E50004714E3378DBD036330A44A40F567F1D42"
+    },
+    {
+      "name": "com.classet.learning.controller.LearningResponseControllerTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "78A424103250023B0D98CDAF112E77158AFD4D7E6AFCAC25BED970A26681E59A"
+    },
+    {
+      "name": "com.classet.learning.dto.Chapter3BacktestRequestContractTest",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "12502E5E0536FFAD9EA6EC0B8D9E3E9F9E36ABA57C6E15B714069D674ED4BDBF"
+    },
+    {
+      "name": "com.classet.learning.LearningChapterCompletionIntegrationTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "8FA741A27D284B646E017D1386CCF7A65CD966478FB1F4F13B6D6FB1F95B6599"
+    },
+    {
+      "name": "com.classet.learning.LearningResponseIntegrationTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "703AD78A27D853D88A8CEAF4561FC5674BD23A120F807BB65776119A36D03099"
+    },
+    {
+      "name": "com.classet.learning.provider.LearningChapterMetadataProviderTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "6F9292C1245FC9EAC563F5D58D71F396C5E180D81991F21730A3D37BCA393330"
+    },
+    {
+      "name": "com.classet.learning.scenario.store.Chapter3ScenarioStoreTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "C298843C25BA66F943C1C74E8872A4E4FF8E5D2EB5900205F7086DBBBD260A64"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3AssetQueryServiceTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "AAE79D8D005DAE890A30FA04B7C3E3794AFD2B734721870A65B8CA9D604D6D12"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3AssetResolverTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F003D359C3229F9154BC65251118B58EBFC7C77D035493AE34945A6278451C25"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3BacktestExecutorTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "AF3E41FB36F55B1C95B2C0342FDA24F057D281260F04C56084C17290B06D24F5"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3BacktestRequestValidatorTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "1EF06B0C850322F5FC34E7E671B53B44FD5DE780013F4185724C8B7B6A5D1138"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3BacktestResponseMapperTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "2D27BDFE90A1830E65103046DC0D154923650CC2D9BE2B8AB428450B3425044C"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3BacktestServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "FD3A23771101B6EAC056ADBA5D3F75C933093EB8BDFF521ED959185A4E169899"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3ScenarioPeriodResolverTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "A2D8A397FF7482AB0AE57226E032AEBF5F01204D1F1A5A5E2912B1E00447764D"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3ScenarioServiceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "3AE9AA64820DBD20113DCC8C0A08FFCA57F625E506FA389A80E0E419D5BCCBD8"
+    },
+    {
+      "name": "com.classet.learning.service.Chapter3TransactionBoundaryTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "B0AB10976BD0F86D092F9DC22B665EA3AFBA01A8D6897CF59B81442D9758D209"
+    },
+    {
+      "name": "com.classet.learning.service.ConfiguredChapter3DefaultStockProviderTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "999E329059DE0EB1EB4BF8A61F90B2AA405EAD2B2660E344690DA88B05AFDB6F"
+    },
+    {
+      "name": "com.classet.learning.service.LearningChapterCompletionServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "972146758D48B9A62AC8A0C59DB11421C2EFC326263865E8E1E750C0BC8F7D22"
+    },
+    {
+      "name": "com.classet.learning.service.LearningChapterContentServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "52E1F7ACE57C5DAF0570E17B125C9BCE5570C564B92F63E3169E8BF5C87C91A0"
+    },
+    {
+      "name": "com.classet.learning.service.LearningProgressServiceTest",
+      "tests": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "B66D904EDC929B140EE181C41C893EB4DCE36CB33A66895972C6346462D2A6B5"
+    },
+    {
+      "name": "com.classet.learning.service.LearningResponseServiceTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "8FC6D94B767875A6EFD64FEBACD7AA3886FAFFFDA8E3B147DDCF1DD23E11E876"
+    },
+    {
+      "name": "com.classet.marketdata.DataBackfillSqlContractTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "531311E5431C8C3CA6B7A72EBE85B4A1F08F0CD04C682106213EEDB728D39A50"
+    },
+    {
+      "name": "com.classet.marketdata.repository.AssetAvailabilityBenchmarkSqlTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "C9057EC7A351A799A75FABAB1BC948EC6FDC8F232FB77C719F1CC85F4E6F8D4F"
+    },
+    {
+      "name": "com.classet.migration.V11AssetAvailabilityMigrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "62A4D4A5519E3642F8B6EA5DDCCA23C0BBA1F8E53BE44FCB429C58AA3BC42EA9"
+    },
+    {
+      "name": "com.classet.migration.V15CalculationPolicyMigrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "97AC648C1F8C29365E614BADC8D67F6E10BDCF6D0578CB658CCF30E9B2D7D3EC"
+    },
+    {
+      "name": "com.classet.migration.V5CashRatePurgeMigrationTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "FDB5FF6655D016D57DCFC758B96BE1F42B716402784BB61453B6EC7A0581C7CE"
+    },
+    {
+      "name": "com.classet.rehearsal.AssetQueryIntegrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "1DC415BB36BDC68AB7035A68AF765F4C7403F2F130A72278D10EDED880A00C8B"
+    },
+    {
+      "name": "com.classet.rehearsal.controller.RehearsalControllerTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "4813081E24F9422321206B8FB551E03EBC388FBA2E1EF76BE909FCD26F5906FA"
+    },
+    {
+      "name": "com.classet.rehearsal.dto.RehearsalRequestContractTest",
+      "tests": 82,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "4D07D34EC28880E8C72D6AFC39B985147055FFBFA95701BABBCC555989AA5592"
+    },
+    {
+      "name": "com.classet.rehearsal.entity.PortfolioTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "5D4279A4D3CBE7FA07A1B98532643641A61EDD151DC79DE1B60DAD0AF027ED35"
+    },
+    {
+      "name": "com.classet.rehearsal.service.AssetQueryServiceTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "221D6431AAC7D347C3E3909503265519FF740050168CE1F5C914A310792510A6"
+    },
+    {
+      "name": "com.classet.rehearsal.service.BacktestExecutionWriterTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "61E68A8535B86158DBB5665F6FC7C22A007AA4C2B113A12C9D97E832F88BE42E"
+    },
+    {
+      "name": "com.classet.rehearsal.service.BacktestRequestValidatorTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "B420044623C487D753E67B0D4AE836B8CDA4300F20AE8834B5882146D1276D2A"
+    },
+    {
+      "name": "com.classet.rehearsal.service.BacktestServiceTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "3019EEF8A9D5B31CD550F0644EBD898579D3CD7EE34C153DEC6F590E41578D48"
+    },
+    {
+      "name": "com.classet.rehearsal.service.PortfolioAccessServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "2EEA44A301214220AF5A3924AB7E70982F6D13AFFDB28BB16DEDA7DC6DC8C3A8"
+    },
+    {
+      "name": "com.classet.result.controller.ResultControllerTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "564D215329B2DDAF6BF97BC808FB620DA342CBB21D1B647DC761E3AB39E41837"
+    },
+    {
+      "name": "com.classet.result.controller.ResultIssueControllerTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "4D3E37F2F218288F373F10985085B0CEF9227549576E91B991D3BCCEEAB8832F"
+    },
+    {
+      "name": "com.classet.result.dto.ApiV6ResponseContractTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "65F084FF0874F2B97969843A50C4F5BBF859E06EE17EB99F72E0ABCD750100E2"
+    },
+    {
+      "name": "com.classet.result.entity.ResultTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "112E27C810C32F3A0ADFB656CE9554C99DD6985B429B89B6CA6B7D1B8BCC469C"
+    },
+    {
+      "name": "com.classet.result.service.CalculationPolicyTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "819B225C4C064DD8B1570EDFAECD4329CE0807CA358D3CB63AE06D1D16A8DDF7"
+    },
+    {
+      "name": "com.classet.result.service.ComparisonGraphServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "3CBBC28AEFC3DD3AD4137B902D9C36CA0B2FE68924B9CA787406D2D574AE8E91"
+    },
+    {
+      "name": "com.classet.result.service.ResultIssueServiceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F89C0880CF83B5B7D4591160D4832840205173B3C10CBCEBD6CC77170CAD58FB"
+    },
+    {
+      "name": "com.classet.result.service.ResultResponseAssemblerTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "723005B967EFB4DE7868AE470DBEB752E0685530D6185F3C47BF672E9BF6049A"
+    },
+    {
+      "name": "com.classet.result.service.ResultServiceTest",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "9EC4A7479AFDF03C89EBA213348EA54D9400D2D92D817830574775795AE5F0F3"
+    },
+    {
+      "name": "com.classet.test.controller.TestControllerTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "41B794A4C8A51C2C4339B346B827AC837EE24F42ADEE4AC16B0A51C3F668B841"
+    },
+    {
+      "name": "com.classet.test.service.AssessmentDataStoreTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "B04EB129AF1742A68A285D9DB8E6D2B7DF1F743ECBF24A3BD21207964170AAF8"
+    },
+    {
+      "name": "com.classet.test.service.TestServiceTest",
+      "tests": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "4A883077461FE586820E29BBA61D07D6B66EA80112652A4649E981AA080DC0D5"
+    },
+    {
+      "name": "com.classet.tutor.controller.TutorControllerTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "13A8FB66BAA10FD8D28F311D4CD30FA96FB33E8B845FE5109ED1460D8640FE3A"
+    },
+    {
+      "name": "com.classet.tutor.domain.AdviceFilterTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F1B85D6F32ED254537F25F445FE9785A4A69F04BEE90D0A0DFB2786CF3CBD465"
+    },
+    {
+      "name": "com.classet.tutor.domain.TutorFollowUpTest",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "34329C5F9D5BDF78B6EF635C1DDBA18FFD7638C767ED86E0485077CDD4C77F37"
+    },
+    {
+      "name": "com.classet.tutor.domain.TutorOutputValidatorTest",
+      "tests": 50,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "155B4EF08AF2F81789A08CE76E59840133C4678AB4AA101051341AD0506F266F"
+    },
+    {
+      "name": "com.classet.tutor.domain.TutorPromptFactoryTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "002AAEE4842535D447A7351C0BECE54F4690A422D29ED7E8DC356A6E8C4EBDD9"
+    },
+    {
+      "name": "com.classet.tutor.learning.LearningTutorControllerTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "726BC4618EF988C0887CE13D8E0E5413151E5F79A4C4279D816E97F32FCF9129"
+    },
+    {
+      "name": "com.classet.tutor.learning.LearningTutorServiceTest",
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "BEB56C2A39F64F41AF9391E7F081D7F7EB284A3A013DE0E8689BD6D214A89162"
+    },
+    {
+      "name": "com.classet.tutor.llm.GmsChatClientTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "26D2D4A9042255F038A5A6FF00A0848238FA1D52776EBEE6DDB1B41AE9CB9C99"
+    },
+    {
+      "name": "com.classet.tutor.retrieval.KnowledgeRetrieverTest",
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "87E39BD3815DBD93C4FFF72776C20D86AAF13434063E44F362622FBFEDFDE0DD"
+    },
+    {
+      "name": "com.classet.tutor.retrieval.KnowledgeSupplementTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "D57F3EA8496E152F64879163392997E0B29F3C6FE7DE7806985C94BBF82C94A0"
+    },
+    {
+      "name": "com.classet.tutor.service.TutorRagServiceTest",
+      "tests": 39,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "DF88C118A313E38B42471A6734926243DFFD0D559D8D4D065E8EACE9C2E8BD1B"
+    },
+    {
+      "name": "com.classet.tutor.service.TutorRateLimiterTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "273775A1D7611504AB31C57CED177556718092FAE9090B2FE8B83E34C51E89AA"
+    },
+    {
+      "name": "com.classet.tutor.service.TutorServiceTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "253288BC75B63DCBE92481B6C23EC1A07A05C86CDA20CCBF9AF9B9BA0CAAEABB"
+    }
+  ]
+}

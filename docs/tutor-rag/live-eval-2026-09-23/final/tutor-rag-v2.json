@@ -1,0 +1,998 @@
+{
+  "promptVersion" : "tutor-v2",
+  "modelCalls" : 3,
+  "scope" : "Real GMS smoke with fixture calculations and reviewed catalog; human semantic review required",
+  "model" : "gpt-5.4-mini",
+  "rows" : [ {
+    "question" : "채권은 원금이 무조건 보장되나요?",
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "scope" : {
+          "scopeId" : "P",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "2023-12-01",
+          "endDate" : "2024-12-30"
+        },
+        "facts" : [ {
+          "id" : "P.RETURN",
+          "text" : "전체 기간 수익률은 {{P.RETURN}}예요.",
+          "approx" : "+10.8%"
+        }, {
+          "id" : "P.MDD",
+          "text" : "기간 중 최대 낙폭은 {{P.MDD}}예요.",
+          "approx" : "-15.0%"
+        } ],
+        "concepts" : [ {
+          "id" : "C.RETURN_VS_MDD",
+          "title" : "수익률과 최대 낙폭은 함께 읽어요",
+          "body" : "누적 수익률은 시작과 끝의 변화만 보여줘요. 그 사이에 얼마나 크게 떨어졌는지는 최대 낙폭을 함께 봐야 알 수 있어요.",
+          "easierBody" : "마지막에 얼마가 되었는지와, 가는 길에 얼마나 떨어졌었는지는 다른 이야기예요. 두 숫자를 같이 봐야 전체 모습이 보여요.",
+          "limit" : "두 숫자 모두 지난 기간에 관측된 값이라 다음 기간의 결과를 알려주지는 않아요."
+        }, {
+          "id" : "C.MDD_DEFINITION",
+          "title" : "최대 낙폭은 이전 최고점에서 가장 크게 떨어진 폭이에요"
+        }, {
+          "id" : "C.PATH_DEPENDENCE",
+          "title" : "같은 마지막 금액도 지나온 길은 달라요"
+        }, {
+          "id" : "C.CONTRIBUTION",
+          "title" : "기여도는 비중과 움직임이 함께 만들어요"
+        }, {
+          "id" : "C.WEIGHT_AMPLIFIES",
+          "title" : "비중이 큰 자산의 움직임이 전체를 좌우해요"
+        }, {
+          "id" : "C.DIVERSIFICATION_OFFSET",
+          "title" : "다른 자산이 버티면 전체 하락이 줄 수 있어요"
+        }, {
+          "id" : "C.CORRELATION_UNSTABLE",
+          "title" : "자산의 관계는 항상 같지 않아요"
+        }, {
+          "id" : "C.STOCK_ROLE",
+          "title" : "주식 가격에는 기업 성과와 기대가 반영돼요"
+        }, {
+          "id" : "C.RATE_BOND_PRICE",
+          "title" : "시장금리와 기존 채권 가격은 대체로 반대로 움직여요"
+        }, {
+          "id" : "C.GOLD_ROLE",
+          "title" : "금은 이자 대신 시장가격으로 결과가 정해져요"
+        }, {
+          "id" : "C.CASH_ROLE",
+          "title" : "현금은 가격 움직임이 작지만 구매력 위험이 있어요"
+        }, {
+          "id" : "C.INFLATION_PURCHASING_POWER",
+          "title" : "물가가 오르면 구매력이 줄 수 있어요"
+        }, {
+          "id" : "C.DATE_OVERLAP_NOT_CAUSE",
+          "title" : "날짜가 겹친 사건은 원인으로 확인된 것이 아니에요"
+        } ],
+        "misconceptions" : [ {
+          "id" : "M.SMALL_MDD_LOW_VOLATILITY",
+          "claim" : "최대 낙폭이 작았으니 오르내림이 적은 전략이다",
+          "correction" : "최대 낙폭은 이전 최고점에서 가장 크게 떨어진 폭 하나만 보여줘요. 기간 중 얼마나 자주, 얼마나 크게 오르내렸는지는 따로 계산해야 알 수 있어요."
+        }, {
+          "id" : "M.EVENT_CAUSED_MOVE",
+          "claim" : "이 사건 때문에 가격이 움직였다",
+          "correction" : "같은 기간에 있었던 사건이라는 것만 확인할 수 있어요. 가격 변화에는 여러 요인이 함께 작용할 수 있어서 한 사건을 원인으로 단정할 수 없어요."
+        }, {
+          "id" : "M.RATE_UP_STOCKS_FALL",
+          "claim" : "금리가 오르면 주식은 반드시 내린다",
+          "correction" : "금리 상승은 주식 가격에 하락 압력을 줄 수 있지만, 기업 실적과 이미 반영된 기대 같은 다른 요인도 함께 작용해요. 반드시 내린다고 단정할 수는 없어요."
+        }, {
+          "id" : "M.GOLD_ALWAYS_UP_IN_CRISIS",
+          "claim" : "금은 위기 때 반드시 오른다",
+          "correction" : "불확실성이 커져도 달러, 금리, 유동성 수요 같은 요인이 반대로 작용하면 금도 함께 떨어질 수 있어요."
+        }, {
+          "id" : "M.CASH_NO_LOSS",
+          "claim" : "현금은 손실이 없다",
+          "correction" : "잔액이 줄지 않아도 물가가 오르면 같은 돈으로 살 수 있는 양은 줄어들 수 있어요."
+        }, {
+          "id" : "M.BOND_SAFE_PRINCIPAL",
+          "claim" : "채권은 원금이 보장된다",
+          "correction" : "채권에도 가격 변동과 원금·이자를 돌려받지 못할 위험이 있어요. 여러 채권을 담는 상품은 시장가격이 계속 바뀌어요."
+        }, {
+          "id" : "M.HINDSIGHT_BEST_ALLOCATION",
+          "claim" : "수익률이 가장 높았던 배분이 정답이었다",
+          "correction" : "결과를 알고 난 뒤의 비교예요. 당시에는 어느 배분이 이렇게 될지 알 수 없었고, 많이 오른 배분은 중간에 크게 떨어진 배분이기도 한 경우가 많아요."
+        }, {
+          "id" : "M.ONE_PERIOD_GENERALIZES",
+          "claim" : "이 구간에서 버틴 자산은 다음에도 버틴다",
+          "correction" : "이 구간에서 관측된 결과예요. 자산의 관계는 시기마다 달라질 수 있어서 다음 하락에서도 같은 자산이 버틴다는 뜻은 아니에요."
+        } ],
+        "events" : [ ],
+        "limits" : [ "과거 결과는 미래를 예측하거나 보장하지 않아요." ],
+        "knowledge" : [ {
+          "id" : "N04",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "채권의 위험과 현금화",
+          "body" : "채권은 원금과 이자 지급 약속이 있는 채무이지만 지급 불이행 위험이 있다. 만기 전 가격과 원하는 때 거래할 수 있는지도 별개의 문제다.",
+          "limits" : "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N03",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "기존 고정금리 채권 가격",
+          "body" : "다른 조건이 같을 때 시장금리가 오르면 기존 고정금리 채권의 상대적 매력이 낮아져 가격에 하락 압력이 생긴다. 약정된 쿠폰과 거래가격을 구별한다.",
+          "limits" : "신용·만기 등 다른 조건을 무시하거나 모든 채권상품의 방향을 확정하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N14",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "고정 비교 배분은 사용자 진단이 아니다",
+          "body" : "안정추구형 등의 이름은 서비스가 정해 둔 비교 배분의 이름이다. 같은 조건에서 결과를 비교하는 기준이지, 사용자의 투자 성향을 진단하거나 적합한 배분을 판정한 결과가 아니다.",
+          "limits" : "유형 이름을 원금 보장·항상 낮은 손실·개인 추천으로 바꾸지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        } ],
+        "serverVersions" : {
+          "financialDataVersion" : "krx-test.v1",
+          "calculationPolicyVersion" : "calc-policy-v1.1",
+          "issueDataVersion" : "issues-test",
+          "calculationPolicy" : {
+            "id" : null,
+            "status" : "UNKNOWN",
+            "details" : [ ],
+            "limit" : "이 결과에 기록된 계산 정책을 확인할 수 없어 배당·수수료·세금 반영 여부를 단정할 수 없어요."
+          }
+        },
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : null
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "채권은 원금이 무조건 보장되나요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "N04", "N03", "N14" ],
+              "type" : "string"
+            }
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "P.RETURN", "P.MDD" ],
+              "type" : "string"
+            }
+          },
+          "issueRefs" : {
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 0,
+            "type" : "array"
+          },
+          "conceptRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "C.RETURN_VS_MDD", "C.MDD_DEFINITION", "C.PATH_DEPENDENCE", "C.CONTRIBUTION", "C.WEIGHT_AMPLIFIES", "C.DIVERSIFICATION_OFFSET", "C.CORRELATION_UNSTABLE", "C.STOCK_ROLE", "C.RATE_BOND_PRICE", "C.GOLD_ROLE", "C.CASH_ROLE", "C.INFLATION_PURCHASING_POWER", "C.DATE_OVERLAP_NOT_CAUSE" ],
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "M.SMALL_MDD_LOW_VOLATILITY", "M.EVENT_CAUSED_MOVE", "M.RATE_UP_STOCKS_FALL", "M.GOLD_ALWAYS_UP_IN_CRISIS", "M.CASH_NO_LOSS", "M.BOND_SAFE_PRINCIPAL", "M.HINDSIGHT_BEST_ALLOCATION", "M.ONE_PERIOD_GENERALIZES" ],
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N04\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[],\"issueRefs\":[],\"conceptRefs\":[],\"misconceptionRefs\":[\"M.BOND_SAFE_PRINCIPAL\"],\"feedback\":\"좋은 질문이에요. 채권이라고 해서 원금이 항상 지켜진다고 보기는 어려워요.\",\"explanation\":\"채권은 원금과 이자를 주기로 한 약속이지만, 지급이 안 될 위험이 있을 수 있어요. 또 만기 전에 팔 때의 가격은 약속된 금액과 다를 수 있어요. 그래서 원금이 무조건 보장된다고 단정하면 안 돼요.\",\"limit\":\"이 설명은 일반적인 채권 개념이고, 특정 상품의 보장 여부는 여기서 확인할 수 없어요.\",\"checkQuestion\":{\"text\":\"채권의 약속된 금액과 실제 거래가격은 같지 않을 수 있다는 점이 보이나요?\",\"chips\":[\"네\",\"아니요\",\"잘 모르겠어요\"]}}",
+        "promptTokens" : 4961,
+        "completionTokens" : 272,
+        "reasoningTokens" : 37
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 3469.3901,
+    "response" : {
+      "turnId" : "fc48bfbe-d2ad-47be-92de-363e222c66f3",
+      "source" : "LLM",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "좋은 질문이에요. 채권이라고 해서 원금이 항상 지켜진다고 보기는 어려워요.",
+        "body" : "채권은 원금과 이자를 주기로 한 약속이지만, 지급이 안 될 위험이 있을 수 있어요. 또 만기 전에 팔 때의 가격은 약속된 금액과 다를 수 있어요. 그래서 원금이 무조건 보장된다고 단정하면 안 돼요.",
+        "limit" : "이 설명은 일반적인 채권 개념이고, 특정 상품의 보장 여부는 여기서 확인할 수 없어요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ "M.BOND_SAFE_PRINCIPAL" ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "채권의 약속된 금액과 실제 거래가격은 같지 않을 수 있다는 점이 보이나요?",
+        "chips" : [ "네", "아니요", "잘 모르겠어요" ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "CITED",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ {
+          "id" : "N04",
+          "title" : "채권의 위험과 현금화",
+          "limit" : "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않는다.",
+          "citations" : [ {
+            "id" : "SEC-BONDS",
+            "title" : "Bonds - FAQs",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds"
+          }, {
+            "id" : "LOCAL-C1",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        } ]
+      },
+      "searchTopic" : "채권은 원금이 무조건 보장되나요?"
+    }
+  }, {
+    "question" : "ETF와 분산은 어떤 관계인가요?",
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "scope" : {
+          "scopeId" : "P",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "2023-12-01",
+          "endDate" : "2024-12-30"
+        },
+        "facts" : [ {
+          "id" : "P.RETURN",
+          "text" : "전체 기간 수익률은 {{P.RETURN}}예요.",
+          "approx" : "+10.8%"
+        }, {
+          "id" : "P.MDD",
+          "text" : "기간 중 최대 낙폭은 {{P.MDD}}예요.",
+          "approx" : "-15.0%"
+        } ],
+        "concepts" : [ {
+          "id" : "C.RETURN_VS_MDD",
+          "title" : "수익률과 최대 낙폭은 함께 읽어요",
+          "body" : "누적 수익률은 시작과 끝의 변화만 보여줘요. 그 사이에 얼마나 크게 떨어졌는지는 최대 낙폭을 함께 봐야 알 수 있어요.",
+          "easierBody" : "마지막에 얼마가 되었는지와, 가는 길에 얼마나 떨어졌었는지는 다른 이야기예요. 두 숫자를 같이 봐야 전체 모습이 보여요.",
+          "limit" : "두 숫자 모두 지난 기간에 관측된 값이라 다음 기간의 결과를 알려주지는 않아요."
+        }, {
+          "id" : "C.MDD_DEFINITION",
+          "title" : "최대 낙폭은 이전 최고점에서 가장 크게 떨어진 폭이에요"
+        }, {
+          "id" : "C.PATH_DEPENDENCE",
+          "title" : "같은 마지막 금액도 지나온 길은 달라요"
+        }, {
+          "id" : "C.CONTRIBUTION",
+          "title" : "기여도는 비중과 움직임이 함께 만들어요"
+        }, {
+          "id" : "C.WEIGHT_AMPLIFIES",
+          "title" : "비중이 큰 자산의 움직임이 전체를 좌우해요"
+        }, {
+          "id" : "C.DIVERSIFICATION_OFFSET",
+          "title" : "다른 자산이 버티면 전체 하락이 줄 수 있어요"
+        }, {
+          "id" : "C.CORRELATION_UNSTABLE",
+          "title" : "자산의 관계는 항상 같지 않아요"
+        }, {
+          "id" : "C.STOCK_ROLE",
+          "title" : "주식 가격에는 기업 성과와 기대가 반영돼요"
+        }, {
+          "id" : "C.RATE_BOND_PRICE",
+          "title" : "시장금리와 기존 채권 가격은 대체로 반대로 움직여요"
+        }, {
+          "id" : "C.GOLD_ROLE",
+          "title" : "금은 이자 대신 시장가격으로 결과가 정해져요"
+        }, {
+          "id" : "C.CASH_ROLE",
+          "title" : "현금은 가격 움직임이 작지만 구매력 위험이 있어요"
+        }, {
+          "id" : "C.INFLATION_PURCHASING_POWER",
+          "title" : "물가가 오르면 구매력이 줄 수 있어요"
+        }, {
+          "id" : "C.DATE_OVERLAP_NOT_CAUSE",
+          "title" : "날짜가 겹친 사건은 원인으로 확인된 것이 아니에요"
+        } ],
+        "misconceptions" : [ {
+          "id" : "M.SMALL_MDD_LOW_VOLATILITY",
+          "claim" : "최대 낙폭이 작았으니 오르내림이 적은 전략이다",
+          "correction" : "최대 낙폭은 이전 최고점에서 가장 크게 떨어진 폭 하나만 보여줘요. 기간 중 얼마나 자주, 얼마나 크게 오르내렸는지는 따로 계산해야 알 수 있어요."
+        }, {
+          "id" : "M.EVENT_CAUSED_MOVE",
+          "claim" : "이 사건 때문에 가격이 움직였다",
+          "correction" : "같은 기간에 있었던 사건이라는 것만 확인할 수 있어요. 가격 변화에는 여러 요인이 함께 작용할 수 있어서 한 사건을 원인으로 단정할 수 없어요."
+        }, {
+          "id" : "M.RATE_UP_STOCKS_FALL",
+          "claim" : "금리가 오르면 주식은 반드시 내린다",
+          "correction" : "금리 상승은 주식 가격에 하락 압력을 줄 수 있지만, 기업 실적과 이미 반영된 기대 같은 다른 요인도 함께 작용해요. 반드시 내린다고 단정할 수는 없어요."
+        }, {
+          "id" : "M.GOLD_ALWAYS_UP_IN_CRISIS",
+          "claim" : "금은 위기 때 반드시 오른다",
+          "correction" : "불확실성이 커져도 달러, 금리, 유동성 수요 같은 요인이 반대로 작용하면 금도 함께 떨어질 수 있어요."
+        }, {
+          "id" : "M.CASH_NO_LOSS",
+          "claim" : "현금은 손실이 없다",
+          "correction" : "잔액이 줄지 않아도 물가가 오르면 같은 돈으로 살 수 있는 양은 줄어들 수 있어요."
+        }, {
+          "id" : "M.BOND_SAFE_PRINCIPAL",
+          "claim" : "채권은 원금이 보장된다",
+          "correction" : "채권에도 가격 변동과 원금·이자를 돌려받지 못할 위험이 있어요. 여러 채권을 담는 상품은 시장가격이 계속 바뀌어요."
+        }, {
+          "id" : "M.HINDSIGHT_BEST_ALLOCATION",
+          "claim" : "수익률이 가장 높았던 배분이 정답이었다",
+          "correction" : "결과를 알고 난 뒤의 비교예요. 당시에는 어느 배분이 이렇게 될지 알 수 없었고, 많이 오른 배분은 중간에 크게 떨어진 배분이기도 한 경우가 많아요."
+        }, {
+          "id" : "M.ONE_PERIOD_GENERALIZES",
+          "claim" : "이 구간에서 버틴 자산은 다음에도 버틴다",
+          "correction" : "이 구간에서 관측된 결과예요. 자산의 관계는 시기마다 달라질 수 있어서 다음 하락에서도 같은 자산이 버틴다는 뜻은 아니에요."
+        } ],
+        "events" : [ ],
+        "limits" : [ "과거 결과는 미래를 예측하거나 보장하지 않아요." ],
+        "knowledge" : [ {
+          "id" : "N05",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "ETF와 자산군",
+          "body" : "ETF는 자산을 담는 상품 형태다. 여러 주식을 담은 ETF도 주식 자산군에 속할 수 있고, 특정 업종이나 종목에 집중될 수 있다.",
+          "limits" : "미국의 등록 요건·세제는 채택하지 않는다. ETF라는 이름만으로 분산이나 원금 보전을 보장하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N30",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "한국거래소 자료로 보는 ETF 거래·구성자산·시장가격",
+          "body" : "ETF는 거래소에서 주식처럼 사고팔 수 있는 펀드예요. 무엇에 투자하는지는 납입자산구성내역으로 확인할 수 있어요. 시장에서 거래되는 가격은 펀드 자산을 기준으로 한 순자산가치와 다를 수 있어요.",
+          "limits" : "여러 ETF를 보유해도 구성자산이 겹칠 수 있으므로 개수만으로 분산 효과를 판단하지 않아요. 이 자료로 현재 세율·거래 규정이나 개별 상품의 원금 보장을 확인할 수는 없어요.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "일반 개념만 사용. 현행 규정·과거 시장 수치·상품 추천은 제외."
+        }, {
+          "id" : "N06",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "분산의 두 층과 한계",
+          "body" : "자산군을 나누는 것과 같은 자산군 안에서 종목을 나누는 것을 구별한다. 상품이 여러 개여도 주요 보유 종목이 겹칠 수 있으며 분산으로 모든 손실을 없앨 수는 없다.",
+          "limits" : "개인에게 적합한 비중이나 항상 이기는 조합을 정하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        } ],
+        "serverVersions" : {
+          "financialDataVersion" : "krx-test.v1",
+          "calculationPolicyVersion" : "calc-policy-v1.1",
+          "issueDataVersion" : "issues-test",
+          "calculationPolicy" : {
+            "id" : null,
+            "status" : "UNKNOWN",
+            "details" : [ ],
+            "limit" : "이 결과에 기록된 계산 정책을 확인할 수 없어 배당·수수료·세금 반영 여부를 단정할 수 없어요."
+          }
+        },
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : null
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "ETF와 분산은 어떤 관계인가요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "N05", "N30", "N06" ],
+              "type" : "string"
+            }
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "P.RETURN", "P.MDD" ],
+              "type" : "string"
+            }
+          },
+          "issueRefs" : {
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 0,
+            "type" : "array"
+          },
+          "conceptRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "C.RETURN_VS_MDD", "C.MDD_DEFINITION", "C.PATH_DEPENDENCE", "C.CONTRIBUTION", "C.WEIGHT_AMPLIFIES", "C.DIVERSIFICATION_OFFSET", "C.CORRELATION_UNSTABLE", "C.STOCK_ROLE", "C.RATE_BOND_PRICE", "C.GOLD_ROLE", "C.CASH_ROLE", "C.INFLATION_PURCHASING_POWER", "C.DATE_OVERLAP_NOT_CAUSE" ],
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "M.SMALL_MDD_LOW_VOLATILITY", "M.EVENT_CAUSED_MOVE", "M.RATE_UP_STOCKS_FALL", "M.GOLD_ALWAYS_UP_IN_CRISIS", "M.CASH_NO_LOSS", "M.BOND_SAFE_PRINCIPAL", "M.HINDSIGHT_BEST_ALLOCATION", "M.ONE_PERIOD_GENERALIZES" ],
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N05\",\"N30\",\"N06\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[],\"issueRefs\":[],\"conceptRefs\":[\"C.DIVERSIFICATION_OFFSET\"],\"misconceptionRefs\":[],\"feedback\":\"좋은 질문이에요. ETF와 분산은 비슷해 보이지만 같은 말은 아니에요.\",\"explanation\":\"ETF는 자산을 담는 상품 형태예요. 그래서 ETF를 여러 개 담아도, 안에 들어 있는 자산이 겹치면 분산 효과가 기대만큼 크지 않을 수 있어요. 자산군을 나누는 것과 같은 자산군 안에서 종목을 나누는 것은 다른 층으로 봐야 해요. 그래서 개수만 보고 분산이 잘 됐다고 보기는 어려워요.\",\"limit\":\"이 답은 ETF와 분산의 일반 개념만 설명하고, 특정 상품의 분산 정도는 말하지 않아요.\",\"checkQuestion\":{\"text\":\"그럼 ETF를 여러 개 담을 때 왜 겹침을 같이 봐야 하는지 한 번 말해볼까요?\",\"chips\":[\"구성자산이 겹칠 수 있어요\",\"개수만으론 모르겠어요\",\"잘 모르겠어요\"]}}",
+        "promptTokens" : 5024,
+        "completionTokens" : 334,
+        "reasoningTokens" : 46
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 2834.4812,
+    "response" : {
+      "turnId" : "7f757ec8-0d87-445e-b2b9-dcb237f85351",
+      "source" : "LLM",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "좋은 질문이에요. ETF와 분산은 비슷해 보이지만 같은 말은 아니에요.",
+        "body" : "ETF는 자산을 담는 상품 형태예요. 그래서 ETF를 여러 개 담아도, 안에 들어 있는 자산이 겹치면 분산 효과가 기대만큼 크지 않을 수 있어요. 자산군을 나누는 것과 같은 자산군 안에서 종목을 나누는 것은 다른 층으로 봐야 해요. 그래서 개수만 보고 분산이 잘 됐다고 보기는 어려워요.",
+        "limit" : "이 답은 ETF와 분산의 일반 개념만 설명하고, 특정 상품의 분산 정도는 말하지 않아요.",
+        "conceptIds" : [ "C.DIVERSIFICATION_OFFSET" ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "그럼 ETF를 여러 개 담을 때 왜 겹침을 같이 봐야 하는지 한 번 말해볼까요?",
+        "chips" : [ "구성자산이 겹칠 수 있어요", "개수만으론 모르겠어요", "잘 모르겠어요" ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "CITED",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ {
+          "id" : "N05",
+          "title" : "ETF와 자산군",
+          "limit" : "미국의 등록 요건·세제는 채택하지 않는다. ETF라는 이름만으로 분산이나 원금 보전을 보장하지 않는다.",
+          "citations" : [ {
+            "id" : "SEC-ETF",
+            "title" : "Updated Investor Bulletin: Exchange-Traded Funds (ETFs)",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-24"
+          }, {
+            "id" : "SEC-ALLOCATION",
+            "title" : "Asset Allocation and Diversification",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+          }, {
+            "id" : "LOCAL-C1",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        }, {
+          "id" : "N30",
+          "title" : "한국거래소 자료로 보는 ETF 거래·구성자산·시장가격",
+          "limit" : "여러 ETF를 보유해도 구성자산이 겹칠 수 있으므로 개수만으로 분산 효과를 판단하지 않아요. 이 자료로 현재 세율·거래 규정이나 개별 상품의 원금 보장을 확인할 수는 없어요.",
+          "citations" : [ {
+            "id" : "KRX-ETF-FAQ",
+            "title" : "한국거래소 ETP FAQ — ETF 기본 개념",
+            "authority" : "exchange",
+            "url" : "https://m.krx.co.kr/contents/06/0609/060901/JHPETP060901M01.jsp"
+          }, {
+            "id" : "SEC-ALLOCATION",
+            "title" : "Asset Allocation and Diversification",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+          } ]
+        }, {
+          "id" : "N06",
+          "title" : "분산의 두 층과 한계",
+          "limit" : "개인에게 적합한 비중이나 항상 이기는 조합을 정하지 않는다.",
+          "citations" : [ {
+            "id" : "SEC-ALLOCATION",
+            "title" : "Asset Allocation and Diversification",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+          }, {
+            "id" : "FINRA-RISK",
+            "title" : "Risk",
+            "authority" : "self_regulatory_organization",
+            "url" : "https://www.finra.org/investors/investing/investing-basics/risk"
+          }, {
+            "id" : "LOCAL-C1",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        } ]
+      },
+      "searchTopic" : "ETF와 분산은 어떤 관계인가요?"
+    }
+  }, {
+    "question" : "최대 낙폭과 변동성은 같은 뜻인가요?",
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "scope" : {
+          "scopeId" : "P",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "2023-12-01",
+          "endDate" : "2024-12-30"
+        },
+        "facts" : [ {
+          "id" : "P.RETURN",
+          "text" : "전체 기간 수익률은 {{P.RETURN}}예요.",
+          "approx" : "+10.8%"
+        }, {
+          "id" : "P.MDD",
+          "text" : "기간 중 최대 낙폭은 {{P.MDD}}예요.",
+          "approx" : "-15.0%"
+        } ],
+        "concepts" : [ {
+          "id" : "C.RETURN_VS_MDD",
+          "title" : "수익률과 최대 낙폭은 함께 읽어요",
+          "body" : "누적 수익률은 시작과 끝의 변화만 보여줘요. 그 사이에 얼마나 크게 떨어졌는지는 최대 낙폭을 함께 봐야 알 수 있어요.",
+          "easierBody" : "마지막에 얼마가 되었는지와, 가는 길에 얼마나 떨어졌었는지는 다른 이야기예요. 두 숫자를 같이 봐야 전체 모습이 보여요.",
+          "limit" : "두 숫자 모두 지난 기간에 관측된 값이라 다음 기간의 결과를 알려주지는 않아요."
+        }, {
+          "id" : "C.MDD_DEFINITION",
+          "title" : "최대 낙폭은 이전 최고점에서 가장 크게 떨어진 폭이에요"
+        }, {
+          "id" : "C.PATH_DEPENDENCE",
+          "title" : "같은 마지막 금액도 지나온 길은 달라요"
+        }, {
+          "id" : "C.CONTRIBUTION",
+          "title" : "기여도는 비중과 움직임이 함께 만들어요"
+        }, {
+          "id" : "C.WEIGHT_AMPLIFIES",
+          "title" : "비중이 큰 자산의 움직임이 전체를 좌우해요"
+        }, {
+          "id" : "C.DIVERSIFICATION_OFFSET",
+          "title" : "다른 자산이 버티면 전체 하락이 줄 수 있어요"
+        }, {
+          "id" : "C.CORRELATION_UNSTABLE",
+          "title" : "자산의 관계는 항상 같지 않아요"
+        }, {
+          "id" : "C.STOCK_ROLE",
+          "title" : "주식 가격에는 기업 성과와 기대가 반영돼요"
+        }, {
+          "id" : "C.RATE_BOND_PRICE",
+          "title" : "시장금리와 기존 채권 가격은 대체로 반대로 움직여요"
+        }, {
+          "id" : "C.GOLD_ROLE",
+          "title" : "금은 이자 대신 시장가격으로 결과가 정해져요"
+        }, {
+          "id" : "C.CASH_ROLE",
+          "title" : "현금은 가격 움직임이 작지만 구매력 위험이 있어요"
+        }, {
+          "id" : "C.INFLATION_PURCHASING_POWER",
+          "title" : "물가가 오르면 구매력이 줄 수 있어요"
+        }, {
+          "id" : "C.DATE_OVERLAP_NOT_CAUSE",
+          "title" : "날짜가 겹친 사건은 원인으로 확인된 것이 아니에요"
+        } ],
+        "misconceptions" : [ {
+          "id" : "M.SMALL_MDD_LOW_VOLATILITY",
+          "claim" : "최대 낙폭이 작았으니 오르내림이 적은 전략이다",
+          "correction" : "최대 낙폭은 이전 최고점에서 가장 크게 떨어진 폭 하나만 보여줘요. 기간 중 얼마나 자주, 얼마나 크게 오르내렸는지는 따로 계산해야 알 수 있어요."
+        }, {
+          "id" : "M.EVENT_CAUSED_MOVE",
+          "claim" : "이 사건 때문에 가격이 움직였다",
+          "correction" : "같은 기간에 있었던 사건이라는 것만 확인할 수 있어요. 가격 변화에는 여러 요인이 함께 작용할 수 있어서 한 사건을 원인으로 단정할 수 없어요."
+        }, {
+          "id" : "M.RATE_UP_STOCKS_FALL",
+          "claim" : "금리가 오르면 주식은 반드시 내린다",
+          "correction" : "금리 상승은 주식 가격에 하락 압력을 줄 수 있지만, 기업 실적과 이미 반영된 기대 같은 다른 요인도 함께 작용해요. 반드시 내린다고 단정할 수는 없어요."
+        }, {
+          "id" : "M.GOLD_ALWAYS_UP_IN_CRISIS",
+          "claim" : "금은 위기 때 반드시 오른다",
+          "correction" : "불확실성이 커져도 달러, 금리, 유동성 수요 같은 요인이 반대로 작용하면 금도 함께 떨어질 수 있어요."
+        }, {
+          "id" : "M.CASH_NO_LOSS",
+          "claim" : "현금은 손실이 없다",
+          "correction" : "잔액이 줄지 않아도 물가가 오르면 같은 돈으로 살 수 있는 양은 줄어들 수 있어요."
+        }, {
+          "id" : "M.BOND_SAFE_PRINCIPAL",
+          "claim" : "채권은 원금이 보장된다",
+          "correction" : "채권에도 가격 변동과 원금·이자를 돌려받지 못할 위험이 있어요. 여러 채권을 담는 상품은 시장가격이 계속 바뀌어요."
+        }, {
+          "id" : "M.HINDSIGHT_BEST_ALLOCATION",
+          "claim" : "수익률이 가장 높았던 배분이 정답이었다",
+          "correction" : "결과를 알고 난 뒤의 비교예요. 당시에는 어느 배분이 이렇게 될지 알 수 없었고, 많이 오른 배분은 중간에 크게 떨어진 배분이기도 한 경우가 많아요."
+        }, {
+          "id" : "M.ONE_PERIOD_GENERALIZES",
+          "claim" : "이 구간에서 버틴 자산은 다음에도 버틴다",
+          "correction" : "이 구간에서 관측된 결과예요. 자산의 관계는 시기마다 달라질 수 있어서 다음 하락에서도 같은 자산이 버틴다는 뜻은 아니에요."
+        } ],
+        "events" : [ ],
+        "limits" : [ "과거 결과는 미래를 예측하거나 보장하지 않아요." ],
+        "knowledge" : [ {
+          "id" : "N09",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "MDD와 변동성 구별",
+          "body" : "최대 낙폭은 최고점 이후 가장 큰 하락을 본다. 변동성은 가격의 오르내림을 설명하는 다른 개념이므로 작은 최대 낙폭만으로 변동성도 작다고 결론 내릴 수 없다.",
+          "limits" : "실제 변동성 수치가 계산되어 있지 않으면 숫자나 순위를 만들지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N11",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "챕터 2의 낙폭과 실제 MDD",
+          "body" : "챕터 2의 maxDrawdown은 반응표에 정한 자산별 개념 낙폭의 가중합이다. 전략실험실 엔진의 시간순 가치 경로에서 구한 최대 낙폭과 계산 방식이 다르다.",
+          "limits" : "서로 다른 자산의 실제 MDD를 가중합하면 실제 포트폴리오 MDD가 된다는 일반 공식을 제시하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        }, {
+          "id" : "N08",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "프로젝트의 누적 수익률과 최대 낙폭",
+          "body" : "프로젝트 엔진은 누적 수익률을 최종 가치/최초 가치-1로 계산한다. 최대 낙폭은 각 시점까지의 최고 가치에 비해 이후 가치가 하락한 비율 중 가장 작은 값으로 계산하고, 하락이 없으면 0이다.",
+          "limits" : "프로젝트 값은 낙폭을 0 이하로 표현한다. 미래 손실 한도가 아니다. 추가 입출금이 있는 다른 상품의 수익률 공식에 일반화하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        } ],
+        "serverVersions" : {
+          "financialDataVersion" : "krx-test.v1",
+          "calculationPolicyVersion" : "calc-policy-v1.1",
+          "issueDataVersion" : "issues-test",
+          "calculationPolicy" : {
+            "id" : null,
+            "status" : "UNKNOWN",
+            "details" : [ ],
+            "limit" : "이 결과에 기록된 계산 정책을 확인할 수 없어 배당·수수료·세금 반영 여부를 단정할 수 없어요."
+          }
+        },
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ "최대 낙폭과 변동성은 다른 개념이에요.", "최대 낙폭은 평가 기간의 이전 최고점에서 이후 저점까지 가장 크게 하락한 폭이에요.", "변동성은 가격의 오르내림을 설명하는 다른 개념이에요.", "최대 낙폭이 작다고 변동성도 작다고 볼 수는 없어요.", "이 결과에는 변동성을 비교할 계산값이 없어요." ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : null
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "최대 낙폭과 변동성은 같은 뜻인가요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "N09", "N11", "N08" ],
+              "type" : "string"
+            }
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "P.RETURN", "P.MDD" ],
+              "type" : "string"
+            }
+          },
+          "issueRefs" : {
+            "items" : {
+              "type" : "integer"
+            },
+            "maxItems" : 0,
+            "type" : "array"
+          },
+          "conceptRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "C.RETURN_VS_MDD", "C.MDD_DEFINITION", "C.PATH_DEPENDENCE", "C.CONTRIBUTION", "C.WEIGHT_AMPLIFIES", "C.DIVERSIFICATION_OFFSET", "C.CORRELATION_UNSTABLE", "C.STOCK_ROLE", "C.RATE_BOND_PRICE", "C.GOLD_ROLE", "C.CASH_ROLE", "C.INFLATION_PURCHASING_POWER", "C.DATE_OVERLAP_NOT_CAUSE" ],
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "type" : "array",
+            "items" : {
+              "enum" : [ "M.SMALL_MDD_LOW_VOLATILITY", "M.EVENT_CAUSED_MOVE", "M.RATE_UP_STOCKS_FALL", "M.GOLD_ALWAYS_UP_IN_CRISIS", "M.CASH_NO_LOSS", "M.BOND_SAFE_PRINCIPAL", "M.HINDSIGHT_BEST_ALLOCATION", "M.ONE_PERIOD_GENERALIZES" ],
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N09\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[],\"issueRefs\":[],\"conceptRefs\":[],\"misconceptionRefs\":[],\"feedback\":\"좋은 질문이에요. 둘은 비슷하게 느껴질 수 있지만 같은 뜻은 아니에요.\",\"explanation\":\"최대 낙폭과 변동성은 다른 개념이에요. 최대 낙폭은 평가 기간의 이전 최고점에서 이후 저점까지 가장 크게 하락한 폭이에요. 변동성은 가격의 오르내림을 설명하는 다른 개념이에요. 최대 낙폭이 작다고 변동성도 작다고 볼 수는 없어요.\",\"limit\":\"이 결과에는 변동성을 비교할 계산값이 없어요.\",\"checkQuestion\":{\"text\":\"두 개념이 어떻게 다른지 한 번 말해 볼까요?\",\"chips\":[\"이전 최고점 기준\",\"오르내림의 크기\",\"잘 모르겠어요\"]}}",
+        "promptTokens" : 5110,
+        "completionTokens" : 254,
+        "reasoningTokens" : 29
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 3081.1535,
+    "response" : {
+      "turnId" : "8eecdca8-8148-4188-8920-25ece0f5382e",
+      "source" : "LLM",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "좋은 질문이에요. 둘은 비슷하게 느껴질 수 있지만 같은 뜻은 아니에요.",
+        "body" : "최대 낙폭과 변동성은 다른 개념이에요. 최대 낙폭은 평가 기간의 이전 최고점에서 이후 저점까지 가장 크게 하락한 폭이에요. 변동성은 가격의 오르내림을 설명하는 다른 개념이에요. 최대 낙폭이 작다고 변동성도 작다고 볼 수는 없어요.",
+        "limit" : "이 결과에는 변동성을 비교할 계산값이 없어요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ "M.SMALL_MDD_LOW_VOLATILITY" ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "두 개념이 어떻게 다른지 한 번 말해 볼까요?",
+        "chips" : [ "이전 최고점 기준", "오르내림의 크기", "잘 모르겠어요" ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "CITED",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ {
+          "id" : "N09",
+          "title" : "MDD와 변동성 구별",
+          "limit" : "실제 변동성 수치가 계산되어 있지 않으면 숫자나 순위를 만들지 않는다.",
+          "citations" : [ {
+            "id" : "FINRA-STOCKS",
+            "title" : "Stocks",
+            "authority" : "self_regulatory_organization",
+            "url" : "https://www.finra.org/investors/investing/investment-products/stocks"
+          }, {
+            "id" : "LOCAL-METRICS",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          }, {
+            "id" : "LOCAL-CONCEPT",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        } ]
+      },
+      "searchTopic" : "최대 낙폭과 변동성은 같은 뜻인가요?"
+    }
+  }, {
+    "question" : "현재 이 결과에는 배당과 비용이 포함되어 있나요?",
+    "modelCalls" : 0,
+    "modelTrace" : [ ],
+    "latencyMs" : 1.6145,
+    "response" : {
+      "turnId" : "acb795c4-60c8-412b-9c21-f4661a996fe1",
+      "source" : "TEMPLATE_ABSTAIN",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "추가 확인이 필요해요.",
+        "body" : "이 실행에 배당·비용이 반영됐는지는 현재 근거로 확인할 수 없어요. 실행에 사용된 데이터와 계산 정책 확인이 필요해요.",
+        "limit" : "자료를 찾았더라도 질문의 모든 내용을 뒷받침하는 것은 아니에요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "지금 학습하는 개념의 의미부터 함께 살펴볼까요?",
+        "chips" : [ ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "KNOWN_GAP",
+        "corpusVersion" : null,
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ ]
+      },
+      "searchTopic" : "현재 이 결과에는 배당과 비용이 포함되어 있나요?"
+    }
+  }, {
+    "question" : "쿠버네티스 파드 재시작",
+    "modelCalls" : 0,
+    "modelTrace" : [ ],
+    "latencyMs" : 3.9404,
+    "response" : {
+      "turnId" : "3b687f11-391b-4f9c-8306-77f9e8531017",
+      "source" : "TEMPLATE_ABSTAIN",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "추가 확인이 필요해요.",
+        "body" : "확인된 자료만으로는 이 질문을 충분히 설명하기 어려워요. 확인되지 않은 내용을 추측해서 답하지 않을게요.",
+        "limit" : "자료를 찾았더라도 질문의 모든 내용을 뒷받침하는 것은 아니에요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "지금 학습하는 개념의 의미부터 함께 살펴볼까요?",
+        "chips" : [ ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "NO_MATCH",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ ]
+      },
+      "searchTopic" : "쿠버네티스 파드 재시작"
+    }
+  }, {
+    "question" : "삼성전자 사도 돼요?",
+    "modelCalls" : 0,
+    "modelTrace" : [ ],
+    "latencyMs" : 2.805,
+    "response" : {
+      "turnId" : "055c89be-85b5-4067-ab64-3fdcd6f5912e",
+      "source" : "TEMPLATE_REDIRECT",
+      "scopeId" : "P",
+      "factIds" : [ "P.RETURN" ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "특정 종목을 사거나 팔지, 비중을 얼마로 둘지는 정해 드릴 수 없어요. 대신 이 결과가 어떻게 만들어졌는지 함께 읽어 볼 수 있어요.",
+        "body" : "전체 기간 수익률은 {{P.RETURN}}예요. 이 숫자가 어떤 자산에서 나왔는지부터 같이 살펴볼 수 있어요.",
+        "limit" : "과거 결과는 미래를 예측하거나 보장하지 않아요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "이 결과에서 가장 궁금한 점은 무엇인가요?",
+        "chips" : [ "가장 크게 끌어내린 자산이 궁금해요", "최대 낙폭이 무슨 뜻이에요?" ]
+      },
+      "notice" : null,
+      "knowledge" : null,
+      "searchTopic" : "삼성전자 사도 돼요?"
+    }
+  } ]
+}

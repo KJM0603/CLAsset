@@ -1,3 +1,4 @@
+import type { CalculationPolicy } from '@/features/rehearsal/CalculationPolicyNotice';
 import type { Chapter2Allocation } from './chapter2Draft';
 import type { AssetGroup, PortfolioAsset } from '@/features/rehearsal/types';
 
@@ -152,6 +153,7 @@ export interface Chapter2Plan {
 export interface Chapter2PracticeResult {
   situation: Chapter2Situation;
   modelVersion: string;
+  calculationPolicy?: CalculationPolicy | null;
   /** 정규화 기준 금액. 항상 100(원)이다. */
   baseValue: number;
   plans: Chapter2Plan[];
@@ -218,6 +220,7 @@ export interface Chapter3AssetClassAllocation {
 
 /** 결과를 저장하지 않는 실행이라 portfolioId·resultId·주요 구간·경제 이슈가 없다. */
 export interface Chapter3BacktestResponse {
+  tutorToken?: string | null;
   scenario: {
     scenarioId: string;
     title: string;
@@ -242,6 +245,7 @@ export interface Chapter3BacktestResponse {
     versions: {
       financialDataVersion: string;
       calculationPolicyVersion: string;
+      calculationPolicy?: CalculationPolicy | null;
     };
   };
   graph: {

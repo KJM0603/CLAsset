@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "source-policy.v1",
+  "purpose": "SOURCE_REVIEW",
+  "financialDataVersion": "synthetic-policy-test.v1",
+  "versionSha256": "87b359779b45a71c6e6e4a4b1ceadd015cfa8b7917e1e1380059493deae833a0",
+  "sources": {},
+  "series": [
+    {
+      "assetId": "SYNTH_STOCK",
+      "assetType": "STOCK",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "",
+      "transformation": "UNKNOWN",
+      "policy": {
+        "priceBasis": "UNKNOWN",
+        "incomeTreatment": "UNKNOWN",
+        "feeTreatment": "UNKNOWN",
+        "taxTreatment": "UNKNOWN"
+      },
+      "review": {
+        "status": "PENDING",
+        "reviewedBy": "",
+        "reviewedAt": null
+      },
+      "evidence": {
+        "priceBasis": [],
+        "incomeTreatment": [],
+        "feeTreatment": [],
+        "taxTreatment": [],
+        "sourceField": [],
+        "transformation": []
+      }
+    },
+    {
+      "assetId": "SYNTH_ETF",
+      "assetType": "ETF",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "",
+      "transformation": "UNKNOWN",
+      "policy": {
+        "priceBasis": "UNKNOWN",
+        "incomeTreatment": "UNKNOWN",
+        "feeTreatment": "UNKNOWN",
+        "taxTreatment": "UNKNOWN"
+      },
+      "review": {
+        "status": "PENDING",
+        "reviewedBy": "",
+        "reviewedAt": null
+      },
+      "evidence": {
+        "priceBasis": [],
+        "incomeTreatment": [],
+        "feeTreatment": [],
+        "taxTreatment": [],
+        "sourceField": [],
+        "transformation": []
+      }
+    },
+    {
+      "assetId": "SYNTH_BOND",
+      "assetType": "BOND_REP",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "",
+      "transformation": "UNKNOWN",
+      "policy": {
+        "priceBasis": "UNKNOWN",
+        "incomeTreatment": "UNKNOWN",
+        "feeTreatment": "UNKNOWN",
+        "taxTreatment": "UNKNOWN"
+      },
+      "review": {
+        "status": "PENDING",
+        "reviewedBy": "",
+        "reviewedAt": null
+      },
+      "evidence": {
+        "priceBasis": [],
+        "incomeTreatment": [],
+        "feeTreatment": [],
+        "taxTreatment": [],
+        "sourceField": [],
+        "transformation": []
+      }
+    },
+    {
+      "assetId": "SYNTH_GOLD",
+      "assetType": "GOLD_REP",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "",
+      "transformation": "UNKNOWN",
+      "policy": {
+        "priceBasis": "UNKNOWN",
+        "incomeTreatment": "UNKNOWN",
+        "feeTreatment": "UNKNOWN",
+        "taxTreatment": "UNKNOWN"
+      },
+      "review": {
+        "status": "PENDING",
+        "reviewedBy": "",
+        "reviewedAt": null
+      },
+      "evidence": {
+        "priceBasis": [],
+        "incomeTreatment": [],
+        "feeTreatment": [],
+        "taxTreatment": [],
+        "sourceField": [],
+        "transformation": []
+      }
+    },
+    {
+      "assetId": "CASH",
+      "assetType": "CASH",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "",
+      "transformation": "UNKNOWN",
+      "policy": {
+        "priceBasis": "UNKNOWN",
+        "incomeTreatment": "UNKNOWN",
+        "feeTreatment": "UNKNOWN",
+        "taxTreatment": "UNKNOWN"
+      },
+      "review": {
+        "status": "PENDING",
+        "reviewedBy": "",
+        "reviewedAt": null
+      },
+      "evidence": {
+        "priceBasis": [],
+        "incomeTreatment": [],
+        "feeTreatment": [],
+        "taxTreatment": [],
+        "sourceField": [],
+        "transformation": []
+      }
+    }
+  ]
+}

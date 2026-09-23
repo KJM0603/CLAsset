@@ -27,8 +27,13 @@ public record TutorTurnRequest(
         @Size(max = MAX_QUESTION_LENGTH) String questionText,
         @Size(max = 40) String choiceId,
         @Size(max = MAX_MESSAGE_LENGTH) String message,
-        @Size(max = 2) List<@Valid Prior> prior
+        @Size(max = 2) List<@NotNull @Valid Prior> prior,
+        @Size(max = MAX_MESSAGE_LENGTH) String searchTopic
 ) {
+    public TutorTurnRequest(Long portfolioId, String scopeId, String questionId, String questionText,
+                            String choiceId, String message, List<Prior> prior) {
+        this(portfolioId, scopeId, questionId, questionText, choiceId, message, prior, null);
+    }
 
     public static final int MAX_QUESTION_LENGTH = 300;
     public static final int MAX_MESSAGE_LENGTH = 500;

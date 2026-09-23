@@ -21,5 +21,15 @@ Jenkinsfile* text eol=lf
 # 경제 이슈 전달 묶음 픽스처·스키마는 manifest의 SHA-256이 바이트 단위로 맞아야 한다.
 # Windows(core.autocrlf=true)에서 CRLF로 체크아웃되면 반입기 체크섬 검증이 깨지므로 LF 고정.
 AI/fixtures/handoff/** text eol=lf
+# 정책 감사 예제는 BOM/CSV CRLF를 포함한 실제 파일 바이트로 해시를 고정한다.
+AI/fixtures/source-policy/** -text whitespace=cr-at-eol
+AI/data-pipeline/classet_data/source_policy_audit.py text eol=lf
+AI/data-pipeline/tests/test_source_policy_audit.py text eol=lf
 AI/data-pipeline/classet_data/*.json text eol=lf
 Back/src/main/resources/handoff/*.json text eol=lf
+
+# RAG 코드는 LF, 검수 JSON 스냅샷은 원래 바이트를 보존해 평가 해시를 재현한다.
+docs/tutor-rag/** text=auto eol=lf
+docs/tutor-rag/**/*.png binary
+docs/tutor-rag/**/*.xml whitespace=-blank-at-eol
+docs/tutor-rag/phase1/*.json -text whitespace=cr-at-eol

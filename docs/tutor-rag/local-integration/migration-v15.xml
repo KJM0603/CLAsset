@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.migration.V15CalculationPolicyMigrationTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-09-23T00:22:32.372Z" hostname="DESKTOP-MS327CL" time="0.939">
+  <properties/>
+  <testcase name="preservesUnknownHistoricalPolicyAndPersistsExplicitNewPolicy()" classname="com.classet.migration.V15CalculationPolicyMigrationTest" time="0.939"/>
+  <system-out><![CDATA[2026-09-23T09:22:29.266+09:00  INFO 1928 --- [classet-backend] [    Test worker] tc.postgres:17                           : Creating container for image: postgres:17
+2026-09-23T09:22:29.433+09:00  INFO 1928 --- [classet-backend] [    Test worker] tc.postgres:17                           : Container postgres:17 is starting: edc4cd50c2560aff73cd999167f9734ae7cfad876a2589ee1484b8bd02ff6c05
+2026-09-23T09:22:32.372+09:00  INFO 1928 --- [classet-backend] [    Test worker] tc.postgres:17                           : Container postgres:17 started in PT3.1064004S
+2026-09-23T09:22:32.372+09:00  INFO 1928 --- [classet-backend] [    Test worker] tc.postgres:17                           : Container is started (JDBC URL: jdbc:postgresql://localhost:64932/test?loggerLevel=OFF)
+2026-09-23T09:22:32.401+09:00  INFO 1928 --- [classet-backend] [    Test worker] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:64932/test?loggerLevel=OFF (PostgreSQL 17.11)
+2026-09-23T09:22:32.435+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-09-23T09:22:32.437+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.015s)
+2026-09-23T09:22:32.452+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-09-23T09:22:32.490+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-09-23T09:22:32.497+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - init core schema"
+2026-09-23T09:22:32.583+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - price data contract"
+2026-09-23T09:22:32.656+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "3 - result detail"
+2026-09-23T09:22:32.725+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "4 - result execution metadata"
+2026-09-23T09:22:32.757+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "5 - cash rate call rate"
+2026-09-23T09:22:32.793+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "6 - economic issue"
+2026-09-23T09:22:32.869+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "7 - result issue version length"
+2026-09-23T09:22:32.898+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "8 - result issue matching policy"
+2026-09-23T09:22:32.935+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "9 - create learning response tables"
+2026-09-23T09:22:32.970+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "10 - create learning chapter completion"
+2026-09-23T09:22:32.999+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "11 - precompute asset missing streak"
+2026-09-23T09:22:33.051+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "12 - economic issue ranking"
+2026-09-23T09:22:33.079+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "13 - portfolio comparison type v2"
+2026-09-23T09:22:33.110+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "14 - portfolio rebalancing"
+2026-09-23T09:22:33.148+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Successfully applied 14 migrations to schema "public", now at version v14 (execution time 00:00.369s)
+2026-09-23T09:22:33.201+09:00  INFO 1928 --- [classet-backend] [    Test worker] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://localhost:64932/test?loggerLevel=OFF (PostgreSQL 17.11)
+2026-09-23T09:22:33.234+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.019s)
+2026-09-23T09:22:33.265+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 14
+2026-09-23T09:22:33.272+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "15 - result calculation policy"
+2026-09-23T09:22:33.299+09:00  INFO 1928 --- [classet-backend] [    Test worker] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "public", now at version v15 (execution time 00:00.011s)
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

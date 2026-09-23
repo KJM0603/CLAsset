@@ -10,6 +10,11 @@ package com.classet.result.dto;
 public record ResultVersionResponse(
         String financialDataVersion,
         String calculationPolicyVersion,
-        String issueDataVersion
+        String issueDataVersion,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        CalculationPolicyResponse calculationPolicy
 ) {
+    public ResultVersionResponse(String financialDataVersion, String calculationPolicyVersion, String issueDataVersion) {
+        this(financialDataVersion, calculationPolicyVersion, issueDataVersion, CalculationPolicyResponse.fromId(null));
+    }
 }

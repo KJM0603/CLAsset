@@ -1,0 +1,115 @@
+{
+  "scope": "Real Chromium UI with fixture API/model responses; not live backend or GMS",
+  "rows": [
+    {
+      "mode": "C1",
+      "width": 1280,
+      "requestMode": "C1",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2_PRE",
+      "width": 1280,
+      "requestMode": "C2_PRE",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2_RESULT",
+      "width": 1280,
+      "requestMode": "C2_RESULT",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3_PRE",
+      "width": 1280,
+      "requestMode": "C3_PRE",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3_RESULT",
+      "width": 1280,
+      "requestMode": "C3_RESULT",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": true,
+      "disabledHidesLauncher": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C1",
+      "width": 390,
+      "requestMode": "C1",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2_PRE",
+      "width": 390,
+      "requestMode": "C2_PRE",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2_RESULT",
+      "width": 390,
+      "requestMode": "C2_RESULT",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3_PRE",
+      "width": 390,
+      "requestMode": "C3_PRE",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": null,
+      "disabledHidesLauncher": null,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3_RESULT",
+      "width": 390,
+      "requestMode": "C3_RESULT",
+      "sourceLink": true,
+      "fitsViewport": true,
+      "focusRestored": true,
+      "expiredLocksInput": true,
+      "disabledHidesLauncher": true,
+      "pageErrors": []
+    }
+  ]
+}

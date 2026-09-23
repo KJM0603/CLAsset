@@ -127,6 +127,12 @@ class StorageServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotEqual(metadata['dataStatus']['status'], 'READY')
         self.assertIsNone(metadata['financialDataVersion'])
+        self.assertIsNone(metadata['calculationPolicyVersion'])
+        self.assertIsNone(metadata['executionPolicy'])
+        self.assertEqual(metadata['calculationPolicy']['status'], 'UNKNOWN')
+        self.assertEqual(metadata['returnPolicy']['portfolioReturnType'], 'UNVERIFIED')
+        self.assertEqual(metadata['plannedPolicy']['status'], 'PLANNED_NOT_DEPLOYMENT_PROOF')
+        self.assertEqual(metadata['plannedPolicy']['returnPolicy']['portfolioReturnType'], 'TOTAL_RETURN')
 
 
 if __name__ == '__main__':

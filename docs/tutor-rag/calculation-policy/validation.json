@@ -1,0 +1,61 @@
+{
+  "date": "2026-09-22",
+  "scope": "Local implementation and offline verification; not deployed",
+  "backend": {
+    "tests": 765,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "classes": 84,
+    "excludedTestcontainersClasses": 10,
+    "bootJar": "PASS",
+    "command": "./gradlew.bat -I ../docs/tutor-rag/phase5/local-tests.gradle test bootJar"
+  },
+  "frontend": {
+    "tests": 522,
+    "files": 70,
+    "failures": 0,
+    "check": "PASS",
+    "build": "PASS",
+    "knownWarnings": [
+      "5 existing Fast Refresh warnings",
+      "existing chart bundle size warning"
+    ]
+  },
+  "python": {
+    "tests": 6,
+    "failures": 0,
+    "interpreter": "AI/.venv/Scripts/python.exe",
+    "suite": "test_storage_server.py"
+  },
+  "browser": {
+    "cases": 12,
+    "passed": 12,
+    "widths": [
+      390,
+      1280
+    ],
+    "modes": [
+      "C2",
+      "C3",
+      "LAB"
+    ],
+    "data": "API fixtures; no live GMS/backend",
+    "aiDisabled": true
+  },
+  "catalog": "build_catalog.py --check PASS; 29 chunks / 30 sources, original baseline preserved",
+  "limits": [
+    "V15 migration not executed against a real database",
+    "10 Testcontainers classes excluded using existing Docker-unavailable local fallback",
+    "Live GMS not called",
+    "Input price dividend/cost semantics unverified; G03 remains partial"
+  ],
+  "regressionsResolved": [
+    "Optional policy serialization preserves existing v6 response fixtures",
+    "General total-return concept questions remain on retrieval path"
+  ],
+  "artifacts": {
+    "Back/src/main/java/com/classet/result/dto/CalculationPolicyResponse.java": "c2dd296c9a3984545bfc3b9d0bb0c9f5d0b8a066746e4bc5d12ad2c78fe0d635",
+    "Back/src/main/resources/db/migration/V15__result_calculation_policy.sql": "4fe7acb3cc98a89240c5a6ebce122ca6e26799b7752cf68b788dcb7e1b7e88d1"
+  }
+}

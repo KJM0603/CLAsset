@@ -28,6 +28,23 @@ class TutorOutputValidatorTest {
         assertThat(validator.validate(valid(), ALLOWED)).isEmpty();
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "이 값만으로 실제 경로의 최대 낙폭을 말할 수는 없어요.",
+            "이 값만으로 실제 경로의 최대 낙폭을 말할 수 없어요.",
+            "손실을 모두 막을 수는 있어도 보장하지는 않아요."})
+    void recognizesKoreanQualifiedAndNegativeModalPhrases(String text) {
+        assertThat(validator.validate(explanation(valid(), text), ALLOWED)).doesNotContain("explanation:NOT_HEDGED");
+    }
+
+    @Test
+    void negativeModalDoesNotBypassCausalOrMetricGuards() {
+        assertThat(validator.validate(explanation(valid(), "금리 때문에 떨어졌다고 말할 수는 없어요."), ALLOWED))
+                .contains("explanation:CAUSAL_ASSERTION");
+        assertThat(validator.validate(explanation(valid(), "이 전략의 변동성이 더 작다고 볼 수는 없어요."), ALLOWED))
+                .contains("explanation:UNCOMPUTED_METRIC");
+    }
+
     @Test
     void missingOutputIsRejected() {
         assertThat(validator.validate(null, ALLOWED)).containsExactly("OUTPUT_MISSING");
@@ -53,6 +70,7 @@ class TutorOutputValidatorTest {
 
         assertThat(validator.validate(output, ALLOWED)).isEmpty();
     }
+
 
     @Test
     void keepsOnlyTheFirstThreeChips() {

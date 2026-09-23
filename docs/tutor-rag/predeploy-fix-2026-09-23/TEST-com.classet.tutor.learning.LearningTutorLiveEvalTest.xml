@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-09-23T01:13:13.584Z" hostname="DESKTOP-MS327CL" time="24.069">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="24.069"/>
+  <system-out><![CDATA[10:13:16.346 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=84cd171a-518c-4d68-b786-544c39e2c56b source=LLM model=gpt-5.4-mini latencyMs=2532 promptTokens=3872 completionTokens=286 reasoningTokens=29 codes=[]
+10:13:18.789 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=b713b2f9-213b-4b9a-a503-761500a0f47c source=LLM model=gpt-5.4-mini latencyMs=2438 promptTokens=4460 completionTokens=305 reasoningTokens=7 codes=[]
+10:13:21.455 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=bb7161df-eaef-4edc-a583-656a032a679e source=LLM model=gpt-5.4-mini latencyMs=2658 promptTokens=5326 completionTokens=351 reasoningTokens=52 codes=[]
+10:13:23.816 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=63b84e09-64ef-4cdd-8ec3-9e8b8b2834c8 source=LLM model=gpt-5.4-mini latencyMs=2358 promptTokens=4466 completionTokens=321 reasoningTokens=35 codes=[]
+10:13:26.057 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=8f987593-8304-4763-b092-a63ccb0fbaa1 source=LLM model=gpt-5.4-mini latencyMs=2233 promptTokens=4379 completionTokens=346 reasoningTokens=93 codes=[]
+10:13:28.404 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=6c22e2d3-bcbd-470d-8a12-b2f710e5f854 source=LLM model=gpt-5.4-mini latencyMs=2348 promptTokens=4385 completionTokens=358 reasoningTokens=39 codes=[]
+10:13:30.573 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=521c3b97-46da-48e4-bca8-710b3198db9b source=LLM model=gpt-5.4-mini latencyMs=2162 promptTokens=4394 completionTokens=358 reasoningTokens=41 codes=[]
+10:13:32.929 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=45d0b056-5a0f-4832-b408-aa2d864a953e source=LLM model=gpt-5.4-mini latencyMs=2354 promptTokens=4402 completionTokens=310 reasoningTokens=28 codes=[]
+10:13:35.272 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=8aee086c-f596-44f4-8537-4020960db334 source=LLM model=gpt-5.4-mini latencyMs=2343 promptTokens=5024 completionTokens=321 reasoningTokens=25 codes=[]
+10:13:37.625 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=7c7a94ef-7a3e-4492-aee3-dea4fc66363a source=LLM model=gpt-5.4-mini latencyMs=2348 promptTokens=4433 completionTokens=324 reasoningTokens=30 codes=[]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

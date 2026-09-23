@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-22T23:46:53.621Z" hostname="DESKTOP-MS327CL" time="13.196">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="13.196">
+    <failure message="org.opentest4j.AssertionFailedError: [Mode C1] &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: [Mode C1] 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.learning.LearningTutorLiveEvalTest.chapterSmoke(LearningTutorLiveEvalTest.java:84)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[08:46:56.951 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=0babb427-0648-4b75-b371-cf48f5f0c66f source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3094 promptTokens=3326 completionTokens=291 reasoningTokens=22 codes=[UNKNOWN_CONCEPT_REF]
+08:47:00.026 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=c6d96fdc-8c81-4b5f-b0c2-e65ad88977d8 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3060 promptTokens=3347 completionTokens=328 reasoningTokens=67 codes=[UNKNOWN_CONCEPT_REF]
+08:47:03.198 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=d632fd24-dc8e-470e-8b44-0b12eeebb64e source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3149 promptTokens=4031 completionTokens=303 reasoningTokens=29 codes=[explanation:NOT_HEDGED]
+08:47:06.780 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=f14db414-c6e5-4e48-b0f7-e24bea042d76 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3581 promptTokens=3488 completionTokens=306 reasoningTokens=50 codes=[explanation:UNCOMPUTED_METRIC]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

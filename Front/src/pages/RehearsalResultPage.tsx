@@ -1,3 +1,4 @@
+import CalculationPolicyNotice from '@/features/rehearsal/CalculationPolicyNotice';
 import {
   lazy,
   Suspense,
@@ -904,6 +905,10 @@ function RehearsalResultPageContent({
           )}
         </Card>
       </div>
+
+      <CalculationPolicyNotice
+        policy={execution.result.versions?.calculationPolicy}
+      />
 
       <div className="mt-6 space-y-6">
         <Card>

@@ -1,0 +1,62 @@
+{
+  "date": "2026-09-23",
+  "deploymentVerdict": "HOLD",
+  "productionCodeChanged": false,
+  "scenarios": 32,
+  "automatedContractPass": 28,
+  "semanticReviewPass": 27,
+  "unexpectedAbstentions": 4,
+  "irrelevantMaterialReplies": 1,
+  "liveModelCalls": 24,
+  "fixtureEvalTests": {
+    "total": 2,
+    "failed": 2
+  },
+  "localApi": {
+    "contractPass": 13,
+    "c3RepeatedQuestion": {
+      "abstained": 2,
+      "answered": 1,
+      "total": 3
+    },
+    "semanticPass": 12,
+    "total": 15
+  },
+  "regression": {
+    "failures": 0.0,
+    "total": 245.0,
+    "errors": 0.0
+  },
+  "sourceHashes": [
+    {
+      "file": "Back/src/main/java/com/classet/tutor/domain/TutorOutputValidator.java",
+      "sha256": "78BCA73BDFB35A0252F8148BB4B2D41CB1A007CFC3ED547A0B90301C0ACEC3E4"
+    },
+    {
+      "file": "Back/src/main/java/com/classet/tutor/domain/TutorPromptFactory.java",
+      "sha256": "9B6E24AE0E99DE141048BA22FC881EBB79802D3C8FD87A0F75BFC8C713775164"
+    },
+    {
+      "file": "Back/src/main/java/com/classet/tutor/learning/LearningTutorService.java",
+      "sha256": "B7316C9DF03457ECDCA3B70722672A4BC017B205AF46820930989F8C7D39402B"
+    },
+    {
+      "file": "Back/src/main/java/com/classet/tutor/service/TutorService.java",
+      "sha256": "B1A9CE688B273624F20F10E32787A4A47BCB331E1F9DAED671CF6197A916DC8C"
+    },
+    {
+      "file": "Back/src/main/java/com/classet/tutor/domain/TutorTemplates.java",
+      "sha256": "8B926BA6054066E8C80F35C73B875C3F26ECA7365D6EEB17BF20D78511F4DDA0"
+    },
+    {
+      "file": "Back/src/main/resources/tutor/prompt/tutor-v2.md",
+      "sha256": "1D0A36BDE57CD84E188913E3873255083E8B446DE90C85003AC5856CF16235A1"
+    },
+    {
+      "file": "Back/src/main/resources/db/migration/V16__result_calculation_policy.sql",
+      "sha256": "4FE7ACB3CC98A89240C5A6EBCE122CA6E26799B7752CF68B788DCB7E1B7E88D1"
+    }
+  ],
+  "runtimeJarSha256": "6EEC946E6D087849348409740E0341EC2EE2BCD78F947454FF8C404E19E91168",
+  "scope": "Code/API answer validation only. Synthetic market data. Existing local DB uses old V15 history. Not an independent holdout or production deployment validation."
+}

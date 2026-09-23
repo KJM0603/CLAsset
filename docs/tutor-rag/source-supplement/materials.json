@@ -1,0 +1,239 @@
+{
+  "schemaVersion": "tutor-source-supplement.v1",
+  "reviewedAt": "2026-09-22",
+  "baseline": "phase1/phase2 snapshots unchanged; new runtime catalog v2",
+  "sources": [
+    {
+      "id": "WHO-20200216",
+      "title": "WHO Situation Report 27 — 2020-02-16",
+      "authority": "intergovernmental_organization",
+      "url": "https://www.who.int/docs/default-source/coronaviruse/situation-reports/20200216-sitrep-27-covid-19.pdf",
+      "path": null,
+      "locator": "PDF p.1 집계시각 각주; p.4 Table 2 Republic of Korea / Confirmed cases (new)",
+      "publishedDate": "2020-02-16",
+      "historicalUse": "PRE_DECISION_SOURCE",
+      "checkedAt": "2026-09-22",
+      "verification": "PDF_TEXT_TABLE_CHECKED_SCREENSHOT_REQUESTED",
+      "verifiedClaim": "대한민국 실험실 확진 보고 누계 29명, 신규 1명. 국가 당국 제공 정보 집계 기준은 CET 오전 10시.",
+      "limits": "공개 시각이 아니라 집계 기준 시각이다. 국내 당국의 당일 모든 발표나 실제 감염 발생 수를 뜻하지 않는다.",
+      "reviewer": "Codex",
+      "reviewScope": "지정 원문과 채택 요약 대조. 독립 전문가 검수 아님.",
+      "rights": "원문 전문 미보관. 링크·위치·자체 작성 요약만 저장."
+    },
+    {
+      "id": "WHO-20200217",
+      "title": "WHO Situation Report 28 — 2020-02-17",
+      "authority": "intergovernmental_organization",
+      "url": "https://www.who.int/docs/default-source/coronaviruse/situation-reports/20200217-sitrep-28-covid-19.pdf?download=true",
+      "path": null,
+      "locator": "PDF p.1 집계시각·분류변경 각주; p.4 Table 2 Republic of Korea / Confirmed cases (new)",
+      "publishedDate": "2020-02-17",
+      "historicalUse": "PRE_DECISION_SOURCE",
+      "checkedAt": "2026-09-22",
+      "verification": "PDF_TEXT_TABLE_CHECKED_SCREENSHOT_REQUESTED",
+      "verifiedClaim": "대한민국 실험실 확진 보고 누계 30명, 신규 1명. 집계 기준은 CET 오전 10시. 중국 후베이 임상진단 합산 변경은 이 한국 행과 구분한다.",
+      "limits": "29명에서 30명으로 늘어난 비교는 두 WHO 일일보고서 간 비교다. 한국 현지 최종 집계나 이후 급증을 의미하지 않는다.",
+      "reviewer": "Codex",
+      "reviewScope": "지정 원문과 채택 요약 대조. 독립 전문가 검수 아님.",
+      "rights": "원문 전문 미보관. 링크·위치·자체 작성 요약만 저장."
+    },
+    {
+      "id": "KIND-SUNGWOO-20200207",
+      "title": "성우하이텍 생산중단 공시 — 2020-02-07 (KRX KIND)",
+      "authority": "corporate_disclosure",
+      "url": "https://kind.krx.co.kr/external/2020/02/07/001035/20200207001727/71241.htm",
+      "path": null,
+      "locator": "공시 항목 1, 4~10; 발행일은 KIND 접수 경로 2020/02/07 및 접수번호",
+      "publishedDate": "2020-02-07",
+      "historicalUse": "PRE_DECISION_SOURCE",
+      "checkedAt": "2026-09-22",
+      "verification": "BODY_CHECKED",
+      "verifiedClaim": "성우하이텍은 중국 부품 수급 차질에 따른 현대자동차 생산중단을 사유로 생산중단 시작일을 2020-02-07로 공시했다. 재개예정일은 미기재이며 현대자동차 재개에 따른다고 밝혔다.",
+      "limits": "기업이 제출한 공시이며 거래소가 피해를 독립 산정한 것이 아니다. 개별 공장명·확정 중단 일수·실제 손실액은 확인되지 않는다. 매출액은 2018년 별도 기준이다.",
+      "reviewer": "Codex",
+      "reviewScope": "지정 원문과 채택 요약 대조. 독립 전문가 검수 아님.",
+      "rights": "원문 전문 미보관. 링크·위치·자체 작성 요약만 저장."
+    },
+    {
+      "id": "BOK-20200117",
+      "title": "한국은행 Monetary Policy Decision — 2020-01-17",
+      "authority": "central_bank",
+      "url": "https://www.bok.or.kr/eng/bbs/E0000627/view.do?depth=400022&menuNo=400022&nttId=10056081&oldMenuNo=400007&programType=newsDataEng&relate=Y",
+      "path": null,
+      "locator": "등록일과 본문 단일 결정 문장",
+      "publishedDate": "2020-01-17",
+      "historicalUse": "PRE_DECISION_SOURCE",
+      "checkedAt": "2026-09-22",
+      "verification": "BODY_CHECKED",
+      "verifiedClaim": "한국은행은 2020-01-17 다음 통화정책 결정까지 기준금리를 1.25%로 유지하기로 발표했다.",
+      "limits": "첨부 전문의 경기 판단이나 이후 금리 결정까지 검증한 것이 아니다. 특정 주가의 원인이나 미래 성과 근거로 사용하지 않는다.",
+      "reviewer": "Codex",
+      "reviewScope": "지정 원문과 채택 요약 대조. 독립 전문가 검수 아님.",
+      "rights": "원문 전문 미보관. 링크·위치·자체 작성 요약만 저장."
+    },
+    {
+      "id": "KRX-ETF-FAQ",
+      "title": "한국거래소 ETP FAQ — ETF 기본 개념",
+      "authority": "exchange",
+      "url": "https://m.krx.co.kr/contents/06/0609/060901/JHPETP060901M01.jsp",
+      "path": null,
+      "locator": "Part1 질문 1·5; Part2 질문 7의 일반 개념 문단만",
+      "publishedDate": null,
+      "historicalUse": "CONCEPT_ONLY",
+      "checkedAt": "2026-09-22",
+      "verification": "BODY_CHECKED",
+      "verifiedClaim": "ETF는 거래소에서 주식처럼 거래되는 펀드다. 구성자산은 납입자산구성내역으로 확인하고 시장가격은 순자산가치와 다를 수 있다.",
+      "limits": "오래된 시장 통계·거래 단위 예시가 섞여 있어 일반 개념만 채택한다. 현재 법규·세율·상품 수·가격한도·모든 ETF의 운용 방식으로 일반화하지 않는다.",
+      "reviewer": "Codex",
+      "reviewScope": "지정 원문과 채택 요약 대조. 독립 전문가 검수 아님.",
+      "rights": "원문 전문 미보관. 링크·위치·자체 작성 요약만 저장."
+    }
+  ],
+  "notes": [
+    {
+      "id": "N27",
+      "title": "판단 전 국내 감염 사례의 WHO 공식 집계 비교",
+      "kind": "HISTORICAL_FACT",
+      "body": "WHO 일일보고서의 대한민국 실험실 확진 보고 누계는 2020년 2월 16일 29명, 2월 17일 30명이에요. 17일 보고서의 신규 보고는 1명이에요. 각 보고서는 해당 날짜 중앙유럽시간(CET) 오전 10시까지 국가 당국이 제공한 정보를 집계한 것으로, 보고서 사이 누계가 1명 늘었어요.",
+      "limits": "공개 시각이 아닌 집계 기준이에요. 보고일과 실제 감염일은 달라요. 이 비교로 이후 국내 확산 규모나 주가 하락 원인을 단정할 수 없어요.",
+      "tags": [
+        "국내",
+        "감염",
+        "확진",
+        "사례",
+        "환자",
+        "공식집계",
+        "증가",
+        "코로나",
+        "WHO"
+      ],
+      "sourceIds": [
+        "WHO-20200216",
+        "WHO-20200217"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "사건 자료는 모든 출처 발행일이 서버 판단일보다 이른 경우만 선택 전 허용. 당일은 시각 미확인으로 제외."
+    },
+    {
+      "id": "N28",
+      "title": "공장이 멈춘 기간·규모의 공식 자료: 성우하이텍 생산중단 공시",
+      "kind": "HISTORICAL_FACT",
+      "body": "성우하이텍은 중국산 부품 수급 차질로 현대자동차 생산이 멈춘 데 따른 조치로 2020년 2월 7일부터 생산을 중단한다고 공시했어요. 공시 당시 재개예정일은 비어 있고 현대자동차의 생산 재개에 따른다고 적혀 있어요. 구체적인 공장별 중단 일수와 실제 손실액은 이 공시로 확인할 수 없어요.",
+      "limits": "공시의 중단 분야 매출액은 과거 연간 매출이며 이번 피해액이 아니에요. 개별 공장 이름·중단 기간·확정 피해 규모는 추가 근거가 필요해요.",
+      "tags": [
+        "공장",
+        "생산중단",
+        "공급망",
+        "부품",
+        "현대자동차",
+        "성우하이텍",
+        "기간",
+        "피해규모",
+        "가동중단",
+        "중단기간",
+        "공식공시"
+      ],
+      "sourceIds": [
+        "KIND-SUNGWOO-20200207"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "사건 자료는 모든 출처 발행일이 서버 판단일보다 이른 경우만 선택 전 허용. 당일은 시각 미확인으로 제외."
+    },
+    {
+      "id": "N29",
+      "title": "판단 전 한국은행 기준금리 동결 결정",
+      "kind": "HISTORICAL_FACT",
+      "body": "한국은행은 2020년 1월 17일 기준금리를 1.25%로 유지하기로 발표했어요. 적용 범위는 다음 통화정책방향 결정까지예요.",
+      "limits": "이후의 금리 결정은 포함하지 않아요. 이 결정만으로 특정 자산 가격의 원인이나 미래 수익률을 단정할 수 없어요.",
+      "tags": [
+        "한국은행",
+        "기준금리",
+        "동결",
+        "통화정책",
+        "당시금리"
+      ],
+      "sourceIds": [
+        "BOK-20200117"
+      ],
+      "contexts": [
+        "C3_PRE",
+        "C3_RESULT"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "사건 자료는 모든 출처 발행일이 서버 판단일보다 이른 경우만 선택 전 허용. 당일은 시각 미확인으로 제외."
+    },
+    {
+      "id": "N30",
+      "title": "한국거래소 자료로 보는 ETF 거래·구성자산·시장가격",
+      "kind": "GENERAL_CONCEPT",
+      "body": "ETF는 거래소에서 주식처럼 사고팔 수 있는 펀드예요. 무엇에 투자하는지는 납입자산구성내역으로 확인할 수 있어요. 시장에서 거래되는 가격은 펀드 자산을 기준으로 한 순자산가치와 다를 수 있어요.",
+      "limits": "여러 ETF를 보유해도 구성자산이 겹칠 수 있으므로 개수만으로 분산 효과를 판단하지 않아요. 이 자료로 현재 세율·거래 규정이나 개별 상품의 원금 보장을 확인할 수는 없어요.",
+      "tags": [
+        "ETF",
+        "상장지수펀드",
+        "한국거래소",
+        "구성자산",
+        "시장가격",
+        "순자산가치"
+      ],
+      "sourceIds": [
+        "KRX-ETF-FAQ",
+        "SEC-ALLOCATION"
+      ],
+      "contexts": [
+        "C1",
+        "C2",
+        "C3_PRE",
+        "C3_RESULT",
+        "LAB"
+      ],
+      "runtimeDependencies": [],
+      "temporalPolicy": "일반 개념만 사용. 현행 규정·과거 시장 수치·상품 추천은 제외."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "G01",
+      "status": "PARTIAL_EVIDENCE",
+      "notes": [
+        "N28"
+      ],
+      "remaining": "개별 공장별 확정 기간·피해 규모 미확인; 전체 해결로 처리하지 않음"
+    },
+    {
+      "id": "G02",
+      "status": "RESOLVED_BOUNDED_COMPARISON",
+      "notes": [
+        "N27"
+      ],
+      "remaining": "WHO 2월 16~17일 보고 누계 비교만 허용. 정확한 공개 시각과 국내 당일 최종 집계는 주장하지 않음"
+    },
+    {
+      "id": "G04",
+      "status": "RESOLVED_FOR_ADOPTED_CLAIMS",
+      "notes": [
+        "N29",
+        "N30"
+      ],
+      "remaining": "한국은행 결정 본문과 KRX 일반 개념만; 첨부 전문·현행 제도는 제외"
+    },
+    {
+      "id": "G03",
+      "status": "NEEDS_RUNTIME_AUDIT",
+      "notes": [],
+      "remaining": "배당·비용 반영은 공식 일반 자료로 해결할 수 없음"
+    }
+  ],
+  "fetchNotes": [
+    "WHO 원문 PDF 표 텍스트와 집계 각주를 웹 도구로 대조함. 스크린샷 도구는 호출했으나 렌더링 이미지가 도구 결과에 노출되지 않아 시각 대조 완료로 기록하지 않음. 직접 파일 다운로드는 HTTP 403.",
+    "현대차 사후 IR 자료·언론 기사·검색 요약만으로는 선택 전 구체적 공장 중단 기간을 채택하지 않음."
+  ]
+}

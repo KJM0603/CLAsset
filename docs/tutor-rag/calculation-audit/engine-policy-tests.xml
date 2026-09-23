@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.engine.T16PricePolicyAuditTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-09-22T10:45:30.788Z" hostname="DESKTOP-MS327CL" time="0.002">
+  <properties/>
+  <testcase name="priceDropIsNotAutomaticallyCompensatedByDividendForStocksOrEtfs()" classname="com.classet.engine.T16PricePolicyAuditTest" time="0.0"/>
+  <testcase name="suppliedTotalReturnIndexIsConsumedAsIsWithoutSecondDividendOrTradingFee()" classname="com.classet.engine.T16PricePolicyAuditTest" time="0.0"/>
+  <testcase name="positiveRebalanceTurnoverIsReportedButNotDeductedAsCost()" classname="com.classet.engine.T16PricePolicyAuditTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

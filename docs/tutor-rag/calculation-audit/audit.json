@@ -1,0 +1,209 @@
+{
+  "checkedAtUtc": "2026-09-22T10:47:23.790234+00:00",
+  "status": "REPOSITORY_AUDIT_COMPLETE_RUNTIME_EVIDENCE_PENDING",
+  "scope": "Code inspection and local synthetic tests; no services, credentials, live collections or deployed database access",
+  "findings": [
+    {
+      "id": "CA01",
+      "status": "REPO_CONTRACT_VERIFIED_DATASET_UNVERIFIED",
+      "claim": "주식·ETF는 FDR Close를 CSV와 daily_price.close_adj에 전달한다. 배당 미포함은 저장소 데이터 계약이며 실제 적재 가격의 의미·완전성은 별도 검증이 필요하다."
+    },
+    {
+      "id": "CA02",
+      "status": "CODE_AND_SYNTHETIC_TEST_VERIFIED",
+      "claim": "Java 엔진은 입력 시계열 비율로 계산하며 배당·분배금 이벤트를 별도 가산하지 않는다. 이미 총수익인 입력을 주면 그 변화를 그대로 사용한다."
+    },
+    {
+      "id": "CA03",
+      "status": "CODE_AND_SYNTHETIC_TEST_VERIFIED",
+      "claim": "Java 엔진은 매수·리밸런싱에 매매수수료·세금을 별도 차감하지 않는다. turnover는 거래규모이며 비용이 아니다. 입력 가격 안에 포함된 상품 보수까지 0이라는 뜻은 아니다."
+    },
+    {
+      "id": "CA04",
+      "status": "REPO_ROUTE_VERIFIED",
+      "claim": "채권 수집기는 tot_earng_idx를 사용하고 현금은 직전 거래일 금리와 경과일수로 act/365 이자를 계산한다. 운영 시계열 검증은 하지 않았다."
+    },
+    {
+      "id": "CA05",
+      "status": "CODE_AND_SYNTHETIC_TEST_VERIFIED_NOT_SERVICE_INTEGRATED",
+      "claim": "Python 배당락일 재투자 모듈은 존재하고 관련 테스트 10개 통과. SINGLE_EQUITY_SERIES_ONLY / portfolioReady=false이며 확인한 Java 서비스 경로와 연결되지 않는다."
+    },
+    {
+      "id": "CA06",
+      "status": "METADATA_MISMATCH_IDENTIFIED",
+      "claim": "AI 로컬 미리보기 metadata는 TOTAL_RETURN / DIVIDEND_REINVESTED를 고정 표기한다. 코드·준비 상태와 별개인 이 표기를 배당 반영 증거로 쓰면 안 된다. 이번 점검에서 동작 변경은 하지 않았다."
+    },
+    {
+      "id": "G03",
+      "status": "PARTIALLY_RESOLVED",
+      "claim": "현재 저장소의 계산·데이터 계약은 확인했다. 특정 저장 실행의 운영 데이터 버전·원천 조정 정책·가격 원본 결합 검증이 남아 있어 챗봇의 실행별 답변 보류는 유지한다."
+    }
+  ],
+  "engineTests": {
+    "tests": 59,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "passed": 58
+  },
+  "newEngineTests": 3,
+  "pythonTests": {
+    "totalReturn": 10,
+    "financeReadiness": 8,
+    "failures": 0
+  },
+  "syntheticExamples": [
+    {
+      "input": "stock/ETF price 100 -> 90",
+      "initialWon": 1000000,
+      "finalWon": 900000,
+      "returnRate": -0.1
+    },
+    {
+      "input": "precomputed flat index 1 -> 1",
+      "initialWon": 1000000,
+      "finalWon": 1000000,
+      "returnRate": 0
+    },
+    {
+      "input": "stock/bond 50:50; stock doubles before rebalance",
+      "initialWon": 1000000,
+      "beforeRebalanceWon": 1500000,
+      "afterRebalanceWon": 1500000,
+      "turnoverWon": 250000
+    }
+  ],
+  "productionFilesChanged": false,
+  "sourceCollection": "NOT_RUN",
+  "liveModelCalls": 0,
+  "deployment": "NOT_RUN",
+  "evidence": {
+    "Back/data-backfill/collectors/stocks.py": {
+      "lines": [
+        12,
+        13,
+        19
+      ],
+      "sha256": "b8f967e55c1078029de58d7d57049806a08d0b703e50158f2054ce4099a47772"
+    },
+    "Back/data-backfill/collectors/ktb_index.py": {
+      "lines": [
+        39
+      ],
+      "sha256": "1338a1a3e49d129655b2c735f25c99f0efa764019ca5c2ce4a8747f830ab048d"
+    },
+    "Back/data-backfill/backfill.py": {
+      "lines": [
+        32,
+        200
+      ],
+      "sha256": "1db7d8c6c6049f7a4a576ffc4f9c937cf9d35710f42b3b6752dd64727671b30a"
+    },
+    "Back/data-backfill/load/load-prices.sql": {
+      "lines": [
+        28,
+        60
+      ],
+      "sha256": "72aa91898e4e8f58eb495d597b14d609837f0982edf0ebf84e12df8b0134a317"
+    },
+    "Back/src/main/resources/db/migration/V2__price_data_contract.sql": {
+      "lines": [
+        51
+      ],
+      "sha256": "e2d4fd4eefda0a97de7e88e8a06daa1a0cee67a203c31caa60a386f53f5a4c8f"
+    },
+    "Back/src/main/java/com/classet/calculation/spi/JdbcPriceProvider.java": {
+      "lines": [
+        24
+      ],
+      "sha256": "aead27d28c77eb0f2d00c8788ac22012aea67875e3f7f34643a71675d7bc307d"
+    },
+    "Back/src/main/java/com/classet/calculation/BacktestEngineFactory.java": {
+      "lines": [
+        34,
+        39
+      ],
+      "sha256": "5766c9afea50d1d7ae3cc3e3904dac74b65ca79e441ed449b10ddeafa7e7570b"
+    },
+    "Back/src/main/java/com/classet/rehearsal/service/BacktestService.java": {
+      "lines": [
+        76,
+        88
+      ],
+      "sha256": "45f2c366f99f2aa9bb9b8cd7f917b9725921b16575d12959f4aa17c220ac454a"
+    },
+    "Back/src/main/java/com/classet/learning/service/Chapter3BacktestExecutor.java": {
+      "lines": [
+        53,
+        54
+      ],
+      "sha256": "6a7d98b5c5644b2c46c5ad83633bd52aa3c427a29cd30c84971718971360b164"
+    },
+    "Back/src/main/java/com/classet/learning/chapter2/service/Chapter2PracticeService.java": {
+      "lines": [
+        27,
+        83,
+        90
+      ],
+      "sha256": "0acd99b60afe213d0d34c28a8c3b9edd7b5e89d265fa7c1d82c164f2c3c47130"
+    },
+    "Back/backtest-engine/src/main/java/com/classet/engine/core/PortfolioSimulator.java": {
+      "lines": [
+        103,
+        115,
+        156,
+        188,
+        202
+      ],
+      "sha256": "e264daef457de337e4648909dc28fa0cf6a58a0817c116e0dd8f984a4e2ca012"
+    },
+    "Back/backtest-engine/src/main/java/com/classet/engine/core/CashSeries.java": {
+      "lines": [
+        20,
+        26
+      ],
+      "sha256": "064d37a59469603622737da40102db0b1518fe7c824c69c2aa1713c936dcab54"
+    },
+    "Back/src/main/java/com/classet/marketdata/entity/DataVersion.java": {
+      "lines": [],
+      "sha256": "e9a58c4ff6ebfb998ed6bf392d651b295e8b3c5b6a4b0dbb99866c66b122a965"
+    },
+    "AI/data-pipeline/classet_data/total_return.py": {
+      "lines": [
+        32,
+        98,
+        100,
+        104
+      ],
+      "sha256": "9f29f272aa36f525e5c62ebbfc77d532f39e00f079189d691d404cb3331aec67"
+    },
+    "AI/data-pipeline/classet_data/finance_readiness.py": {
+      "lines": [
+        104
+      ],
+      "sha256": "519839ea3d7a6fae478051cfaf8e609de9ebcee342bcd99955e5f4a17bacc19e"
+    },
+    "AI/data-pipeline/classet_data/server.py": {
+      "lines": [
+        25
+      ],
+      "sha256": "fd693691ea059d3978da4d8e65b251832f77f6ba0b54db79ba10c15eb8e676ce"
+    },
+    "Back/backtest-engine/src/test/java/com/classet/engine/T16PricePolicyAuditTest.java": {
+      "lines": [
+        28,
+        37,
+        47
+      ],
+      "sha256": "58ff728162b57694e485b500f5a7f444e121ebe309646283cbb17297a831e454"
+    },
+    "AI/data-pipeline/tests/test_total_return.py": {
+      "lines": [],
+      "sha256": "282838d016f5f227b21092a34503f65d7d3a1b82b98ee18795d2a45dc8aeeca0"
+    },
+    "AI/data-pipeline/tests/test_finance_readiness.py": {
+      "lines": [],
+      "sha256": "76dcf7b6c263e8ca2bc9efaf2b445ca5f943979640705ad7d5798464df9a0d67"
+    }
+  }
+}
