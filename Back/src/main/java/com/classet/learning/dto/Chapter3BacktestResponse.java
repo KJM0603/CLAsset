@@ -87,8 +87,14 @@ public record Chapter3BacktestResponse(
     @Schema(name = "Chapter3BacktestVersionResponse")
     public record VersionResponse(
             String financialDataVersion,
-            String calculationPolicyVersion
+            String calculationPolicyVersion,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            com.classet.result.dto.CalculationPolicyResponse calculationPolicy
     ) {
+        public VersionResponse(String financialDataVersion, String calculationPolicyVersion) {
+            this(financialDataVersion, calculationPolicyVersion,
+                    com.classet.result.dto.CalculationPolicyResponse.fromId(null));
+        }
     }
 
     @Schema(name = "Chapter3BacktestGraphResponse", description = "사용자 전략의 전체 평가일 가치 그래프")

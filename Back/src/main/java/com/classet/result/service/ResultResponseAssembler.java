@@ -133,7 +133,8 @@ public class ResultResponseAssembler {
         return new ResultVersionResponse(
                 result.getFinancialDataVersion(),
                 result.getCalculationPolicyVersion(),
-                result.getIssueDataVersion());
+                result.getIssueDataVersion(),
+                com.classet.result.dto.CalculationPolicyResponse.fromId(result.getCalculationPolicyId()));
     }
 
     /** 한 Result의 구간과 유형·자산군 상세를 날짜, ID, enum 순서로 조립한다. */

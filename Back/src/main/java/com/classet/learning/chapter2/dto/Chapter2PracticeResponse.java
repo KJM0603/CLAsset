@@ -19,6 +19,12 @@ public record Chapter2PracticeResponse(
         int baseValue,
         List<Plan> plans) {
 
+    @com.fasterxml.jackson.annotation.JsonProperty("calculationPolicy")
+    public com.classet.result.dto.CalculationPolicyResponse calculationPolicy() {
+        return com.classet.result.dto.CalculationPolicyResponse.fromId(
+                com.classet.result.dto.CalculationPolicyResponse.EDUCATIONAL_V1);
+    }
+
     /**
      * @param stage          단계 번호(1부터)
      * @param code           상황 코드

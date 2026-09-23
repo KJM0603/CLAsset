@@ -75,6 +75,8 @@ class Chapter3BacktestResponseMapperTest {
                 new Chapter3BacktestExecution(userResult, comparisons, "calc-policy-v1.1"),
                 "fin-v1");
 
+        assertThat(response.result().versions().calculationPolicy().id())
+                .isEqualTo(com.classet.result.dto.CalculationPolicyResponse.ENGINE_V1);
         assertThat(response.scenario().scenarioId()).isEqualTo("SCENARIO_01");
         assertThat(response.scenario().startDate()).isEqualTo(LocalDate.of(2020, 2, 19));
         assertThat(response.allocation().assets())
