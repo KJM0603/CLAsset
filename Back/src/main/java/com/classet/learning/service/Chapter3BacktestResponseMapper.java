@@ -109,7 +109,9 @@ public class Chapter3BacktestResponseMapper {
                 decimal(result.returnRate(), "사용자 수익률"),
                 decimal(result.maxDrawdown(), "사용자 최대 낙폭"),
                 endRatios,
-                new VersionResponse(financialDataVersion, calculationPolicyVersion));
+                new VersionResponse(financialDataVersion, calculationPolicyVersion,
+                        com.classet.result.dto.CalculationPolicyResponse.fromId(
+                                com.classet.result.dto.CalculationPolicyResponse.ENGINE_V1)));
     }
 
     private GraphResponse graphResponse(String currency, BacktestResult result) {

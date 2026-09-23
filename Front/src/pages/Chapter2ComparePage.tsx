@@ -1,3 +1,5 @@
+import CalculationPolicyNotice from '@/features/rehearsal/CalculationPolicyNotice';
+import LearningTutor from '@/features/tutor/LearningTutor';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import Button from '@/components/ui/Button';
@@ -464,6 +466,18 @@ export default function Chapter2ComparePage() {
       aria-labelledby="chapter2-compare-title"
     >
       <ChapterBreadcrumb current={2} />
+      {submitted && query.status === 'success' && (
+        <LearningTutor
+          target={{
+            mode: 'C2_RESULT',
+            practice: {
+              situation: submitted.situation,
+              allocation: submitted.allocation,
+            },
+          }}
+          label="자산 배분 결과"
+        />
+      )}
       {situation && (
         <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
           <div className="flex items-center justify-between gap-3 text-caption">
@@ -544,6 +558,7 @@ export default function Chapter2ComparePage() {
 
       {result && situation && (
         <>
+          <CalculationPolicyNotice policy={result.calculationPolicy} />
           {mine && (
             <div className="grid grid-cols-2 items-start gap-3 sm:gap-5">
               <PlanCard

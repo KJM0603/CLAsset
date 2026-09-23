@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, type Ref } from 'react';
 import Button from '@/components/ui/Button';
-import Spinner from '@/components/ui/Spinner';
 import { scopeLabel } from '@/features/interpretation/model';
 import { renderWithFacts } from '@/features/interpretation/renderWithFacts';
 import TutorComposer from './TutorComposer';
+import TutorPendingReply from './TutorPendingReply';
 import TutorReply, { type TutorReferences } from './TutorReply';
 import {
   useTutorTurns,
@@ -38,16 +38,6 @@ function scrollToLatest(list: HTMLElement, latestAnswer: HTMLElement | null) {
   list.scrollTop = top;
 }
 
-/** 대화 목록이 이미 `aria-live`라 여기에 `role="status"`를 또 두면 같은 변화를 두 번 읽는다. */
-function PendingReply() {
-  return (
-    <div className="flex items-center gap-2 rounded-panel border border-border bg-card p-3 text-caption text-text-2">
-      <Spinner decorative size="sm" />
-      챗봇이 답을 준비하고 있어요.
-    </div>
-  );
-}
-
 interface ExchangeItemsProps extends TutorReferences {
   exchange: TutorExchange;
   /** 가장 최근에 보낸 말에만 붙인다. 자동 스크롤의 기준이다. */
@@ -70,7 +60,7 @@ function ExchangeItems({
         {exchange.response ? (
           <TutorReply {...references} response={exchange.response} />
         ) : (
-          <PendingReply />
+          <TutorPendingReply />
         )}
       </li>
     </Fragment>

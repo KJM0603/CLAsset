@@ -21,6 +21,8 @@ export interface TutorTurnRequest {
   choiceId?: string;
   message?: string;
   prior: TutorPrior[];
+  /** Server-resolved topic, used only as an untrusted retrieval hint. */
+  searchTopic?: string;
 }
 
 export interface TutorPrior {
@@ -29,7 +31,25 @@ export interface TutorPrior {
 }
 
 /** LLM: 검증을 통과한 AI 답, TEMPLATE_FALLBACK: 준비된 설명, TEMPLATE_REDIRECT: 조언 요청을 학습으로 돌린 답 */
-export type TutorSource = 'LLM' | 'TEMPLATE_FALLBACK' | 'TEMPLATE_REDIRECT';
+export type TutorSource =
+  | 'LLM'
+  | 'TEMPLATE_FALLBACK'
+  | 'TEMPLATE_REDIRECT'
+  | 'TEMPLATE_ABSTAIN'
+  | 'REVIEWED_MATERIAL'
+  | 'SERVER_POLICY';
+
+export interface TutorKnowledgeReference {
+  id: string;
+  title: string;
+  limit: string;
+  citations: {
+    id: string;
+    title: string;
+    authority: string;
+    url: string | null;
+  }[];
+}
 
 /**
  * 튜터 한 턴 응답. 숫자는 문장에 `{{factId}}`로만 들어 있고 사실·사건·개념은 ID로 온다.
@@ -37,6 +57,7 @@ export type TutorSource = 'LLM' | 'TEMPLATE_FALLBACK' | 'TEMPLATE_REDIRECT';
  */
 export interface TutorTurnResponse {
   turnId: string;
+  searchTopic?: string | null;
   source: TutorSource;
   scopeId: string;
   factIds: string[];
@@ -51,6 +72,13 @@ export interface TutorTurnResponse {
   next: TutorNextQuestion | null;
   /** 원인 단정을 막는 안내처럼 서버가 붙인 고정 문장 */
   notice: string | null;
+  /** v2의 실제 참조 자료. 이전 응답에서는 없거나 null이다. */
+  knowledge?: {
+    status: string;
+    corpusVersion: string | null;
+    retrieverVersion: string | null;
+    references: TutorKnowledgeReference[];
+  } | null;
 }
 
 export interface TutorNextQuestion {

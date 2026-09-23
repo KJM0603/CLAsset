@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.retrieval.KnowledgeRetrieverTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:53.478Z" hostname="DESKTOP-MS327CL" time="0.275">
+  <properties/>
+  <testcase name="preservesServerContextRequirementsWithoutInventingAResult()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.002"/>
+  <testcase name="noReviewLimitOrEvaluationQuestionsInCatalog()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.002"/>
+  <testcase name="[1] mutation=unapproved-url" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.017"/>
+  <testcase name="[2] mutation=source-ref" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.006"/>
+  <testcase name="[3] mutation=historical-date" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.009"/>
+  <testcase name="[4] mutation=unreviewed-kind" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.011"/>
+  <testcase name="[5] mutation=empty-context" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.008"/>
+  <testcase name="[6] mutation=duplicate-id" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.017"/>
+  <testcase name="returnsSourceAndLimitsWithCapitalProtectionExplanation()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.004"/>
+  <testcase name="c1CannotRetrieveChapter2SyntheticMddEvenWhenAskedDirectly()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.002"/>
+  <testcase name="limitsAreRetainedEvenForAnUnresolvedQuestion()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.003"/>
+  <testcase name="rejectsMissingContextCutoffAndOversizedInputs()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.004"/>
+  <testcase name="generatedCatalogMatchesTheReviewedSourceSnapshot()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.004"/>
+  <testcase name="preDecisionCannotExposeResultOnlyNotes()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.002"/>
+  <testcase name="stableAndThreadSafeForConcurrentRequests()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.026"/>
+  <testcase name="excludesSameDayAndFutureEventsBeforeRanking()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.004"/>
+  <testcase name="[1] query=오늘 점심 메뉴 추천" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.002"/>
+  <testcase name="[2] query=쿠버네티스 파드 재시작" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.002"/>
+  <testcase name="[3] query=asdfqwerzxcv" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.007"/>
+  <testcase name="[4] query=???" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.0"/>
+  <testcase name="[5] query=있는 것은 무엇인가요?" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.001"/>
+  <testcase name="mddAliasAndKoreanSpacingProduceTheSameResults()" classname="com.classet.tutor.retrieval.KnowledgeRetrieverTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

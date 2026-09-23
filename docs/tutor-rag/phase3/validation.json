@@ -1,0 +1,65 @@
+{
+  "checkedAt": "2026-09-22T08:34:39.891330+00:00",
+  "status": "LOCAL_VERIFICATION_PASSED_LIVE_MODEL_UNVERIFIED",
+  "backendTutorTests": {
+    "tests": 154,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "newRagServiceTests": 21,
+  "frontendRelevantTests": {
+    "files": 6,
+    "tests": 48,
+    "failures": 0,
+    "newCitationTests": 8
+  },
+  "liveGmsEval": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "liveGmsSkipReason": "GMS_API_KEY not set in process environment",
+  "frontendRuntime": {
+    "node": "22.23.2",
+    "npm": "10.9.8"
+  },
+  "checks": {
+    "frontendLintFormatTypecheck": "PASS",
+    "frontendBuild": "PASS",
+    "backendBootJar": "PASS",
+    "jarPromptCatalogAndDefaultV2": "PASS",
+    "phase2CatalogGeneration": "PASS",
+    "phase2FreezeUnchanged": "PASS"
+  },
+  "existingWarnings": [
+    "Five frontend Fast Refresh warnings in unchanged files",
+    "Chart bundle exceeds 500 kB"
+  ],
+  "notVerified": [
+    "Real generated answer correctness and evidence sufficiency",
+    "Live GMS latency and abstention rate",
+    "Browser and production E2E",
+    "Chapter 1, 2, 3 integration",
+    "Production data audit and deployment"
+  ],
+  "fileSha256": {
+    "Back/src/main/java/com/classet/tutor/domain/TutorContext.java": "8df46953e8ebb1969296b220679bb7a61ef0de7a7e5363aae606eda4f5c7d45b",
+    "Back/src/main/java/com/classet/tutor/domain/TutorKnowledge.java": "52bb3c2e798b4e76132b9f7ba4f25f32be2bceab97f9974fca0d04245dd588dc",
+    "Back/src/main/java/com/classet/tutor/domain/TutorModelOutput.java": "deac8c560a615097cbc0f406df59a517db4d3ee7588ef104a834ae1ee4f27085",
+    "Back/src/main/java/com/classet/tutor/domain/TutorOutputValidator.java": "87dea098a7a261f0c7988d6ef67a69fcaf8a68a78021a80678e533c085499d18",
+    "Back/src/main/java/com/classet/tutor/domain/TutorPromptFactory.java": "600dcc239506d6ab741ef4a52011a9a4fc2636fb5faf50066c3299fe45dba2a9",
+    "Back/src/main/java/com/classet/tutor/domain/TutorTemplates.java": "cb5f658421d512795b004a35918c7c4c2aed6326f2219a9841fe08647b08c22e",
+    "Back/src/main/java/com/classet/tutor/dto/TutorTurnResponse.java": "d4af3994c2e2f385286fdc95afee96c47c4289a1e73a2862f9ea272cd03669c7",
+    "Back/src/main/java/com/classet/tutor/service/TutorService.java": "c4e61fa644495087d73039ae270399ab765cfc9d84c221d486b1d7bc41ffc4fa",
+    "Back/src/main/java/com/classet/tutor/service/TutorKnowledgeProvider.java": "60c3743892bf6a0af0acaf45664b544e5313415c02e07d352ed637db5174adca",
+    "Back/src/main/resources/application.yml": "265dcaafb3f719dca38fdf37887af6cc9c0b85c25f64312322a5ba6e171e22a8",
+    "Back/src/main/resources/tutor/prompt/tutor-v2.md": "4e7208070fabd2bbea4b57577b1b7f34d518bc80efb98e3eeed0057468ecc1e2",
+    "Back/src/test/java/com/classet/tutor/service/TutorRagServiceTest.java": "9f1033d609a9096105015741af80b86e1a6bc53af3c74b940cc5562851c7da8c",
+    "Back/src/test/java/com/classet/tutor/eval/TutorRagSmokeEvalTest.java": "c9c2fc11015126bb56ac87a2e327bfaefd6a1b53982a8e9bac98d8fbe6cd3298",
+    "Front/src/features/tutor/TutorReply.tsx": "c2f59bad087e6be0d9ff3d5691fb226100990c5c5fac2dc719317aa9bc297249",
+    "Front/src/features/tutor/types.ts": "44e5efc379d64288560ce4a36d8063e9276b0edf717469f3480afb3e79eef898",
+    "Front/src/features/tutor/TutorKnowledge.test.tsx": "250404169884b11f7bf93421210a4e7947fde767891c4fc7aeecb56235a4d8be"
+  }
+}

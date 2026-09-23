@@ -1,0 +1,36 @@
+{
+  "checkedAtUtc": "2026-09-23T00:02:13.3703979Z",
+  "status": "TARGETED_REGRESSION_AND_LIVE_SMOKE_PASSED",
+  "unitTests": 239,
+  "unitFailures": 0,
+  "unitSkipped": 0,
+  "liveEvaluationTests": 2,
+  "liveFailures": 0,
+  "liveSkipped": 0,
+  "scenarios": 11,
+  "modelCalls": 7,
+  "generatedAnswers": 7,
+  "expectedNoModelCases": 4,
+  "latencyMsMin": 2834.4812,
+  "latencyMsMax": 3469.3901,
+  "bootJar": "PASS",
+  "realCallsThisFixTurn": 28,
+  "scope": "Actual GMS with fixture calculations and authorization; not DB or browser E2E",
+  "notVerified": [
+    "Independent answer-quality holdout",
+    "Live follow-up conversation quality",
+    "DB integration and V15 persistence",
+    "Deployment"
+  ],
+  "sha256": {
+    "Back/src/main/java/com/classet/tutor/domain/TutorOutputValidator.java": "78bca73bdfb35a0252f8148bb4b2d41cb1a007cfc3ed547a0b90301c0acec3e4",
+    "Back/src/test/java/com/classet/tutor/eval/RecordingTutorClient.java": "2518ddf8f9d455c3962c020829d208704cd99c2661ccf9e3f189dfc3855130c9",
+    "Back/src/test/java/com/classet/tutor/domain/TutorOutputValidatorTest.java": "56f137bb1a1688248ef4ee6f44cee3e5b5551bbbd2fa584183174f9af6353e06",
+    "Back/src/main/java/com/classet/tutor/domain/TutorPromptFactory.java": "b835ff2e08bba1d88b645920e56c3a27622982eb4de70b258e7f8be880467069",
+    "Back/src/test/java/com/classet/tutor/service/TutorRagServiceTest.java": "93c9bbb4ffb86cc61ba51a8b208cb85a33ad77f5095b5d95f9e5cefb3d3eb405",
+    "Back/src/test/java/com/classet/tutor/domain/TutorPromptFactoryTest.java": "bf6b01116259c1975e96f3bb8378587e37cf557305905bfb49ce953a64927f14",
+    "Back/src/test/java/com/classet/tutor/learning/LearningTutorLiveEvalTest.java": "a016590b860ef4ccdb096a75ba2a6d571485f06b5266f4b00fbd25d1406e6e6f",
+    "Back/src/main/resources/tutor/prompt/tutor-v2.md": "1d0a36bde57cd84e188913e3873255083e8b446de90c85003ac5856cf16235a1",
+    "Back/src/test/java/com/classet/tutor/eval/TutorRagSmokeEvalTest.java": "e4fcfca0461a26d8fad68a179f388b6b297ba59c33c5f682f382459b5b574276"
+  }
+}

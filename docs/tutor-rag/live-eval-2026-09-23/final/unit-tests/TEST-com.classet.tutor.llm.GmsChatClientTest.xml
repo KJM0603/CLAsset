@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.llm.GmsChatClientTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:51.171Z" hostname="DESKTOP-MS327CL" time="2.298">
+  <properties/>
+  <testcase name="GMS_OUTPUT_TRUNCATED" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.599"/>
+  <testcase name="GMS_REFUSAL" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.022"/>
+  <testcase name="GMS_CONTENT_FILTER" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.024"/>
+  <testcase name="GMS_INVALID_JSON" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.024"/>
+  <testcase name="GMS_INVALID_JSON" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.023"/>
+  <testcase name="sendsAStrictJsonSchemaRequestAndReadsContentAndUsage()" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.019"/>
+  <testcase name="slowRepliesTimeOut()" classname="com.classet.tutor.llm.GmsChatClientTest" time="1.532"/>
+  <testcase name="[1] httpStatus=429" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.029"/>
+  <testcase name="[2] httpStatus=500" classname="com.classet.tutor.llm.GmsChatClientTest" time="0.014"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

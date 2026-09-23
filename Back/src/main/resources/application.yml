@@ -52,7 +52,7 @@ classet:
     # 모델·프롬프트를 바꾸면 스모크 평가를 다시 돌리고 prompt-version 도 함께 올린다
     model: gpt-5.4-mini
     reasoning-effort: low
-    prompt-version: tutor-v1
+    prompt-version: tutor-v2
     max-completion-tokens: 1000
     gms:
       base-url: https://gms.ssafy.io/gmsapi/api.openai.com/v1

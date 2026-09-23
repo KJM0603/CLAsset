@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-09-23T00:00:12.259Z" hostname="DESKTOP-MS327CL" time="12.878">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="12.878"/>
+  <system-out><![CDATA[09:00:15.580 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=aff71f35-ed85-4ede-85d6-18b518cb70de source=LLM model=gpt-5.4-mini latencyMs=3042 promptTokens=3829 completionTokens=308 reasoningTokens=37 codes=[]
+09:00:18.542 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=1d94eba5-f5db-4778-a28b-3c35ab7ba5dc source=LLM model=gpt-5.4-mini latencyMs=2961 promptTokens=3850 completionTokens=299 reasoningTokens=25 codes=[]
+09:00:21.918 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=4511bfdf-0b5f-44ad-b7e5-53ef823959ff source=LLM model=gpt-5.4-mini latencyMs=3370 promptTokens=4628 completionTokens=368 reasoningTokens=109 codes=[]
+09:00:25.097 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=e207ee60-b9bb-459d-b617-87a25bee8d46 source=LLM model=gpt-5.4-mini latencyMs=3172 promptTokens=4085 completionTokens=307 reasoningTokens=45 codes=[]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

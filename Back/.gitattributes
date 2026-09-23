@@ -1,3 +1,5 @@
 * text=auto eol=lf
 gradlew.bat text eol=crlf
 *.jar binary
+# Reviewed corpus is a byte-fingerprinted snapshot, including its original line endings.
+src/main/resources/tutor/knowledge/*.json -text whitespace=cr-at-eol

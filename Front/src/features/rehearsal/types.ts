@@ -1,3 +1,4 @@
+import type { CalculationPolicy } from '@/features/rehearsal/CalculationPolicyNotice';
 export type AssetType = 'ETF' | 'STOCK';
 /** 정기 리밸런싱 정책 (계산 정책 v1.3). 없음·분기(3개월)·연(12개월). 서버 enum과 이름이 같다. */
 export type RebalancingPolicy = 'NONE' | 'QUARTERLY' | 'ANNUAL';
@@ -90,6 +91,7 @@ export interface ExecutionResultResponse {
     versions: {
       financialDataVersion: string;
       calculationPolicyVersion: string;
+      calculationPolicy?: CalculationPolicy | null;
       issueDataVersion: string | null;
     };
     /** 리밸런싱 실행 횟수. v1.3 이전 결과는 null, 없음 정책은 0. */
@@ -250,6 +252,7 @@ export interface ResultComparison {
     returnRate: number;
     maxDrawdown: number;
     endAssetRatios: Array<{ type: AssetGroup; ratio: number }>;
+    versions?: ExecutionResultResponse['result']['versions'];
     rebalanceCount?: number | null;
     rebalanceTurnover?: number | null;
   };

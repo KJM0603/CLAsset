@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-23T00:52:30.446Z" hostname="DESKTOP-MS327CL" time="36.126">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="36.126">
+    <failure message="org.opentest4j.AssertionFailedError: [Mode C3_RESULT] &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: [Mode C3_RESULT] 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.learning.LearningTutorLiveEvalTest.chapterSmoke(LearningTutorLiveEvalTest.java:94)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[09:52:37.845 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=b7a30ca5-fcc4-4057-b5c9-5c070b4fd898 source=LLM model=gpt-5.4-mini latencyMs=3804 promptTokens=3827 completionTokens=259 reasoningTokens=24 codes=[]
+09:52:40.791 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=7c4fb140-60e9-4c52-9e90-a760a24e1faf source=LLM model=gpt-5.4-mini latencyMs=2935 promptTokens=4351 completionTokens=284 reasoningTokens=24 codes=[]
+09:52:43.657 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=29801bdd-d6c4-4d92-bb52-d7115e7abf8f source=LLM model=gpt-5.4-mini latencyMs=2858 promptTokens=5209 completionTokens=331 reasoningTokens=47 codes=[]
+09:52:46.816 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=85af8d36-1fe9-49af-940b-f3f2c5f132de source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=3156 promptTokens=4085 completionTokens=309 reasoningTokens=17 codes=[limit:UNCOMPUTED_METRIC]
+09:52:50.922 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=bbf2807b-402b-4a4b-b1ad-b3b2e8dd9eca source=LLM model=gpt-5.4-mini latencyMs=4097 promptTokens=4270 completionTokens=317 reasoningTokens=53 codes=[]
+09:52:53.373 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=ccb7dc53-a81b-4e1a-9226-5c03e76d29d3 source=LLM model=gpt-5.4-mini latencyMs=2452 promptTokens=4276 completionTokens=285 reasoningTokens=15 codes=[]
+09:52:56.450 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=24240a35-03a1-4835-a895-d8a009622a13 source=LLM model=gpt-5.4-mini latencyMs=3072 promptTokens=4285 completionTokens=385 reasoningTokens=97 codes=[]
+09:52:59.114 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=dde81db7-fa3b-488c-92dc-10f4b2643b65 source=LLM model=gpt-5.4-mini latencyMs=2662 promptTokens=4293 completionTokens=286 reasoningTokens=29 codes=[]
+09:53:02.699 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=f905f134-884d-4de7-a5c0-2912242859b6 source=LLM model=gpt-5.4-mini latencyMs=3584 promptTokens=4907 completionTokens=334 reasoningTokens=26 codes=[]
+09:53:06.391 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=08509607-1193-40d8-8a55-16a8702b63e0 source=LLM model=gpt-5.4-mini latencyMs=3686 promptTokens=4324 completionTokens=322 reasoningTokens=51 codes=[]
+]]></system-out>
+  <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\SSAFY\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy-agent\1.17.8\f09415827a71be7ed621c7bd02550678f28bc81c\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+]]></system-err>
+</testsuite>

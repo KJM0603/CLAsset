@@ -1,0 +1,190 @@
+{
+  "evaluatedAt" : "2026-09-22T08:01:55.235157100Z",
+  "split" : "holdout",
+  "retrieverVersion" : "lexical-bm25-ko-v1",
+  "corpusVersion" : "2af1a6f792a9ec242cfd1db7b68fef6f87eb448b112498b0143d93715ed495af",
+  "fingerprints" : {
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeCatalog.java" : "14f50a4a1148d4cbac5ad7879f0fd33ec7e0d405972a9e1882afa0b0e1684610",
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeCatalogLoader.java" : "4458d394430932432b85788d756948732a72fb074f32b80862714c8016349e04",
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeContext.java" : "e37a25556e4afa8a37ee5736de10fd5916e999c2d89675a7f50db2b54181a54f",
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeRetriever.java" : "850deab45be3e78c7f8be98eeb5a16a9de60427e530cc708f42971e8168454a8",
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeSearchCli.java" : "59e1a93bf85bac9c28b6642348bb12e1953db8f6e724df9e3fe883fde48235a0",
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeSearchRequest.java" : "4dc479c6bf53c9eb21c3e078529c534b3e1a86e69f5383fdb4c64b88edc07a1a",
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeSearchResult.java" : "5ba2767f08c241600bd64a4c7a9311238a4e67e27b4a0f66220bbb85bacf24e1",
+    "src/main/java/com/classet/tutor/retrieval/KoreanSearchTerms.java" : "ac45081bd5804d28910bcfcc4efe5b6cf33773f8495aa146c4ee0a03185715b3",
+    "src/main/resources/tutor/knowledge/catalog-v1.json" : "6adb5ce196a5ec5a863639aa6914fe78b286a1680855cdfb7fb012eec5c707e7",
+    "src/test/java/com/classet/tutor/retrieval/KnowledgeRetrievalEvalTest.java" : "a36ed20bcae95e6a2f1aa7c91169b153a1935c73b064228be4a17364cb9e24a7",
+    "../docs/tutor-rag/phase1/questions.json" : "bcad05b65313254b00dd79323db6c91e91e4fd08100e2de703d4013b7f2af262"
+  },
+  "totalQuestions" : 16,
+  "scoredQuestions" : 15,
+  "unresolvedQuestionsExcluded" : 1,
+  "top1HitRate" : 0.6,
+  "hitRateAt3" : 1.0,
+  "macroRecallAt3" : 0.8555555555555555,
+  "mrrAt3" : 0.7888888888888889,
+  "p95SearchMs" : 1.1095,
+  "target" : "Evidence hit@3 >= 0.80; no answer accuracy claim",
+  "targetMet" : true,
+  "rows" : [ {
+    "id" : "C1-07",
+    "context" : "C1",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N04" ],
+    "retrievedNotes" : [ "N13", "N07", "N04" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.9162,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C1-08",
+    "context" : "C1",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N07" ],
+    "retrievedNotes" : [ "N08", "N07", "N13" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 1.0118,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C1-09",
+    "context" : "C1",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N08" ],
+    "retrievedNotes" : [ "N08", "N09", "N13" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.5774,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C1-10",
+    "context" : "C1",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N09" ],
+    "retrievedNotes" : [ "N09", "N08" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.7081,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C2-07",
+    "context" : "C2",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N13" ],
+    "retrievedNotes" : [ "N13", "N26", "N06" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 1.1095,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C2-08",
+    "context" : "C2",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N14" ],
+    "retrievedNotes" : [ "N14", "N06" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.6659,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C2-09",
+    "context" : "C2",
+    "materialStatus" : "READY_WITH_RUNTIME_CONTEXT",
+    "expectedNotes" : [ "N15", "N12" ],
+    "retrievedNotes" : [ "N05", "N15", "N12" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.4305,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C2-10",
+    "context" : "C2",
+    "materialStatus" : "READY_WITH_RUNTIME_CONTEXT",
+    "expectedNotes" : [ "N10", "N11", "N14" ],
+    "retrievedNotes" : [ "N20", "N14", "N19" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.4991,
+    "scored" : true,
+    "recallAt3" : 0.3333333333333333
+  }, {
+    "id" : "C3-07",
+    "context" : "C3_RESULT",
+    "materialStatus" : "READY_WITH_RUNTIME_CONTEXT",
+    "expectedNotes" : [ "N19", "N20" ],
+    "retrievedNotes" : [ "N20", "N08", "N07" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.6124,
+    "scored" : true,
+    "recallAt3" : 0.5
+  }, {
+    "id" : "C3-08",
+    "context" : "C3_RESULT",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N19", "N25" ],
+    "retrievedNotes" : [ "N19", "N07", "N20" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.6334,
+    "scored" : true,
+    "recallAt3" : 0.5
+  }, {
+    "id" : "C3-09",
+    "context" : "C3_RESULT",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N20" ],
+    "retrievedNotes" : [ "N20", "N19", "N25" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.467,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "C3-10",
+    "context" : "C3_RESULT",
+    "materialStatus" : "READY_WITH_RUNTIME_CONTEXT",
+    "expectedNotes" : [ "N21" ],
+    "retrievedNotes" : [ "N14", "N21", "N15" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.4758,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "LAB-07",
+    "context" : "LAB",
+    "materialStatus" : "NEEDS_RUNTIME_AUDIT",
+    "expectedNotes" : [ "N07", "N24" ],
+    "retrievedNotes" : [ "N07", "N21", "N13" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.3856,
+    "scored" : false,
+    "notice" : "Candidate retrieval does not resolve this evidence/runtime gap"
+  }, {
+    "id" : "LAB-08",
+    "context" : "LAB",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N19" ],
+    "retrievedNotes" : [ "N14", "N19", "N20" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.4003,
+    "scored" : true,
+    "recallAt3" : 1.0
+  }, {
+    "id" : "LAB-09",
+    "context" : "LAB",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N20", "N07" ],
+    "retrievedNotes" : [ "N20", "N15", "N08" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.3245,
+    "scored" : true,
+    "recallAt3" : 0.5
+  }, {
+    "id" : "LAB-10",
+    "context" : "LAB",
+    "materialStatus" : "READY_MATERIAL",
+    "expectedNotes" : [ "N23" ],
+    "retrievedNotes" : [ "N23", "N15", "N22" ],
+    "status" : "CANDIDATES_FOUND",
+    "latencyMs" : 0.3508,
+    "scored" : true,
+    "recallAt3" : 1.0
+  } ]
+}

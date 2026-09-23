@@ -1,3 +1,4 @@
+import type { CalculationPolicy } from '@/features/rehearsal/CalculationPolicyNotice';
 import type { AssetGroup, IntervalType } from '@/features/rehearsal/types';
 
 /**
@@ -14,6 +15,7 @@ export interface ResultInterpretationResponse {
   versions: {
     financialDataVersion: string;
     calculationPolicyVersion: string;
+    calculationPolicy?: CalculationPolicy | null;
     issueDataVersion: string | null;
   };
   overview: InterpretationScope;

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.domain.TutorPromptFactoryTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:45.827Z" hostname="DESKTOP-MS327CL" time="0.11">
+  <properties/>
+  <testcase name="sendsFullTextOnlyForConceptsInFocus()" classname="com.classet.tutor.domain.TutorPromptFactoryTest" time="0.05"/>
+  <testcase name="payloadCarriesFactsConceptsEventsAndTheAnswerButNoIdentifiers()" classname="com.classet.tutor.domain.TutorPromptFactoryTest" time="0.016"/>
+  <testcase name="approxFormatsByUnit()" classname="com.classet.tutor.domain.TutorPromptFactoryTest" time="0.001"/>
+  <testcase name="schemaIsStrictAndListsOnlyThisScopesIds()" classname="com.classet.tutor.domain.TutorPromptFactoryTest" time="0.035"/>
+  <testcase name="missingChapterCatalogsRequireEmptyReferenceArrays()" classname="com.classet.tutor.domain.TutorPromptFactoryTest" time="0.003"/>
+  <testcase name="loadsTheVersionedPromptWithTheNoDigitAndNoAdviceRules()" classname="com.classet.tutor.domain.TutorPromptFactoryTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

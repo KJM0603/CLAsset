@@ -1,0 +1,13 @@
+// Explicit local fallback when Docker is unavailable. Never used by CI/default test.
+// Exclude only classes that require Testcontainers, including names without IntegrationTest.
+allprojects {
+    tasks.withType(Test).configureEach {
+        if (name == 'test') {
+            fileTree('src/test/java').matching { include '**/*.java' }.each { source ->
+                if (source.getText('UTF-8').contains('@Testcontainers')) {
+                    exclude '**/' + source.name.replace('.java', '.class')
+                }
+            }
+        }
+    }
+}

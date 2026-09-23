@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.domain.TutorFollowUpTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:45.636Z" hostname="DESKTOP-MS327CL" time="0.054">
+  <properties/>
+  <testcase name="[1] question=더 쉽게 설명해줘" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.03"/>
+  <testcase name="[2] question=왜 그런 거야?" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <testcase name="[3] question=왜요?" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <testcase name="[4] question=예를 들어줘" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.0"/>
+  <testcase name="[5] question=조금 더 자세히 설명해주세요" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.0"/>
+  <testcase name="[6] question=쉬운 말로 다시 설명해 주세요" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.0"/>
+  <testcase name="[7] question=잘 모르겠어요" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.002"/>
+  <testcase name="[8] question=그게 무슨 뜻이야?" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <testcase name="[9] question=왜​요？" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.002"/>
+  <testcase name="easierFlagAndBoundedTopic()" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.004"/>
+  <testcase name="[1] question=그럼 최대 낙폭은 뭐야?" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <testcase name="[2] question=채권을 쉽게 설명해줘" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <testcase name="[3] question=왜 금리는 올라?" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.0"/>
+  <testcase name="[4] question=쿠버네티스가 뭐야?" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <testcase name="fallsBackToLatestSubstantiveUserTurnThenServerPage()" classname="com.classet.tutor.domain.TutorFollowUpTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

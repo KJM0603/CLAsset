@@ -177,6 +177,9 @@ class BacktestExecutionWriterTest {
         ArgumentCaptor<Result> resultCaptor = ArgumentCaptor.forClass(Result.class);
         verify(resultRepository, times(4)).saveAndFlush(resultCaptor.capture());
         List<Result> results = resultCaptor.getAllValues();
+        assertThat(results).extracting(Result::getCalculationPolicyId)
+                .containsOnly(com.classet.result.dto.CalculationPolicyResponse.ENGINE_V1);
+        assertThat(response.result().versions().calculationPolicy().status()).isEqualTo("RECORDED");
         assertThat(results).extracting(Result::getFinancialDataVersion)
                 .containsOnly("financial-v1");
         assertThat(results).extracting(Result::getCalculationPolicyVersion)

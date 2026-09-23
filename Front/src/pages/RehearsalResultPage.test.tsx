@@ -789,3 +789,30 @@ it('경제 이슈 조회가 실패하면 사건 층은 아래 경제 이슈에�
     screen.getByRole('button', { name: '경제 이슈 다시 불러오기' }),
   ).toBeTruthy();
 });
+
+it('과거 결과에는 현재 계산 기준을 추정해서 표시하지 않는다', async () => {
+  renderPage();
+  const notice = await screen.findByRole('region', {
+    name: '이 결과의 계산 기준',
+  });
+  expect(within(notice).getByText('계산 기준 · 확인 필요')).toBeTruthy();
+});
+
+it('새 실행과 과거 비교 결과의 계산 기준을 각각 표시한다', async () => {
+  const result = structuredClone(mockExecutionResult);
+  result.result.versions.calculationPolicy = {
+    id: 'recorded-test-policy',
+    status: 'RECORDED',
+    details: ['거래 수수료·세금을 별도로 차감하지 않아요.'],
+    limit: '입력 가격의 배당 반영은 별도 확인이 필요해요.',
+  };
+  vi.mocked(loadRehearsalResult).mockResolvedValue(result);
+  renderPage();
+  const notice = await screen.findByRole('region', {
+    name: '이 결과의 계산 기준',
+  });
+  expect(within(notice).getByText('계산 기준 · 기록됨')).toBeTruthy();
+  expect(await screen.findAllByText('계산 기준 · 확인 필요')).not.toHaveLength(
+    0,
+  );
+});

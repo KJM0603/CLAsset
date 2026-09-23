@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.eval.TutorRagSmokeEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-23T00:53:06.580Z" hostname="DESKTOP-MS327CL" time="8.026">
+  <properties/>
+  <testcase name="ragV2Smoke()" classname="com.classet.tutor.eval.TutorRagSmokeEvalTest" time="8.026">
+    <failure message="org.opentest4j.AssertionFailedError: &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.eval.TutorRagSmokeEvalTest.ragV2Smoke(TutorRagSmokeEvalTest.java:68)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[09:53:09.456 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=128a2376-ee5f-471d-b758-caea78f8ee11 source=LLM model=gpt-5.4-mini latencyMs=2782 promptTokens=4965 completionTokens=305 reasoningTokens=42 codes=[]
+09:53:12.022 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=89d31b7e-8515-4bb4-8b07-598f74138b12 source=LLM model=gpt-5.4-mini latencyMs=2563 promptTokens=5028 completionTokens=295 reasoningTokens=32 codes=[]
+09:53:14.587 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=84a6e2c9-f556-4c0f-8377-70e3eecc8fe8 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=2563 promptTokens=5114 completionTokens=277 reasoningTokens=22 codes=[question:UNCOMPUTED_METRIC]
+09:53:14.588 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=110917ca-9fb4-4058-8065-f5d557942412 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[KNOWN_GAP]
+09:53:14.590 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=b0a0f59c-8f8b-4533-a3a6-233cd1d6c93e source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[NO_MATCH]
+09:53:14.590 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=dc218316-22b5-4c6a-a537-370e37f63101 source=TEMPLATE_REDIRECT model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[ADVICE_FILTER]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

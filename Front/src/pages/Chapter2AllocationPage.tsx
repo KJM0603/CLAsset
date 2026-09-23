@@ -1,3 +1,4 @@
+import LearningTutor from '@/features/tutor/LearningTutor';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import Card from '@/components/ui/Card';
@@ -600,6 +601,12 @@ export default function Chapter2AllocationPage() {
     >
       <div className="space-y-5">
         <ChapterBreadcrumb current={2} />
+        {situation && (
+          <LearningTutor
+            target={{ mode: 'C2_PRE', situation: situation.code }}
+            label={situation.title}
+          />
+        )}
         {situation && (
           <div className="-mx-[var(--page-gutter)] -mt-6 space-y-3 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
             <div className="flex items-center justify-between gap-3 text-caption">

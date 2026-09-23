@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.learning.LearningTutorLiveEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-22T23:57:51.275Z" hostname="DESKTOP-MS327CL" time="15.033">
+  <properties/>
+  <testcase name="chapterSmoke()" classname="com.classet.tutor.learning.LearningTutorLiveEvalTest" time="15.033">
+    <failure message="org.opentest4j.AssertionFailedError: [Mode C3_RESULT] &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: [Mode C3_RESULT] 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.learning.LearningTutorLiveEvalTest.chapterSmoke(LearningTutorLiveEvalTest.java:83)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[08:57:58.187 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=5e0aaeb4-9ccc-4440-9c93-418ee0ca833b source=LLM model=gpt-5.4-mini latencyMs=3245 promptTokens=3827 completionTokens=268 reasoningTokens=30 codes=[]
+08:58:00.710 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=19a60493-292e-40fb-b0ce-7a523eb9471e source=LLM model=gpt-5.4-mini latencyMs=2509 promptTokens=3848 completionTokens=276 reasoningTokens=11 codes=[]
+08:58:03.186 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=cfa1b3b7-e1ba-4f36-b8d5-124825f71cf2 source=LLM model=gpt-5.4-mini latencyMs=2466 promptTokens=4628 completionTokens=306 reasoningTokens=48 codes=[]
+08:58:06.142 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=87b45896-db20-4c90-beaa-70f63d1d861b source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=2954 promptTokens=4085 completionTokens=307 reasoningTokens=42 codes=[explanation:NOT_HEDGED]
+]]></system-out>
+  <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\SSAFY\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy-agent\1.17.8\f09415827a71be7ed621c7bd02550678f28bc81c\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+]]></system-err>
+</testsuite>

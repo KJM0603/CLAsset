@@ -1,0 +1,50 @@
+{
+  "checkedAt": "2026-09-22T08:04:29.929723+00:00",
+  "result": "PASS",
+  "scope": "Standalone retrieval only; no HTTP/LLM/UI/deployment verification",
+  "commands": [
+    {
+      "command": "python docs/tutor-rag/phase2/build_catalog.py --check",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\gradlew.bat test --tests com.classet.tutor.* knowledgeEval -Psplit=development bootJar",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\gradlew.bat knowledgeEval -Psplit=holdout",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "tutorTests": {
+    "tests": 133,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "engineTests": {
+    "tests": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "newRetrievalTests": 22,
+  "artifactChecks": {
+    "jarContainsCatalog": true,
+    "jarCatalogMatchesResource": true,
+    "evaluationFieldsExcludedFromCatalog": true,
+    "generatedCatalogMatchesPhase1": true,
+    "regenerationPreservesExactBytes": true,
+    "frozenCodeCorpusAndQuestionsUnchanged": true
+  },
+  "deferred": [
+    "Tutor API and UI integration",
+    "Evidence sufficiency and generated-answer evaluation",
+    "Embedding/semantic retrieval",
+    "Production data and deployment verification"
+  ]
+}

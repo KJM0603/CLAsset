@@ -232,7 +232,7 @@ class TutorSmokeEvalTest {
         return out.toString();
     }
 
-    private static ResultInterpretationResponse packWithRealCatalog() {
+    static ResultInterpretationResponse packWithRealCatalog() {
         ConceptCatalog catalog = new ConceptCatalogStore(new ClassPathResource("data/interpretation/concept-catalog.json"),
                 new LearningChapterContentStore(new ObjectMapper(), new ClassPathResource("data/learning/chapter1-content.json")))
                 .catalog();

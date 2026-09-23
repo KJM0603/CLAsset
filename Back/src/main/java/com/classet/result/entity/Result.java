@@ -62,6 +62,24 @@ public class Result {
     @Column(name = "calculation_policy_version", length = 100)
     private String calculationPolicyVersion;
 
+    /** Written explicitly at execution, never backfilled for historical results. */
+    @Column(name = "calculation_policy_id", length = 100, updatable = false)
+    private String calculationPolicyId;
+
+    public String getCalculationPolicyId() {
+        return calculationPolicyId;
+    }
+
+    public void recordCalculationPolicy(String policyId) {
+        if (id != null || calculationPolicyId != null) {
+            throw new IllegalStateException("계산 정책은 새 실행을 저장하기 전에 한 번만 기록합니다.");
+        }
+        if (policyId == null || policyId.isBlank() || policyId.length() > 100) {
+            throw new IllegalArgumentException("계산 정책 식별자가 필요합니다.");
+        }
+        calculationPolicyId = policyId;
+    }
+
     /** 활성 이슈 버전이 없으면 null이며, 최초 이슈 조회 시 한 번만 고정한다. */
     @Column(name = "issue_data_version", length = 160) // V7: issue_dataset_version.dataset_version(160)과 통일
     private String issueDataVersion;

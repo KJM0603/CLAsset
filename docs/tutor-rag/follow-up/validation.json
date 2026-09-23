@@ -1,0 +1,92 @@
+{
+  "checkedAtUtc": "2026-09-22T09:52:45.020837+00:00",
+  "status": "IMPLEMENTED_LOCAL_CHECKS_PASSED",
+  "backend": {
+    "tests": 738,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "files": 82
+  },
+  "engine": {
+    "tests": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "files": 16,
+    "note": "Unchanged engine tests reused from prior stage (Gradle UP-TO-DATE)."
+  },
+  "frontend": {
+    "files": 69,
+    "tests": 510,
+    "failures": 0,
+    "check": "PASS",
+    "build": "PASS"
+  },
+  "bootJar": "PASS",
+  "phase1IntegrityChecks": 397,
+  "frozenPhase2FilesUnchanged": 11,
+  "liveModelCalls": 0,
+  "realModelAnswerQuality": "NOT_VERIFIED",
+  "databaseIntegration": "Excluded 10 Testcontainers classes by explicit phase5 local init script; Docker unavailable",
+  "deployment": "NOT_RUN",
+  "modelFixtures": "Local fixed completions; does not measure answer correctness",
+  "newTests": {
+    "backend": 25,
+    "frontend": 3
+  },
+  "sha256": [
+    {
+      "path": "Back/src/main/java/com/classet/tutor/domain/TutorFollowUp.java",
+      "sha256": "dd75fad1e06b23f8b43065b7dd478c8634cce84110a03c103041a438913bd1eb"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/domain/TutorContext.java",
+      "sha256": "f8a2bb5e762b9a3853636a3abe192f277c0d5157aec4c90895acff2760fae0b1"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/service/TutorService.java",
+      "sha256": "dbd3d8b5c467915735e6cc3039b8aac234627ca404832f472568076950023293"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/learning/LearningTutorService.java",
+      "sha256": "950ebf2450e54a7bb9d527b4e251bdff082c7d9865d30a77fb7450f5a2147e82"
+    },
+    {
+      "path": "Back/src/main/resources/tutor/prompt/tutor-v2.md",
+      "sha256": "2168fd9431efdb9ed1cc8dfceae150f747c0c2ec48e0e8ebddf61b95dd169f72"
+    },
+    {
+      "path": "Front/src/features/tutor/LearningTutor.tsx",
+      "sha256": "3c882c65eeff0ae44da45796a6b945fcf7439dbf3803ef2f9831b485615aff3e"
+    },
+    {
+      "path": "Front/src/features/tutor/useTutorTurns.ts",
+      "sha256": "f8b61e4a6d3fba8d265d7f69966d857a12a2d96545ab07674a3a4548acca38e5"
+    },
+    {
+      "path": "Back/src/test/java/com/classet/tutor/domain/TutorFollowUpTest.java",
+      "sha256": "0e501f1179f450144e2b9bc39199181792b9ed3ae2e4577e8633e04093efcb77"
+    },
+    {
+      "path": "Back/src/test/java/com/classet/tutor/learning/LearningTutorServiceTest.java",
+      "sha256": "ee1fe0414ec76e714d09c0916713333a02c51114ff0661ef491306a2cfb8c0d5"
+    },
+    {
+      "path": "Back/src/test/java/com/classet/tutor/service/TutorRagServiceTest.java",
+      "sha256": "f1a2e0d3cfa4974b3cf3b1190995bdb3af7c5ba43cfc5e77d325b235105f4f42"
+    },
+    {
+      "path": "Front/src/features/tutor/LearningTutor.test.tsx",
+      "sha256": "170f95e0c6e9780544512d04a18762474999a289b9f1639e4eb47d177524e05b"
+    },
+    {
+      "path": "Front/src/features/tutor/TutorConversation.test.tsx",
+      "sha256": "e116893e75e8b06a52e3fc4306e8aa3ae17ab332a96d13dd7fe171777dad25da"
+    },
+    {
+      "path": "Front/src/features/tutor/learningApi.test.ts",
+      "sha256": "81f2c879cbf5c1564ddcaa7000e49eaadd280cfb1160715ef297c230688edbf7"
+    }
+  ]
+}

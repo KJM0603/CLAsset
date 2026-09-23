@@ -20,8 +20,34 @@ public record TutorTurnResponse(
         List<Long> issueIds,
         Explanation explanation,
         NextQuestion next,
-        String notice
+        String notice,
+        Knowledge knowledge,
+        String searchTopic
 ) {
+    public TutorTurnResponse(String turnId, Source source, String scopeId, List<String> factIds, List<Long> issueIds,
+                             Explanation explanation, NextQuestion next, String notice, Knowledge knowledge) {
+        this(turnId, source, scopeId, factIds, issueIds, explanation, next, notice, knowledge, null);
+    }
+
+    /** Echo the resolved query for further short follow-ups. It remains untrusted on the next request. */
+    public TutorTurnResponse withSearchTopic(String topic) {
+        return new TutorTurnResponse(turnId, source, scopeId, factIds, issueIds, explanation, next, notice,
+                knowledge, topic == null || topic.isBlank() ? null : topic);
+    }
+    public TutorTurnResponse(String turnId, Source source, String scopeId, List<String> factIds, List<Long> issueIds,
+                             Explanation explanation, NextQuestion next, String notice) {
+        this(turnId, source, scopeId, factIds, issueIds, explanation, next, notice, null);
+    }
+
+    public record Knowledge(String status, String corpusVersion, String retrieverVersion, List<Reference> references) {
+    }
+
+    public record Reference(String id, String title, String limit, List<Citation> citations) {
+    }
+
+    /** URLs and titles are populated from the reviewed catalog, never the model. */
+    public record Citation(String id, String title, String authority, String url) {
+    }
 
     /** 답을 만든 방식. */
     public enum Source {
@@ -30,7 +56,13 @@ public record TutorTurnResponse(
         /** AI 호출이나 검증이 실패해 준비된 설명으로 대신한 답. */
         TEMPLATE_FALLBACK,
         /** 투자 조언 요청을 학습 쪽으로 돌린 준비된 답. */
-        TEMPLATE_REDIRECT
+        TEMPLATE_REDIRECT,
+        /** 근거가 부족하거나 확인할 수 없어 확정 설명을 보류한다. */
+        TEMPLATE_ABSTAIN,
+        /** Reviewed passages, without model generation. */
+        REVIEWED_MATERIAL,
+        /** Deterministic explanation of the server-recorded execution policy. */
+        SERVER_POLICY
     }
 
     /**

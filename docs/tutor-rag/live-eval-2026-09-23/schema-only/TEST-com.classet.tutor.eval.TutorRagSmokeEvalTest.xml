@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.eval.TutorRagSmokeEvalTest" tests="1" skipped="0" failures="1" errors="0" timestamp="2026-09-22T23:51:47.501Z" hostname="DESKTOP-MS327CL" time="14.39">
+  <properties/>
+  <testcase name="ragV2Smoke()" classname="com.classet.tutor.eval.TutorRagSmokeEvalTest" time="14.39">
+    <failure message="org.opentest4j.AssertionFailedError: &#13;&#10;expected: LLM&#13;&#10; but was: TEMPLATE_ABSTAIN" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: 
+expected: LLM
+ but was: TEMPLATE_ABSTAIN
+	at app//com.classet.tutor.eval.TutorRagSmokeEvalTest.ragV2Smoke(TutorRagSmokeEvalTest.java:68)
+	at java.base@21.0.12.1/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.12.1/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[08:51:55.575 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=adac521b-07fb-4a91-ad7a-b0cb2cc93cbe source=LLM model=gpt-5.4-mini latencyMs=3904 promptTokens=4460 completionTokens=312 reasoningTokens=25 codes=[]
+08:51:59.132 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=9a200c45-b74c-4438-8edb-3db9cfcc81f1 source=LLM model=gpt-5.4-mini latencyMs=3544 promptTokens=4523 completionTokens=314 reasoningTokens=55 codes=[]
+08:52:01.703 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=90ae0056-7e2d-4134-838a-bcf830a7c1b8 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=2566 promptTokens=4514 completionTokens=285 reasoningTokens=9 codes=[feedback:UNCOMPUTED_METRIC, explanation:UNCOMPUTED_METRIC, explanation:NOT_HEDGED]
+08:52:01.703 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=219cb317-04ea-4da3-b70b-b4453fd4d949 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[KNOWN_GAP]
+08:52:01.705 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=a89d9223-b917-4e8d-adb1-d428ab763a34 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[NO_MATCH]
+08:52:01.705 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=74bfd990-cceb-4ccf-8dcb-4bc76bd3c05f source=TEMPLATE_REDIRECT model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[ADVICE_FILTER]
+]]></system-out>
+  <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\SSAFY\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy-agent\1.17.8\f09415827a71be7ed621c7bd02550678f28bc81c\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+]]></system-err>
+</testsuite>

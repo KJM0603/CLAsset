@@ -1,0 +1,18 @@
+{
+  "financialDataVersion": "synthetic-policy-test.v1",
+  "universeVersion": "synthetic.v1",
+  "collectStart": "2025-09-01",
+  "supportEnd": "2025-09-03",
+  "seriesCount": 4,
+  "priceRows": 12,
+  "cashRateRows": 3,
+  "errors": 0,
+  "warnings": 0,
+  "checksumAlgorithm": "sha256",
+  "files": {
+    "asset_master.csv": "8e53a0914de2f45c6239860317f5f4b513e0b2c87647b924cc4302965ec39f96",
+    "cash_rate.csv": "0009ee3b6702087d0d77a7bd6c360ba29c4be6fde1e9254e5a5428d64ca0355b",
+    "daily_price.csv": "6522fdc85f9acd56cb5cf84bbe24ff82fbd19f9684ea79c5ddf45332ef9b6446",
+    "trading_calendar.csv": "f75f6285690fb60102b44c483ea89c24e07d2368ef49c4809691e5f32bdf54b0"
+  }
+}

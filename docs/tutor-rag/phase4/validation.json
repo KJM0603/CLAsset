@@ -1,0 +1,123 @@
+{
+  "checkedAtUtc": "2026-09-22T09:05:02.945558+00:00",
+  "stage": 4,
+  "status": "IMPLEMENTED_LOCALLY_VERIFIED",
+  "backend": {
+    "testTotals": {
+      "tests": 355,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "newTestSuites": [
+      {
+        "name": "com.classet.tutor.learning.LearningTutorControllerTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "com.classet.tutor.learning.LearningTutorServiceTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "bootJar": "PASS",
+    "command": ".\\gradlew.bat test --tests 'com.classet.tutor.*' --tests 'com.classet.learning.controller.*' --tests 'com.classet.learning.service.*' --tests 'com.classet.learning.chapter2.*' --tests 'com.classet.learning.content.*' --tests 'com.classet.learning.dto.*' --tests 'com.classet.learning.provider.*' --tests 'com.classet.learning.scenario.*' bootJar",
+    "unavailableIntegrationTests": [
+      "Chapter3AssetQueryIntegrationTest",
+      "LearningChapterCompletionIntegrationTest",
+      "LearningResponseIntegrationTest"
+    ],
+    "integrationLimitation": "Docker runtime unavailable; these three initialization failures are not included in the passing total"
+  },
+  "frontend": {
+    "node": "22.23.2",
+    "npm": "10.9.8",
+    "testFiles": 11,
+    "testsPassed": 114,
+    "newTests": 10,
+    "check": "PASS",
+    "build": "PASS",
+    "postBuildTypeOnlyChange": "Nullable learning scope types verified by typecheck and targeted format check",
+    "warnings": [
+      "5 existing Fast Refresh warnings",
+      "Existing ApexChart chunk exceeds 500 kB"
+    ],
+    "command": "npm test -- src/features/tutor src/pages/LearningPage.test.tsx src/pages/Chapter2AllocationPage.test.tsx src/pages/Chapter2ComparePage.test.tsx src/pages/Chapter3StrategyPage.test.tsx src/pages/Chapter3ResultPage.test.tsx"
+  },
+  "materialIntegrity": {
+    "phase1": "PASS",
+    "checks": 397,
+    "frozenPhase2Files": {
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeCatalog.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeCatalogLoader.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeContext.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeRetriever.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeSearchCli.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeSearchRequest.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KnowledgeSearchResult.java": true,
+      "src/main/java/com/classet/tutor/retrieval/KoreanSearchTerms.java": true,
+      "src/main/resources/tutor/knowledge/catalog-v1.json": true,
+      "src/test/java/com/classet/tutor/retrieval/KnowledgeRetrievalEvalTest.java": true,
+      "../docs/tutor-rag/phase1/questions.json": true
+    }
+  },
+  "realGms": {
+    "executed": false,
+    "keyPresentInProcess": false,
+    "note": "No live model or answer-quality claim; model tests use a stub"
+  },
+  "deployment": "NOT_RUN",
+  "browserRuntimeIntegration": "NOT_RUN",
+  "nextStage": "AWAITING_USER_APPROVAL",
+  "sha256": [
+    {
+      "path": "Back/src/main/java/com/classet/tutor/learning/LearningTutorController.java",
+      "sha256": "747b5c43038b908d8fc47ca0bf5448391a9dd43cfa5c39f5c711a9bb01a18549"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/learning/LearningTutorRequest.java",
+      "sha256": "1ee7ca8c7a8210503072357c90350347699f8ce499573bc03c042127282f4297"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/learning/LearningTutorResultStore.java",
+      "sha256": "1aa1fdcdd49d69912d0e1bc3efc06fc54f9988bb3585a57b660705d6f645d3b4"
+    },
+    {
+      "path": "Back/src/main/java/com/classet/tutor/learning/LearningTutorService.java",
+      "sha256": "48a0da2e5913fe8d067814336c184dc4f525a875561cef152f33be51f8646e79"
+    },
+    {
+      "path": "Back/src/test/java/com/classet/tutor/learning/LearningTutorControllerTest.java",
+      "sha256": "33a9cbadf655d2a56c1d12dadc78ed54f7c1c977c2d3eb0106d2d91a7e407203"
+    },
+    {
+      "path": "Back/src/test/java/com/classet/tutor/learning/LearningTutorServiceTest.java",
+      "sha256": "5eb01f0639178a29c1d7a7a610ec1c9ef34854a8cc90448973e5bd66b98f2376"
+    },
+    {
+      "path": "Front/src/features/tutor/LearningTutor.tsx",
+      "sha256": "6062d760a644131ada5d90b75f07a9ee8800b487f9d74598513de170bf680ebd"
+    },
+    {
+      "path": "Front/src/features/tutor/learningApi.ts",
+      "sha256": "97d1eb2a57e7c96f782f5019fbcd5d709a58631d9001d859e257dd326ffcd5e3"
+    },
+    {
+      "path": "Front/src/features/tutor/LearningTutor.test.tsx",
+      "sha256": "09d457fdfb2396857fe7e7680453ed674828fe2bde65d7247d5963138126e3ae"
+    },
+    {
+      "path": "Front/src/features/tutor/learningApi.test.ts",
+      "sha256": "4ee43c96aa9a764937677ad144bd474cd51880a9e42ff3cdfa4495c1d3e03e06"
+    },
+    {
+      "path": "Back/src/main/resources/tutor/prompt/tutor-v2.md",
+      "sha256": "48b8a9ceed5243fb26128ac416dee18977fc5c4e8b46e2f65eace2a8c8206def"
+    }
+  ]
+}

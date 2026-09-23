@@ -136,12 +136,18 @@ export function useTutorTurns(portfolioId: number, scope: InterpretationScope) {
     const answer = chip.label.trim();
     if (pending || answer === '') return false;
     const key = nextKey.current++;
+    const searchTopic = [...exchanges]
+      .reverse()
+      .find((exchange) => exchange.response !== null)?.response?.searchTopic;
     const body: TutorTurnRequest = {
       portfolioId,
       scopeId: scope.scopeId,
       questionId: current.id,
       questionText: clip(current.text, TUTOR_QUESTION_MAX_LENGTH),
       prior: priorOf(exchanges),
+      ...(searchTopic
+        ? { searchTopic: clip(searchTopic, TUTOR_MESSAGE_MAX_LENGTH) }
+        : {}),
       ...(chip.choiceId
         ? { choiceId: chip.choiceId }
         : { message: clip(answer, TUTOR_MESSAGE_MAX_LENGTH) }),

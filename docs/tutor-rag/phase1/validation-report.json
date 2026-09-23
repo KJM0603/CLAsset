@@ -1,0 +1,26 @@
+{
+  "checked_at_utc": "2026-09-22T07:43:15.688071+00:00",
+  "result": "PASS",
+  "checks": 397,
+  "errors": [],
+  "scope": "Offline pack integrity only; no live model, retrieval, or deployment verification",
+  "baseline_commit": "fc8e239ce07985c6853593185359fb3d441af6cc",
+  "question_status_counts": {
+    "READY_MATERIAL": 26,
+    "READY_WITH_RUNTIME_CONTEXT": 11,
+    "NEEDS_EVIDENCE": 2,
+    "NEEDS_RUNTIME_AUDIT": 1
+  },
+  "external_sources": 13,
+  "project_sources": 12,
+  "notes": 26,
+  "artifact_sha256": {
+    "knowledge-notes.json": "258dd205b9376b320997de3a5596afec2b8557a309e1a5b76cf34a9e4c3ab95a",
+    "OPEN_ITEMS.md": "7336f86999057319c7951696e80e8842bd4ca9d62007407cd313d576e050ad13",
+    "question-matrix.md": "cd6121e444e751c4041815ea895ee36aa31abf38aed82b3efef079db1d819af2",
+    "questions.json": "bcad05b65313254b00dd79323db6c91e91e4fd08100e2de703d4013b7f2af262",
+    "README.md": "4c130e829da6734e6ce2f0986458a782d5104e272d0e841838b47934bbb2c8de",
+    "sources.json": "deb365ef27b081ae3274516255ea790bd7c4b19503367b925d225d10fab85337",
+    "verify_phase1.py": "eba7ecfa91a2668820cbad7d4957cf3d16e34cf04cb997def5dcbb863f0c0e78"
+  }
+}

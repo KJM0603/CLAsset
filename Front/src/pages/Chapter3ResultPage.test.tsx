@@ -188,3 +188,24 @@ it('Chapter 3이 잠겨 있으면 홈으로 보낸다', async () => {
 
   expect(await screen.findByText('홈 화면')).toBeTruthy();
 });
+
+it('기존 세션 결과에 정책이 없으면 미확인으로 표시한다', async () => {
+  renderPage();
+  expect(await screen.findByText('계산 기준 · 확인 필요')).toBeTruthy();
+});
+
+it('새 결과의 계산 기준과 입력 가격 확인 한계를 함께 표시한다', async () => {
+  const result = structuredClone(mockChapter3Backtest);
+  result.result.versions.calculationPolicy = {
+    id: 'recorded-test-policy',
+    status: 'RECORDED',
+    details: ['거래 수수료·세금을 별도로 차감하지 않아요.'],
+    limit: '입력 가격의 배당 반영은 별도 확인이 필요해요.',
+  };
+  window.sessionStorage.setItem(RESULT_KEY, JSON.stringify(result));
+  renderPage();
+  expect(await screen.findByText('계산 기준 · 기록됨')).toBeTruthy();
+  expect(
+    screen.getByText('입력 가격의 배당 반영은 별도 확인이 필요해요.'),
+  ).toBeTruthy();
+});

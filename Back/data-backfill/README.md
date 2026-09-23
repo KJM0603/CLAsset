@@ -38,6 +38,12 @@ API가 막히면 백필이 자동으로 이 시드를 사용한다. **KRX 계정
 
 ## 산출물 (out/)
 
+### 배당·비용 정책의 근거 점검
+
+CSV 4종과 `version.json`에 자산별 검수 명세를 연결하려면 [원천 데이터 정책 점검 도구](../../docs/tutor-rag/source-policy-audit/README.md)를 사용한다. 서비스 키 없이 로컬 파일만 검사하며, 근거가 없으면 UNKNOWN을 유지한다. 위 소스별 상태와 코드의 열 이름·주석만으로 특정 산출물의 배당·비용 반영이 확인되지는 않는다.
+
+### 산출 파일
+
 - `asset_master.csv` — asset_id, type(ETF·STOCK·BOND_REP·GOLD_REP), name, symbol, listed_date(수기 보강), description(콘텐츠 담당 수기), data_start, data_end
 - `daily_price.csv` — asset_id, date, close_adj (채권·금 대표 시계열 포함, 엔진 SPI와 동일 형태)
 - `trading_calendar.csv` — KRX 거래일 (KODEX 200 데이터 존재일로 유도 — 임시휴장 자동 반영)
