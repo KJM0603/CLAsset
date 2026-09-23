@@ -3,6 +3,13 @@
 #
 #   bash AI/tools/run-range.sh 2026-07 2015-03          # 역순
 #   RUN_GMS=1 bash AI/tools/run-range.sh 2020-01 2020-12 # 정순, GMS 포함
+#   SPARK_MASTER=yarn SPARK_IO=hdfs TWO_NODE=1 EXECUTORS=3 EXECUTOR_CORES=2 \
+#     EXECUTOR_MEMORY=1536m EXECUTOR_PYSPARK_MEMORY=1536m EXECUTOR_MEMORY_OVERHEAD=384m \
+#     bash AI/tools/run-range.sh 2018-03 2015-03          # 2노드 (Infra/docs/08 §11)
+#
+# 환경변수는 run-month.sh 로 그대로 넘어간다.  단 BASE·RUN_ID·HDFS_MONTH_DIR 는 달마다
+# 달라야 하므로 여기서는 받지 않는다.  $DATA_ROOT/STOP-range 파일을 만들면 지금
+# 달을 마치고 멈춘다(지우고 같은 명령으로 이어서 돈다).
 #
 # 시작이 끝보다 뒤면 역순으로 돈다.  과거 기사는 원 출처가 사라져 본문 확보가
 # 어렵기 때문에(2020년 실측 55% 실패) 최근부터 역순으로 도는 편이 쓸 만한
@@ -24,6 +31,18 @@ DATA_ROOT="${DATA_ROOT:-/home/ubuntu/classet-data}"
 # Spark 를 마친 달의 입력을 지워 디스크를 회수한다.  137개월이면 입력만
 # 약 56GB 라 그냥 두면 쌓인다.  GCS 에 원본이 남아 있어 다시 받을 수 있다.
 PRUNE_INPUT="${PRUNE_INPUT:-1}"
+STOP_FILE="$DATA_ROOT/STOP-range"
+
+for v in BASE RUN_ID HDFS_MONTH_DIR; do
+  if [[ -n "${!v:-}" ]]; then
+    echo "$v 가 환경에 있다($v=${!v}). 모든 달이 같은 경로를 쓰게 되므로 run-range 에서는 받지 않는다." >&2
+    exit 2
+  fi
+done
+if [[ -e "$STOP_FILE" ]]; then
+  echo "$STOP_FILE 가 있다. 지우고 다시 실행하라." >&2
+  exit 2
+fi
 
 months() {
   local a="$1" b="$2" step=1 cur
@@ -46,10 +65,16 @@ declare -i DONE=0 FAILED=0
 echo "════════════════════════════════════════════════════════════════════"
 echo " 범위 $FROM → $TO  ($TOTAL 개월)   시작 $(TZ=Asia/Seoul date '+%F %H:%M:%S')"
 echo " GMS $( [[ -n "${RUN_GMS:-}" ]] && echo 켜짐 || echo 꺼짐 )"
+echo " Spark ${SPARK_MASTER:-local[4]} / 입출력 ${SPARK_IO:-local}$( [[ -n "${TWO_NODE:-}" ]] && echo ' / 2노드' )"
 [[ -n "${GMS_CAMPAIGN_MAX_CREDITS:-}" ]] && echo " 크레딧 상한 ${GMS_CAMPAIGN_MAX_CREDITS} (캠페인 누적)"
 echo "════════════════════════════════════════════════════════════════════"
 
 for MONTH in "${MONTHS[@]}"; do
+  if [[ -e "$STOP_FILE" ]]; then
+    echo ""
+    echo "STOP 파일 발견 — $MONTH 전에 멈춘다 ($STOP_FILE)"
+    break
+  fi
   DONE+=1
   M0=$(date +%s)
   echo ""
@@ -71,7 +96,7 @@ def load(path):
 
 timings = load(base / 'timings.json')
 order = ('dry_run_detail', 'dry_run_population', 'export_detail', 'export_population',
-         'download_detail', 'download_population', 'spark', 'intake', 'gms')
+         'download_detail', 'download_population', 'hdfs_put', 'spark', 'hdfs_get', 'intake', 'gms')
 rows = [(k, timings[k]['seconds']) for k in order
         if isinstance(timings.get(k), dict) and (timings[k].get('seconds') or 0) > 0]
 print('  단계별 소요')
@@ -86,6 +111,11 @@ print('  규모')
 print('    입력 %s파일 %s행 | 스캔 %.1f GB | 군집 %s | 후보 %s'
       % (inp.get('detailFiles', '-'), inp.get('detailRows', '-'),
          (scan.get('total') or 0) / 1e9, spark.get('clusterCount', '-'), spark.get('candidateCount', '-')))
+mode = timings.get('spark_mode') or {}
+if mode:
+    print('    실행 %s / %s%s | executor %s×%s코어 %s | NodeManager %s'
+          % (mode.get('master'), mode.get('io'), ' / 2노드' if mode.get('twoNode') else '',
+             mode.get('executors'), mode.get('executorCores'), mode.get('executorMemory'), mode.get('runningNodes')))
 
 result = load(base / 'gms' / 'collection-result.json')
 if result:

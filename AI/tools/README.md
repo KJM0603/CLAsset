@@ -114,6 +114,33 @@ AQE 가 켜져 있어도 96 파티션 stage 는 병합되지 않고 96 태스크
 아카이브 폴백을 끄면 GMS 가 180초로 줄어 약 14분이다. 늘어난 4분은 본문이
 복구된 기사가 실제로 모델까지 가는 비용이다.
 
+## 2노드 YARN (`SPARK_IO=hdfs`, `TWO_NODE=1`)
+
+서비스 서버 NodeManager 를 붙여 Spark 를 두 호스트에서 돌리는 옵션이다. 전환·원복
+절차와 측정 결과는 `Infra/docs/08-분산-처리-실험.md` §11. 옵션을 켜지 않으면 위
+기본값 경로 그대로다.
+
+```bash
+SPARK_MASTER=yarn SPARK_IO=hdfs TWO_NODE=1 EXECUTORS=3 EXECUTOR_CORES=2 \
+EXECUTOR_MEMORY=1536m EXECUTOR_PYSPARK_MEMORY=1536m EXECUTOR_MEMORY_OVERHEAD=384m \
+bash AI/tools/run-range.sh 2018-03 2015-03
+```
+
+| 변수 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `SPARK_IO` | `local` | `hdfs` 면 입력·모집단을 HDFS 에 올려 읽고, 출력도 HDFS 에 쓴 뒤 `$BASE/spark-output` 으로 받아 온다. YARN 전용 |
+| `HDFS_MONTH_DIR` | `/classet/rehearsal/$MONTH` | 달별 HDFS 작업 경로. 끝나면 지운다(`HDFS_KEEP=1` 이면 남김) |
+| `HDFS_URI` | `fs.defaultFS` | cluster 모드에서는 `hdfs://classet-data:9000` 이다. `localhost` 를 하드코딩하지 않는다 |
+| `TWO_NODE` | 빈 값 | driver 주소·포트 고정, AM 을 데이터 노드에(label `data`), `locality.wait=0s`, event log |
+| `YARN_DRIVER_MEMORY` | `3g` | YARN 분기 전용. driver 가 모으는 건 일별 상위 export·메타·카운터뿐이다 |
+| `EXECUTOR_PYSPARK_MEMORY` | `1g` | 빈 값이면 넘기지 않는다. 값은 executor 코어 수로 나뉘어 Python 워커마다 걸린다 |
+| `EXECUTOR_MEMORY_OVERHEAD` | Spark 기본 | 2노드 구성은 컨테이너가 3.5GiB 에 맞도록 명시한다 |
+
+- 서비스 서버 executor 는 이 서버의 로컬 파일을 못 읽는다. 그래서 `TWO_NODE` 는 `SPARK_IO=hdfs` 를 요구한다. intake export·report 는 driver 로컬 그대로라 뒤 단계(intake·GMS·run-range 요약)는 바뀌지 않는다.
+- 데이터 노드 executor 는 venv 의 editable 설치(이 서버 클론)에서, 서비스 노드 executor 는 NM 이미지에서 `classet_spark` 를 import 한다. 두 쪽의 `AI/spark-pipeline` 트리 해시가 같아야 한다(`nm-ctl.sh build` 가 label 로 남긴다).
+- HDFS 적재·회수 실패는 종료 코드 17. Spark 는 끝났는데 회수만 실패한 달은 같은 명령을 다시 돌리면 회수·정리만 한다.
+- `$DATA_ROOT/STOP-range` 를 만들면 run-range 가 지금 달을 마치고 멈춘다.
+
 ## 실행 환경에서 겪은 문제
 
 모두 파이프라인 결함이 아니라 환경 문제였고 preflight 로 재발을 막았다.
