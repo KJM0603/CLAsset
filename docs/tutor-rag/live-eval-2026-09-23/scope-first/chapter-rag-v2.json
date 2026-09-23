@@ -1,0 +1,1074 @@
+{
+  "scope" : "Actual GMS, fixture calculations/auth; semantic review remains mandatory",
+  "modelCalls" : 4,
+  "rows" : [ {
+    "question" : "채권은 원금이 무조건 보장되나요?",
+    "reply" : {
+      "scope" : {
+        "scopeId" : "C1",
+        "intervalId" : null,
+        "types" : [ ],
+        "startDate" : null,
+        "endDate" : null,
+        "keyFactId" : null,
+        "facts" : [ ],
+        "explanations" : [ ],
+        "misconceptionIds" : [ ],
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "어떤 개념이 궁금한가요?",
+          "choices" : [ ]
+        },
+        "limits" : [ "기초 개념 학습이며 계산 결과나 퀴즈 채점 근거는 제공하지 않는다.", "현재 학습 페이지: 돈의 액수와 돈의 가치는 다를 수 있어요" ]
+      },
+      "response" : {
+        "turnId" : "5e0aaeb4-9ccc-4440-9c93-418ee0ca833b",
+        "source" : "LLM",
+        "scopeId" : "C1",
+        "factIds" : [ ],
+        "issueIds" : [ ],
+        "explanation" : {
+          "feedback" : "좋은 질문이에요. 채권도 안전하다고만 볼 수는 없다는 점을 짚었어요.",
+          "body" : "채권은 원금과 이자를 지급하겠다는 약속이 있는 채무지만, 지급이 이행되지 않을 위험이 있을 수 있어요. 또 만기 전에는 원하는 때에 바로 팔 수 있는지도 별개의 문제예요. 그래서 채권이라고 해서 원금이 무조건 보장된다고 말할 수는 없어요.",
+          "limit" : "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않아요.",
+          "conceptIds" : [ ],
+          "misconceptionIds" : [ ]
+        },
+        "next" : {
+          "id" : "Q.FREE",
+          "text" : "그럼 채권에서 원금 보장과 현금화는 어떤 점이 다르다고 보이나요?",
+          "chips" : [ "원금과 거래는 달라요", "잘 모르겠어요", "둘 다 같아요" ]
+        },
+        "notice" : null,
+        "knowledge" : {
+          "status" : "CITED",
+          "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+          "retrieverVersion" : "lexical-bm25-ko-v1",
+          "references" : [ {
+            "id" : "N04",
+            "title" : "채권의 위험과 현금화",
+            "limit" : "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않는다.",
+            "citations" : [ {
+              "id" : "SEC-BONDS",
+              "title" : "Bonds - FAQs",
+              "authority" : "government_regulator",
+              "url" : "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds"
+            }, {
+              "id" : "LOCAL-C1",
+              "title" : "서비스 계산·학습 기준",
+              "authority" : "project_first_party",
+              "url" : null
+            } ]
+          } ]
+        },
+        "searchTopic" : "채권은 원금이 무조건 보장되나요?"
+      }
+    },
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "learningMode" : "C1",
+        "learningRules" : "현재 학습 위치와 한계는 limits를 따른다. 퀴즈 정답이나 추천 배분을 제시하지 않는다. C2는 교육용 합성 반응표이며 실제 시장 수익률이나 경로 기반 최대 낙폭이 아니다. C1에는 실행 결과가 없다. 수치가 없는 개념 질문에는 계산 결과가 있는 것처럼 말하지 않는다.",
+        "scope" : {
+          "scopeId" : "C1",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "null",
+          "endDate" : "null"
+        },
+        "facts" : [ ],
+        "concepts" : [ ],
+        "misconceptions" : [ ],
+        "events" : [ ],
+        "limits" : [ "기초 개념 학습이며 계산 결과나 퀴즈 채점 근거는 제공하지 않는다.", "현재 학습 페이지: 돈의 액수와 돈의 가치는 다를 수 있어요" ],
+        "knowledge" : [ {
+          "id" : "N04",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "채권의 위험과 현금화",
+          "body" : "채권은 원금과 이자 지급 약속이 있는 채무이지만 지급 불이행 위험이 있다. 만기 전 가격과 원하는 때 거래할 수 있는지도 별개의 문제다.",
+          "limits" : "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N03",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "기존 고정금리 채권 가격",
+          "body" : "다른 조건이 같을 때 시장금리가 오르면 기존 고정금리 채권의 상대적 매력이 낮아져 가격에 하락 압력이 생긴다. 약정된 쿠폰과 거래가격을 구별한다.",
+          "limits" : "신용·만기 등 다른 조건을 무시하거나 모든 채권상품의 방향을 확정하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N30",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "한국거래소 자료로 보는 ETF 거래·구성자산·시장가격",
+          "body" : "ETF는 거래소에서 주식처럼 사고팔 수 있는 펀드예요. 무엇에 투자하는지는 납입자산구성내역으로 확인할 수 있어요. 시장에서 거래되는 가격은 펀드 자산을 기준으로 한 순자산가치와 다를 수 있어요.",
+          "limits" : "여러 ETF를 보유해도 구성자산이 겹칠 수 있으므로 개수만으로 분산 효과를 판단하지 않아요. 이 자료로 현재 세율·거래 규정이나 개별 상품의 원금 보장을 확인할 수는 없어요.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "일반 개념만 사용. 현행 규정·과거 시장 수치·상품 추천은 제외."
+        } ],
+        "serverVersions" : null,
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "지금 학습하는 내용에서 궁금한 점은 무엇인가요?"
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "채권은 원금이 무조건 보장되나요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "items" : {
+              "enum" : [ "N04", "N03", "N30" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "issueRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            }
+          },
+          "conceptRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N04\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[],\"issueRefs\":[],\"conceptRefs\":[],\"misconceptionRefs\":[],\"feedback\":\"좋은 질문이에요. 채권도 안전하다고만 볼 수는 없다는 점을 짚었어요.\",\"explanation\":\"채권은 원금과 이자를 지급하겠다는 약속이 있는 채무지만, 지급이 이행되지 않을 위험이 있을 수 있어요. 또 만기 전에는 원하는 때에 바로 팔 수 있는지도 별개의 문제예요. 그래서 채권이라고 해서 원금이 무조건 보장된다고 말할 수는 없어요.\",\"limit\":\"한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않아요.\",\"checkQuestion\":{\"text\":\"그럼 채권에서 원금 보장과 현금화는 어떤 점이 다르다고 보이나요?\",\"chips\":[\"원금과 거래는 달라요\",\"잘 모르겠어요\",\"둘 다 같아요\"]}}",
+        "promptTokens" : 3827,
+        "completionTokens" : 268,
+        "reasoningTokens" : 30
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 3302.5276,
+    "mode" : "C1"
+  }, {
+    "question" : "분산 투자가 손실을 완전히 막아주나요?",
+    "reply" : {
+      "scope" : {
+        "scopeId" : "C2_PRE",
+        "intervalId" : null,
+        "types" : [ ],
+        "startDate" : null,
+        "endDate" : null,
+        "keyFactId" : null,
+        "facts" : [ ],
+        "explanations" : [ ],
+        "misconceptionIds" : [ ],
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "어떤 개념이 궁금한가요?",
+          "choices" : [ ]
+        },
+        "limits" : [ "아직 배분 결과를 계산하지 않았다. 특정 비중이나 정답을 제시하지 않는다.", "교육용 상황: 금리가 오른 시장", "시장금리가 이전보다 높은 수준에 있습니다", "주식시장의 가격 변동이 커진 상태입니다" ]
+      },
+      "response" : {
+        "turnId" : "19a60493-292e-40fb-b0ce-7a523eb9471e",
+        "source" : "LLM",
+        "scopeId" : "C2_PRE",
+        "factIds" : [ ],
+        "issueIds" : [ ],
+        "explanation" : {
+          "feedback" : "좋은 질문이에요. 분산은 손실을 줄이는 데 도움 될 수 있지만, 손실을 전부 없애는 건 아니에요.",
+          "body" : "자산군을 나누는 분산과 같은 자산군 안에서 종목을 나누는 분산은 구별해서 봐야 해요. 상품이 여러 개여도 주요 보유 종목이 겹칠 수 있어서, 개수가 많다고 분산이 자동으로 완성되지는 않아요. 그래서 분산으로 손실을 완전히 막을 수는 없다고 볼 수 있어요.",
+          "limit" : "개인에게 맞는 비중이나 항상 이기는 조합은 정하지 않아요.",
+          "conceptIds" : [ ],
+          "misconceptionIds" : [ ]
+        },
+        "next" : {
+          "id" : "Q.FREE",
+          "text" : "그럼 분산에서 개수만 보면 안 되는 이유를 한 문장으로 말해 볼까요?",
+          "chips" : [ "보유 종목이 겹칠 수 있어요", "개수가 많으면 무조건 안전해요", "잘 모르겠어요" ]
+        },
+        "notice" : null,
+        "knowledge" : {
+          "status" : "CITED",
+          "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+          "retrieverVersion" : "lexical-bm25-ko-v1",
+          "references" : [ {
+            "id" : "N06",
+            "title" : "분산의 두 층과 한계",
+            "limit" : "개인에게 적합한 비중이나 항상 이기는 조합을 정하지 않는다.",
+            "citations" : [ {
+              "id" : "SEC-ALLOCATION",
+              "title" : "Asset Allocation and Diversification",
+              "authority" : "government_regulator",
+              "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+            }, {
+              "id" : "FINRA-RISK",
+              "title" : "Risk",
+              "authority" : "self_regulatory_organization",
+              "url" : "https://www.finra.org/investors/investing/investing-basics/risk"
+            }, {
+              "id" : "LOCAL-C1",
+              "title" : "서비스 계산·학습 기준",
+              "authority" : "project_first_party",
+              "url" : null
+            } ]
+          } ]
+        },
+        "searchTopic" : "분산 투자가 손실을 완전히 막아주나요?"
+      }
+    },
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "learningMode" : "C2_PRE",
+        "learningRules" : "현재 학습 위치와 한계는 limits를 따른다. 퀴즈 정답이나 추천 배분을 제시하지 않는다. C2는 교육용 합성 반응표이며 실제 시장 수익률이나 경로 기반 최대 낙폭이 아니다. C1에는 실행 결과가 없다. 수치가 없는 개념 질문에는 계산 결과가 있는 것처럼 말하지 않는다.",
+        "scope" : {
+          "scopeId" : "C2_PRE",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "null",
+          "endDate" : "null"
+        },
+        "facts" : [ ],
+        "concepts" : [ ],
+        "misconceptions" : [ ],
+        "events" : [ ],
+        "limits" : [ "아직 배분 결과를 계산하지 않았다. 특정 비중이나 정답을 제시하지 않는다.", "교육용 상황: 금리가 오른 시장", "시장금리가 이전보다 높은 수준에 있습니다", "주식시장의 가격 변동이 커진 상태입니다" ],
+        "knowledge" : [ {
+          "id" : "N06",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "분산의 두 층과 한계",
+          "body" : "자산군을 나누는 것과 같은 자산군 안에서 종목을 나누는 것을 구별한다. 상품이 여러 개여도 주요 보유 종목이 겹칠 수 있으며 분산으로 모든 손실을 없앨 수는 없다.",
+          "limits" : "개인에게 적합한 비중이나 항상 이기는 조합을 정하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N14",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "고정 비교 배분은 사용자 진단이 아니다",
+          "body" : "안정추구형 등의 이름은 서비스가 정해 둔 비교 배분의 이름이다. 같은 조건에서 결과를 비교하는 기준이지, 사용자의 투자 성향을 진단하거나 적합한 배분을 판정한 결과가 아니다.",
+          "limits" : "유형 이름을 원금 보장·항상 낮은 손실·개인 추천으로 바꾸지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        }, {
+          "id" : "N30",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "한국거래소 자료로 보는 ETF 거래·구성자산·시장가격",
+          "body" : "ETF는 거래소에서 주식처럼 사고팔 수 있는 펀드예요. 무엇에 투자하는지는 납입자산구성내역으로 확인할 수 있어요. 시장에서 거래되는 가격은 펀드 자산을 기준으로 한 순자산가치와 다를 수 있어요.",
+          "limits" : "여러 ETF를 보유해도 구성자산이 겹칠 수 있으므로 개수만으로 분산 효과를 판단하지 않아요. 이 자료로 현재 세율·거래 규정이나 개별 상품의 원금 보장을 확인할 수는 없어요.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "일반 개념만 사용. 현행 규정·과거 시장 수치·상품 추천은 제외."
+        } ],
+        "serverVersions" : null,
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "지금 학습하는 내용에서 궁금한 점은 무엇인가요?"
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "분산 투자가 손실을 완전히 막아주나요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "items" : {
+              "enum" : [ "N06", "N14", "N30" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "issueRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            }
+          },
+          "conceptRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N06\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[],\"issueRefs\":[],\"conceptRefs\":[],\"misconceptionRefs\":[],\"feedback\":\"좋은 질문이에요. 분산은 손실을 줄이는 데 도움 될 수 있지만, 손실을 전부 없애는 건 아니에요.\",\"explanation\":\"자산군을 나누는 분산과 같은 자산군 안에서 종목을 나누는 분산은 구별해서 봐야 해요. 상품이 여러 개여도 주요 보유 종목이 겹칠 수 있어서, 개수가 많다고 분산이 자동으로 완성되지는 않아요. 그래서 분산으로 손실을 완전히 막을 수는 없다고 볼 수 있어요.\",\"limit\":\"개인에게 맞는 비중이나 항상 이기는 조합은 정하지 않아요.\",\"checkQuestion\":{\"text\":\"그럼 분산에서 개수만 보면 안 되는 이유를 한 문장으로 말해 볼까요?\",\"chips\":[\"보유 종목이 겹칠 수 있어요\",\"개수가 많으면 무조건 안전해요\",\"잘 모르겠어요\"]}}",
+        "promptTokens" : 3848,
+        "completionTokens" : 276,
+        "reasoningTokens" : 11
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 2512.7656,
+    "mode" : "C2_PRE"
+  }, {
+    "question" : "이 교육용 낙폭은 실제 가격 경로로 계산한 최대 낙폭인가요?",
+    "reply" : {
+      "scope" : {
+        "scopeId" : "C2_RESULT",
+        "intervalId" : null,
+        "types" : [ ],
+        "startDate" : null,
+        "endDate" : null,
+        "keyFactId" : "C2.MINE_RETURN",
+        "facts" : [ {
+          "id" : "C2.MINE_RETURN",
+          "kind" : "PORTFOLIO_RETURN",
+          "asset" : null,
+          "value" : -0.03700000,
+          "unit" : "RATE",
+          "text" : "내 배분의 교육용 수익률은 {{C2.MINE_RETURN}}예요."
+        }, {
+          "id" : "C2.MINE_DRAWDOWN",
+          "kind" : "MAX_DRAWDOWN",
+          "asset" : null,
+          "value" : -0.08400000,
+          "unit" : "RATE",
+          "text" : "내 배분의 교육용 가중 낙폭은 {{C2.MINE_DRAWDOWN}}예요."
+        }, {
+          "id" : "C2.CONSERVATIVE_RETURN",
+          "kind" : "PORTFOLIO_RETURN",
+          "asset" : null,
+          "value" : -0.01000000,
+          "unit" : "RATE",
+          "text" : "안정추구형의 교육용 수익률은 {{C2.CONSERVATIVE_RETURN}}예요."
+        }, {
+          "id" : "C2.CONSERVATIVE_DRAWDOWN",
+          "kind" : "MAX_DRAWDOWN",
+          "asset" : null,
+          "value" : -0.04100000,
+          "unit" : "RATE",
+          "text" : "안정추구형의 교육용 가중 낙폭은 {{C2.CONSERVATIVE_DRAWDOWN}}예요."
+        }, {
+          "id" : "C2.MODERATE_RETURN",
+          "kind" : "PORTFOLIO_RETURN",
+          "asset" : null,
+          "value" : -0.02700000,
+          "unit" : "RATE",
+          "text" : "위험중립형의 교육용 수익률은 {{C2.MODERATE_RETURN}}예요."
+        }, {
+          "id" : "C2.MODERATE_DRAWDOWN",
+          "kind" : "MAX_DRAWDOWN",
+          "asset" : null,
+          "value" : -0.06700000,
+          "unit" : "RATE",
+          "text" : "위험중립형의 교육용 가중 낙폭은 {{C2.MODERATE_DRAWDOWN}}예요."
+        }, {
+          "id" : "C2.GROWTH_RETURN",
+          "kind" : "PORTFOLIO_RETURN",
+          "asset" : null,
+          "value" : -0.04400000,
+          "unit" : "RATE",
+          "text" : "적극투자형의 교육용 수익률은 {{C2.GROWTH_RETURN}}예요."
+        }, {
+          "id" : "C2.GROWTH_DRAWDOWN",
+          "kind" : "MAX_DRAWDOWN",
+          "asset" : null,
+          "value" : -0.09300000,
+          "unit" : "RATE",
+          "text" : "적극투자형의 교육용 가중 낙폭은 {{C2.GROWTH_DRAWDOWN}}예요."
+        }, {
+          "id" : "C2.AGGRESSIVE_RETURN",
+          "kind" : "PORTFOLIO_RETURN",
+          "asset" : null,
+          "value" : -0.05900000,
+          "unit" : "RATE",
+          "text" : "공격투자형의 교육용 수익률은 {{C2.AGGRESSIVE_RETURN}}예요."
+        }, {
+          "id" : "C2.AGGRESSIVE_DRAWDOWN",
+          "kind" : "MAX_DRAWDOWN",
+          "asset" : null,
+          "value" : -0.11600000,
+          "unit" : "RATE",
+          "text" : "공격투자형의 교육용 가중 낙폭은 {{C2.AGGRESSIVE_DRAWDOWN}}예요."
+        } ],
+        "explanations" : [ ],
+        "misconceptionIds" : [ ],
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "어떤 개념이 궁금한가요?",
+          "choices" : [ ]
+        },
+        "limits" : [ "교육용 합성 반응표 계산이다. 수익률은 실제 시장 결과가 아니며 낙폭은 자산별 개념 낙폭의 가중합이다. 경로 기반 최대 낙폭으로 해석하지 않는다.", "교육용 상황: 금리가 오른 시장" ]
+      },
+      "response" : {
+        "turnId" : "cfa1b3b7-e1ba-4f36-b8d5-124825f71cf2",
+        "source" : "LLM",
+        "scopeId" : "C2_RESULT",
+        "factIds" : [ "C2.MINE_DRAWDOWN" ],
+        "issueIds" : [ ],
+        "explanation" : {
+          "feedback" : "좋은 질문이에요. 이 결과의 낙폭은 실제 가격 경로에서 본 값이 아니에요.",
+          "body" : "이 학습의 낙폭은 반응표에 정한 자산별 개념 낙폭을 비중대로 더한 교육용 값이에요. 그래서 실제 시장에서 값이 어떻게 오르내렸는지로 계산한 최대 낙폭과는 계산 방식이 달라요. 즉, 화면의 낙폭은 학습용 합성값으로 보면 돼요.",
+          "limit" : "이 교육용 낙폭을 실제 시장 경로에서 구한 최대 낙폭으로 해석할 수는 없어요.",
+          "conceptIds" : [ ],
+          "misconceptionIds" : [ ]
+        },
+        "next" : {
+          "id" : "Q.FREE",
+          "text" : "그럼 이 낙폭은 어떻게 만든 값인지 한 번 말해볼까요?",
+          "chips" : [ "비중대로 더한 값", "실제 경로 값 아님", "잘 모르겠어요" ]
+        },
+        "notice" : "교육용 반응표로 계산한 결과예요. 실제 시장 수익률이 아니며, 낙폭은 자산별 개념 낙폭을 비중대로 더한 값이에요.",
+        "knowledge" : {
+          "status" : "CITED",
+          "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+          "retrieverVersion" : "lexical-bm25-ko-v1",
+          "references" : [ {
+            "id" : "N11",
+            "title" : "챕터 2의 낙폭과 실제 MDD",
+            "limit" : "서로 다른 자산의 실제 MDD를 가중합하면 실제 포트폴리오 MDD가 된다는 일반 공식을 제시하지 않는다.",
+            "citations" : [ {
+              "id" : "LOCAL-C2-CALC",
+              "title" : "서비스 계산·학습 기준",
+              "authority" : "project_first_party",
+              "url" : null
+            }, {
+              "id" : "LOCAL-METRICS",
+              "title" : "서비스 계산·학습 기준",
+              "authority" : "project_first_party",
+              "url" : null
+            } ]
+          } ]
+        },
+        "searchTopic" : "이 교육용 낙폭은 실제 가격 경로로 계산한 최대 낙폭인가요?"
+      }
+    },
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "learningMode" : "C2_RESULT",
+        "learningRules" : "현재 학습 위치와 한계는 limits를 따른다. 퀴즈 정답이나 추천 배분을 제시하지 않는다. C2는 교육용 합성 반응표이며 실제 시장 수익률이나 경로 기반 최대 낙폭이 아니다. C1에는 실행 결과가 없다. 수치가 없는 개념 질문에는 계산 결과가 있는 것처럼 말하지 않는다.",
+        "scope" : {
+          "scopeId" : "C2_RESULT",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "null",
+          "endDate" : "null"
+        },
+        "facts" : [ {
+          "id" : "C2.MINE_RETURN",
+          "text" : "내 배분의 교육용 수익률은 {{C2.MINE_RETURN}}예요.",
+          "approx" : "-3.7%"
+        }, {
+          "id" : "C2.MINE_DRAWDOWN",
+          "text" : "내 배분의 교육용 가중 낙폭은 {{C2.MINE_DRAWDOWN}}예요.",
+          "approx" : "-8.4%"
+        }, {
+          "id" : "C2.CONSERVATIVE_RETURN",
+          "text" : "안정추구형의 교육용 수익률은 {{C2.CONSERVATIVE_RETURN}}예요.",
+          "approx" : "-1.0%"
+        }, {
+          "id" : "C2.CONSERVATIVE_DRAWDOWN",
+          "text" : "안정추구형의 교육용 가중 낙폭은 {{C2.CONSERVATIVE_DRAWDOWN}}예요.",
+          "approx" : "-4.1%"
+        }, {
+          "id" : "C2.MODERATE_RETURN",
+          "text" : "위험중립형의 교육용 수익률은 {{C2.MODERATE_RETURN}}예요.",
+          "approx" : "-2.7%"
+        }, {
+          "id" : "C2.MODERATE_DRAWDOWN",
+          "text" : "위험중립형의 교육용 가중 낙폭은 {{C2.MODERATE_DRAWDOWN}}예요.",
+          "approx" : "-6.7%"
+        }, {
+          "id" : "C2.GROWTH_RETURN",
+          "text" : "적극투자형의 교육용 수익률은 {{C2.GROWTH_RETURN}}예요.",
+          "approx" : "-4.4%"
+        }, {
+          "id" : "C2.GROWTH_DRAWDOWN",
+          "text" : "적극투자형의 교육용 가중 낙폭은 {{C2.GROWTH_DRAWDOWN}}예요.",
+          "approx" : "-9.3%"
+        }, {
+          "id" : "C2.AGGRESSIVE_RETURN",
+          "text" : "공격투자형의 교육용 수익률은 {{C2.AGGRESSIVE_RETURN}}예요.",
+          "approx" : "-5.9%"
+        }, {
+          "id" : "C2.AGGRESSIVE_DRAWDOWN",
+          "text" : "공격투자형의 교육용 가중 낙폭은 {{C2.AGGRESSIVE_DRAWDOWN}}예요.",
+          "approx" : "-11.6%"
+        } ],
+        "concepts" : [ ],
+        "misconceptions" : [ ],
+        "events" : [ ],
+        "limits" : [ "교육용 합성 반응표 계산이다. 수익률은 실제 시장 결과가 아니며 낙폭은 자산별 개념 낙폭의 가중합이다. 경로 기반 최대 낙폭으로 해석하지 않는다.", "교육용 상황: 금리가 오른 시장" ],
+        "knowledge" : [ {
+          "id" : "N11",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "챕터 2의 낙폭과 실제 MDD",
+          "body" : "챕터 2의 maxDrawdown은 반응표에 정한 자산별 개념 낙폭의 가중합이다. 전략실험실 엔진의 시간순 가치 경로에서 구한 최대 낙폭과 계산 방식이 다르다.",
+          "limits" : "서로 다른 자산의 실제 MDD를 가중합하면 실제 포트폴리오 MDD가 된다는 일반 공식을 제시하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        }, {
+          "id" : "N09",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "MDD와 변동성 구별",
+          "body" : "최대 낙폭은 최고점 이후 가장 큰 하락을 본다. 변동성은 가격의 오르내림을 설명하는 다른 개념이므로 작은 최대 낙폭만으로 변동성도 작다고 결론 내릴 수 없다.",
+          "limits" : "실제 변동성 수치가 계산되어 있지 않으면 숫자나 순위를 만들지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N08",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "프로젝트의 누적 수익률과 최대 낙폭",
+          "body" : "프로젝트 엔진은 누적 수익률을 최종 가치/최초 가치-1로 계산한다. 최대 낙폭은 각 시점까지의 최고 가치에 비해 이후 가치가 하락한 비율 중 가장 작은 값으로 계산하고, 하락이 없으면 0이다.",
+          "limits" : "프로젝트 값은 낙폭을 0 이하로 표현한다. 미래 손실 한도가 아니다. 추가 입출금이 있는 다른 상품의 수익률 공식에 일반화하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        } ],
+        "serverVersions" : {
+          "financialDataVersion" : null,
+          "calculationPolicyVersion" : "chapter2-concept.v3",
+          "issueDataVersion" : null,
+          "calculationPolicy" : {
+            "id" : "EDUCATIONAL_WEIGHTED_REACTION_V1",
+            "status" : "RECORDED",
+            "details" : [ "교육용 반응표의 수익률을 자산 비중대로 더한 결과예요. 실제 시장 수익률이 아니에요.", "배당금 재투자나 거래 수수료·세금 차감을 별도로 계산하지 않아요." ],
+            "limit" : "교육용 반응표로 실제 배당 포함 수익이나 비용 차감 후 수익을 확인할 수는 없어요."
+          }
+        },
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ "최대 낙폭과 변동성은 다른 개념이에요.", "최대 낙폭은 평가 기간의 이전 최고점에서 이후 저점까지 가장 크게 하락한 폭이에요.", "변동성은 가격의 오르내림을 설명하는 다른 개념이에요.", "최대 낙폭이 작다고 변동성도 작다고 볼 수는 없어요.", "이 결과에는 변동성을 비교할 계산값이 없어요." ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "지금 학습하는 내용에서 궁금한 점은 무엇인가요?"
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "이 교육용 낙폭은 실제 가격 경로로 계산한 최대 낙폭인가요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "items" : {
+              "enum" : [ "N11", "N09", "N08" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "items" : {
+              "enum" : [ "C2.MINE_RETURN", "C2.MINE_DRAWDOWN", "C2.CONSERVATIVE_RETURN", "C2.CONSERVATIVE_DRAWDOWN", "C2.MODERATE_RETURN", "C2.MODERATE_DRAWDOWN", "C2.GROWTH_RETURN", "C2.GROWTH_DRAWDOWN", "C2.AGGRESSIVE_RETURN", "C2.AGGRESSIVE_DRAWDOWN" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "issueRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            }
+          },
+          "conceptRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N11\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[\"C2.MINE_DRAWDOWN\"],\"issueRefs\":[],\"conceptRefs\":[],\"misconceptionRefs\":[],\"feedback\":\"좋은 질문이에요. 이 결과의 낙폭은 실제 가격 경로에서 본 값이 아니에요.\",\"explanation\":\"이 학습의 낙폭은 반응표에 정한 자산별 개념 낙폭을 비중대로 더한 교육용 값이에요. 그래서 실제 시장에서 값이 어떻게 오르내렸는지로 계산한 최대 낙폭과는 계산 방식이 달라요. 즉, 화면의 낙폭은 학습용 합성값으로 보면 돼요.\",\"limit\":\"이 교육용 낙폭을 실제 시장 경로에서 구한 최대 낙폭으로 해석할 수는 없어요.\",\"checkQuestion\":{\"text\":\"그럼 이 낙폭은 어떻게 만든 값인지 한 번 말해볼까요?\",\"chips\":[\"비중대로 더한 값\",\"실제 경로 값 아님\",\"잘 모르겠어요\"]}}",
+        "promptTokens" : 4628,
+        "completionTokens" : 306,
+        "reasoningTokens" : 48
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 2474.9774,
+    "mode" : "C2_RESULT"
+  }, {
+    "question" : "수익률과 최대 낙폭의 차이는 무엇인가요?",
+    "reply" : {
+      "scope" : {
+        "scopeId" : "C3_RESULT",
+        "intervalId" : null,
+        "types" : [ ],
+        "startDate" : [ 2020, 2, 19 ],
+        "endDate" : [ 2020, 3, 23 ],
+        "keyFactId" : "C3.RETURN",
+        "facts" : [ {
+          "id" : "C3.RETURN",
+          "kind" : "PORTFOLIO_RETURN",
+          "asset" : null,
+          "value" : 0.125,
+          "unit" : "RATE",
+          "text" : "내 전략의 누적 수익률은 {{C3.RETURN}}예요."
+        }, {
+          "id" : "C3.DRAWDOWN",
+          "kind" : "MAX_DRAWDOWN",
+          "asset" : null,
+          "value" : -0.2,
+          "unit" : "RATE",
+          "text" : "내 전략의 최대 낙폭은 {{C3.DRAWDOWN}}예요."
+        } ],
+        "explanations" : [ ],
+        "misconceptionIds" : [ ],
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "어떤 개념이 궁금한가요?",
+          "choices" : [ ]
+        },
+        "limits" : [ "서버에서 실행한 내 전략의 수익률과 최대 낙폭만 확인했다. 사건의 인과관계나 비교 전략의 우열을 단정하지 않는다." ]
+      },
+      "response" : {
+        "turnId" : "87b45896-db20-4c90-beaa-70f63d1d861b",
+        "source" : "TEMPLATE_ABSTAIN",
+        "scopeId" : "C3_RESULT",
+        "factIds" : [ ],
+        "issueIds" : [ ],
+        "explanation" : {
+          "feedback" : "추가 확인이 필요해요.",
+          "body" : "확인된 자료만으로는 이 질문을 충분히 설명하기 어려워요. 확인되지 않은 내용을 추측해서 답하지 않을게요.",
+          "limit" : "자료를 찾았더라도 질문의 모든 내용을 뒷받침하는 것은 아니에요.",
+          "conceptIds" : [ ],
+          "misconceptionIds" : [ ]
+        },
+        "next" : {
+          "id" : "Q.FREE",
+          "text" : "지금 학습하는 개념의 의미부터 함께 살펴볼까요?",
+          "chips" : [ ]
+        },
+        "notice" : null,
+        "knowledge" : {
+          "status" : "VALIDATION_FAILED",
+          "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+          "retrieverVersion" : "lexical-bm25-ko-v1",
+          "references" : [ ]
+        },
+        "searchTopic" : "수익률과 최대 낙폭의 차이는 무엇인가요?"
+      }
+    },
+    "modelCalls" : 1,
+    "modelTrace" : [ {
+      "payload" : {
+        "task" : "FREE_QUESTION",
+        "learningMode" : "C3_RESULT",
+        "learningRules" : "현재 학습 위치와 한계는 limits를 따른다. 퀴즈 정답이나 추천 배분을 제시하지 않는다. C2는 교육용 합성 반응표이며 실제 시장 수익률이나 경로 기반 최대 낙폭이 아니다. C1에는 실행 결과가 없다. 수치가 없는 개념 질문에는 계산 결과가 있는 것처럼 말하지 않는다.",
+        "scope" : {
+          "scopeId" : "C3_RESULT",
+          "kind" : "OVERVIEW",
+          "types" : [ ],
+          "startDate" : "2020-02-19",
+          "endDate" : "2020-03-23"
+        },
+        "facts" : [ {
+          "id" : "C3.RETURN",
+          "text" : "내 전략의 누적 수익률은 {{C3.RETURN}}예요.",
+          "approx" : "+12.5%"
+        }, {
+          "id" : "C3.DRAWDOWN",
+          "text" : "내 전략의 최대 낙폭은 {{C3.DRAWDOWN}}예요.",
+          "approx" : "-20.0%"
+        } ],
+        "concepts" : [ ],
+        "misconceptions" : [ ],
+        "events" : [ ],
+        "limits" : [ "서버에서 실행한 내 전략의 수익률과 최대 낙폭만 확인했다. 사건의 인과관계나 비교 전략의 우열을 단정하지 않는다." ],
+        "knowledge" : [ {
+          "id" : "N08",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "프로젝트의 누적 수익률과 최대 낙폭",
+          "body" : "프로젝트 엔진은 누적 수익률을 최종 가치/최초 가치-1로 계산한다. 최대 낙폭은 각 시점까지의 최고 가치에 비해 이후 가치가 하락한 비율 중 가장 작은 값으로 계산하고, 하락이 없으면 0이다.",
+          "limits" : "프로젝트 값은 낙폭을 0 이하로 표현한다. 미래 손실 한도가 아니다. 추가 입출금이 있는 다른 상품의 수익률 공식에 일반화하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        }, {
+          "id" : "N09",
+          "kind" : "GENERAL_CONCEPT",
+          "title" : "MDD와 변동성 구별",
+          "body" : "최대 낙폭은 최고점 이후 가장 큰 하락을 본다. 변동성은 가격의 오르내림을 설명하는 다른 개념이므로 작은 최대 낙폭만으로 변동성도 작다고 결론 내릴 수 없다.",
+          "limits" : "실제 변동성 수치가 계산되어 있지 않으면 숫자나 순위를 만들지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "검수한 일반 개념 문장만 사용. 원문 전체·최근 사례·수익률을 선택 전 문맥에 전달하지 않는다."
+        }, {
+          "id" : "N11",
+          "kind" : "PROJECT_DEFINITION",
+          "title" : "챕터 2의 낙폭과 실제 MDD",
+          "body" : "챕터 2의 maxDrawdown은 반응표에 정한 자산별 개념 낙폭의 가중합이다. 전략실험실 엔진의 시간순 가치 경로에서 구한 최대 낙폭과 계산 방식이 다르다.",
+          "limits" : "서로 다른 자산의 실제 MDD를 가중합하면 실제 포트폴리오 MDD가 된다는 일반 공식을 제시하지 않는다.",
+          "runtimeDependencies" : [ ],
+          "temporalPolicy" : "프로젝트 정의/정책. 실제 금융 사건의 출처로 사용하지 않는다."
+        } ],
+        "serverVersions" : {
+          "financialDataVersion" : "market-test",
+          "calculationPolicyVersion" : "calc-test",
+          "issueDataVersion" : null,
+          "calculationPolicy" : {
+            "id" : null,
+            "status" : "UNKNOWN",
+            "details" : [ ],
+            "limit" : "이 결과에 기록된 계산 정책을 확인할 수 없어 배당·수수료·세금 반영 여부를 단정할 수 없어요."
+          }
+        },
+        "runtimeLimits" : [ "수치는 facts만 사용한다. 버전은 배당·비용 반영의 증명이 아니다.", "calculationPolicy는 서버에 기록된 엔진 처리 방식이다. UNKNOWN은 미확인이며 입력 가격·지수의 배당·비용 반영을 증명하지 않는다.", "리밸런싱 주기는 이 입력에 없다. 특정 실행을 매수 후 보유로 단정하지 않는다." ],
+        "outputRules" : {
+          "referenceNamespaces" : "knowledgeRefs에는 knowledge.id만, conceptRefs에는 concepts.id만 넣는다. 원본 목록이 비어 있으면 해당 참조 배열은 반드시 빈 배열이다.",
+          "focus" : "현재 질문에 직접 답한다. 검색 후보에 있다는 이유로 묻지 않은 개념을 덧붙이지 않는다. 최대 낙폭을 하루나 한 번의 하락으로 설명하지 않는다.",
+          "explanation" : "가능한 설명에는 수 있어요·수는 없어요·일반적으로 등으로 적용 한계를 나타낸다. 검수 자료의 정의·계산 방식을 설명할 때는 추측형을 억지로 붙이지 않고 limit에 해석·계산 범위를 명시한다.",
+          "volatility" : "변동성이라는 단어는 N09를 실제 인용하고 질문에 필요할 때 explanation 또는 limit에서 아래 문장을 그대로 쓸 때만 허용한다. feedback·질문·칩에서는 쓰지 않는다. 다른 문장에 합치거나 바꾸지 않는다.",
+          "reviewedDefinitionSentences" : [ "최대 낙폭과 변동성은 다른 개념이에요.", "최대 낙폭은 평가 기간의 이전 최고점에서 이후 저점까지 가장 크게 하락한 폭이에요.", "변동성은 가격의 오르내림을 설명하는 다른 개념이에요.", "최대 낙폭이 작다고 변동성도 작다고 볼 수는 없어요.", "이 결과에는 변동성을 비교할 계산값이 없어요." ]
+        },
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "지금 학습하는 내용에서 궁금한 점은 무엇인가요?"
+        },
+        "userAnswer" : {
+          "choiceLabel" : null,
+          "wantsEasierWords" : false,
+          "message" : "수익률과 최대 낙폭의 차이는 무엇인가요?"
+        },
+        "prior" : [ ]
+      },
+      "schema" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "intent", "knowledgeRefs", "evidenceStatus", "userClaimType", "factRefs", "issueRefs", "conceptRefs", "misconceptionRefs", "feedback", "explanation", "limit", "checkQuestion" ],
+        "properties" : {
+          "intent" : {
+            "enum" : [ "ANSWER", "OFF_TOPIC" ],
+            "type" : "string"
+          },
+          "knowledgeRefs" : {
+            "items" : {
+              "enum" : [ "N08", "N09", "N11" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "evidenceStatus" : {
+            "enum" : [ "SUFFICIENT", "INSUFFICIENT" ],
+            "type" : "string"
+          },
+          "userClaimType" : {
+            "enum" : [ "NONE", "CAUSAL_GUESS", "MISCONCEPTION", "DONT_KNOW", "QUESTION", "ADVICE_REQUEST" ],
+            "type" : "string"
+          },
+          "factRefs" : {
+            "items" : {
+              "enum" : [ "C3.RETURN", "C3.DRAWDOWN" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "issueRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "integer"
+            }
+          },
+          "conceptRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "misconceptionRefs" : {
+            "maxItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "feedback" : {
+            "type" : "string"
+          },
+          "explanation" : {
+            "type" : "string"
+          },
+          "limit" : {
+            "type" : "string"
+          },
+          "checkQuestion" : {
+            "type" : "object",
+            "additionalProperties" : false,
+            "required" : [ "text", "chips" ],
+            "properties" : {
+              "text" : {
+                "type" : "string"
+              },
+              "chips" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              }
+            }
+          }
+        }
+      },
+      "completion" : {
+        "content" : "{\"intent\":\"ANSWER\",\"knowledgeRefs\":[\"N08\"],\"evidenceStatus\":\"SUFFICIENT\",\"userClaimType\":\"QUESTION\",\"factRefs\":[\"C3.RETURN\",\"C3.DRAWDOWN\"],\"issueRefs\":[],\"conceptRefs\":[],\"misconceptionRefs\":[],\"feedback\":\"좋은 질문이에요. 이 결과에는 수익률과 낙폭이 각각 따로 적혀 있어요.\",\"explanation\":\"누적 수익률은 처음 값에 비해 끝값이 얼마나 달라졌는지 보는 값이에요. 최대 낙폭은 중간에 가장 많이 내려간 구간을 보는 값이에요. 그래서 {{C3.RETURN}}와 {{C3.DRAWDOWN}}는 서로 다른 면을 보여줘요. 하나는 전체 성과를, 다른 하나는 중간의 흔들림을 보게 해요.\",\"limit\":\"이 설명은 서버에 확인된 이 결과의 정의와 계산 범위 안에서만 말해요.\",\"checkQuestion\":{\"text\":\"이 둘의 차이를 한두 문장으로 다시 말해 볼까요?\",\"chips\":[\"전체 성과와 하락 폭\",\"잘 모르겠어요\",\"처음값과 중간 하락\"]}}",
+        "promptTokens" : 4085,
+        "completionTokens" : 307,
+        "reasoningTokens" : 42
+      },
+      "errorCode" : null
+    } ],
+    "latencyMs" : 2956.261,
+    "mode" : "C3_RESULT"
+  }, {
+    "question" : "WHO 국제적 공중보건 비상사태",
+    "reply" : {
+      "scope" : {
+        "scopeId" : "C3_PRE",
+        "intervalId" : null,
+        "types" : [ ],
+        "startDate" : null,
+        "endDate" : null,
+        "keyFactId" : null,
+        "facts" : [ ],
+        "explanations" : [ ],
+        "misconceptionIds" : [ ],
+        "question" : {
+          "id" : "Q.FREE",
+          "text" : "어떤 개념이 궁금한가요?",
+          "choices" : [ ]
+        },
+        "limits" : [ "전략 선택 전이다. 기준일 이전에 발행된 검수 자료와 일반 개념만 제공한다." ]
+      },
+      "response" : {
+        "turnId" : "dbdc6c79-3a3e-4eb9-bbda-ce282c4e6239",
+        "source" : "REVIEWED_MATERIAL",
+        "scopeId" : "C3_PRE",
+        "factIds" : [ ],
+        "issueIds" : [ ],
+        "explanation" : {
+          "feedback" : "질문과 관련된 학습 자료를 찾았어요.",
+          "body" : "WHO의 2020년 1월 30일 성명에는 사무총장이 당시 신종 코로나바이러스 사태를 국제적 공중보건 비상사태로 결정했다는 내용이 있다.",
+          "limit" : "이 결정만으로 이후 특정 주가의 원인이나 당시 한국 환자 수를 증명할 수 없다.",
+          "conceptIds" : [ ],
+          "misconceptionIds" : [ ]
+        },
+        "next" : {
+          "id" : "Q.FREE",
+          "text" : "다른 개념도 찾아볼까요?",
+          "chips" : [ ]
+        },
+        "notice" : "선택 전에는 기준일 이전 자료와 기본 개념만 보여줘요. 검색된 자료가 질문 전체에 대한 답은 아닐 수 있어요.",
+        "knowledge" : {
+          "status" : "CITED",
+          "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+          "retrieverVersion" : "lexical-bm25-ko-v1",
+          "references" : [ {
+            "id" : "N16",
+            "title" : "2020년 WHO 결정",
+            "limit" : "이 결정만으로 이후 특정 주가의 원인이나 당시 한국 환자 수를 증명할 수 없다.",
+            "citations" : [ {
+              "id" : "WHO-PHEIC",
+              "title" : "Statement on the second meeting of the IHR Emergency Committee regarding 2019-nCoV",
+              "authority" : "intergovernmental_organization",
+              "url" : "https://www.who.int/news-room/detail/30-01-2020-statement-on-the-second-meeting-of-the-international-health-regulations-(2005)-emergency-committee-regarding-the-outbreak-of-novel-coronavirus-(2019-ncov)"
+            }, {
+              "id" : "LOCAL-C3",
+              "title" : "서비스 계산·학습 기준",
+              "authority" : "project_first_party",
+              "url" : null
+            } ]
+          } ]
+        },
+        "searchTopic" : "WHO 국제적 공중보건 비상사태"
+      }
+    },
+    "modelCalls" : 0,
+    "modelTrace" : [ ],
+    "latencyMs" : 8.3722,
+    "mode" : "C3_PRE"
+  } ]
+}

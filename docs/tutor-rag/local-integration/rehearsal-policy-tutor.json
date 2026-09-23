@@ -1,0 +1,27 @@
+{
+  "turnId": "55c1bfb7-b3de-47fb-a13a-1c6f5f528a9e",
+  "source": "SERVER_POLICY",
+  "scopeId": "P",
+  "factIds": [],
+  "issueIds": [],
+  "explanation": {
+    "feedback": "이 결과에 기록된 계산 기준이에요.",
+    "body": "주식·ETF는 입력 가격의 변화를 사용하며, 엔진이 배당금을 별도로 더하거나 재투자하지 않아요.\n거래 수수료·세금을 별도로 차감하지 않아요. 리밸런싱 매매금액도 비용으로 차감하지 않아요.\n채권은 입력 지수의 변화를 사용하고, 현금은 입력 금리에 따른 세전 이자를 계산해요.",
+    "limit": "입력 가격·지수에 배당이나 비용이 이미 반영됐는지는 별도 확인이 필요해요. 배당 포함 총수익이나 모든 비용을 뺀 수익률로 단정할 수 없어요.",
+    "conceptIds": [],
+    "misconceptionIds": []
+  },
+  "next": {
+    "id": "Q.FREE",
+    "text": "다른 학습 개념도 궁금한가요?",
+    "chips": []
+  },
+  "notice": null,
+  "knowledge": {
+    "status": "SERVER_POLICY",
+    "corpusVersion": null,
+    "retrieverVersion": null,
+    "references": []
+  },
+  "searchTopic": "이 결과에 배당금과 수수료가 반영되어 있나요?"
+}

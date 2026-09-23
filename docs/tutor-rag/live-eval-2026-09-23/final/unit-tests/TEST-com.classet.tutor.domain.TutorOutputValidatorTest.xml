@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.domain.TutorOutputValidatorTest" tests="50" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:45.697Z" hostname="DESKTOP-MS327CL" time="0.121">
+  <properties/>
+  <testcase name="sayingSomethingCannotBeKnownExactlyIsNotGrading()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.029"/>
+  <testcase name="shortAbbreviationsAreNotMistakenForInternalIds()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="dropsOnlyTheChipsThatBreakARule()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.006"/>
+  <testcase name="outputWithoutAQuestionIsLeftForValidationToReject()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="keepsOnlyTheFirstThreeChips()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="acceptsAGroundedHedgedAnswer()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="negativeModalDoesNotBypassCausalOrMetricGuards()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.002"/>
+  <testcase name="[1] text=이 값만으로 실제 경로의 최대 낙폭을 말할 수는 없어요." classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="[2] text=이 값만으로 실제 경로의 최대 낙폭을 말할 수 없어요." classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="[3] text=손실을 모두 막을 수는 있어도 보장하지는 않아요." classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="missingOutputIsRejected()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="leavesDontKnowWhenNoChipIsUsable()" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="INTERNAL_ID" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.003"/>
+  <testcase name="INTERNAL_ID" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.015"/>
+  <testcase name="INTERNAL_ID" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="INTERNAL_ID" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="DIGIT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="DIGIT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="DIGIT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="DIGIT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="DIGIT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="INVISIBLE" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="INVISIBLE" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="UNKNOWN_PLACEHOLDER" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="UNKNOWN_FACT_REF" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="UNKNOWN_ISSUE_REF" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="UNKNOWN_CONCEPT_REF" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="UNKNOWN_MISCONCEPTION_REF" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="TOO_LONG" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="NOT_HEDGED" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="MARKUP" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="GRADING" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="GRADING" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="GRADING" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="CAUSAL_ASSERTION" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="ALLOCATION_ADVICE" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="UNCOMPUTED_METRIC" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="HINDSIGHT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="HINDSIGHT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="GENERALIZATION" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="SUITABILITY_LABEL" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="DETERMINISTIC_CAUSALITY" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="INVESTMENT_RECOMMENDATION" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="FUTURE_RETURN_CLAIM" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="COUNT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="LENGTH" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="DIGIT" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="EMPTY" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.001"/>
+  <testcase name="EMPTY" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <testcase name="MISSING" classname="com.classet.tutor.domain.TutorOutputValidatorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

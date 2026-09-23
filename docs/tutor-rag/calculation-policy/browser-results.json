@@ -1,0 +1,101 @@
+{
+  "scope": "Chromium UI / fixture API, not real backend or GMS",
+  "rows": [
+    {
+      "mode": "C2",
+      "width": 390,
+      "recorded": false,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3",
+      "width": 390,
+      "recorded": false,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "LAB",
+      "width": 390,
+      "recorded": false,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2",
+      "width": 390,
+      "recorded": true,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3",
+      "width": 390,
+      "recorded": true,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "LAB",
+      "width": 390,
+      "recorded": true,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2",
+      "width": 1280,
+      "recorded": false,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3",
+      "width": 1280,
+      "recorded": false,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "LAB",
+      "width": 1280,
+      "recorded": false,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C2",
+      "width": 1280,
+      "recorded": true,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "C3",
+      "width": 1280,
+      "recorded": true,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    },
+    {
+      "mode": "LAB",
+      "width": 1280,
+      "recorded": true,
+      "fitsViewport": true,
+      "visibleWithAiDisabled": true,
+      "pageErrors": []
+    }
+  ]
+}

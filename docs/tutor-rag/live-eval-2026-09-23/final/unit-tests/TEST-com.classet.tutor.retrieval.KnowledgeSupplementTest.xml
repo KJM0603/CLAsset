@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.retrieval.KnowledgeSupplementTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:53.761Z" hostname="DESKTOP-MS327CL" time="0.224">
+  <properties/>
+  <testcase name="[1] question=국내 감염 사례 공식 집계 증가, expected=N27" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.002"/>
+  <testcase name="[2] question=공장 생산중단 기간 피해 규모, expected=N28" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.003"/>
+  <testcase name="[3] question=당시 한국은행 기준금리 동결, expected=N29" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.001"/>
+  <testcase name="[4] question=ETF 구성자산 시장가격 순자산가치, expected=N30" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.001"/>
+  <testcase name="extendsBaselineWithoutEditingItsNotesAndSources()" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.024"/>
+  <testcase name="historyCannotLeakIntoChapterOneTwoOrLab()" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.002"/>
+  <testcase name="[1] url=https://kind.krx.co.kr.evil.example/x" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.01"/>
+  <testcase name="[2] url=http://m.krx.co.kr/x" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.008"/>
+  <testcase name="[3] url=https://attacker@kind.krx.co.kr/x" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.019"/>
+  <testcase name="[4] url=https://m.krx.co.kr:8443/x" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.007"/>
+  <testcase name="[1] id=N27, publication=2020-02-17" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.006"/>
+  <testcase name="[2] id=N28, publication=2020-02-07" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.004"/>
+  <testcase name="[3] id=N29, publication=2020-01-17" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.001"/>
+  <testcase name="recordsExistingQuestionRegressionWithoutClaimingNewHoldoutAccuracy()" classname="com.classet.tutor.retrieval.KnowledgeSupplementTest" time="0.041"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

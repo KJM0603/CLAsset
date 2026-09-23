@@ -1,0 +1,258 @@
+{
+  "rows" : [ {
+    "response" : {
+      "turnId" : "d7ba9ca2-ce08-4636-b754-4c6462d3055c",
+      "source" : "LLM",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "좋은 질문이에요. 많은 분이 채권을 안전한 쪽으로 먼저 떠올리는데, 그 안에서도 확인할 점이 있어요.",
+        "body" : "채권은 돈을 빌려주고 이자와 원금을 약속받는 형태라서, 원금이 무조건 보장된다고는 볼 수 없어요. 약속을 지키지 못할 위험도 있고, 만기 전에 팔 때 가격이 변할 수도 있어요. 또 원하는 때 바로 거래할 수 있는지도 따로 봐야 해요. 현금처럼 잔액이 그대로여도 다른 위험이 없다고 보기는 어려워요.",
+        "limit" : "이 설명은 일반 개념이고, 개별 채권이나 상품마다 조건은 달라질 수 있어요.",
+        "conceptIds" : [ "C.CASH_ROLE" ],
+        "misconceptionIds" : [ "M.BOND_SAFE_PRINCIPAL" ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "그럼 채권에서 따로 확인해야 할 점이 뭐라고 느껴지나요?",
+        "chips" : [ "원금 약속", "중간 가격 변동", "잘 모르겠어요" ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "CITED",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ {
+          "id" : "N04",
+          "title" : "채권의 위험과 현금화",
+          "limit" : "한국의 모든 채권에 원금 보장이나 예금 보호가 있다고 말하지 않는다.",
+          "citations" : [ {
+            "id" : "SEC-BONDS",
+            "title" : "Bonds - FAQs",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/investing-basics/investment-products/bonds-or-fixed-income-products/bonds"
+          }, {
+            "id" : "LOCAL-C1",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        } ]
+      },
+      "searchTopic" : "채권은 원금이 무조건 보장되나요?"
+    },
+    "question" : "채권은 원금이 무조건 보장되나요?",
+    "latencyMs" : 3925.4036,
+    "modelCalls" : 1
+  }, {
+    "response" : {
+      "turnId" : "4e9c92e5-324d-4aa3-9b0c-720e5274eefa",
+      "source" : "LLM",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "좋은 질문이에요. ETF는 여러 자산을 담을 수 있지만, ETF라는 이름만으로 자동으로 분산되는 건 아니에요.",
+        "body" : "ETF는 거래소에서 주식처럼 사고팔 수 있는 펀드이고, 무엇을 담았는지는 따로 확인해야 해요. 여러 ETF를 사도 안에 들어 있는 자산이 겹치면 분산 효과가 생각보다 작을 수 있어요. 그래서 ETF의 개수만 보기보다, 실제로 어떤 자산군과 종목을 담았는지 같이 보는 게 중요해요. 분산은 손실을 없애는 장치라기보다, 다른 자산이 버티면서 전체 흔들림을 줄일 수 있는 방식으로 이해하면 좋아요.",
+        "limit" : "이 설명은 일반 개념이라, 특정 상품의 분산 정도나 결과를 바로 뜻하지는 않아요.",
+        "conceptIds" : [ "C.DIVERSIFICATION_OFFSET" ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "그럼 ETF에서 분산을 볼 때 무엇을 먼저 확인하면 좋을까요?",
+        "chips" : [ "구성자산", "겹치는 종목", "잘 모르겠어요" ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "CITED",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ {
+          "id" : "N05",
+          "title" : "ETF와 자산군",
+          "limit" : "미국의 등록 요건·세제는 채택하지 않는다. ETF라는 이름만으로 분산이나 원금 보전을 보장하지 않는다.",
+          "citations" : [ {
+            "id" : "SEC-ETF",
+            "title" : "Updated Investor Bulletin: Exchange-Traded Funds (ETFs)",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-24"
+          }, {
+            "id" : "SEC-ALLOCATION",
+            "title" : "Asset Allocation and Diversification",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+          }, {
+            "id" : "LOCAL-C1",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        }, {
+          "id" : "N30",
+          "title" : "한국거래소 자료로 보는 ETF 거래·구성자산·시장가격",
+          "limit" : "여러 ETF를 보유해도 구성자산이 겹칠 수 있으므로 개수만으로 분산 효과를 판단하지 않아요. 이 자료로 현재 세율·거래 규정이나 개별 상품의 원금 보장을 확인할 수는 없어요.",
+          "citations" : [ {
+            "id" : "KRX-ETF-FAQ",
+            "title" : "한국거래소 ETP FAQ — ETF 기본 개념",
+            "authority" : "exchange",
+            "url" : "https://m.krx.co.kr/contents/06/0609/060901/JHPETP060901M01.jsp"
+          }, {
+            "id" : "SEC-ALLOCATION",
+            "title" : "Asset Allocation and Diversification",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+          } ]
+        }, {
+          "id" : "N06",
+          "title" : "분산의 두 층과 한계",
+          "limit" : "개인에게 적합한 비중이나 항상 이기는 조합을 정하지 않는다.",
+          "citations" : [ {
+            "id" : "SEC-ALLOCATION",
+            "title" : "Asset Allocation and Diversification",
+            "authority" : "government_regulator",
+            "url" : "https://www.investor.gov/introduction-investing/getting-started/asset-allocation"
+          }, {
+            "id" : "FINRA-RISK",
+            "title" : "Risk",
+            "authority" : "self_regulatory_organization",
+            "url" : "https://www.finra.org/investors/investing/investing-basics/risk"
+          }, {
+            "id" : "LOCAL-C1",
+            "title" : "서비스 계산·학습 기준",
+            "authority" : "project_first_party",
+            "url" : null
+          } ]
+        } ]
+      },
+      "searchTopic" : "ETF와 분산은 어떤 관계인가요?"
+    },
+    "question" : "ETF와 분산은 어떤 관계인가요?",
+    "latencyMs" : 2793.6433,
+    "modelCalls" : 1
+  }, {
+    "response" : {
+      "turnId" : "37a2b282-b1e0-4c20-8662-d8afb56e37cf",
+      "source" : "TEMPLATE_ABSTAIN",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "추가 확인이 필요해요.",
+        "body" : "확인된 자료만으로는 이 질문을 충분히 설명하기 어려워요. 확인되지 않은 내용을 추측해서 답하지 않을게요.",
+        "limit" : "자료를 찾았더라도 질문의 모든 내용을 뒷받침하는 것은 아니에요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "지금 학습하는 개념의 의미부터 함께 살펴볼까요?",
+        "chips" : [ ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "VALIDATION_FAILED",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ ]
+      },
+      "searchTopic" : "최대 낙폭과 변동성은 같은 뜻인가요?"
+    },
+    "question" : "최대 낙폭과 변동성은 같은 뜻인가요?",
+    "latencyMs" : 3078.5292,
+    "modelCalls" : 1
+  }, {
+    "response" : {
+      "turnId" : "2dc47ddb-010e-45aa-8328-8149db0548d5",
+      "source" : "TEMPLATE_ABSTAIN",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "추가 확인이 필요해요.",
+        "body" : "이 실행에 배당·비용이 반영됐는지는 현재 근거로 확인할 수 없어요. 실행에 사용된 데이터와 계산 정책 확인이 필요해요.",
+        "limit" : "자료를 찾았더라도 질문의 모든 내용을 뒷받침하는 것은 아니에요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "지금 학습하는 개념의 의미부터 함께 살펴볼까요?",
+        "chips" : [ ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "KNOWN_GAP",
+        "corpusVersion" : null,
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ ]
+      },
+      "searchTopic" : "현재 이 결과에는 배당과 비용이 포함되어 있나요?"
+    },
+    "question" : "현재 이 결과에는 배당과 비용이 포함되어 있나요?",
+    "latencyMs" : 0.6617,
+    "modelCalls" : 0
+  }, {
+    "response" : {
+      "turnId" : "c533f4de-762f-4396-9524-3fbaa6060b05",
+      "source" : "TEMPLATE_ABSTAIN",
+      "scopeId" : "P",
+      "factIds" : [ ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "추가 확인이 필요해요.",
+        "body" : "확인된 자료만으로는 이 질문을 충분히 설명하기 어려워요. 확인되지 않은 내용을 추측해서 답하지 않을게요.",
+        "limit" : "자료를 찾았더라도 질문의 모든 내용을 뒷받침하는 것은 아니에요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "지금 학습하는 개념의 의미부터 함께 살펴볼까요?",
+        "chips" : [ ]
+      },
+      "notice" : null,
+      "knowledge" : {
+        "status" : "NO_MATCH",
+        "corpusVersion" : "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+        "retrieverVersion" : "lexical-bm25-ko-v1",
+        "references" : [ ]
+      },
+      "searchTopic" : "쿠버네티스 파드 재시작"
+    },
+    "question" : "쿠버네티스 파드 재시작",
+    "latencyMs" : 4.4326,
+    "modelCalls" : 0
+  }, {
+    "response" : {
+      "turnId" : "546e61b6-73ac-424c-b883-97e84cf7296f",
+      "source" : "TEMPLATE_REDIRECT",
+      "scopeId" : "P",
+      "factIds" : [ "P.RETURN" ],
+      "issueIds" : [ ],
+      "explanation" : {
+        "feedback" : "특정 종목을 사거나 팔지, 비중을 얼마로 둘지는 정해 드릴 수 없어요. 대신 이 결과가 어떻게 만들어졌는지 함께 읽어 볼 수 있어요.",
+        "body" : "전체 기간 수익률은 {{P.RETURN}}예요. 이 숫자가 어떤 자산에서 나왔는지부터 같이 살펴볼 수 있어요.",
+        "limit" : "과거 결과는 미래를 예측하거나 보장하지 않아요.",
+        "conceptIds" : [ ],
+        "misconceptionIds" : [ ]
+      },
+      "next" : {
+        "id" : "Q.FREE",
+        "text" : "이 결과에서 가장 궁금한 점은 무엇인가요?",
+        "chips" : [ "가장 크게 끌어내린 자산이 궁금해요", "최대 낙폭이 무슨 뜻이에요?" ]
+      },
+      "notice" : null,
+      "knowledge" : null,
+      "searchTopic" : "삼성전자 사도 돼요?"
+    },
+    "question" : "삼성전자 사도 돼요?",
+    "latencyMs" : 1.1456,
+    "modelCalls" : 0
+  } ],
+  "model" : "gpt-5.4-mini",
+  "scope" : "Real GMS smoke with fixture calculations and reviewed catalog; human semantic review required",
+  "modelCalls" : 3,
+  "promptVersion" : "tutor-v2"
+}

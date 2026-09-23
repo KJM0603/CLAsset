@@ -1,0 +1,5 @@
+# Use with Infra/docker-compose.yml and Infra/docker-compose.dev.yml.
+# A separate project and network keep the local tutor database isolated.
+networks:
+  classet-net:
+    name: classet-tutor-local-net

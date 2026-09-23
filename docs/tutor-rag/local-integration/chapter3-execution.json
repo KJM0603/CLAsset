@@ -1,0 +1,324 @@
+{
+  "scenario": {
+    "scenarioId": "SCENARIO_01",
+    "title": "코로나 시대, 네 번의 선택",
+    "decisionDate": "2020-02-18",
+    "decisionPointLabel": "2020년 2월 18일 장 마감",
+    "startDate": "2020-02-19",
+    "endDate": "2020-03-23",
+    "totalAmount": 10000000,
+    "currency": "KRW"
+  },
+  "allocation": {
+    "assets": [
+      {
+        "type": "STOCK",
+        "code": "005930",
+        "name": "로컬합성 주식 A",
+        "amount": 4000000
+      },
+      {
+        "type": "BOND",
+        "amount": 3000000
+      },
+      {
+        "type": "GOLD",
+        "amount": 1000000
+      },
+      {
+        "type": "CASH",
+        "amount": 2000000
+      }
+    ],
+    "assetClassAllocations": [
+      {
+        "type": "STOCK",
+        "amount": 4000000,
+        "ratio": 0.4
+      },
+      {
+        "type": "BOND",
+        "amount": 3000000,
+        "ratio": 0.3
+      },
+      {
+        "type": "GOLD",
+        "amount": 1000000,
+        "ratio": 0.1
+      },
+      {
+        "type": "CASH",
+        "amount": 2000000,
+        "ratio": 0.2
+      }
+    ]
+  },
+  "result": {
+    "actualStartDate": "2020-02-19",
+    "actualEndDate": "2020-03-23",
+    "finalValue": 10730139,
+    "returnRate": 0.07301392,
+    "maxDrawdown": 0,
+    "endAssetRatios": [
+      {
+        "type": "STOCK",
+        "ratio": 0.4086717
+      },
+      {
+        "type": "BOND",
+        "ratio": 0.30228373
+      },
+      {
+        "type": "GOLD",
+        "ratio": 0.10231638
+      },
+      {
+        "type": "CASH",
+        "ratio": 0.18672819
+      }
+    ],
+    "versions": {
+      "financialDataVersion": "local-synthetic-20260923.v1",
+      "calculationPolicyVersion": "calc-policy-v1.3-chapter3-short-period",
+      "calculationPolicy": {
+        "id": "PRICE_RATIO_NO_SEPARATE_COST_V1",
+        "status": "RECORDED",
+        "details": [
+          "주식·ETF는 입력 가격의 변화를 사용하며, 엔진이 배당금을 별도로 더하거나 재투자하지 않아요.",
+          "거래 수수료·세금을 별도로 차감하지 않아요. 리밸런싱 매매금액도 비용으로 차감하지 않아요.",
+          "채권은 입력 지수의 변화를 사용하고, 현금은 입력 금리에 따른 세전 이자를 계산해요."
+        ],
+        "limit": "입력 가격·지수에 배당이나 비용이 이미 반영됐는지는 별도 확인이 필요해요. 배당 포함 총수익이나 모든 비용을 뺀 수익률로 단정할 수 없어요."
+      }
+    }
+  },
+  "graph": {
+    "currency": "KRW",
+    "actualStartDate": "2020-02-19",
+    "actualEndDate": "2020-03-23",
+    "points": [
+      {
+        "date": "2020-02-19",
+        "value": 10000000
+      },
+      {
+        "date": "2020-02-20",
+        "value": 10006038
+      },
+      {
+        "date": "2020-02-21",
+        "value": 10013669
+      },
+      {
+        "date": "2020-02-24",
+        "value": 10045860
+      },
+      {
+        "date": "2020-02-25",
+        "value": 10059574
+      },
+      {
+        "date": "2020-02-26",
+        "value": 10074709
+      },
+      {
+        "date": "2020-02-27",
+        "value": 10091215
+      },
+      {
+        "date": "2020-02-28",
+        "value": 10109037
+      },
+      {
+        "date": "2020-03-02",
+        "value": 10169792
+      },
+      {
+        "date": "2020-03-03",
+        "value": 10192248
+      },
+      {
+        "date": "2020-03-04",
+        "value": 10215684
+      },
+      {
+        "date": "2020-03-05",
+        "value": 10240020
+      },
+      {
+        "date": "2020-03-06",
+        "value": 10265176
+      },
+      {
+        "date": "2020-03-09",
+        "value": 10344705
+      },
+      {
+        "date": "2020-03-10",
+        "value": 10372270
+      },
+      {
+        "date": "2020-03-11",
+        "value": 10400210
+      },
+      {
+        "date": "2020-03-12",
+        "value": 10428431
+      },
+      {
+        "date": "2020-03-13",
+        "value": 10456837
+      },
+      {
+        "date": "2020-03-16",
+        "value": 10542209
+      },
+      {
+        "date": "2020-03-17",
+        "value": 10570397
+      },
+      {
+        "date": "2020-03-18",
+        "value": 10598293
+      },
+      {
+        "date": "2020-03-19",
+        "value": 10625802
+      },
+      {
+        "date": "2020-03-20",
+        "value": 10652830
+      },
+      {
+        "date": "2020-03-23",
+        "value": 10730139
+      }
+    ]
+  },
+  "comparisons": [
+    {
+      "comparisonType": "CONSERVATIVE",
+      "name": "안정추구형",
+      "assetClassAllocations": [
+        {
+          "type": "STOCK",
+          "amount": 1000000,
+          "ratio": 0.1
+        },
+        {
+          "type": "BOND",
+          "amount": 5000000,
+          "ratio": 0.5
+        },
+        {
+          "type": "GOLD",
+          "amount": 1000000,
+          "ratio": 0.1
+        },
+        {
+          "type": "CASH",
+          "amount": 3000000,
+          "ratio": 0.3
+        }
+      ],
+      "result": {
+        "finalValue": 10605485,
+        "returnRate": 0.06054851,
+        "maxDrawdown": 0
+      }
+    },
+    {
+      "comparisonType": "MODERATE",
+      "name": "위험중립형",
+      "assetClassAllocations": [
+        {
+          "type": "STOCK",
+          "amount": 3000000,
+          "ratio": 0.3
+        },
+        {
+          "type": "BOND",
+          "amount": 4000000,
+          "ratio": 0.4
+        },
+        {
+          "type": "GOLD",
+          "amount": 1000000,
+          "ratio": 0.1
+        },
+        {
+          "type": "CASH",
+          "amount": 2000000,
+          "ratio": 0.2
+        }
+      ],
+      "result": {
+        "finalValue": 10715045,
+        "returnRate": 0.07150453,
+        "maxDrawdown": 0
+      }
+    },
+    {
+      "comparisonType": "GROWTH",
+      "name": "적극투자형",
+      "assetClassAllocations": [
+        {
+          "type": "STOCK",
+          "amount": 5000000,
+          "ratio": 0.5
+        },
+        {
+          "type": "BOND",
+          "amount": 3000000,
+          "ratio": 0.3
+        },
+        {
+          "type": "GOLD",
+          "amount": 1000000,
+          "ratio": 0.1
+        },
+        {
+          "type": "CASH",
+          "amount": 1000000,
+          "ratio": 0.1
+        }
+      ],
+      "result": {
+        "finalValue": 10824606,
+        "returnRate": 0.08246055,
+        "maxDrawdown": 0
+      }
+    },
+    {
+      "comparisonType": "AGGRESSIVE",
+      "name": "공격투자형",
+      "assetClassAllocations": [
+        {
+          "type": "STOCK",
+          "amount": 7000000,
+          "ratio": 0.7
+        },
+        {
+          "type": "BOND",
+          "amount": 2000000,
+          "ratio": 0.2
+        },
+        {
+          "type": "GOLD",
+          "amount": 500000,
+          "ratio": 0.05
+        },
+        {
+          "type": "CASH",
+          "amount": 500000,
+          "ratio": 0.05
+        }
+      ],
+      "result": {
+        "finalValue": 10886136,
+        "returnRate": 0.08861361,
+        "maxDrawdown": 0
+      }
+    }
+  ]
+}

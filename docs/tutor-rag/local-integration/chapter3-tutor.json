@@ -1,0 +1,117 @@
+{
+  "scope": {
+    "scopeId": "C3_RESULT",
+    "intervalId": null,
+    "types": [],
+    "startDate": "2020-02-19",
+    "endDate": "2020-03-23",
+    "keyFactId": "C3.RETURN",
+    "facts": [
+      {
+        "id": "C3.RETURN",
+        "kind": "PORTFOLIO_RETURN",
+        "asset": null,
+        "value": 0.07301392,
+        "unit": "RATE",
+        "text": "내 전략의 누적 수익률은 {{C3.RETURN}}예요."
+      },
+      {
+        "id": "C3.DRAWDOWN",
+        "kind": "MAX_DRAWDOWN",
+        "asset": null,
+        "value": 0,
+        "unit": "RATE",
+        "text": "내 전략의 최대 낙폭은 {{C3.DRAWDOWN}}예요."
+      }
+    ],
+    "explanations": [],
+    "misconceptionIds": [],
+    "question": {
+      "id": "Q.FREE",
+      "text": "어떤 개념이 궁금한가요?",
+      "choices": []
+    },
+    "limits": [
+      "서버에서 실행한 내 전략의 수익률과 최대 낙폭만 확인했다. 사건의 인과관계나 비교 전략의 우열을 단정하지 않는다."
+    ]
+  },
+  "response": {
+    "turnId": "89cb7aaf-2f0d-4e19-8d04-c1e915222b1d",
+    "source": "LLM",
+    "scopeId": "C3_RESULT",
+    "factIds": [
+      "C3.RETURN",
+      "C3.DRAWDOWN"
+    ],
+    "issueIds": [],
+    "explanation": {
+      "feedback": "좋은 질문이에요. 두 값은 서로 다른 걸 봐요.",
+      "body": "수익률은 처음 값에서 끝값까지 얼마나 늘었는지를 보는 값이에요. 최대 낙폭은 지나가는 중에 가장 높았던 지점에서 이후 얼마나 크게 내려갔는지를 보는 값이에요. 그래서 수익률이 좋게 보여도 중간에 크게 흔들렸을 수 있고, 최대 낙폭이 작아도 전체 오르내림이 작았다고 단정할 수는 없어요. 이 결과에서는 내 전략의 누적 수익률과 최대 낙폭만 확인할 수 있어요.",
+      "limit": "서버에서 실행한 내 전략의 수익률과 최대 낙폭만 확인했어요.",
+      "conceptIds": [],
+      "misconceptionIds": []
+    },
+    "next": {
+      "id": "Q.FREE",
+      "text": "두 값을 한 문장씩 구분해서 말해 볼까요?",
+      "chips": [
+        "처음과 끝의 차이",
+        "중간에 가장 큰 하락",
+        "잘 모르겠어요"
+      ]
+    },
+    "notice": null,
+    "knowledge": {
+      "status": "CITED",
+      "corpusVersion": "2f81f50572d549aaaef77d95e59504ad4d3ae22d2643a14e55a57923ceae8a40",
+      "retrieverVersion": "lexical-bm25-ko-v1",
+      "references": [
+        {
+          "id": "N08",
+          "title": "프로젝트의 누적 수익률과 최대 낙폭",
+          "limit": "프로젝트 값은 낙폭을 0 이하로 표현한다. 미래 손실 한도가 아니다. 추가 입출금이 있는 다른 상품의 수익률 공식에 일반화하지 않는다.",
+          "citations": [
+            {
+              "id": "LOCAL-METRICS",
+              "title": "서비스 계산·학습 기준",
+              "authority": "project_first_party",
+              "url": null
+            },
+            {
+              "id": "LOCAL-C1",
+              "title": "서비스 계산·학습 기준",
+              "authority": "project_first_party",
+              "url": null
+            }
+          ]
+        },
+        {
+          "id": "N09",
+          "title": "MDD와 변동성 구별",
+          "limit": "실제 변동성 수치가 계산되어 있지 않으면 숫자나 순위를 만들지 않는다.",
+          "citations": [
+            {
+              "id": "FINRA-STOCKS",
+              "title": "Stocks",
+              "authority": "self_regulatory_organization",
+              "url": "https://www.finra.org/investors/investing/investment-products/stocks"
+            },
+            {
+              "id": "LOCAL-METRICS",
+              "title": "서비스 계산·학습 기준",
+              "authority": "project_first_party",
+              "url": null
+            },
+            {
+              "id": "LOCAL-CONCEPT",
+              "title": "서비스 계산·학습 기준",
+              "authority": "project_first_party",
+              "url": null
+            }
+          ]
+        }
+      ]
+    },
+    "searchTopic": "수익률과 최대 낙폭의 차이는 무엇인가요?"
+  }
+}

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.migration.V16CalculationPolicyMigrationTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-09-23T00:48:05.336Z" hostname="DESKTOP-MS327CL" time="1.631">
+  <properties/>
+  <testcase name="preservesUnknownHistoricalPolicyAndPersistsExplicitNewPolicy()" classname="com.classet.migration.V16CalculationPolicyMigrationTest" time="1.631"/>
+  <system-out><![CDATA[09:47:59.953 [Test worker] INFO org.testcontainers.images.PullPolicy -- Image pull policy will be performed by: DefaultPullPolicy()
+09:47:59.969 [Test worker] INFO org.testcontainers.utility.ImageNameSubstitutor -- Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')
+09:47:59.989 [Test worker] INFO org.testcontainers.DockerClientFactory -- Testcontainers version: 1.21.4
+09:48:00.637 [Test worker] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Loaded org.testcontainers.dockerclient.NpipeSocketClientProviderStrategy from ~/.testcontainers.properties, will try it first
+09:48:01.137 [Test worker] INFO org.testcontainers.dockerclient.DockerClientProviderStrategy -- Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)
+09:48:01.137 [Test worker] INFO org.testcontainers.DockerClientFactory -- Docker host IP address is localhost
+09:48:01.167 [Test worker] INFO org.testcontainers.DockerClientFactory -- Connected to docker: 
+  Server Version: 29.7.2
+  API Version: 1.55
+  Operating System: Docker Desktop
+  Total Memory: 15742 MB
+  Labels: 
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli
+09:48:01.292 [Test worker] INFO tc.testcontainers/ryuk:0.12.0 -- Creating container for image: testcontainers/ryuk:0.12.0
+09:48:01.400 [Test worker] INFO org.testcontainers.utility.RegistryAuthLocator -- Credential helper/store (docker-credential-desktop) does not have credentials for https://index.docker.io/v1/
+09:48:01.660 [Test worker] INFO tc.testcontainers/ryuk:0.12.0 -- Container testcontainers/ryuk:0.12.0 is starting: 675d0b364faf3894f19bd4fc0f6501a57f323c02b21dbc80a75012744fbe607a
+09:48:02.175 [Test worker] INFO tc.testcontainers/ryuk:0.12.0 -- Container testcontainers/ryuk:0.12.0 started in PT0.8823312S
+09:48:02.184 [Test worker] INFO org.testcontainers.utility.RyukResourceReaper -- Ryuk started - will monitor and terminate Testcontainers containers on JVM exit
+09:48:02.184 [Test worker] INFO org.testcontainers.DockerClientFactory -- Checking the system...
+09:48:02.186 [Test worker] INFO org.testcontainers.DockerClientFactory -- ✔︎ Docker server version should be at least 1.6.0
+09:48:02.187 [Test worker] INFO tc.postgres:17 -- Creating container for image: postgres:17
+09:48:02.322 [Test worker] INFO tc.postgres:17 -- Container postgres:17 is starting: c90ef395b758fbe64b18f737b64dec0551426496679eab283d1d3518bc266af8
+09:48:05.324 [Test worker] INFO tc.postgres:17 -- Container postgres:17 started in PT3.1376192S
+09:48:05.326 [Test worker] INFO tc.postgres:17 -- Container is started (JDBC URL: jdbc:postgresql://localhost:63628/test?loggerLevel=OFF)
+09:48:06.076 [Test worker] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://localhost:63628/test?loggerLevel=OFF (PostgreSQL 17.11)
+09:48:06.170 [Test worker] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "public"."flyway_schema_history" does not exist yet
+09:48:06.176 [Test worker] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 15 migrations (execution time 00:00.054s)
+09:48:06.197 [Test worker] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "public"."flyway_schema_history" ...
+09:48:06.283 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "public": << Empty Schema >>
+09:48:06.313 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "1 - init core schema"
+09:48:06.393 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "2 - price data contract"
+09:48:06.440 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "3 - result detail"
+09:48:06.487 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "4 - result execution metadata"
+09:48:06.507 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "5 - cash rate call rate"
+09:48:06.532 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "6 - economic issue"
+09:48:06.574 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "7 - result issue version length"
+09:48:06.591 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "8 - result issue matching policy"
+09:48:06.611 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "9 - create learning response tables"
+09:48:06.628 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "10 - create learning chapter completion"
+09:48:06.649 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "11 - precompute asset missing streak"
+09:48:06.686 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "12 - economic issue ranking"
+09:48:06.706 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "13 - portfolio comparison type v2"
+09:48:06.724 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "14 - portfolio rebalancing"
+09:48:06.749 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 14 migrations to schema "public", now at version v14 (execution time 00:00.236s)
+09:48:06.811 [Test worker] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://localhost:63628/test?loggerLevel=OFF (PostgreSQL 17.11)
+09:48:06.840 [Test worker] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 15 migrations (execution time 00:00.019s)
+09:48:06.858 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "public": 14
+09:48:06.864 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "public" to version "16 - result calculation policy"
+09:48:06.876 [Test worker] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 1 migration to schema "public", now at version v16 (execution time 00:00.006s)
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

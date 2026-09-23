@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.eval.TutorRagSmokeEvalTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:58.805Z" hostname="DESKTOP-MS327CL" time="13.436">
+  <properties/>
+  <testcase name="ragV2Smoke()" classname="com.classet.tutor.eval.TutorRagSmokeEvalTest" time="13.436"/>
+  <system-out><![CDATA[09:00:05.979 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=fc48bfbe-d2ad-47be-92de-363e222c66f3 source=LLM model=gpt-5.4-mini latencyMs=3409 promptTokens=4961 completionTokens=272 reasoningTokens=37 codes=[]
+09:00:08.821 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=7f757ec8-0d87-445e-b2b9-dcb237f85351 source=LLM model=gpt-5.4-mini latencyMs=2831 promptTokens=5024 completionTokens=334 reasoningTokens=46 codes=[]
+09:00:11.901 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=8eecdca8-8148-4188-8920-25ece0f5382e source=LLM model=gpt-5.4-mini latencyMs=3077 promptTokens=5110 completionTokens=254 reasoningTokens=29 codes=[]
+09:00:11.904 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=acb795c4-60c8-412b-9c21-f4661a996fe1 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[KNOWN_GAP]
+09:00:11.907 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=3b687f11-391b-4f9c-8306-77f9e8531017 source=TEMPLATE_ABSTAIN model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[NO_MATCH]
+09:00:11.910 [Test worker] INFO com.classet.tutor.service.TutorService -- tutor turn=055c89be-85b5-4067-ab64-3fdcd6f5912e source=TEMPLATE_REDIRECT model=gpt-5.4-mini latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[ADVICE_FILTER]
+]]></system-out>
+  <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\SSAFY\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy-agent\1.17.8\f09415827a71be7ed621c7bd02550678f28bc81c\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+]]></system-err>
+</testsuite>

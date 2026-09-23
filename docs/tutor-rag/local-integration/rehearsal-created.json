@@ -1,0 +1,179 @@
+{
+  "portfolioId": 1,
+  "resultId": 1,
+  "portfolio": {
+    "totalAmount": 10000000,
+    "startDate": "2020-01-02",
+    "endDate": "2021-01-04",
+    "assets": [
+      {
+        "type": "STOCK",
+        "code": "005930",
+        "name": "로컬합성 주식 A",
+        "amount": 4000000
+      },
+      {
+        "type": "BOND",
+        "amount": 3000000
+      },
+      {
+        "type": "GOLD",
+        "amount": 1000000
+      },
+      {
+        "type": "CASH",
+        "amount": 2000000
+      }
+    ],
+    "rebalancing": "NONE"
+  },
+  "result": {
+    "actualStartDate": "2020-01-02",
+    "actualEndDate": "2021-01-04",
+    "finalValue": 9447744,
+    "returnRate": -0.05522559,
+    "maxDrawdown": -0.08073014,
+    "endAssetRatios": [
+      {
+        "type": "STOCK",
+        "ratio": 0.39030976
+      },
+      {
+        "type": "BOND",
+        "ratio": 0.29099166
+      },
+      {
+        "type": "GOLD",
+        "ratio": 0.10269612
+      },
+      {
+        "type": "CASH",
+        "ratio": 0.21600246
+      }
+    ],
+    "versions": {
+      "financialDataVersion": "local-synthetic-20260923.v1",
+      "calculationPolicyVersion": "calc-policy-v1.3",
+      "issueDataVersion": null,
+      "calculationPolicy": {
+        "id": "PRICE_RATIO_NO_SEPARATE_COST_V1",
+        "status": "RECORDED",
+        "details": [
+          "주식·ETF는 입력 가격의 변화를 사용하며, 엔진이 배당금을 별도로 더하거나 재투자하지 않아요.",
+          "거래 수수료·세금을 별도로 차감하지 않아요. 리밸런싱 매매금액도 비용으로 차감하지 않아요.",
+          "채권은 입력 지수의 변화를 사용하고, 현금은 입력 금리에 따른 세전 이자를 계산해요."
+        ],
+        "limit": "입력 가격·지수에 배당이나 비용이 이미 반영됐는지는 별도 확인이 필요해요. 배당 포함 총수익이나 모든 비용을 뺀 수익률로 단정할 수 없어요."
+      }
+    },
+    "rebalanceCount": 0,
+    "rebalanceTurnover": 0
+  },
+  "intervals": [
+    {
+      "intervalId": 1,
+      "types": [
+        "DOWN20"
+      ],
+      "startDate": "2020-01-07",
+      "endDate": "2020-02-04",
+      "returnRate": -0.06103998,
+      "assets": [
+        {
+          "type": "STOCK",
+          "ratio": 0.39897988,
+          "returnRate": -0.08049557,
+          "contribution": -0.03211611
+        },
+        {
+          "type": "BOND",
+          "ratio": 0.30045872,
+          "returnRate": -0.07769195,
+          "contribution": -0.02334322
+        },
+        {
+          "type": "GOLD",
+          "ratio": 0.09908479,
+          "returnRate": -0.05944378,
+          "contribution": -0.00588997
+        },
+        {
+          "type": "CASH",
+          "ratio": 0.20147661,
+          "returnRate": 0.00153535,
+          "contribution": 0.00030934
+        }
+      ]
+    },
+    {
+      "intervalId": 2,
+      "types": [
+        "UP20"
+      ],
+      "startDate": "2020-02-28",
+      "endDate": "2020-03-27",
+      "returnRate": 0.06889184,
+      "assets": [
+        {
+          "type": "STOCK",
+          "ratio": 0.391328,
+          "returnRate": 0.09166118,
+          "contribution": 0.03586958
+        },
+        {
+          "type": "BOND",
+          "ratio": 0.28911464,
+          "returnRate": 0.08819487,
+          "contribution": 0.02549843
+        },
+        {
+          "type": "GOLD",
+          "ratio": 0.10463598,
+          "returnRate": 0.06875124,
+          "contribution": 0.00719385
+        },
+        {
+          "type": "CASH",
+          "ratio": 0.21492138,
+          "returnRate": 0.00153535,
+          "contribution": 0.00032998
+        }
+      ]
+    },
+    {
+      "intervalId": 3,
+      "types": [
+        "MDD"
+      ],
+      "startDate": "2020-04-10",
+      "endDate": "2020-06-01",
+      "returnRate": -0.08073014,
+      "assets": [
+        {
+          "type": "STOCK",
+          "ratio": 0.40091058,
+          "returnRate": -0.10630958,
+          "contribution": -0.04262064
+        },
+        {
+          "type": "BOND",
+          "ratio": 0.29856497,
+          "returnRate": -0.10225903,
+          "contribution": -0.03053096
+        },
+        {
+          "type": "GOLD",
+          "ratio": 0.10173111,
+          "returnRate": -0.08007132,
+          "contribution": -0.00814574
+        },
+        {
+          "type": "CASH",
+          "ratio": 0.19879335,
+          "returnRate": 0.00285323,
+          "contribution": 0.0005672
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "checkedAtUtc": "2026-09-22T09:35:45.317766+00:00",
+  "stage": 5,
+  "status": "LOCAL_CHECKS_PASSED_LIVE_VALIDATION_BLOCKED",
+  "backend": {
+    "tests": 713,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "engine": {
+    "tests": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "frontend": {
+    "tests": 507,
+    "passed": 507,
+    "failed": 0,
+    "files": 69,
+    "check": "PASS",
+    "build": "PASS"
+  },
+  "browser": {
+    "routes": 10,
+    "widths": [
+      1280,
+      390
+    ],
+    "focusFailuresAfter": 0,
+    "expiryCasesPassed": 2,
+    "disabledCasesPassed": 2,
+    "scope": "Real Chromium UI with fixture API/model responses; not live backend or GMS"
+  },
+  "liveChapterGms": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "liveCalls": 0,
+  "liveGmsReason": "GMS_API_KEY absent in process/user/machine; no actual environment file located; path requested from user",
+  "docker": "Engine start failed: sailor-ingest.sock rename/access error; no reset performed",
+  "excludedDockerClasses": [
+    "Back/src/test/java/com/classet/ClassetApplicationTest.java",
+    "Back/src/test/java/com/classet/calculation/MarketDataSpiTest.java",
+    "Back/src/test/java/com/classet/learning/Chapter3AssetQueryIntegrationTest.java",
+    "Back/src/test/java/com/classet/learning/LearningChapterCompletionIntegrationTest.java",
+    "Back/src/test/java/com/classet/learning/LearningResponseIntegrationTest.java",
+    "Back/src/test/java/com/classet/migration/V11AssetAvailabilityMigrationTest.java",
+    "Back/src/test/java/com/classet/migration/V5CashRatePurgeMigrationTest.java",
+    "Back/src/test/java/com/classet/rehearsal/AssetQueryIntegrationTest.java",
+    "Back/src/test/java/com/classet/issue/importer/IssueImportCommandTest.java",
+    "Back/src/test/java/com/classet/issue/importer/IssueImportIntegrationTest.java"
+  ],
+  "bootJar": "PASS",
+  "materials": {
+    "phase1IntegrityChecks": 397,
+    "phase1Result": "PASS",
+    "frozenPhase2FilesUnchanged": true,
+    "files": 11
+  },
+  "fixedIssue": "Mobile launcher focus was attempted before inert cleanup; return focus in closed-state effect",
+  "deployment": "NOT_RUN",
+  "nextAction": "Finish this stage with live GMS evaluation and Docker-backed integration when environment is available",
+  "sha256": {
+    "docs/tutor-rag/phase5/browser-1280.png": "dd86c5535be2d30ccbbd5a1d43801e25aac8812e0f747f0654994238b481be9d",
+    "docs/tutor-rag/phase5/browser-390.png": "da3255e50ced530aa6faba8e6a0ee21a1974539d61ae5ad5932a4dc7c2d874f4",
+    "docs/tutor-rag/phase5/browser-before-fix.json": "cdbcab4674c9d97afb1b9811fe24d1189c3a595d820e705736524f0ec6a68628",
+    "docs/tutor-rag/phase5/browser-results.json": "9c867613e478da46678a052967a7575cb63829132a71318d935da6d8edbbb3a6",
+    "docs/tutor-rag/phase5/browser-smoke.cjs": "212f2d2f9130c3493fbb672ec74e3d49b4551148acaaf86bca729865e5a922f3",
+    "docs/tutor-rag/phase5/frontend-tests.json": "620ab042bf96a9463b170143209b5236aa8d482da23425d499fa8f315bafbd6c",
+    "docs/tutor-rag/phase5/local-tests.gradle": "a7b27221b38890e62a92a6c5e0641be4361b74d0e1fb0909684f68acc0b9ba7d",
+    "docs/tutor-rag/phase5/README.md": "9a6ebf075e1e9527a27ac726871a605a28ddb7123f9550deacf00b32cfb6eb2e",
+    "Front/src/features/tutor/LearningTutor.tsx": "70c96b0d5e4a50e2e75a5fd91e7ce7d5b851a387cd3be6fa39edcb3ff029874b",
+    "Back/src/test/java/com/classet/tutor/learning/LearningTutorLiveEvalTest.java": "03c8f65e7580231f0ddd5207c2ca22992dc11132c7444c62f0cd372cbb75e1ee"
+  }
+}

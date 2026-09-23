@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.classet.tutor.service.TutorServiceTest" tests="19" skipped="0" failures="0" errors="0" timestamp="2026-09-22T23:59:54.760Z" hostname="DESKTOP-MS327CL" time="0.305">
+  <properties/>
+  <testcase name="serviceNeverOpensATransactionAroundTheModelCall()" classname="com.classet.tutor.service.TutorServiceTest" time="0.071"/>
+  <testcase name="groundedModelAnswerIsReturnedWithTheNextQuestionOfTheFlow()" classname="com.classet.tutor.service.TutorServiceTest" time="0.031"/>
+  <testcase name="modelCausalLabelAddsTheNoticeWhenTheUserWroteTheGuess()" classname="com.classet.tutor.service.TutorServiceTest" time="0.014"/>
+  <testcase name="issueLookupFailureStillAnswersWithoutEvents()" classname="com.classet.tutor.service.TutorServiceTest" time="0.018"/>
+  <testcase name="modelFailureFallsBackToThePreparedConceptCard()" classname="com.classet.tutor.service.TutorServiceTest" time="0.015"/>
+  <testcase name="firstQuestionAlwaysComesFromTheServer()" classname="com.classet.tutor.service.TutorServiceTest" time="0.013"/>
+  <testcase name="dontKnowFallbackUsesTheEasierWords()" classname="com.classet.tutor.service.TutorServiceTest" time="0.009"/>
+  <testcase name="blankQuestionTextIsNotSentToTheModel()" classname="com.classet.tutor.service.TutorServiceTest" time="0.012"/>
+  <testcase name="extraChipsAreTrimmedInsteadOfDroppingTheAnswer()" classname="com.classet.tutor.service.TutorServiceTest" time="0.011"/>
+  <testcase name="modelCausalLabelIsIgnoredWhenTheUserOnlyPickedAChoice()" classname="com.classet.tutor.service.TutorServiceTest" time="0.008"/>
+  <testcase name="causalGuessAddsANoticeAndVolatilityTalkAddsItsMisconception()" classname="com.classet.tutor.service.TutorServiceTest" time="0.009"/>
+  <testcase name="rejectsScopesAndChoicesThatAreNotInThePack()" classname="com.classet.tutor.service.TutorServiceTest" time="0.009"/>
+  <testcase name="unreadableOrRuleBreakingAnswersFallBack()" classname="com.classet.tutor.service.TutorServiceTest" time="0.013"/>
+  <testcase name="laterTurnsGiveTheModelTheQuestionTheScreenShowed()" classname="com.classet.tutor.service.TutorServiceTest" time="0.011"/>
+  <testcase name="overviewScopeDoesNotReadIssues()" classname="com.classet.tutor.service.TutorServiceTest" time="0.01"/>
+  <testcase name="disabledTutorIsNotFound()" classname="com.classet.tutor.service.TutorServiceTest" time="0.01"/>
+  <testcase name="adviceRequestsAreRedirectedWithoutCallingTheModel()" classname="com.classet.tutor.service.TutorServiceTest" time="0.008"/>
+  <testcase name="adviceSpottedByTheModelIsRedirected()" classname="com.classet.tutor.service.TutorServiceTest" time="0.009"/>
+  <testcase name="rejectsUnknownQuestionsMissingAnswersAndChoicesOutsideTheFirstQuestion()" classname="com.classet.tutor.service.TutorServiceTest" time="0.013"/>
+  <system-out><![CDATA[2026-09-23T08:59:54.860+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=30f76b2c-8b6f-4a72-97c4-dd30aaefa2e5 source=LLM model=gpt-test latencyMs=2 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.876+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=1422a288-a2ec-4938-bc70-f13edf5fa57d source=LLM model=gpt-test latencyMs=1 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.890+09:00  WARN 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : 튜터: 경제 이슈를 불러오지 못해 사건 층 없이 진행한다 cause=IllegalStateException
+2026-09-23T08:59:54.890+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=a3bbd688-73b7-4d00-8d10-a55c3c559376 source=LLM model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.907+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=30475275-9f04-4420-876e-3a6aff1bb65a source=TEMPLATE_FALLBACK model=gpt-test latencyMs=1 promptTokens=null completionTokens=null reasoningTokens=null codes=[GMS_TRANSPORT_TIMEOUT]
+2026-09-23T08:59:54.925+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=d6ae8a61-e50b-477c-ba37-803eb31bf1e5 source=LLM model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.935+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=e4c902a2-1170-4feb-8863-7a6f50c7e91b source=TEMPLATE_FALLBACK model=gpt-test latencyMs=1 promptTokens=null completionTokens=null reasoningTokens=null codes=[GMS_HTTP_500]
+2026-09-23T08:59:54.948+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=031fa853-aa40-44e0-89f5-b7cddbb6cad1 source=LLM model=gpt-test latencyMs=1 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.959+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=a6b02505-00c7-46d1-91df-72295eac41dc source=LLM model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.966+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=7df532d3-8688-4bdb-b283-9fdb891050da source=LLM model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:54.978+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=2a4c746a-9ea3-4340-9b77-249f8baa605a source=LLM model=gpt-test latencyMs=1 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:55.001+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=fdc0e15b-b2c9-4cde-bdeb-9c10d8060142 source=TEMPLATE_FALLBACK model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[GMS_INVALID_JSON]
+2026-09-23T08:59:55.001+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=809d4f07-d87b-4c68-b1e0-f9d6fce9c82e source=TEMPLATE_FALLBACK model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[explanation:DIGIT]
+2026-09-23T08:59:55.012+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=956dff5b-96ed-43d6-ab10-a56936d0c897 source=LLM model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[]
+2026-09-23T08:59:55.020+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=8a83f3f4-ca7d-4b9b-be54-aee7b846460c source=TEMPLATE_FALLBACK model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[UNKNOWN_FACT_REF, explanation:UNKNOWN_PLACEHOLDER]
+2026-09-23T08:59:55.042+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=afd0c7ac-ac7b-4faa-bc9b-6c5f169cedb0 source=TEMPLATE_REDIRECT model=gpt-test latencyMs=0 promptTokens=null completionTokens=null reasoningTokens=null codes=[ADVICE_FILTER]
+2026-09-23T08:59:55.052+09:00  INFO 16920 --- [classet-backend] [    Test worker] com.classet.tutor.service.TutorService   : tutor turn=2e0eb389-7bd3-4c33-bb56-3e66b677f7d1 source=TEMPLATE_REDIRECT model=gpt-test latencyMs=0 promptTokens=100 completionTokens=50 reasoningTokens=0 codes=[ADVICE_MODEL]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
