@@ -54,6 +54,8 @@ AI/requirements.lock.tmp
 *.csv
 *.parquet
 !**/fixtures/*.csv
+# Explicit synthetic source-policy fixtures must survive a fresh checkout.
+!AI/fixtures/source-policy/synthetic-bundle/*.csv
 # 금 시세는 KRX 로그인 벽으로 스크립트 재수집이 불가능하다.
 # 수동 확보분(48KB)이 레포에 있어야 KRX 계정 없이도 백필이 완주된다
 !Back/data-backfill/seed/*.csv

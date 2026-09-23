@@ -1,0 +1,302 @@
+{
+  "schemaVersion": "source-policy.v1",
+  "purpose": "SYNTHETIC_TEST",
+  "financialDataVersion": "synthetic-policy-test.v1",
+  "versionSha256": "87b359779b45a71c6e6e4a4b1ceadd015cfa8b7917e1e1380059493deae833a0",
+  "sources": {
+    "fixture": {
+      "authority": "SYNTHETIC",
+      "url": null,
+      "publisher": "SYNTHETIC TEST ONLY",
+      "path": "evidence/synthetic-policy.md",
+      "sha256": "23f0a8846844b6f80bf44070b2c3a81fe9639cd8b38a5bb76f8c27adcf6c1254"
+    }
+  },
+  "series": [
+    {
+      "assetId": "SYNTH_STOCK",
+      "assetType": "STOCK",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "synthetic close",
+      "transformation": "PASSTHROUGH",
+      "policy": {
+        "priceBasis": "SPLIT_ADJUSTED_CLOSE",
+        "incomeTreatment": "EXCLUDED",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "review": {
+        "status": "REVIEWED",
+        "reviewedBy": "SYNTHETIC TEST ONLY",
+        "reviewedAt": "2025-09-04"
+      },
+      "evidence": {
+        "priceBasis": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "incomeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "feeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "taxTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "sourceField": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "transformation": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ]
+      }
+    },
+    {
+      "assetId": "SYNTH_ETF",
+      "assetType": "ETF",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "synthetic close",
+      "transformation": "PASSTHROUGH",
+      "policy": {
+        "priceBasis": "SPLIT_ADJUSTED_CLOSE",
+        "incomeTreatment": "EXCLUDED",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "review": {
+        "status": "REVIEWED",
+        "reviewedBy": "SYNTHETIC TEST ONLY",
+        "reviewedAt": "2025-09-04"
+      },
+      "evidence": {
+        "priceBasis": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "incomeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "feeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "taxTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "sourceField": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "transformation": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ]
+      }
+    },
+    {
+      "assetId": "SYNTH_BOND",
+      "assetType": "BOND_REP",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "synthetic close",
+      "transformation": "PASSTHROUGH",
+      "policy": {
+        "priceBasis": "TOTAL_RETURN_INDEX",
+        "incomeTreatment": "REINVESTED",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "review": {
+        "status": "REVIEWED",
+        "reviewedBy": "SYNTHETIC TEST ONLY",
+        "reviewedAt": "2025-09-04"
+      },
+      "evidence": {
+        "priceBasis": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "incomeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "feeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "taxTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "sourceField": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "transformation": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ]
+      }
+    },
+    {
+      "assetId": "SYNTH_GOLD",
+      "assetType": "GOLD_REP",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "synthetic close",
+      "transformation": "PASSTHROUGH",
+      "policy": {
+        "priceBasis": "RAW_CLOSE",
+        "incomeTreatment": "NOT_APPLICABLE",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "review": {
+        "status": "REVIEWED",
+        "reviewedBy": "SYNTHETIC TEST ONLY",
+        "reviewedAt": "2025-09-04"
+      },
+      "evidence": {
+        "priceBasis": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "incomeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "feeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "taxTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "sourceField": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "transformation": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ]
+      }
+    },
+    {
+      "assetId": "CASH",
+      "assetType": "CASH",
+      "from": "2025-09-01",
+      "through": "2025-09-03",
+      "sourceField": "synthetic annual rate",
+      "transformation": "PASSTHROUGH",
+      "policy": {
+        "priceBasis": "ANNUAL_RATE",
+        "incomeTreatment": "NOT_APPLICABLE",
+        "feeTreatment": "EXCLUDED",
+        "taxTreatment": "EXCLUDED"
+      },
+      "review": {
+        "status": "REVIEWED",
+        "reviewedBy": "SYNTHETIC TEST ONLY",
+        "reviewedAt": "2025-09-04"
+      },
+      "evidence": {
+        "priceBasis": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "incomeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "feeTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "taxTreatment": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "sourceField": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ],
+        "transformation": [
+          {
+            "sourceId": "fixture",
+            "locator": "Test extraction and semantics (synthetic fixture only)"
+          }
+        ]
+      }
+    }
+  ]
+}
