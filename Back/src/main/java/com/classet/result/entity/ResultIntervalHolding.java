@@ -12,7 +12,7 @@ import org.springframework.data.domain.Persistable;
 import java.math.BigDecimal;
 
 /**
- * 구간별 종목 성과 분해 (V16 result_interval_holding). 엔진 {@code HoldingContribution}에 대응한다.
+ * 구간별 종목 성과 분해 (V17 result_interval_holding). 엔진 {@code HoldingContribution}에 대응한다.
  * {@link ResultIntervalAsset}의 STOCK 행을 종목별로 나눈 것이라 startRatio·contribution의 합이 그 행과 같다.
  */
 @Entity

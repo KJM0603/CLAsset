@@ -61,9 +61,9 @@ erDiagram
 
 원본 이미지에는 `learning_progress_detail`과 학습 상태 컬럼도 남아 있다. 이는 전체 설계 참고용이며 V1 포함을 뜻하지 않는다. 테스트 답변·Chapter 1 확인 문제 응답은 API v4대로 DB에 저장하지 않는다.
 
-## V16 종목별 성과 분해 (S15P21A607-226)
+## V17 종목별 성과 분해 (S15P21A607-226)
 
-`result_interval_asset`·`result_asset_ratio`는 ETF·단일종목을 STOCK 하나로 합산한다. V16은 이를 실행 당시 담은 종목(`stock_asset`) 단위로 나누는 2개 표를 더한다. 상세는 [holding-contribution-226.md](../holding-contribution-226.md)에 있다.
+`result_interval_asset`·`result_asset_ratio`는 ETF·단일종목을 STOCK 하나로 합산한다. V17은 이를 실행 당시 담은 종목(`stock_asset`) 단위로 나누는 2개 표를 더한다. 상세는 [holding-contribution-226.md](../holding-contribution-226.md)에 있다.
 
 | 테이블 | 역할 | 관계·제약 |
 | --- | --- | --- |

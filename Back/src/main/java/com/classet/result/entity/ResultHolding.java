@@ -12,7 +12,7 @@ import org.springframework.data.domain.Persistable;
 import java.math.BigDecimal;
 
 /**
- * 전체 기간 종목별 성과 분해 (V16 result_holding). 엔진 {@code BacktestResult.holdings}에 대응한다.
+ * 전체 기간 종목별 성과 분해 (V17 result_holding). 엔진 {@code BacktestResult.holdings}에 대응한다.
  * 결과당 담은 ETF·단일종목 수만큼 행이 있고, 사용자 실행 결과에만 저장한다.
  *
  * <p>startRatio는 포트폴리오 전체 대비 비중이다. 종목 안에는 매매가 없어 returnRate는 가격 수익률이며 늘 있다.

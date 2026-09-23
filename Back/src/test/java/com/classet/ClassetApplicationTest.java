@@ -163,7 +163,7 @@ class ClassetApplicationTest {
     void schemaContainsExactlyTheAgreedTables() {
         // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5 + V6 경제 이슈 3 + V11 파생 메타데이터 3
         // + V15 종목 프로필 1 (표시 전용. 가격 데이터 계약과 분리돼 있어 FK 가 없다)
-        // + V16 종목별 성과 분해 2
+        // + V17 종목별 성과 분해 2
         assertThat(jdbcTemplate.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
                         + "AND tablename <> 'flyway_schema_history'", String.class))
@@ -329,7 +329,7 @@ class ClassetApplicationTest {
 
     @Test
     void detailTableKeysLeadWithParentIdForIndexedLookups() {
-        // 조회가 전부 부모 id 기준이라 복합 PK의 선행 컬럼이 부모 id여야 PK 인덱스를 탄다 (V2·V3·V16)
+        // 조회가 전부 부모 id 기준이라 복합 PK의 선행 컬럼이 부모 id여야 PK 인덱스를 탄다 (V2·V3·V17)
         assertThat(firstPrimaryKeyColumn("result_daily_value")).isEqualTo("result_id");
         assertThat(firstPrimaryKeyColumn("result_asset_ratio")).isEqualTo("result_id");
         assertThat(firstPrimaryKeyColumn("result_interval_asset")).isEqualTo("interval_id");

@@ -29,13 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * T16: 종목별 성과 기여 — 주식 자산군 기여를 ETF·단일종목별로 나눈다.
+ * T17: 종목별 성과 기여 — 주식 자산군 기여를 ETF·단일종목별로 나눈다.
  *
  * 합성 픽스처: 주중 400거래일(2020-01-02 ~ 2021-07-14). 채권·금 1.0 고정, 콜금리 0이라
  * 주식 밖 자산군의 기여는 늘 0이다.
  * ETF "E"는 꾸준히 오르고, 단일종목 "A"는 t=250까지 오른 뒤 떨어지며, "B"는 꾸준히 내린다.
  */
-class T16HoldingContributionTest {
+class T17HoldingContributionTest {
 
     private static final LocalDate START = LocalDate.of(2020, 1, 2);
     private static final int DAYS = 400;
@@ -63,9 +63,9 @@ class T16HoldingContributionTest {
 
     private BacktestEngine engine() {
         FixturePrices prices = new FixturePrices()
-                .put("E", series(T16HoldingContributionTest::unitE))
-                .put("A", series(T16HoldingContributionTest::unitA))
-                .put("B", series(T16HoldingContributionTest::unitB))
+                .put("E", series(T17HoldingContributionTest::unitE))
+                .put("A", series(T17HoldingContributionTest::unitA))
+                .put("B", series(T17HoldingContributionTest::unitB))
                 .putFlat("BOND_REP", AXIS, 1.0)
                 .putFlat("GOLD_REP", AXIS, 1.0);
         return new BacktestEngine(prices, new FixtureCalendar(), new FixtureRates(0.0),
@@ -89,7 +89,7 @@ class T16HoldingContributionTest {
 
     @ParameterizedTest
     @EnumSource(RebalancingPolicy.class)
-    @DisplayName("T16: 구간마다 Σ종목 기여 = STOCK 기여, Σ종목 시작 비중 = STOCK 시작 비중")
+    @DisplayName("T17: 구간마다 Σ종목 기여 = STOCK 기여, Σ종목 시작 비중 = STOCK 시작 비중")
     void holdingsSumToStockClass(RebalancingPolicy policy) {
         BacktestResult r = engine().run(basket(policy));
         assertFalse(r.intervals().isEmpty());
@@ -106,14 +106,14 @@ class T16HoldingContributionTest {
     }
 
     @Test
-    @DisplayName("T16: 종목 구간 수익률은 가격 수익률이다")
+    @DisplayName("T17: 종목 구간 수익률은 가격 수익률이다")
     void intervalReturnIsPriceReturn() {
         BacktestResult r = engine().run(basket(RebalancingPolicy.QUARTERLY));
         for (IntervalReport interval : r.intervals()) {
             int s = AXIS.indexOf(interval.start());
             int e = AXIS.indexOf(interval.end());
             List<IntToDoubleFunction> units = List.of(
-                    T16HoldingContributionTest::unitE, T16HoldingContributionTest::unitA, T16HoldingContributionTest::unitB);
+                    T17HoldingContributionTest::unitE, T17HoldingContributionTest::unitA, T17HoldingContributionTest::unitB);
             for (int i = 0; i < units.size(); i++) {
                 double expected = units.get(i).applyAsDouble(e) / units.get(i).applyAsDouble(s) - 1.0;
                 assertEquals(expected, interval.holdings().get(i).intervalReturn(), 1e-9, interval.types() + " #" + i);
@@ -122,7 +122,7 @@ class T16HoldingContributionTest {
     }
 
     @Test
-    @DisplayName("T16: 전체 기간 매수 후 보유 손계산 — 기여 = 투자 비중 × 종목 수익률")
+    @DisplayName("T17: 전체 기간 매수 후 보유 손계산 — 기여 = 투자 비중 × 종목 수익률")
     void fullPeriodBuyAndHoldHandCalc() {
         BacktestResult r = engine().run(basket(RebalancingPolicy.NONE));
         int last = DAYS - 1;
@@ -139,7 +139,7 @@ class T16HoldingContributionTest {
 
     @ParameterizedTest
     @EnumSource(RebalancingPolicy.class)
-    @DisplayName("T16: 전체 기간 Σ종목 기여 = 포트폴리오 수익률 (주식 밖 자산군은 수익 0)")
+    @DisplayName("T17: 전체 기간 Σ종목 기여 = 포트폴리오 수익률 (주식 밖 자산군은 수익 0)")
     void fullPeriodHoldingsExplainReturn(RebalancingPolicy policy) {
         BacktestResult r = engine().run(basket(policy));
         double sum = r.holdings().stream().mapToDouble(HoldingContribution::contribution).sum();
@@ -147,7 +147,7 @@ class T16HoldingContributionTest {
     }
 
     @Test
-    @DisplayName("T16: 같은 종목이 두 번 들어오면 하나로 합친다")
+    @DisplayName("T17: 같은 종목이 두 번 들어오면 하나로 합친다")
     void duplicateHoldingsMerge() {
         BacktestSpec twice = new BacktestSpec(1_000_000L, START, END,
                 List.of(), List.of(new Holding("A", 300_000L), new Holding("A", 200_000L)),
@@ -158,7 +158,7 @@ class T16HoldingContributionTest {
     }
 
     @Test
-    @DisplayName("T16: 주식에 투자하지 않으면 종목 분해는 비어 있다")
+    @DisplayName("T17: 주식에 투자하지 않으면 종목 분해는 비어 있다")
     void noStockNoHoldings() {
         BacktestSpec bondOnly = new BacktestSpec(1_000_000L, START, END,
                 List.of(), List.of(), 1_000_000L, 0L, 0L);
