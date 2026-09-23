@@ -24,6 +24,9 @@ import {
 } from '@/features/interpretation/model';
 import { useResultInterpretation } from '@/features/interpretation/useResultInterpretation';
 import ComparisonSection from '@/features/rehearsal/ComparisonSection';
+import HoldingContributionList, {
+  hasHoldingBreakdown,
+} from '@/features/rehearsal/HoldingContributionList';
 import { allocationRatios, assetGroups } from '@/features/rehearsal/allocation';
 import { comparisonName } from '@/features/rehearsal/comparisonLabels';
 import {
@@ -368,6 +371,16 @@ function IntervalSection({
               </p>
               {interval.assets.length > 0 && (
                 <IntervalAssets assets={interval.assets} />
+              )}
+              {hasHoldingBreakdown(interval.holdings) && (
+                <details className="mt-3 rounded-control bg-surface-2 px-3 py-2">
+                  <summary className="cursor-pointer text-caption font-semibold text-text-2">
+                    주식 안에서 종목별로 보기 ({interval.holdings.length}개)
+                  </summary>
+                  <div className="mt-3">
+                    <HoldingContributionList holdings={interval.holdings} />
+                  </div>
+                </details>
               )}
               {/* 해석의 구간 범위(I1~I3)는 이 카드와 같은 화면 번호 순서다. */}
               <Button
@@ -992,6 +1005,19 @@ function RehearsalResultPageContent({
           </Card>
         </div>
       </div>
+
+      {hasHoldingBreakdown(execution.holdings) && (
+        <Card className="mt-6">
+          <h2 className="text-title text-text-1">종목별 성과 기여</h2>
+          <p className="mt-2 text-body text-text-3">
+            전체 기간 동안 주식 자산군이 낸 성과를 담은 종목별로 나눴어요.
+            수익률이 커도 비중이 작으면 포트폴리오에 더해진 몫(기여)은 작아요.
+          </p>
+          <div className="mt-5">
+            <HoldingContributionList holdings={execution.holdings} />
+          </div>
+        </Card>
+      )}
 
       <IntervalSection
         intervals={execution.intervals}
