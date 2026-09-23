@@ -6,6 +6,7 @@ import type {
   ArchiveLoadResponse,
   BacktestRequest,
   ExecutionResultResponse,
+  HoldingContribution,
   ResultComparisonResponse,
   RebalancingPolicy,
   ResultGraphResponse,
@@ -875,6 +876,14 @@ export async function handleRehearsalRequest(
     { type: 'GOLD', ratio: body.goldAmount / body.totalAmount },
     { type: 'CASH', ratio: body.cashAmount / body.totalAmount },
   ];
+  const holdingInputs = (['ETF', 'STOCK'] as const).flatMap((type) =>
+    (type === 'ETF' ? body.etf : body.stocks).map((asset) => ({
+      type,
+      code: asset.code,
+      name: assets[type].find((item) => item.code === asset.code)!.name,
+      amount: asset.amount,
+    })),
+  );
   const result: ExecutionResultResponse = {
     portfolioId,
     resultId: portfolioId,
@@ -883,14 +892,7 @@ export async function handleRehearsalRequest(
       startDate: body.startDate,
       endDate: body.endDate,
       assets: [
-        ...(['ETF', 'STOCK'] as const).flatMap((type) =>
-          (type === 'ETF' ? body.etf : body.stocks).map((asset) => ({
-            type,
-            code: asset.code,
-            name: assets[type].find((item) => item.code === asset.code)!.name,
-            amount: asset.amount,
-          })),
-        ),
+        ...holdingInputs,
         { type: 'BOND', amount: body.bondAmount },
         { type: 'GOLD', amount: body.goldAmount },
         { type: 'CASH', amount: body.cashAmount },
@@ -915,7 +917,17 @@ export async function handleRehearsalRequest(
         issueDataVersion: 'fixture-handoff.v2',
       },
     },
-    intervals: mockIntervals(dailyPoints, endAssetRatios),
+    intervals: mockIntervals(
+      dailyPoints,
+      endAssetRatios,
+      holdingInputs,
+      body.totalAmount,
+    ),
+    holdings: mockHoldings(
+      holdingInputs,
+      body.totalAmount,
+      finalValue / body.totalAmount - 1,
+    ),
   };
   executionResults.set(portfolioId, result);
   resultGraphs.set(portfolioId, {
@@ -979,6 +991,8 @@ function mockMaxDrawdown(points: { date: string; value: number }[]) {
 function mockIntervals(
   points: { date: string; value: number }[],
   ratios: { type: AssetGroup; ratio: number }[],
+  holdingInputs: HoldingInput[],
+  totalAmount: number,
 ): ExecutionResultResponse['intervals'] {
   if (points.length < 40) return [];
   const drawdown = mockMaxDrawdown(points);
@@ -1007,6 +1021,7 @@ function mockIntervals(
       endDate: at(mddTo).date,
       returnRate: drawdown.rate,
       assets: assetsOf(drawdown.rate),
+      holdings: mockHoldings(holdingInputs, totalAmount, drawdown.rate),
     },
     {
       intervalId: 2,
@@ -1015,6 +1030,11 @@ function mockIntervals(
       endDate: at(mddFrom + 23).date,
       returnRate: rangeRate(mddFrom + 3, mddFrom + 23),
       assets: assetsOf(rangeRate(mddFrom + 3, mddFrom + 23)),
+      holdings: mockHoldings(
+        holdingInputs,
+        totalAmount,
+        rangeRate(mddFrom + 3, mddFrom + 23),
+      ),
     },
     {
       intervalId: 3,
@@ -1023,8 +1043,52 @@ function mockIntervals(
       endDate: at(upTo).date,
       returnRate: rangeRate(upFrom, upTo),
       assets: assetsOf(rangeRate(upFrom, upTo)),
+      holdings: mockHoldings(
+        holdingInputs,
+        totalAmount,
+        rangeRate(upFrom, upTo),
+      ),
     },
   ];
+}
+
+interface HoldingInput {
+  type: AssetType;
+  code: string;
+  name: string;
+  amount: number;
+}
+
+/**
+ * 시연용 종목 분해. 담은 순서에 따라 수익률을 벌려 종목마다 다르게 보이게 하되,
+ * 금액 가중 평균이 주식 자산군 수익률(rate)과 같아 기여 합이 STOCK 기여와 맞는다.
+ */
+function mockHoldings(
+  items: HoldingInput[],
+  totalAmount: number,
+  rate: number,
+): HoldingContribution[] {
+  const stockTotal = items.reduce((sum, item) => sum + item.amount, 0);
+  if (stockTotal === 0) return [];
+  const center = items.reduce(
+    (sum, item, index) => sum + (item.amount / stockTotal) * index,
+    0,
+  );
+  return items
+    .filter((item) => item.amount > 0)
+    .map((item) => {
+      const index = items.indexOf(item);
+      const returnRate = rate * (1 + 0.8 * (index - center));
+      const ratio = item.amount / totalAmount;
+      return {
+        type: item.type,
+        code: item.code,
+        name: item.name,
+        ratio,
+        returnRate,
+        contribution: ratio * returnRate,
+      };
+    });
 }
 
 /**

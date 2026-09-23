@@ -109,7 +109,25 @@ export interface ExecutionResultResponse {
       returnRate: number | null;
       contribution: number;
     }>;
+    /** assets의 STOCK을 종목별로 나눈 것. 비교 결과와 종목 분해 이전 결과는 빈 배열이거나 없다. */
+    holdings?: HoldingContribution[];
   }>;
+  /** 전체 기간 종목별 분해. 주식 미투자와 종목 분해 이전 결과는 빈 배열이거나 없다. */
+  holdings?: HoldingContribution[];
+}
+
+/**
+ * 주식 자산군 안의 한 종목. ratio는 포트폴리오 전체 대비 기간 시작 비중이고,
+ * 같은 기간 종목의 ratio·contribution 합은 STOCK 자산군의 값과 같다.
+ * 종목 안에는 매매가 없어 returnRate는 가격 수익률이며 null이 아니다.
+ */
+export interface HoldingContribution {
+  type: AssetType;
+  code: string;
+  name: string;
+  ratio: number;
+  returnRate: number;
+  contribution: number;
 }
 
 export interface ResultGraphResponse {
