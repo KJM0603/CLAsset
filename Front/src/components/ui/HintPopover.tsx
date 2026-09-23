@@ -14,20 +14,40 @@ interface HintPopoverProps {
   label: string;
   /** 펼쳤을 때 보여 줄 설명. */
   children: ReactNode;
+  /**
+   * warning은 읽을 때 조심할 점(!), info는 화면이 어떻게 만들어졌는지(i)다.
+   * 주의가 아닌 설명까지 경고색으로 두면 경고가 흔해져 정작 주의할 곳이 묻힌다.
+   */
+  tone?: 'warning' | 'info';
 }
+
+const tones = {
+  warning: {
+    button: 'text-warning hover:bg-warning-bg',
+    panel: 'border-warning-border bg-warning-bg text-warning-text',
+  },
+  info: {
+    button: 'text-primary hover:bg-tint',
+    panel: 'border-tint-border bg-tint-weak text-on-tint',
+  },
+} as const;
 
 /** 펼친 설명이 화면 가장자리에 붙지 않게 남겨 두는 여백. */
 const GUTTER = 12;
 
 /**
- * 제목 옆에 붙는 (!) 아이콘. 눌러서 보조 설명을 펼친다.
+ * 제목 옆에 붙는 (!)·(i) 아이콘. 눌러서 보조 설명을 펼친다.
  *
  * 마우스는 올리면, 키보드는 초점이 오면, 터치는 눌러서 연다. hover만으로 여는 툴팁은
  * 터치와 키보드에서 아예 닿을 수 없어 세 경로를 모두 연다. Escape와 바깥 누르기로 닫는다.
  *
  * 숨겨도 손해가 없는 설명에만 쓴다. 안 보면 화면을 잘못 읽게 되는 문장은 접지 말고 펼쳐 둔다.
  */
-export default function HintPopover({ label, children }: HintPopoverProps) {
+export default function HintPopover({
+  label,
+  children,
+  tone = 'warning',
+}: HintPopoverProps) {
   const panelId = useId();
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
@@ -50,7 +70,13 @@ export default function HintPopover({ label, children }: HintPopoverProps) {
     const clamp = () => {
       panel.style.transform = '';
       const { left, right } = panel.getBoundingClientRect();
-      const overRight = right - (window.innerWidth - GUTTER);
+      /*
+       * innerWidth가 아니라 clientWidth로 잰다. 모바일 브라우저는 넘친 내용까지 담으려고
+       * innerWidth를 늘리는데, 넘친 것이 바로 이 설명이라 innerWidth로 재면 제 넘침을 못 본다.
+       */
+      const viewportWidth =
+        document.documentElement.clientWidth || window.innerWidth;
+      const overRight = right - (viewportWidth - GUTTER);
       const overLeft = GUTTER - left;
       const shift = overRight > 0 ? -overRight : overLeft > 0 ? overLeft : 0;
       if (shift !== 0) panel.style.transform = `translateX(${shift}px)`;
@@ -113,7 +139,7 @@ export default function HintPopover({ label, children }: HintPopoverProps) {
          * 보이는 아이콘은 제목에 묻히지 않을 만큼만 두고, 누르는 자리는 손가락 기준인
          * spacing-touch까지 넓힌다. 실제 요소를 키우면 제목 줄 높이가 따라 늘어난다.
          */
-        className="relative flex size-full items-center justify-center rounded-full text-warning transition-colors hover:bg-warning-bg after:absolute after:top-1/2 after:left-1/2 after:size-touch after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
+        className={`relative flex size-full items-center justify-center rounded-full transition-colors ${tones[tone].button} after:absolute after:top-1/2 after:left-1/2 after:size-touch after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']`}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-full">
           <circle
@@ -124,13 +150,27 @@ export default function HintPopover({ label, children }: HintPopoverProps) {
             stroke="currentColor"
             strokeWidth="1.7"
           />
-          <path
-            d="M10 5.4v5.4"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle cx="10" cy="14.2" r="1.15" fill="currentColor" />
+          {tone === 'info' ? (
+            <>
+              <circle cx="10" cy="5.8" r="1.15" fill="currentColor" />
+              <path
+                d="M10 9.2v5.4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </>
+          ) : (
+            <>
+              <path
+                d="M10 5.4v5.4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle cx="10" cy="14.2" r="1.15" fill="currentColor" />
+            </>
+          )}
         </svg>
       </button>
       {open && (
@@ -138,7 +178,7 @@ export default function HintPopover({ label, children }: HintPopoverProps) {
           ref={panelRef}
           id={panelId}
           role="note"
-          className="absolute top-full left-0 z-10 mt-2 block w-68 max-w-[calc(100vw-1.5rem)] rounded-control border border-warning-border bg-warning-bg p-4 text-caption font-normal text-warning-text shadow-control"
+          className={`absolute top-full left-0 z-10 mt-2 block w-68 max-w-[calc(100vw-1.5rem)] rounded-control border p-4 text-caption font-normal shadow-control ${tones[tone].panel}`}
         >
           {children}
         </span>

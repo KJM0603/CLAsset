@@ -9,6 +9,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/Spinner';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { getIssueDetail } from '@/features/rehearsal/api';
+import DataSourceNotice from '@/features/rehearsal/DataSourceNotice';
 import FactSourceLinks from '@/features/rehearsal/FactSourceLinks';
 import {
   assetGroupName,
@@ -224,6 +225,7 @@ export default function IssueDetailPage() {
         />
       )}
       {!loading && !error && issue && <IssueDetail issue={issue} />}
+      <DataSourceNotice className="mt-6" />
     </main>
   );
 }

@@ -39,6 +39,8 @@ import {
   valueTone,
 } from '@/features/rehearsal/format';
 
+import DataSourceNotice from '@/features/rehearsal/DataSourceNotice';
+import IssueSelectionHint from '@/features/rehearsal/IssueSelectionHint';
 import SaveStrategyDialog from '@/features/rehearsal/SaveStrategyDialog';
 import {
   getResultComparison,
@@ -233,6 +235,9 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
       <Card className="mt-6">
         <h2 className="text-title text-text-1">
           주요 변동 구간과 겹치는 경제 이슈
+          <IssueSelectionHint
+            matchingPolicyVersion={response.matchingPolicyVersion}
+          />
         </h2>
         <p className="mt-3 text-body text-text-2">
           경제 이슈 데이터를 준비하고 있어요.
@@ -248,6 +253,9 @@ function IssuesSection({ response, detailState }: IssuesSectionProps) {
     <Card className="mt-6">
       <h2 className="text-title text-text-1">
         주요 변동 구간과 겹치는 경제 이슈
+        <IssueSelectionHint
+          matchingPolicyVersion={response.matchingPolicyVersion}
+        />
       </h2>
       <p className="mt-2 text-body text-text-3">
         날짜가 겹치는 이슈를 보여드리며, 수익률 변화의 원인을 단정하지 않아요.
@@ -1116,6 +1124,8 @@ function RehearsalResultPageContent({
           }}
         />
       )}
+
+      <DataSourceNotice className="mt-6" />
 
       <TutorWidget
         state={interpretation.state}

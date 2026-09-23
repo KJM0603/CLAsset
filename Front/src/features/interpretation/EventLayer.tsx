@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import Spinner from '@/components/ui/Spinner';
 import { dottedDate } from '@/features/rehearsal/format';
+import IssueSelectionHint from '@/features/rehearsal/IssueSelectionHint';
 import type { ResultIssuesResponse } from '@/features/rehearsal/types';
 import { ConceptCard } from './ConceptCard';
 import IssueSummary from './IssueSummary';
@@ -151,6 +152,9 @@ export default function EventLayer(props: EventLayerProps) {
     <section aria-labelledby={headingId}>
       <h3 id={headingId} className="text-subtitle text-text-1">
         출처로 확인한 사건
+        <IssueSelectionHint
+          matchingPolicyVersion={props.issues?.matchingPolicyVersion}
+        />
       </h3>
       <p className="mt-1 text-caption text-text-3">
         이 구간과 날짜가 겹친 경제 이슈를 출처와 함께 보여줘요.
