@@ -1,3 +1,4 @@
+import LearningTutor from '@/features/tutor/LearningTutor';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiError } from '@/api/client';
@@ -419,6 +420,10 @@ function Chapter3Strategy({
     >
       <div className="space-y-5">
         <ChapterBreadcrumb current={3} />
+        <LearningTutor
+          target={{ mode: 'C3_PRE', scenarioId: scenario.scenarioId }}
+          label="전략 선택 전"
+        />
         <div className="-mx-[var(--page-gutter)] -mt-6 border-b border-border bg-card px-[var(--page-gutter)] py-4 md:hidden">
           <p className="text-caption">
             <strong className="text-primary-hover">CHAPTER 3</strong>

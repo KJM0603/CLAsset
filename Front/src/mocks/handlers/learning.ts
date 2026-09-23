@@ -338,6 +338,12 @@ export async function handleLearningRequest(
   scenario: MockScenario | null,
 ): Promise<Response | null> {
   const { pathname } = new URL(request.url);
+  if (
+    pathname === '/api/tutor/learning/capabilities' &&
+    request.method === 'GET'
+  ) {
+    return Response.json({ tutorAvailable: false });
+  }
   if (pathname === '/api/learning/progress') {
     if (request.method === 'GET') return Response.json(progress);
     if (request.method !== 'PUT') return null;
@@ -399,7 +405,10 @@ export async function handleLearningRequest(
     if (scenario === 'chapter3-asset-empty') return Response.json([]);
     return Response.json(mockChapter3Assets[type]);
   }
-  const backtestMatch = SCENARIO_BACKTEST_PATH.exec(pathname);
+  const tutorBacktestMatch =
+    /^\/api\/tutor\/learning\/backtests\/([^/]+)$/.exec(pathname);
+  const backtestMatch =
+    SCENARIO_BACKTEST_PATH.exec(pathname) ?? tutorBacktestMatch;
   if (backtestMatch) {
     if (request.method !== 'POST') return null;
     if (backtestMatch[1] !== mockChapter3Scenario.scenarioId)
@@ -413,7 +422,11 @@ export async function handleLearningRequest(
         'AMOUNT_SUM_MISMATCH',
         '전체 배분금액의 합계는 10,000,000원이어야 합니다.',
       );
-    return Response.json(mockChapter3Backtest);
+    return Response.json(
+      tutorBacktestMatch
+        ? { execution: mockChapter3Backtest, tutorToken: null }
+        : mockChapter3Backtest,
+    );
   }
   const completeMatch = COMPLETE_PATH.exec(pathname);
   if (completeMatch) {

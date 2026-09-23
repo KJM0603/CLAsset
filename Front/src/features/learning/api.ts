@@ -102,12 +102,16 @@ export function getChapter3Assets(
  * Chapter 3 전용 실행. 결과를 저장하지 않으므로 응답에 portfolioId가 없고,
  * 기간·초기 투자금·운용 조건은 서버가 시나리오에서 가져온다.
  */
-export function runChapter3Backtest(
+export async function runChapter3Backtest(
   scenarioId: string,
   body: Chapter3BacktestRequest,
-) {
-  return apiRequest<Chapter3BacktestResponse>(
-    `/api/learning/chapters/3/scenarios/${encodeURIComponent(scenarioId)}/backtest`,
-    { method: 'POST', body },
-  );
+): Promise<Chapter3BacktestResponse> {
+  const result = await apiRequest<{
+    execution: Chapter3BacktestResponse;
+    tutorToken: string | null;
+  }>(`/api/tutor/learning/backtests/${encodeURIComponent(scenarioId)}`, {
+    method: 'POST',
+    body,
+  });
+  return { ...result.execution, tutorToken: result.tutorToken };
 }

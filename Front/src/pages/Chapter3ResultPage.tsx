@@ -1,3 +1,5 @@
+import CalculationPolicyNotice from '@/features/rehearsal/CalculationPolicyNotice';
+import LearningTutor from '@/features/tutor/LearningTutor';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import Badge from '@/components/ui/Badge';
@@ -43,7 +45,7 @@ export default function Chapter3ResultPage() {
   // 수료는 이 화면의 버튼으로 남기므로 진입 조건은 해금까지만 본다.
   const gate = useChapterGate((status) => isChapterUnlocked(status, 3));
   const { status, complete } = useLearningStatus();
-  // 저장하지 않는 결과라 이 탭의 sessionStorage가 유일한 출처다.
+  // 결과 화면은 탭의 응답으로 복원한다. 챗봇 계산 사실은 tutorToken으로 서버에서 따로 확인한다.
   const [execution] = useState(() => readChapter3Result(scenarioId));
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
@@ -85,6 +87,16 @@ export default function Chapter3ResultPage() {
   return (
     <section className="pb-28 text-text-1 lg:pb-0">
       <ChapterBreadcrumb current={3} />
+      {execution.tutorToken && (
+        <LearningTutor
+          target={{
+            mode: 'C3_RESULT',
+            scenarioId: scenario.scenarioId,
+            resultToken: execution.tutorToken,
+          }}
+          label="내 전략 결과"
+        />
+      )}
       <Badge className="md:mt-5">Chapter 3 · 학습 결과</Badge>
       <h1
         ref={heading}
@@ -124,6 +136,8 @@ export default function Chapter3ResultPage() {
           </strong>
         </Card>
       </div>
+
+      <CalculationPolicyNotice policy={result.versions?.calculationPolicy} />
 
       <div className="mt-6 space-y-4">
         <Card>
