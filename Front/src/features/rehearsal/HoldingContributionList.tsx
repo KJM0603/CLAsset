@@ -11,7 +11,9 @@ const typeNames: Record<HoldingContribution['type'], string> = {
 /**
  * 주식 자산군 기여를 담은 종목별로 나눠 보여 준다.
  *
- * 담은 순서를 그대로 둔다. 기여 순으로 줄 세우면 "이 종목만 뺐으면" 하는 사후 선택으로 읽히기 쉽다.
+ * 구간을 움직인 종목부터 보이도록 기여 순으로 줄 세운다. 상승 구간(`direction="up"`)은 기여가 큰
+ * 순서, 하락 구간(`direction="down"`)은 기여가 가장 낮은(가장 크게 끌어내린) 순서다.
+ * 기여가 같으면 담은 순서를 지킨다.
  * 막대는 0을 가운데 두고 상승 기여는 오른쪽, 하락 기여는 왼쪽으로 뻗는다.
  * 길이는 목록 안에서 기여 크기를 견주기만 하며 절대 크기를 나타내지 않는다.
  *
@@ -24,9 +26,11 @@ const typeNames: Record<HoldingContribution['type'], string> = {
  */
 export default function HoldingContributionList({
   holdings,
+  direction,
   visibleCount = 5,
 }: {
   holdings: HoldingContribution[];
+  direction: 'up' | 'down';
   visibleCount?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -50,8 +54,14 @@ export default function HoldingContributionList({
   const largest = Math.max(...holdings.map((h) => Math.abs(h.contribution)), 0);
   const total = holdings.reduce((sum, h) => sum + h.contribution, 0);
   const hiddenCount = Math.max(holdings.length - visibleCount, 0);
+  // Array.prototype.sort 는 안정 정렬이라 기여가 같으면 담은 순서가 남는다
+  const sorted = [...holdings].sort((a, b) =>
+    direction === 'up'
+      ? b.contribution - a.contribution
+      : a.contribution - b.contribution,
+  );
   const shown =
-    expanded || hiddenCount === 0 ? holdings : holdings.slice(0, visibleCount);
+    expanded || hiddenCount === 0 ? sorted : sorted.slice(0, visibleCount);
   return (
     <div>
       <ul className="grid gap-y-3">
@@ -109,7 +119,7 @@ export default function HoldingContributionList({
           aria-expanded={expanded}
           onClick={toggle}
         >
-          {expanded ? '접기' : `나머지 ${hiddenCount}개 더 보기`}
+          {expanded ? '접기' : '전체 보기'}
         </Button>
       )}
       <p className="mt-3 flex justify-between gap-3 border-t border-border pt-2 text-caption text-text-3">

@@ -374,10 +374,13 @@ function IntervalSection({
               {hasHoldingBreakdown(interval.holdings) && (
                 <details className="mt-3 rounded-control bg-surface-2 px-3 py-2">
                   <summary className="cursor-pointer text-caption font-semibold text-text-2">
-                    주식 안에서 종목별로 보기 ({interval.holdings.length}개)
+                    주식 안에서 종목별로 보기
                   </summary>
                   <div className="mt-3">
-                    <HoldingContributionList holdings={interval.holdings} />
+                    <HoldingContributionList
+                      holdings={interval.holdings}
+                      direction={interval.returnRate >= 0 ? 'up' : 'down'}
+                    />
                   </div>
                 </details>
               )}
