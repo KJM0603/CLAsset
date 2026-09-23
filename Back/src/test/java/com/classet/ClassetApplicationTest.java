@@ -162,6 +162,7 @@ class ClassetApplicationTest {
     @Test
     void schemaContainsExactlyTheAgreedTables() {
         // V1 핵심 5 + V2 가격 데이터 계약 5 + V3 결과 상세 5 + V6 경제 이슈 3 + V11 파생 메타데이터 3
+        // + V15 종목 프로필 1 (표시 전용. 가격 데이터 계약과 분리돼 있어 FK 가 없다)
         assertThat(jdbcTemplate.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
                         + "AND tablename <> 'flyway_schema_history'", String.class))
@@ -173,7 +174,8 @@ class ClassetApplicationTest {
                         "result_asset_ratio", "result_daily_value",
                         "issue_dataset_version", "economic_issue", "issue_import_attempt",
                         "learning_response", "learning_response_item",
-                        "learning_chapter_completion");
+                        "learning_chapter_completion",
+                        "asset_profile");
         assertThat(jdbcTemplate.queryForList(
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'learning_progress'", String.class))

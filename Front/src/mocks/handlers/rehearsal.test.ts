@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AssetResponse } from '@/features/rehearsal/types';
 import { handleRehearsalRequest } from './rehearsal';
 const query = (startDate = '2020-01-01', endDate = '2025-01-01') =>
   new Request(
@@ -48,12 +49,36 @@ describe('전략 실험실 목 API', () => {
     ).toBe(400);
   });
   it('분석 기간에 따라 종목이 달라진다', async () => {
-    expect(
-      await (await handleRehearsalRequest(query(), null))!.json(),
-    ).toHaveLength(1);
-    expect(
-      await (await handleRehearsalRequest(query('2022-01-01'), null))!.json(),
-    ).toHaveLength(2);
+    // 목 종목이 늘어도 깨지지 않게 개수가 아니라 포함 관계로 본다.
+    const codes = async (startDate?: string) =>
+      (
+        (await (await handleRehearsalRequest(
+          query(startDate),
+          null,
+        ))!.json()) as AssetResponse[]
+      ).map((asset) => asset.code);
+
+    const earlier = await codes();
+    const later = await codes('2022-01-01');
+
+    expect(later.length).toBeGreaterThan(earlier.length);
+    expect(later).toEqual(expect.arrayContaining(earlier));
+    // 늦게 상장한 종목은 이른 시작일 목록에 없다.
+    expect(earlier).not.toContain('323410');
+    expect(later).toContain('323410');
+  });
+
+  it('선택 화면이 거르기에 쓰는 분류를 함께 내려준다', async () => {
+    const assets = (await (await handleRehearsalRequest(
+      query(),
+      null,
+    ))!.json()) as AssetResponse[];
+
+    expect(assets.every((asset) => 'category' in asset)).toBe(true);
+    const samsung = assets.find((asset) => asset.code === '005930');
+    // 칩은 WICS 대분류로 거르고, 소분류는 목록 한 줄에 그대로 보여준다.
+    expect(samsung?.category).toBe('IT');
+    expect(samsung?.industry).toBe('반도체와반도체장비');
   });
   it('빈 목록과 오류를 구분한다', async () => {
     expect(

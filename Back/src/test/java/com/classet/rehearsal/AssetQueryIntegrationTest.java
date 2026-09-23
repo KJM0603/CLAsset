@@ -1,6 +1,7 @@
 package com.classet.rehearsal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.classet.rehearsal.dto.AssetQueryRequest;
 import com.classet.rehearsal.dto.AssetResponse;
@@ -24,7 +25,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
-/** 리허설 종목 조회가 전체 기간의 범위·연속 결측·유형·정렬 규칙을 DB에서 지키는지 검증한다. */
+/** 리허설 종목 조회가 전체 기간의 범위·연속 결측·유형과 규모 우선 정렬, 화면 필터용 분류 전달을 DB에서 지키는지 검증한다. */
 @ActiveProfiles("prod")
 @SpringBootTest
 @Testcontainers
@@ -114,15 +115,77 @@ class AssetQueryIntegrationTest {
     }
 
     @Test
-    void 전체_기간_범위와_연속_결측_한도를_적용해_이름과_코드순으로_반환한다() {
+    void 프로필이_없는_종목끼리는_전체_기간_규칙을_적용해_이름과_코드순으로_반환한다() {
+        clearAssetProfiles();
+
         assertThat(service.findSelectable(query(
                 AssetQueryRequest.Type.ETF,
                 LocalDate.of(2020, 2, 19),
                 LocalDate.of(2020, 3, 23))))
                 .containsExactly(
-                        new AssetResponse("000001", "공통 이름"),
-                        new AssetResponse("069500", "공통 이름"),
-                        new AssetResponse("111111", "허용 결측"));
+                        new AssetResponse("000001", "공통 이름", null, null),
+                        new AssetResponse("069500", "공통 이름", null, null),
+                        new AssetResponse("111111", "허용 결측", null, null));
+    }
+
+    /** 목록이 수백 개라 이름순으로는 담으려는 주요 종목에 닿지 못한다. 규모가 큰 것부터 준다. */
+    @Test
+    void 규모가_큰_종목부터_반환하고_규모를_모르는_종목은_뒤로_보낸다() {
+        seedProfiles();
+
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.ETF,
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23))))
+                .extracting(AssetResponse::code)
+                .containsExactly("111111", "069500", "000001");
+    }
+
+    /** 거르기는 정렬과 달리 순서로 전달할 수 없다. 분류가 항목마다 실려 나가야 한다. */
+    @Test
+    void 화면_거르기용_분류와_소분류를_항목마다_함께_반환한다() {
+        seedProfiles();
+
+        assertThat(service.findSelectable(query(
+                AssetQueryRequest.Type.ETF,
+                LocalDate.of(2020, 2, 19),
+                LocalDate.of(2020, 3, 23))))
+                .extracting(
+                        AssetResponse::code, AssetResponse::category, AssetResponse::industry)
+                .containsExactly(
+                        tuple("111111", "국내 업종·테마", null),
+                        tuple("069500", "국내 시장지수", null),
+                        tuple("000001", null, null));
+    }
+
+    /** 프로필 스냅샷은 마이그레이션이 싣고 온다. 재생성이 어긋나면 화면 정렬과 필터가 통째로 빈다. */
+    @Test
+    void 마이그레이션이_실어_온_프로필_스냅샷을_그대로_쓴다() {
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM asset_profile WHERE type = 'ETF'", Integer.class))
+                .isGreaterThan(100);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM asset_profile WHERE type = 'STOCK'", Integer.class))
+                .isGreaterThan(100);
+        assertThat(jdbc.queryForObject(
+                "SELECT size_won FROM asset_profile WHERE symbol = '069500'", Long.class))
+                .isPositive();
+        // 분류 어휘는 type 마다 다르다. 두 축이 섞이지 않았는지 본다.
+        assertThat(jdbc.queryForList(
+                "SELECT DISTINCT category FROM asset_profile WHERE type = 'ETF'", String.class))
+                .containsExactlyInAnyOrder("국내 시장지수", "국내 업종·테마", "해외 주식");
+        assertThat(jdbc.queryForList(
+                "SELECT DISTINCT category FROM asset_profile WHERE type = 'STOCK'", String.class))
+                .contains("금융", "IT", "소재", "산업재")
+                .doesNotContain("국내 시장지수");
+        // 소분류는 단일종목에만 있다. WICS 를 받아 그대로 싣는다.
+        assertThat(jdbc.queryForObject(
+                "SELECT industry FROM asset_profile WHERE symbol = '005930'", String.class))
+                .isEqualTo("반도체와반도체장비");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM asset_profile WHERE type = 'ETF' AND industry IS NOT NULL",
+                Integer.class))
+                .isZero();
     }
 
     @Test
@@ -141,7 +204,23 @@ class AssetQueryIntegrationTest {
                 AssetQueryRequest.Type.STOCK,
                 LocalDate.of(2020, 2, 19),
                 LocalDate.of(2020, 3, 23))))
-                .containsExactly(new AssetResponse("005930", "삼성전자"));
+                .containsExactly(new AssetResponse("005930", "삼성전자", "IT", "반도체와반도체장비"));
+    }
+
+    /** V15 가 실제 시장 프로필을 싣고 온다. 순서를 직접 지정하는 검증은 그 값에서 출발하지 않는다. */
+    private void clearAssetProfiles() {
+        jdbc.update("DELETE FROM asset_profile");
+    }
+
+    /** 규모와 분류를 한 번에 심는다. 000001 은 프로필이 없는 쪽을 맡는다. */
+    private void seedProfiles() {
+        clearAssetProfiles();
+        jdbc.update("""
+                INSERT INTO asset_profile
+                    (symbol, type, size_won, category, industry, as_of) VALUES
+                    ('069500', 'ETF', 1000000000000, '국내 시장지수', NULL, DATE '2026-09-22'),
+                    ('111111', 'ETF', 3000000000000, '국내 업종·테마', NULL, DATE '2026-09-22')
+                """);
     }
 
     private List<LocalDate> withoutRange(int fromInclusive, int toInclusive) {
