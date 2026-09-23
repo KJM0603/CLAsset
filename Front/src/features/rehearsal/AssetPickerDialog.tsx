@@ -181,10 +181,11 @@ export default function AssetPickerDialog({
                   onChange={(event) => pickCategory(event.target.value)}
                   className="mt-1 h-control w-full rounded-control border border-border bg-card px-3 text-body text-text-1"
                 >
-                  <option value="">전체 {items.length}개</option>
-                  {categoryCounts.map(([category, count]) => (
+                  <option value="">전체</option>
+                  {/* 개수는 아래 "N개 · M개 선택"이 이미 알려 준다. 항목 이름만 둔다. */}
+                  {categoryCounts.map(([category]) => (
                     <option key={category} value={category}>
-                      {category} {count}개
+                      {category}
                     </option>
                   ))}
                 </select>
@@ -204,9 +205,9 @@ export default function AssetPickerDialog({
                       ? '업종을 먼저 골라 주세요'
                       : '전체'}
                   </option>
-                  {industryCounts.map(([name, count]) => (
+                  {industryCounts.map(([name]) => (
                     <option key={name} value={name}>
-                      {name} {count}개
+                      {name}
                     </option>
                   ))}
                 </select>

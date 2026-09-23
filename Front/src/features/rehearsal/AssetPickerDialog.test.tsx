@@ -129,11 +129,12 @@ it('업종으로 걸러내고 전체로 되돌린다', async () => {
     }) as HTMLSelectElement;
 
   // 분류를 모르는 종목도 '기타'로 닿을 수 있어야 목록에서 사라지지 않는다.
+  // 개수는 '{n}개 · {m}개 선택'이 이미 알려 주므로 항목에는 이름만 둔다.
   expect([...sector().options].map((option) => option.textContent)).toEqual([
-    '전체 4개',
-    '경기관련소비재 2개',
-    '건강관리 1개',
-    '기타 1개',
+    '전체',
+    '경기관련소비재',
+    '건강관리',
+    '기타',
   ]);
 
   await user.selectOptions(sector(), '건강관리');
@@ -168,7 +169,7 @@ it('세부 업종은 업종을 고른 뒤에만 고를 수 있다', async () => 
   expect((detail() as HTMLSelectElement).disabled).toBe(false);
   expect(
     [...(detail() as HTMLSelectElement).options].map((o) => o.textContent),
-  ).toEqual(['전체', '자동차 1개', '섬유,의류,신발,호화품 1개']);
+  ).toEqual(['전체', '자동차', '섬유,의류,신발,호화품']);
 
   await user.selectOptions(detail(), '자동차');
   expect(names()).toEqual(['KR모터스000040 · 자동차']);
