@@ -22,8 +22,18 @@ public record TutorModelOutput(
         String feedback,
         String explanation,
         String limit,
-        CheckQuestion checkQuestion
+        CheckQuestion checkQuestion,
+        List<String> knowledgeRefs,
+        String evidenceStatus
 ) {
+
+    /** Legacy v1 payload/fixtures. v2 validation rejects missing evidence fields. */
+    public TutorModelOutput(String intent, String userClaimType, List<String> factRefs, List<Long> issueRefs,
+                            List<String> conceptRefs, List<String> misconceptionRefs, String feedback,
+                            String explanation, String limit, CheckQuestion checkQuestion) {
+        this(intent, userClaimType, factRefs, issueRefs, conceptRefs, misconceptionRefs, feedback,
+                explanation, limit, checkQuestion, List.of(), null);
+    }
 
     public static final String ADVICE_REQUEST = "ADVICE_REQUEST";
     public static final String CAUSAL_GUESS = "CAUSAL_GUESS";
@@ -34,7 +44,8 @@ public record TutorModelOutput(
             return this;
         }
         return new TutorModelOutput(intent, userClaimType, factRefs, issueRefs, conceptRefs, misconceptionRefs,
-                feedback, explanation, limit, new CheckQuestion(checkQuestion.text(), List.copyOf(chips)));
+                feedback, explanation, limit, new CheckQuestion(checkQuestion.text(), List.copyOf(chips)),
+                knowledgeRefs, evidenceStatus);
     }
 
     /** 다음 질문과 사용자가 누를 수 있는 짧은 답 예시. */

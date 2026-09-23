@@ -10,6 +10,8 @@ import com.classet.result.service.ResultIssueService;
 import com.classet.tutor.config.TutorProperties;
 import com.classet.tutor.domain.AdviceFilter;
 import com.classet.tutor.domain.TutorContext;
+import com.classet.tutor.domain.TutorFollowUp;
+import com.classet.tutor.domain.TutorKnowledge;
 import com.classet.tutor.domain.TutorModelOutput;
 import com.classet.tutor.domain.TutorOutputValidator;
 import com.classet.tutor.domain.TutorPromptFactory;
@@ -34,6 +36,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * AI 결과 해석 튜터 한 턴을 처리한다.
@@ -61,6 +64,7 @@ public class TutorService {
     private final AdviceFilter adviceFilter = new AdviceFilter();
     private final TutorOutputValidator validator = new TutorOutputValidator();
     private final TutorTemplates templates = new TutorTemplates();
+    private final TutorKnowledgeProvider knowledgeProvider;
 
     public TutorService(
             TutorProperties properties,
@@ -70,12 +74,22 @@ public class TutorService {
             TutorPromptFactory promptFactory,
             TutorRateLimiter rateLimiter,
             ObjectMapper objectMapper) {
+        this(properties, interpretationService, resultIssueService, llmClient, promptFactory, rateLimiter,
+                objectMapper, new TutorKnowledgeProvider());
+    }
+
+    @Autowired
+    public TutorService(TutorProperties properties, InterpretationService interpretationService,
+                        ResultIssueService resultIssueService, TutorLlmClient llmClient,
+                        TutorPromptFactory promptFactory, TutorRateLimiter rateLimiter,
+                        ObjectMapper objectMapper, TutorKnowledgeProvider knowledgeProvider) {
         this.properties = properties;
         this.interpretationService = interpretationService;
         this.resultIssueService = resultIssueService;
         this.llmClient = llmClient;
         this.promptFactory = promptFactory;
         this.rateLimiter = rateLimiter;
+        this.knowledgeProvider = knowledgeProvider;
         this.outputReader = objectMapper.readerFor(TutorModelOutput.class)
                 .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
@@ -89,18 +103,78 @@ public class TutorService {
         ResultInterpretationResponse pack = interpretationService.interpret(request.portfolioId(), userId);
         ResultInterpretationResponse.Scope scope = scope(pack, request.scopeId());
         ResultInterpretationResponse.Choice choice = choice(scope, stage, request.choiceId());
+        String serverTopic = pack.concepts().stream().filter(c -> scope.explanations().stream()
+                        .anyMatch(e -> e.conceptId().equals(c.id())))
+                .map(ResultInterpretationResponse.Concept::title).collect(Collectors.joining(" "));
+        var followUp = TutorFollowUp.resolve(message, request.searchTopic(), request.prior(), serverTopic);
         String turnId = UUID.randomUUID().toString();
         String notice = message != null && CAUSAL_GUESS.matcher(message).find() ? CAUSAL_NOTICE : null;
 
-        if (adviceFilter.isAdviceRequest(message)) {
+        if (adviceFilter.isAdviceRequest(message) || (followUp.inherited() && adviceFilter.isAdviceRequest(followUp.query()))) {
             TutorContext context = context(stage, pack, scope, List.of(), choice, message, request);
             logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_REDIRECT, 0L, null, List.of("ADVICE_FILTER"));
-            return templates.redirect(turnId, context, notice);
+            return templates.redirect(turnId, context, notice).withSearchTopic(followUp.query());
+        }
+        TutorKnowledge evidence = knowledge(stage, followUp.query().isBlank() ? message : followUp.query(), pack, scope);
+        TutorContext context = context(stage, pack, scope, List.of(), choice, message, request).withKnowledge(evidence).withFollowUp(followUp);
+        if (templates.hasRecordedPolicy(context)) {
+            return templates.calculationPolicy(turnId, context).withSearchTopic(followUp.query());
+        }
+        if (evidence.enabled() && evidence.status() != TutorKnowledge.Status.READY) {
+            logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_ABSTAIN, 0L, null, List.of(evidence.status().name()));
+            return templates.abstain(turnId, context, evidence.status().name(), notice).withSearchTopic(followUp.query());
         }
         try (TutorRateLimiter.Permit permit = rateLimiter.acquire(userId)) {
             List<MatchedIssueResponse> events = events(userId, request.portfolioId(), scope);
-            TutorContext context = context(stage, pack, scope, events, choice, message, request);
-            return answer(turnId, context, notice);
+            context = context(stage, pack, scope, events, choice, message, request).withKnowledge(evidence).withFollowUp(followUp);
+            return answer(turnId, context, notice).withSearchTopic(followUp.query());
+        }
+    }
+
+    /** Invoked only with server-built context, never deserialized HTTP context. */
+    public TutorTurnResponse learningTurn(Long userId, TutorContext context, boolean beforeDecision, String searchTopic) {
+        if (!properties.available() || !"tutor-v2".equals(properties.promptVersion())) {
+            throw new BusinessException(TutorErrorCode.TUTOR_DISABLED);
+        }
+        String turnId = UUID.randomUUID().toString();
+        if (beforeDecision && (laterOutcome(context.message()) || laterOutcome(searchTopic))) {
+            return templates.beforeDecisionOutcome(turnId, context);
+        }
+        if (adviceFilter.isAdviceRequest(context.message()) || adviceFilter.isAdviceRequest(searchTopic)) {
+            return templates.learningRedirect(turnId, context);
+        }
+        if (!beforeDecision && templates.hasRecordedPolicy(context)) {
+            return templates.calculationPolicy(turnId, context);
+        }
+        if (context.knowledge().status() != TutorKnowledge.Status.READY) {
+            return templates.abstain(turnId, context, context.knowledge().status().name(), null);
+        }
+        // Pretrained model history cannot be date-filtered: return only reviewed passages before a decision.
+        if (beforeDecision) return templates.learningSources(turnId, context);
+        try (TutorRateLimiter.Permit permit = rateLimiter.acquire(userId)) {
+            return answer(turnId, context, null);
+        }
+    }
+
+    private static boolean laterOutcome(String message) {
+        if (message == null) return false;
+        String text = java.text.Normalizer.normalize(message, java.text.Normalizer.Form.NFKC)
+                .replaceAll("[\\p{Cf}\\s\\p{Z}]", "");
+        return text.matches(".*(?:선택일|기준일|결정일|선택시점|기준시점|결정시점)(?:이후|뒤|후).*"
+                + "|.*(?:미래|나중|앞으로|그뒤|그후).*(?:결과|수익|하락|상승|시장|주가).*"
+                + "|.*(?:이후|나중).*(?:실제|결과|수익률|얼마).*");
+    }
+
+    private TutorKnowledge knowledge(TutorStage stage, String message, ResultInterpretationResponse pack,
+                                     ResultInterpretationResponse.Scope scope) {
+        if (!"tutor-v2".equals(properties.promptVersion())) {
+            return TutorKnowledge.disabled();
+        }
+        try {
+            return knowledgeProvider.retrieve(stage, message, pack, scope);
+        } catch (RuntimeException exception) {
+            log.warn("튜터 근거 검색 실패 cause={}", exception.getClass().getSimpleName());
+            return new TutorKnowledge(TutorKnowledge.Status.UNAVAILABLE, null, null, List.of(), pack.versions());
         }
     }
 
@@ -111,18 +185,40 @@ public class TutorService {
             completion = llmClient.complete(promptFactory.developerPrompt(), promptFactory.userPayload(context),
                     promptFactory.outputSchema(context));
             TutorModelOutput output = validator.withUsableChips(parse(completion.content()));
+            if (output == null) {
+                throw new LlmCallException("GMS_EMPTY_OUTPUT");
+            }
             if (TutorModelOutput.ADVICE_REQUEST.equals(output.userClaimType())) {
                 logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_REDIRECT, started, completion, List.of("ADVICE_MODEL"));
+                if (context.scope().scopeId().startsWith("C")) return templates.learningRedirect(turnId, context);
                 return templates.redirect(turnId, context, notice);
+            }
+            if (context.knowledge().enabled() && ("INSUFFICIENT".equals(output.evidenceStatus())
+                    || "OFF_TOPIC".equals(output.intent()))) {
+                logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_ABSTAIN, started, completion, List.of("INSUFFICIENT"));
+                return templates.abstain(turnId, context, "INSUFFICIENT", notice);
             }
             List<String> violations = validator.validate(output, allowed(context));
             if (!violations.isEmpty()) {
+                if (context.knowledge().enabled()) {
+                    var reviewed = templates.reviewedMetricDefinition(turnId, context, violations);
+                    if (reviewed.isPresent()) {
+                        logTurn(turnId, TutorTurnResponse.Source.REVIEWED_MATERIAL, started, completion, violations);
+                        return reviewed.get();
+                    }
+                    logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_ABSTAIN, started, completion, violations);
+                    return templates.abstain(turnId, context, "VALIDATION_FAILED", notice);
+                }
                 logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_FALLBACK, started, completion, violations);
                 return templates.fallback(turnId, context, notice);
             }
             logTurn(turnId, TutorTurnResponse.Source.LLM, started, completion, List.of());
             return response(turnId, context, output, notice);
         } catch (LlmCallException exception) {
+            if (context.knowledge().enabled()) {
+                logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_ABSTAIN, started, completion, List.of(exception.code()));
+                return templates.abstain(turnId, context, "MODEL_UNAVAILABLE", notice);
+            }
             logTurn(turnId, TutorTurnResponse.Source.TEMPLATE_FALLBACK, started, completion, List.of(exception.code()));
             return templates.fallback(turnId, context, notice);
         }
@@ -131,6 +227,7 @@ public class TutorService {
     private TutorTurnResponse response(String turnId, TutorContext context, TutorModelOutput output, String notice) {
         List<String> misconceptionIds = new ArrayList<>(distinct(output.misconceptionRefs()));
         if (context.message() != null && context.message().contains("변동성")
+                && context.misconceptions().stream().anyMatch(m -> VOLATILITY_MISCONCEPTION.equals(m.id()))
                 && !misconceptionIds.contains(VOLATILITY_MISCONCEPTION)) {
             misconceptionIds.add(VOLATILITY_MISCONCEPTION);
         }
@@ -147,7 +244,21 @@ public class TutorService {
                         distinct(output.conceptRefs()), List.copyOf(misconceptionIds)),
                 new TutorTurnResponse.NextQuestion(context.stage().nextQuestionId(),
                         output.checkQuestion().text(), List.copyOf(output.checkQuestion().chips())),
-                resolvedNotice);
+                resolvedNotice, citedKnowledge(context, output));
+    }
+
+    private static TutorTurnResponse.Knowledge citedKnowledge(TutorContext context, TutorModelOutput output) {
+        if (!context.knowledge().enabled()) {
+            return null;
+        }
+        var references = context.knowledge().hits().stream()
+                .filter(hit -> output.knowledgeRefs().contains(hit.chunkId()))
+                .map(hit -> new TutorTurnResponse.Reference(hit.chunkId(), hit.title(), hit.limits(),
+                        hit.sources().stream().map(s -> new TutorTurnResponse.Citation(s.id(),
+                                "project_first_party".equals(s.authority()) ? "서비스 계산·학습 기준" : s.title(),
+                                s.authority(), s.url())).toList())).toList();
+        return new TutorTurnResponse.Knowledge("CITED", context.knowledge().corpusVersion(),
+                context.knowledge().retrieverVersion(), references);
     }
 
     private TutorStage stage(TutorTurnRequest request, String message) {
@@ -204,7 +315,9 @@ public class TutorService {
         String questionText = stage == TutorStage.EXPECTATION
                 ? scope.question().text()
                 : normalize(request.questionText());
-        return new TutorContext(stage, scope, pack.concepts(), pack.misconceptions(), pack.eventConceptLinks(),
+        var concepts = "tutor-v2".equals(properties.promptVersion()) ? pack.concepts().stream()
+                .filter(c -> !"C.BUY_AND_HOLD_DRIFT".equals(c.id())).toList() : pack.concepts();
+        return new TutorContext(stage, scope, concepts, pack.misconceptions(), pack.eventConceptLinks(),
                 events, questionText, choice == null ? null : choice.label(), choice != null && choice.easier(),
                 message, request.prior() == null ? List.of() : request.prior());
     }
@@ -215,7 +328,9 @@ public class TutorService {
                 context.events().stream().map(MatchedIssueResponse::issueId).collect(Collectors.toSet()),
                 context.concepts().stream().map(ResultInterpretationResponse.Concept::id).collect(Collectors.toSet()),
                 context.misconceptions().stream().map(ResultInterpretationResponse.Misconception::id)
-                        .collect(Collectors.toSet()));
+                        .collect(Collectors.toSet()),
+                context.knowledge().hits().stream().map(hit -> hit.chunkId()).collect(Collectors.toSet()),
+                context.knowledge().enabled());
     }
 
     private TutorModelOutput parse(String content) {

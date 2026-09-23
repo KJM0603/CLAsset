@@ -1,0 +1,63 @@
+{
+  "checkedAtUtc": "2026-09-22T10:09:41.675784+00:00",
+  "status": "MATERIALS_AND_LOCAL_INTEGRATION_VERIFIED",
+  "newSources": 5,
+  "newNotes": 4,
+  "totalSources": 30,
+  "totalChunks": 29,
+  "backend": {
+    "tests": 754,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "engine": {
+    "status": "Unchanged, Gradle UP-TO-DATE from prior stage",
+    "previousTests": 56,
+    "previousSkipped": 1
+  },
+  "frontend": {
+    "files": 69,
+    "tests": 514,
+    "failed": 0,
+    "check": "PASS (5 pre-existing lint warnings)",
+    "build": "PASS (pre-existing large chart chunk warning)"
+  },
+  "bootJar": "PASS; packaged v1 and v2 bytes match resources",
+  "sourceBuildCheck": "PASS; includes 397 phase1 integrity checks and v1 generation check",
+  "oldFrozenFilesUnchanged": 10,
+  "oldFrozenFilesChanged": [
+    "src/main/java/com/classet/tutor/retrieval/KnowledgeCatalogLoader.java"
+  ],
+  "baselineLoaderArchivedWithMatchingFreezeHash": true,
+  "regression": {
+    "scored": 37,
+    "hitAt3": 37,
+    "interpretation": "Previously seen questions; not holdout or generated answer accuracy"
+  },
+  "liveModelCalls": 0,
+  "databaseIntegration": "Not run; 10 Docker Testcontainers classes excluded using existing local init script",
+  "deployment": "NOT_RUN",
+  "reviewLimit": "Agent comparison to official source text; no independent expert review; WHO PDF screenshot visual verification unavailable",
+  "remaining": [
+    "G01 exact plant-level duration and actual loss",
+    "G03 runtime dividend and fee policy audit",
+    "G05 execution-specific rebalancing context",
+    "Live GMS and DB integration"
+  ],
+  "sha256": {
+    "docs/tutor-rag/source-supplement/materials.json": "909bf899f863ad5e8ce4ea48e403c5a9a3532150e8ce2fc0444eb7fa1931ea5d",
+    "docs/tutor-rag/source-supplement/build_catalog.py": "1bd8ed65bc571fbe0fd3d347ebe381e3916b4206573b8fb40db96011c9ad9572",
+    "docs/tutor-rag/source-supplement/regression.json": "364e1fa421237ace37d919692559271bac6a455a6829a0a9814bd337300fad98",
+    "docs/tutor-rag/source-supplement/README.md": "63d8d4529ada7309b2f33d541fdb3e407a1029fb20f18c5295e7fd39ded2ba6e",
+    "docs/tutor-rag/source-supplement/baseline/KnowledgeCatalogLoader.java": "4458d394430932432b85788d756948732a72fb074f32b80862714c8016349e04",
+    "Back/src/main/resources/tutor/knowledge/catalog-v2.json": "9af035518cf710b7987af4295320b4f247e5cca16354affa1babf9b711498276",
+    "Back/src/main/java/com/classet/tutor/retrieval/KnowledgeCatalogLoader.java": "1af05b6d5377b85c22de2874a66d37a88476baaf2ef425fb9a6e8770b5d0471b",
+    "Back/src/main/java/com/classet/tutor/service/TutorKnowledgeProvider.java": "fd5ee9dd23b70e43140a67b8638e1892eaaf9e5e7e3f4d5242242e8248b62fe7",
+    "Back/src/main/java/com/classet/tutor/domain/TutorTemplates.java": "c36f169be74f0fa3a868e4d3fe9a906ea781b55e8bf1d4d1e4d764d98c28bb1d",
+    "Front/src/features/tutor/TutorReply.tsx": "bb591e4aa7fc644d258185bec2f3822a8eb8f6f28ee9f2d507a892e075b00e9f",
+    "Back/src/test/java/com/classet/tutor/retrieval/KnowledgeSupplementTest.java": "39aa52b4d2195be55ae1bb8dce91efabe0b66d0f7b8f93556c788d27c2ccb62d",
+    "Back/src/test/java/com/classet/tutor/learning/LearningTutorServiceTest.java": "21cf01e28b17e017a546560d6aa29a4bfc2dd496aeb79f55fd6023bd07533ee0",
+    "Front/src/features/tutor/TutorKnowledge.test.tsx": "bfea3ed7c9724815560f7d5003bae7ab6e2cc91c31b90b9399dcbc763b379823"
+  }
+}

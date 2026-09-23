@@ -72,6 +72,23 @@ class TutorPromptFactoryTest {
         assertThat((List<String>) factItems.get("enum")).containsExactly("I1.RETURN", "I1.ASSET.BOND.RETURN");
         Map<String, Object> issueItems = (Map<String, Object>) ((Map<String, Object>) properties.get("issueRefs")).get("items");
         assertThat(issueItems).doesNotContainKey("enum");
+        assertThat(MAPPER.valueToTree(properties).path("issueRefs").path("maxItems").asInt(-1)).isZero();
+    }
+
+    @Test
+    void missingChapterCatalogsRequireEmptyReferenceArrays() {
+        var scope = TutorTestData.interval();
+        var context = new TutorContext(TutorStage.FREE, scope, List.of(), List.of(), Map.of(), List.of(),
+                "어떤 개념인가요?", null, false, "채권은 안전한가요?", List.of());
+        JsonNode schema = MAPPER.valueToTree(factory.outputSchema(context));
+        for (String field : List.of("conceptRefs", "misconceptionRefs", "issueRefs")) {
+            assertThat(schema.path("properties").path(field).path("maxItems").asInt(-1))
+                    .as(field).isZero();
+        }
+        // Available facts remain referencable; no invented sentinel ID is introduced for empty catalogs.
+        assertThat(schema.path("properties").path("factRefs").has("maxItems")).isFalse();
+        assertThat(schema.path("properties").path("factRefs").path("items").path("enum").toString())
+                .contains("I1.RETURN");
     }
 
     @Test

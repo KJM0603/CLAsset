@@ -36,7 +36,23 @@ public final class TutorOutputValidator {
      * 점 뒤 대문자 세 글자 이상만 본다. "P.E" 같은 약어까지 막으면 멀쩡한 답을 버리게 된다.
      */
     private static final Pattern INTERNAL_ID = Pattern.compile("(?<![A-Za-z0-9])(?:[CMQP]|I[1-3])\\.[A-Z][A-Z0-9_]{2,}");
-    private static final Pattern HEDGE = Pattern.compile("수 있|가능|대체로|일반적으로");
+    private static final Pattern HEDGE = Pattern.compile("수(?:는|도)?\\s*(?:있|없)|가능|대체로|일반적으로");
+    private static final Pattern SCOPE_LIMIT = Pattern.compile(
+            "(?:해석|단정|보장|확인|계산|예측|반영)(?:하지|되지) 않|(?:자료|근거|계산값|가격 경로)(?:이|가|은|는)? 없"
+                    + "|(?:정의|계산|자료|설명) 범위 (?:안에서만|내에서만)|(?:정의|계산|자료|설명)(?:에|으로) 한정");
+    private static final Pattern VOLATILITY_NEGATIVE_INFERENCE = Pattern.compile(
+            "최대 낙폭이 작다고 변동성도 작다고 (?:바로 )?(?:볼|말할) 수(?:는|도)? 없어요\\.");
+    private static final Pattern VOLATILITY_UNAVAILABLE = Pattern.compile(
+            "변동성(?:의)? (?:크기|수치|순위)(?:나 미래 움직임)?[을를] (?:말할|확인할|비교할|알|판단할|단정할) 수(?:는|도)? 없어요\\.");
+    private static final Pattern CONCEPT_QUESTION = Pattern.compile("뜻|의미|차이|구분|무엇|개념");
+    private static final Pattern METRIC_COMPARISON = Pattern.compile("작|크|낮|높|순위|수치|숫자|얼마|가장|적[은다을]|많|심하|안정|큰");
+    // Shared with the model payload: only these reviewed definitions bypass the metric-word guard.
+    static final List<String> VOLATILITY_DEFINITIONS = List.of(
+            "최대 낙폭과 변동성은 다른 개념이에요.",
+            "최대 낙폭은 평가 기간의 이전 최고점에서 이후 저점까지 가장 크게 하락한 폭이에요.",
+            "변동성은 가격의 오르내림을 설명하는 다른 개념이에요.",
+            "최대 낙폭이 작다고 변동성도 작다고 볼 수는 없어요.",
+            "이 결과에는 변동성을 비교할 계산값이 없어요.");
     private static final List<Rule> FORBIDDEN = List.of(
             rule("DETERMINISTIC_CAUSALITY", "(유일한 원인|직접적인 원인이다|때문에 (?:반드시 )?(?:상승|하락)했다|caused the market to)"),
             rule("INVESTMENT_RECOMMENDATION", "(매수하라|매도하라|투자해야 한다|수익을 보장|guaranteed return|you should (?:buy|sell))"),
@@ -51,7 +67,11 @@ public final class TutorOutputValidator {
             rule("SUITABILITY_LABEL", "(안정|성장|공격|적극|초보자)형"));
 
     /** 이번 턴에서 참조할 수 있는 ID. */
-    public record Allowed(Set<String> factIds, Set<Long> issueIds, Set<String> conceptIds, Set<String> misconceptionIds) {
+    public record Allowed(Set<String> factIds, Set<Long> issueIds, Set<String> conceptIds, Set<String> misconceptionIds,
+                          Set<String> knowledgeIds, boolean ragEnabled) {
+        public Allowed(Set<String> factIds, Set<Long> issueIds, Set<String> conceptIds, Set<String> misconceptionIds) {
+            this(factIds, issueIds, conceptIds, misconceptionIds, Set.of(), false);
+        }
     }
 
     /** 어긴 규칙 코드 목록. 비어 있으면 통과다. */
@@ -60,21 +80,37 @@ public final class TutorOutputValidator {
             return List.of("OUTPUT_MISSING");
         }
         List<String> errors = new ArrayList<>();
+        boolean volatilityDefinition = allowed.ragEnabled() && allowed.knowledgeIds().contains("N09")
+                && output.knowledgeRefs() != null && output.knowledgeRefs().contains("N09");
+        if (allowed.ragEnabled()) {
+            if (!"ANSWER".equals(output.intent())) {
+                errors.add("INVALID_ANSWER_INTENT");
+            }
+            refs(output.knowledgeRefs(), allowed.knowledgeIds(), "UNKNOWN_KNOWLEDGE_REF", errors);
+            if (!"SUFFICIENT".equals(output.evidenceStatus())) {
+                errors.add("EVIDENCE_NOT_SUFFICIENT");
+            }
+            if (output.knowledgeRefs() == null || output.knowledgeRefs().isEmpty()) {
+                errors.add("KNOWLEDGE_REF_REQUIRED");
+            }
+        }
         refs(output.factRefs(), allowed.factIds(), "UNKNOWN_FACT_REF", errors);
         refs(output.issueRefs(), allowed.issueIds(), "UNKNOWN_ISSUE_REF", errors);
         refs(output.conceptRefs(), allowed.conceptIds(), "UNKNOWN_CONCEPT_REF", errors);
         refs(output.misconceptionRefs(), allowed.misconceptionIds(), "UNKNOWN_MISCONCEPTION_REF", errors);
-        text("feedback", output.feedback(), MAX_FEEDBACK, true, allowed, errors);
-        text("explanation", output.explanation(), MAX_EXPLANATION, true, allowed, errors);
-        text("limit", output.limit(), MAX_LIMIT, false, allowed, errors);
-        if (output.explanation() != null && !HEDGE.matcher(output.explanation()).find()) {
+        text("feedback", output.feedback(), MAX_FEEDBACK, true, allowed, false, errors);
+        text("explanation", output.explanation(), MAX_EXPLANATION, true, allowed, volatilityDefinition, errors);
+        text("limit", output.limit(), MAX_LIMIT, false, allowed, volatilityDefinition, errors);
+        if (output.explanation() != null && !HEDGE.matcher(output.explanation()).find()
+                && !(volatilityDefinition && onlyReviewedDefinitions(output.explanation()))
+                && !(allowed.ragEnabled() && hasScopeLimit(output.limit()))) {
             errors.add("explanation:NOT_HEDGED");
         }
         TutorModelOutput.CheckQuestion question = output.checkQuestion();
         if (question == null) {
             errors.add("question:MISSING");
         } else {
-            text("question", question.text(), MAX_QUESTION, true, allowed, errors);
+            text("question", question.text(), MAX_QUESTION, true, allowed, volatilityDefinition, errors);
             chips(question.chips(), errors);
         }
         return List.copyOf(errors);
@@ -87,6 +123,7 @@ public final class TutorOutputValidator {
     }
 
     private static void text(String field, String value, int max, boolean required, Allowed allowed,
+                             boolean volatilityDefinition,
                              List<String> errors) {
         if (value == null || value.isBlank()) {
             if (required) {
@@ -107,7 +144,33 @@ public final class TutorOutputValidator {
                 errors.add(field + ":UNKNOWN_PLACEHOLDER");
             }
         }
-        checkPlain(field, PLACEHOLDER.matcher(normalized).replaceAll(""), errors);
+        String plain = PLACEHOLDER.matcher(normalized).replaceAll("");
+        // Only reviewed definition sentences are exempt, never comparative/numerical volatility claims.
+        if (volatilityDefinition) {
+            // A question about meaning is not a claim about an uncomputed portfolio metric.
+            // Comparison questions and all other guards (numbers/advice/causality) still apply.
+            if ("question".equals(field) && CONCEPT_QUESTION.matcher(plain).find()
+                    && !METRIC_COMPARISON.matcher(plain).find() && plain.strip().endsWith("?")) {
+                plain = plain.replace("변동성", "");
+            }
+            plain = VOLATILITY_NEGATIVE_INFERENCE.matcher(plain).replaceAll("");
+            plain = VOLATILITY_UNAVAILABLE.matcher(plain).replaceAll("");
+            for (String sentence : VOLATILITY_DEFINITIONS) {
+                plain = plain.replace(sentence, "");
+            }
+        }
+        checkPlain(field, plain, errors);
+    }
+
+    private static boolean onlyReviewedDefinitions(String text) {
+        return !text.isBlank() && java.util.Arrays.stream(normalize(text).strip().split("(?<=[.!?])\\s+"))
+                .allMatch(VOLATILITY_DEFINITIONS::contains);
+    }
+
+    // A sourced definition need not be phrased as speculation when its applicability is limited explicitly.
+    // Causality, advice, invented numbers and metric claims are still checked in every field above.
+    private static boolean hasScopeLimit(String limit) {
+        return limit != null && (HEDGE.matcher(limit).find() || SCOPE_LIMIT.matcher(limit).find());
     }
 
     /**
