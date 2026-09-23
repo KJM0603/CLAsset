@@ -23,7 +23,13 @@ export default function AssetPickerDialog({
   onConfirm,
 }: AssetPickerDialogProps) {
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<'code' | 'name'>('code');
+  // 목록이 수백 개라 코드순·이름순으로는 담으려는 주요 종목에 닿지 못한다. 서버가 규모
+  // (시가총액·순자산총액) 내림차순으로 내려주므로 기본값은 그 순서를 그대로 쓴다.
+  const [sort, setSort] = useState<'size' | 'code' | 'name'>('size');
+  // 빈 배열이 '전체'다. 분류는 겹치지 않으므로 여러 개를 고르면 합집합이 된다.
+  const [categories, setCategories] = useState<string[]>([]);
+  // 소분류는 대분류 하나를 고른 뒤에만 고를 수 있어 홑값이다. null 이 '전체'.
+  const [industry, setIndustry] = useState<string | null>(null);
   const [selected, setSelected] = useState(selectedCodes);
   const { ref: dialogRef, onKeyDown: onDialogKeyDown } =
     useModalDialog<HTMLDivElement>(onClose);
@@ -34,22 +40,61 @@ export default function AssetPickerDialog({
         ? current.filter((value) => value !== code)
         : [...current, code],
     );
+  const OTHER = '기타';
+  /*
+    거르기 모양이 목록마다 다르다. 단일종목은 WICS 대분류 10개 아래 소분류가 73개라 칩으로는
+    소분류에 닿지 못해 연동 드롭다운을 쓴다. ETF는 분류가 3개뿐이라 드롭다운이면 열어봐야
+    알 수 있게 되므로 칩이 낫다.
+  */
+  const usesDropdown = type === 'STOCK';
+  /** 서버가 규모순으로 주므로 등장 순서가 곧 "대표 종목이 큰 분류" 순이다. */
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      const key = item.category ?? OTHER;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts];
+  }, [items]);
+  /** 고른 대분류 안의 소분류만 센다. 대분류를 안 골랐으면 고를 것이 없다. */
+  const industryCounts = useMemo(() => {
+    if (categories.length !== 1) return [];
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      if ((item.category ?? OTHER) !== categories[0] || !item.industry)
+        continue;
+      counts.set(item.industry, (counts.get(item.industry) ?? 0) + 1);
+    }
+    return [...counts];
+  }, [items, categories]);
+  const pickCategory = (value: string) => {
+    setCategories(value ? [value] : []);
+    // 대분류가 바뀌면 이전 소분류는 그 안에 없다. 빈 목록이 뜨기 전에 먼저 푼다.
+    setIndustry(null);
+  };
   const visibleItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('ko-KR');
-    return items
-      .filter(
-        (item) =>
-          !needle ||
-          item.code.toLocaleLowerCase('ko-KR').includes(needle) ||
-          item.name.toLocaleLowerCase('ko-KR').includes(needle),
-      )
-      .slice()
-      .sort((a, b) =>
-        sort === 'code'
-          ? a.code.localeCompare(b.code)
-          : a.name.localeCompare(b.name, 'ko-KR'),
-      );
-  }, [items, query, sort]);
+    return (
+      items
+        .filter(
+          (item) =>
+            (categories.length === 0 ||
+              categories.includes(item.category ?? OTHER)) &&
+            (!industry || item.industry === industry) &&
+            (!needle ||
+              item.code.toLocaleLowerCase('ko-KR').includes(needle) ||
+              item.name.toLocaleLowerCase('ko-KR').includes(needle)),
+        )
+        .slice()
+        // 규모순은 서버가 준 순서다. Array.prototype.sort 는 안정 정렬이라 0을 주면 그대로 남는다.
+        .sort((a, b) => {
+          if (sort === 'size') return 0;
+          return sort === 'code'
+            ? a.code.localeCompare(b.code)
+            : a.name.localeCompare(b.name, 'ko-KR');
+        })
+    );
+  }, [items, query, sort, categories, industry]);
 
   return (
     <div
@@ -87,11 +132,19 @@ export default function AssetPickerDialog({
             onChange={(event) => setQuery(event.target.value)}
             className="mt-4 h-control w-full rounded-control border border-border px-4"
           />
-          <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <span className="text-caption text-text-3">
               {visibleItems.length}개 · {selected.length}개 선택
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={sort === 'size' ? 'primary' : 'secondary'}
+                onClick={() => setSort('size')}
+              >
+                규모순
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -110,12 +163,106 @@ export default function AssetPickerDialog({
               </Button>
             </div>
           </div>
+          {/* 규모는 분석 시작일 시점 값이 아니다. 기준을 밝히지 않으면 2015년 구간에서 오해를 부른다. */}
+          {sort === 'size' && (
+            <p className="mt-2 text-caption text-text-3">
+              규모는 {type === 'ETF' ? '순자산총액' : '시가총액'}이 큰 순이고,
+              분석 시작일이 아니라 최근 시점 기준이에요.
+            </p>
+          )}
+          {/* 거르기는 정렬과 직교한다. ETF 칩은 3개뿐이지만 좁은 화면에서는 가로 스크롤로 둔다. */}
+          {categoryCounts.length > 1 && usesDropdown && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <label className="min-w-0 flex-1 basis-full text-caption text-text-3 sm:basis-0">
+                업종
+                <select
+                  aria-label="업종 거르기"
+                  value={categories[0] ?? ''}
+                  onChange={(event) => pickCategory(event.target.value)}
+                  className="mt-1 h-control w-full rounded-control border border-border bg-card px-3 text-body text-text-1"
+                >
+                  <option value="">전체</option>
+                  {/* 개수는 아래 "N개 · M개 선택"이 이미 알려 준다. 항목 이름만 둔다. */}
+                  {categoryCounts.map(([category]) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {/* 소분류는 73개라 대분류로 좁힌 뒤에만 고를 수 있다. 좁히기 전에는 무엇을 고를지 알려 준다. */}
+              <label className="min-w-0 flex-1 basis-full text-caption text-text-3 sm:basis-0">
+                세부 업종
+                <select
+                  aria-label="세부 업종 거르기"
+                  value={industry ?? ''}
+                  disabled={industryCounts.length === 0}
+                  onChange={(event) => setIndustry(event.target.value || null)}
+                  className="mt-1 h-control w-full rounded-control border border-border bg-card px-3 text-body text-text-1 disabled:bg-surface-1 disabled:text-text-3"
+                >
+                  <option value="">
+                    {industryCounts.length === 0
+                      ? '업종을 먼저 골라 주세요'
+                      : '전체'}
+                  </option>
+                  {industryCounts.map(([name]) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {categoryCounts.length > 1 && !usesDropdown && (
+            <div
+              role="group"
+              aria-label="ETF 유형 거르기"
+              className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-x-visible"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={categories.length === 0 ? 'primary' : 'secondary'}
+                aria-pressed={categories.length === 0}
+                className="shrink-0"
+                onClick={() => setCategories([])}
+              >
+                전체 {items.length}
+              </Button>
+              {categoryCounts.map(([category, count]) => {
+                const on = categories.includes(category);
+                return (
+                  <Button
+                    key={category}
+                    type="button"
+                    size="sm"
+                    variant={on ? 'primary' : 'secondary'}
+                    aria-pressed={on}
+                    className="shrink-0"
+                    onClick={() =>
+                      setCategories((current) =>
+                        on
+                          ? current.filter((value) => value !== category)
+                          : [...current, category],
+                      )
+                    }
+                  >
+                    {category} {count}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <div className="min-h-0 flex-1 overflow-y-auto p-5">
             {visibleItems.length === 0 ? (
+              // 거르기를 켜 둔 것을 잊고 검색어만 고치면 계속 빈 목록이 나온다.
               <p className="rounded-control bg-surface-1 p-5 text-center text-text-3">
-                검색 결과가 없어요. 종목명이나 코드를 다시 확인해 주세요.
+                {categories.length > 0 || industry
+                  ? `고른 분류에 맞는 종목이 없어요. 분류를 '전체'로 되돌리거나 검색어를 확인해 주세요.`
+                  : '검색 결과가 없어요. 종목명이나 코드를 다시 확인해 주세요.'}
               </p>
             ) : (
               <div className="space-y-2">
@@ -133,8 +280,10 @@ export default function AssetPickerDialog({
                       />
                       <span className="min-w-0 flex-1">
                         <strong className="block truncate">{item.name}</strong>
-                        <span className="text-caption text-text-3">
+                        {/* 대분류만 칩으로 거르므로, 더 구체적인 소분류는 여기서 알려준다. */}
+                        <span className="block truncate text-caption text-text-3">
                           {item.code}
+                          {item.industry && ` · ${item.industry}`}
                         </span>
                       </span>
                     </label>

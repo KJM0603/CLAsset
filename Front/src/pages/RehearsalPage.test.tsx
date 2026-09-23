@@ -30,7 +30,14 @@ import type {
 } from '@/features/rehearsal/types';
 vi.mock('@/features/rehearsal/api');
 vi.mock('@/features/learning/api');
-const stock = [{ code: '005930', name: '삼성전자' }];
+const stock: AssetResponse[] = [
+  {
+    code: '005930',
+    name: '삼성전자',
+    category: 'IT',
+    industry: '반도체와반도체장비',
+  },
+];
 const execution = { portfolioId: 7 } as ExecutionResultResponse;
 afterEach(() => {
   cleanup();
@@ -422,7 +429,18 @@ describe('전략 실험실 실행 화면', () => {
     ).toBe('1000');
   });
   it('종목명과 코드로 검색해 여러 종목 중 하나를 선택한다', async () => {
-    setup([], [...stock, { code: '323410', name: '카카오뱅크' }]);
+    setup(
+      [],
+      [
+        ...stock,
+        {
+          code: '323410',
+          name: '카카오뱅크',
+          category: '금융',
+          industry: '은행',
+        },
+      ],
+    );
     selectDate('시작일', '2022-01-01');
     selectDate('종료일', '2025-01-01');
     await userEvent.click(

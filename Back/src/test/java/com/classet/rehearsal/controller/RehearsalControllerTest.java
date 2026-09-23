@@ -77,7 +77,9 @@ class RehearsalControllerTest {
     void 종목_조회는_명세_예시_형태의_배열을_반환한다() throws Exception {
         when(assetQueryService.findSelectable(new AssetQueryRequest(
                 AssetQueryRequest.Type.ETF, LocalDate.of(2018, 1, 1), LocalDate.of(2020, 12, 31))))
-                .thenReturn(List.of(new AssetResponse("069500", "KODEX 200"), new AssetResponse("102110", "TIGER 200")));
+                .thenReturn(List.of(
+                        new AssetResponse("069500", "KODEX 200", "국내 시장지수", null),
+                        new AssetResponse("102110", "TIGER 200", "국내 시장지수", null)));
 
         mvc.perform(get("/api/rehearsal/asset")
                         .param("type", "ETF")
@@ -85,7 +87,8 @@ class RehearsalControllerTest {
                         .param("endDate", "2020-12-31"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        [{"code":"069500","name":"KODEX 200"},{"code":"102110","name":"TIGER 200"}]
+                        [{"code":"069500","name":"KODEX 200","category":"국내 시장지수","industry":null},
+                         {"code":"102110","name":"TIGER 200","category":"국내 시장지수","industry":null}]
                         """));
     }
 

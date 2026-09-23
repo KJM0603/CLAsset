@@ -51,15 +51,15 @@ class AssetQueryServiceTest {
         when(repository.findAvailableAcrossPeriod(
                 AssetMasterType.ETF, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays()))
                 .thenReturn(List.of(
-                        new AvailableAsset("069500", "KODEX 200"),
-                        new AvailableAsset("102110", "TIGER 200")));
+                        new AvailableAsset("069500", "KODEX 200", "국내 시장지수", null),
+                        new AvailableAsset("102110", "TIGER 200", "국내 시장지수", null)));
 
         List<AssetResponse> result = service.findSelectable(query(
                 AssetQueryRequest.Type.ETF, REQUESTED_START, REQUESTED_END));
 
         assertThat(result).containsExactly(
-                new AssetResponse("069500", "KODEX 200"),
-                new AssetResponse("102110", "TIGER 200"));
+                new AssetResponse("069500", "KODEX 200", "국내 시장지수", null),
+                new AssetResponse("102110", "TIGER 200", "국내 시장지수", null));
         verify(repository).findAvailableAcrossPeriod(
                 AssetMasterType.ETF, ACTUAL_START, ACTUAL_END, CONFIG.ffillLimitDays());
     }

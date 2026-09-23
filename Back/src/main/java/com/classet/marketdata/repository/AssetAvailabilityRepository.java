@@ -14,7 +14,16 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** 요청한 전체 계산 기간에 사용 가능한 종목을 기간 한정 SQL로 조회한다. */
+/**
+ * 요청한 전체 계산 기간에 사용 가능한 종목을 기간 한정 SQL로 조회한다.
+ *
+ * <p>정렬은 규모(주식 시가총액·ETF 순자산총액) 내림차순이고, 규모를 모르는 종목은 뒤로 보낸 뒤
+ * 이름·코드순으로 잇는다. 목록이 수백 개라 이름순으로는 사용자가 담으려는 주요 종목에 닿지 못한다.
+ * 화면 거르기용 분류(WICS 대분류·ETF 분류)와 WICS 소분류도 같은 표에서 함께 내려준다 —
+ * 거르기는 정렬과 달리 순서로 전달할 수 없다.
+ * {@code asset_profile}은 표시 전용 참조 데이터이며 LEFT JOIN이라, 그 표에 없는 종목도
+ * 목록에서 빠지지 않는다 (분류만 {@code null}로 나간다, S15P21A607-219).
+ */
 @Repository
 public class AssetAvailabilityRepository {
 
@@ -112,11 +121,19 @@ public class AssetAvailabilityRepository {
                     :ffillLimitDays
                 ) raw
                 WHERE NOT route.use_precomputed
+            ),
+            selectable AS (
+                SELECT code, name FROM optimized
+                UNION ALL
+                SELECT code, name FROM fallback
             )
-            SELECT code, name FROM optimized
-            UNION ALL
-            SELECT code, name FROM fallback
-            ORDER BY name ASC, code ASC
+            SELECT selectable.code, selectable.name,
+                   asset_profile.category, asset_profile.industry
+            FROM selectable
+            LEFT JOIN asset_profile ON asset_profile.symbol = selectable.code
+            ORDER BY asset_profile.size_won DESC NULLS LAST,
+                     selectable.name ASC,
+                     selectable.code ASC
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -195,7 +212,10 @@ public class AssetAvailabilityRepository {
                 sql,
                 parameters,
                 (resultSet, rowNumber) -> new AvailableAsset(
-                        resultSet.getString("code"), resultSet.getString("name")));
+                        resultSet.getString("code"),
+                        resultSet.getString("name"),
+                        resultSet.getString("category"),
+                        resultSet.getString("industry")));
     }
 
     private void observeRoute(
