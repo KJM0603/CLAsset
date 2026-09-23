@@ -21,7 +21,9 @@ import com.classet.result.entity.Result;
 import com.classet.result.entity.ResultAssetRatio;
 import com.classet.result.exception.ResultErrorCode;
 import com.classet.result.repository.ResultAssetRatioRepository;
+import com.classet.result.repository.ResultHoldingRepository;
 import com.classet.result.repository.ResultIntervalAssetRepository;
+import com.classet.result.repository.ResultIntervalHoldingRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
@@ -66,6 +68,10 @@ class ArchiveServiceTest {
     private ResultIntervalTypeRepository resultIntervalTypeRepository;
     @Mock
     private ResultIntervalAssetRepository resultIntervalAssetRepository;
+    @Mock
+    private ResultHoldingRepository resultHoldingRepository;
+    @Mock
+    private ResultIntervalHoldingRepository resultIntervalHoldingRepository;
 
     private ArchiveService archiveService;
 
@@ -80,6 +86,8 @@ class ArchiveServiceTest {
                 resultIntervalRepository,
                 resultIntervalTypeRepository,
                 resultIntervalAssetRepository,
+                resultHoldingRepository,
+                resultIntervalHoldingRepository,
                 new ResultResponseAssembler(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }

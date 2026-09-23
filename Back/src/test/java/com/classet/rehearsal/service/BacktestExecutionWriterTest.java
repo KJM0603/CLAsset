@@ -15,24 +15,32 @@ import com.classet.engine.api.BacktestSpec;
 import com.classet.engine.api.ComparisonResult;
 import com.classet.engine.api.ComparisonType;
 import com.classet.engine.api.Holding;
+import com.classet.engine.api.HoldingContribution;
 import com.classet.engine.api.IntervalReport;
 import com.classet.engine.api.IntervalType;
+import com.classet.engine.api.RebalanceSummary;
 import com.classet.marketdata.entity.AssetMaster;
 import com.classet.rehearsal.entity.Portfolio;
 import com.classet.rehearsal.entity.StockAsset;
 import com.classet.rehearsal.repository.PortfolioRepository;
 import com.classet.rehearsal.repository.StockAssetRepository;
 import com.classet.result.dto.ExecutionResultResponse;
+import com.classet.result.dto.HoldingContributionResponse;
 import com.classet.result.entity.Result;
 import com.classet.result.entity.ResultDailyValue;
+import com.classet.result.entity.ResultHolding;
 import com.classet.result.entity.ResultInterval;
+import com.classet.result.entity.ResultIntervalHolding;
 import com.classet.result.repository.ResultAssetRatioRepository;
 import com.classet.result.repository.ResultDailyValueRepository;
+import com.classet.result.repository.ResultHoldingRepository;
 import com.classet.result.repository.ResultIntervalAssetRepository;
+import com.classet.result.repository.ResultIntervalHoldingRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
 import com.classet.result.service.ResultResponseAssembler;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -66,6 +74,10 @@ class BacktestExecutionWriterTest {
     private ResultIntervalTypeRepository resultIntervalTypeRepository;
     @Mock
     private ResultIntervalAssetRepository resultIntervalAssetRepository;
+    @Mock
+    private ResultHoldingRepository resultHoldingRepository;
+    @Mock
+    private ResultIntervalHoldingRepository resultIntervalHoldingRepository;
 
     private BacktestExecutionWriter writer;
 
@@ -98,6 +110,8 @@ class BacktestExecutionWriterTest {
                 resultIntervalRepository,
                 resultIntervalTypeRepository,
                 resultIntervalAssetRepository,
+                resultHoldingRepository,
+                resultIntervalHoldingRepository,
                 new ResultResponseAssembler());
     }
 
@@ -212,6 +226,81 @@ class BacktestExecutionWriterTest {
                 .extracting("code")
                 .contains("069500", "005930");
         assertThat(response.intervals()).hasSize(1);
+    }
+
+    @Test
+    void 종목_분해는_사용자_결과에만_담은_stock_asset을_가리켜_저장한다() {
+        AtomicLong stockAssetIds = new AtomicLong(500);
+        when(stockAssetRepository.saveAll(any())).thenAnswer(invocation -> {
+            Iterable<StockAsset> rows = invocation.getArgument(0);
+            rows.forEach(row -> ReflectionTestUtils.setField(row, "id", stockAssetIds.getAndIncrement()));
+            return rows;
+        });
+        // 같은 종목(STOCK-ID)을 두 번 담으면 엔진이 하나로 합치고, 저장은 먼저 담긴 행을 가리킨다
+        BacktestSpec userSpec = new BacktestSpec(
+                10_000_000L, LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
+                List.of(new Holding("ETF-ID", 1_000_000L)),
+                List.of(new Holding("STOCK-ID", 2_000_000L), new Holding("STOCK-ID", 1_000_000L)),
+                2_000_000L, 2_000_000L, 2_000_000L);
+        List<HoldingContribution> full = List.of(
+                new HoldingContribution("ETF-ID", 0.1, 0.2, 0.02),
+                new HoldingContribution("STOCK-ID", 0.3, -0.1, -0.03));
+        List<HoldingContribution> inInterval = List.of(
+                new HoldingContribution("ETF-ID", 0.2, -0.1, -0.02),
+                new HoldingContribution("STOCK-ID", 0.3, -0.1, -0.03));
+        BacktestResult userResult = withHoldings(result(10_000_000L, 11_000_000L), full, inInterval);
+        BacktestRun run = new BacktestRun(
+                userResult,
+                List.of(new ComparisonResult(
+                        ComparisonType.NEAREST_BETTER, new int[]{100, 0, 0, 0}, userSpec,
+                        withHoldings(result(10_000_000L, 12_000_000L), full, inInterval))),
+                "calc-v1.1");
+        Map<String, AssetMaster> assets = Map.of(
+                "ETF-ID", asset("069500", "KODEX 200"),
+                "STOCK-ID", asset("005930", "삼성전자"));
+
+        ExecutionResultResponse response = writer.persist(
+                7L, userSpec, assets, run, 321, "financial-v1", "issues-v1");
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<ResultHolding>> holdingCaptor = ArgumentCaptor.forClass(Iterable.class);
+        verify(resultHoldingRepository).saveAll(holdingCaptor.capture());
+        List<ResultHolding> holdings = new ArrayList<>();
+        holdingCaptor.getValue().forEach(holdings::add);
+        // 부모 결과(100)만, 부모 stock_asset(500·501)만 가리킨다. 502(중복 STOCK-ID)와 자식 행(503~)은 쓰지 않는다
+        assertThat(holdings).extracting(ResultHolding::getResultId).containsOnly(100L);
+        assertThat(holdings).extracting(ResultHolding::getStockAssetId).containsExactly(500L, 501L);
+        assertThat(holdings).extracting(ResultHolding::getContribution)
+                .containsExactly(new BigDecimal("0.02000000"), new BigDecimal("-0.03000000"));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Iterable<ResultIntervalHolding>> intervalCaptor = ArgumentCaptor.forClass(Iterable.class);
+        verify(resultIntervalHoldingRepository).saveAll(intervalCaptor.capture());
+        List<ResultIntervalHolding> intervalHoldings = new ArrayList<>();
+        intervalCaptor.getValue().forEach(intervalHoldings::add);
+        assertThat(intervalHoldings).extracting(ResultIntervalHolding::getIntervalId).containsOnly(1000L);
+        assertThat(intervalHoldings).extracting(ResultIntervalHolding::getStockAssetId).containsExactly(500L, 501L);
+
+        assertThat(response.holdings())
+                .extracting(HoldingContributionResponse::type, HoldingContributionResponse::code,
+                        HoldingContributionResponse::name)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(HoldingContributionResponse.Type.ETF, "069500", "KODEX 200"),
+                        org.assertj.core.groups.Tuple.tuple(HoldingContributionResponse.Type.STOCK, "005930", "삼성전자"));
+        assertThat(response.intervals().getFirst().holdings())
+                .extracting(HoldingContributionResponse::ratio)
+                .containsExactly(new BigDecimal("0.20000000"), new BigDecimal("0.30000000"));
+    }
+
+    private static BacktestResult withHoldings(
+            BacktestResult base, List<HoldingContribution> full, List<HoldingContribution> inInterval) {
+        List<IntervalReport> intervals = base.intervals().stream()
+                .map(interval -> new IntervalReport(interval.types(), interval.start(), interval.end(),
+                        interval.returnRate(), interval.assets(), inInterval))
+                .toList();
+        return new BacktestResult(base.actualStart(), base.actualEnd(), base.dates(), base.dailyValues(),
+                base.finalValue(), base.returnRate(), base.maxDrawdown(), intervals, base.endAssets(),
+                RebalanceSummary.none(), full);
     }
 
     private static BacktestResult result(long initialValue, long finalValue) {

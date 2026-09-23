@@ -103,7 +103,8 @@
               "returnRate": 0,
               "contribution": 0
             }
-          ]
+          ],
+          "holdings": []
         }
       ]
     }

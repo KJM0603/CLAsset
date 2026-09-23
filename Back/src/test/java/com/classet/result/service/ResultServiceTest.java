@@ -21,7 +21,9 @@ import com.classet.result.entity.ResultDailyValue;
 import com.classet.result.exception.ResultErrorCode;
 import com.classet.result.repository.ResultAssetRatioRepository;
 import com.classet.result.repository.ResultDailyValueRepository;
+import com.classet.result.repository.ResultHoldingRepository;
 import com.classet.result.repository.ResultIntervalAssetRepository;
+import com.classet.result.repository.ResultIntervalHoldingRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
@@ -68,6 +70,10 @@ class ResultServiceTest {
     @Mock
     private ResultIntervalAssetRepository resultIntervalAssetRepository;
     @Mock
+    private ResultHoldingRepository resultHoldingRepository;
+    @Mock
+    private ResultIntervalHoldingRepository resultIntervalHoldingRepository;
+    @Mock
     private ComparisonGraphService comparisonGraphService;
 
     private ResultService resultService;
@@ -84,6 +90,8 @@ class ResultServiceTest {
                 resultIntervalRepository,
                 resultIntervalTypeRepository,
                 resultIntervalAssetRepository,
+                resultHoldingRepository,
+                resultIntervalHoldingRepository,
                 new ResultResponseAssembler(),
                 comparisonGraphService,
                 Clock.fixed(SAVED_AT, ZoneOffset.UTC));

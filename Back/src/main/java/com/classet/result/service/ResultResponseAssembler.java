@@ -7,6 +7,7 @@ import com.classet.rehearsal.entity.Portfolio;
 import com.classet.rehearsal.entity.StockAsset;
 import com.classet.result.dto.AssetRatioResponse;
 import com.classet.result.dto.ExecutionResultResponse;
+import com.classet.result.dto.HoldingContributionResponse;
 import com.classet.result.dto.IntervalAssetResponse;
 import com.classet.result.dto.ResultComparisonResponse;
 import com.classet.result.dto.ResultDetailResponse;
@@ -15,9 +16,12 @@ import com.classet.result.dto.ResultSummaryResponse;
 import com.classet.result.dto.ResultVersionResponse;
 import com.classet.result.entity.Result;
 import com.classet.result.entity.ResultAssetRatio;
+import com.classet.result.entity.ResultHolding;
 import com.classet.result.entity.ResultInterval;
 import com.classet.result.entity.ResultIntervalAsset;
+import com.classet.result.entity.ResultIntervalHolding;
 import com.classet.result.entity.ResultIntervalType;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -39,7 +43,7 @@ public class ResultResponseAssembler {
     /** 응답 정렬 순서. 현행 v1.2 3종이 앞, v1.1 이전 저장 데이터 3종이 뒤 (entity enum이 정본). */
     private static final List<ComparisonType> COMPARISON_ORDER = ComparisonType.systemGeneratedOrder();
 
-    /** 실행 또는 단건 재조회 응답을 조립한다. */
+    /** 종목 분해 없이 실행 또는 단건 재조회 응답을 조립한다. */
     public ExecutionResultResponse assembleExecution(
             Portfolio portfolio,
             Result result,
@@ -48,12 +52,29 @@ public class ResultResponseAssembler {
             Collection<ResultInterval> intervals,
             Collection<ResultIntervalType> intervalTypes,
             Collection<ResultIntervalAsset> intervalAssets) {
+        return assembleExecution(portfolio, result, stockAssets, endAssetRatios,
+                intervals, intervalTypes, intervalAssets, List.of(), List.of());
+    }
+
+    /** 실행 또는 단건 재조회 응답을 전체 기간·구간별 종목 분해와 함께 조립한다. */
+    public ExecutionResultResponse assembleExecution(
+            Portfolio portfolio,
+            Result result,
+            Collection<StockAsset> stockAssets,
+            Collection<ResultAssetRatio> endAssetRatios,
+            Collection<ResultInterval> intervals,
+            Collection<ResultIntervalType> intervalTypes,
+            Collection<ResultIntervalAsset> intervalAssets,
+            Collection<ResultHolding> holdings,
+            Collection<ResultIntervalHolding> intervalHoldings) {
         return new ExecutionResultResponse(
                 portfolio.getId(),
                 result.getId(),
                 assemblePortfolio(portfolio, stockAssets),
                 assembleSummary(result, endAssetRatios),
-                assembleIntervals(result.getId(), intervals, intervalTypes, intervalAssets));
+                assembleIntervals(result.getId(), intervals, intervalTypes, intervalAssets,
+                        intervalHoldings, stockAssets),
+                assembleHoldings(result.getId(), holdings, stockAssets));
     }
 
     /** 조회가 끝난 모든 비교 자식 데이터를 고정된 비교 유형 순서로 조립한다. */
@@ -136,16 +157,30 @@ public class ResultResponseAssembler {
                 result.getIssueDataVersion());
     }
 
-    /** 한 Result의 구간과 유형·자산군 상세를 날짜, ID, enum 순서로 조립한다. */
+    /** 한 Result의 구간과 유형·자산군 상세를 날짜, ID, enum 순서로 조립한다. 종목 분해는 빈 배열이다. */
     public List<ResultIntervalResponse> assembleIntervals(
             Long resultId,
             Collection<ResultInterval> intervals,
             Collection<ResultIntervalType> intervalTypes,
             Collection<ResultIntervalAsset> intervalAssets) {
+        return assembleIntervals(resultId, intervals, intervalTypes, intervalAssets, List.of(), List.of());
+    }
+
+    /** 한 Result의 구간과 유형·자산군·종목 상세를 조립한다. 종목은 담은 순서(stock_asset ID)다. */
+    public List<ResultIntervalResponse> assembleIntervals(
+            Long resultId,
+            Collection<ResultInterval> intervals,
+            Collection<ResultIntervalType> intervalTypes,
+            Collection<ResultIntervalAsset> intervalAssets,
+            Collection<ResultIntervalHolding> intervalHoldings,
+            Collection<StockAsset> stockAssets) {
         Map<Long, List<ResultIntervalType>> typesByIntervalId = intervalTypes.stream()
                 .collect(Collectors.groupingBy(type -> type.getId().getIntervalId()));
         Map<Long, List<ResultIntervalAsset>> assetsByIntervalId = intervalAssets.stream()
                 .collect(Collectors.groupingBy(asset -> asset.getId().getIntervalId()));
+        Map<Long, List<ResultIntervalHolding>> holdingsByIntervalId = intervalHoldings.stream()
+                .collect(Collectors.groupingBy(ResultIntervalHolding::getIntervalId));
+        Map<Long, StockAsset> stockAssetById = stockAssetById(stockAssets);
 
         return intervals.stream()
                 .filter(interval -> interval.getResultId().equals(resultId))
@@ -165,8 +200,50 @@ public class ResultResponseAssembler {
                                 .sorted(Comparator.comparingInt(
                                         asset -> asset.getAssetType().ordinal()))
                                 .map(this::toIntervalAssetResponse)
+                                .toList(),
+                        holdingsByIntervalId.getOrDefault(interval.getId(), List.of()).stream()
+                                .sorted(Comparator.comparing(ResultIntervalHolding::getStockAssetId))
+                                .map(holding -> toHoldingResponse(
+                                        stockAssetById, holding.getStockAssetId(), holding.getStartRatio(),
+                                        holding.getReturnRate(), holding.getContribution()))
                                 .toList()))
                 .toList();
+    }
+
+    /** 한 Result의 전체 기간 종목 분해를 담은 순서(stock_asset ID)로 조립한다. */
+    public List<HoldingContributionResponse> assembleHoldings(
+            Long resultId, Collection<ResultHolding> holdings, Collection<StockAsset> stockAssets) {
+        Map<Long, StockAsset> stockAssetById = stockAssetById(stockAssets);
+        return holdings.stream()
+                .filter(holding -> holding.getResultId().equals(resultId))
+                .sorted(Comparator.comparing(ResultHolding::getStockAssetId))
+                .map(holding -> toHoldingResponse(
+                        stockAssetById, holding.getStockAssetId(), holding.getStartRatio(),
+                        holding.getReturnRate(), holding.getContribution()))
+                .toList();
+    }
+
+    private static Map<Long, StockAsset> stockAssetById(Collection<StockAsset> stockAssets) {
+        // 아직 저장되지 않은(ID 없는) 행은 종목 분해가 가리킬 수 없으므로 뺀다
+        return stockAssets.stream()
+                .filter(asset -> asset.getId() != null)
+                .collect(Collectors.toMap(StockAsset::getId, Function.identity()));
+    }
+
+    private static HoldingContributionResponse toHoldingResponse(
+            Map<Long, StockAsset> stockAssetById, Long stockAssetId,
+            BigDecimal ratio, BigDecimal returnRate, BigDecimal contribution) {
+        StockAsset asset = stockAssetById.get(stockAssetId);
+        if (asset == null) {
+            throw new IllegalArgumentException("종목 분해가 가리키는 stock_asset이 조회되지 않았습니다: " + stockAssetId);
+        }
+        return new HoldingContributionResponse(
+                HoldingContributionResponse.Type.valueOf(asset.getType().name()),
+                asset.getSymbol(),
+                asset.getName(),
+                ratio,
+                returnRate,
+                contribution);
     }
 
     private ResultComparisonResponse.Portfolio assembleComparisonPortfolio(

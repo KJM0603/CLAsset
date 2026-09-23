@@ -14,12 +14,24 @@ import java.util.List;
  * @param portfolio 요청 기간과 자산별 초기 투자 설정
  * @param result 실제 계산 기간과 전체 성과 요약
  * @param intervals 주요 변동 구간과 자산군별 상세
+ * @param holdings 전체 기간 종목별 비중·수익률·기여도. 주식 미투자와 종목 분해 이전 결과는 빈 배열
  */
 public record ExecutionResultResponse(
         Long portfolioId,
         Long resultId,
         PortfolioResponse portfolio,
         ResultSummaryResponse result,
-        List<ResultIntervalResponse> intervals
+        List<ResultIntervalResponse> intervals,
+        List<HoldingContributionResponse> holdings
 ) {
+    public ExecutionResultResponse {
+        holdings = holdings == null ? List.of() : List.copyOf(holdings);
+    }
+
+    /** 종목 분해 없는 응답. 종목 분해 이전 호출 지점과 호환된다. */
+    public ExecutionResultResponse(Long portfolioId, Long resultId, PortfolioResponse portfolio,
+                                   ResultSummaryResponse result, List<ResultIntervalResponse> intervals) {
+        this(portfolioId, resultId, portfolio, result, intervals, List.of());
+    }
+
 }

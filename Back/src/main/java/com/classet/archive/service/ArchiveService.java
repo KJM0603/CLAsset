@@ -16,11 +16,15 @@ import com.classet.result.dto.AssetRatioResponse;
 import com.classet.result.entity.Result;
 import com.classet.result.entity.ResultAssetRatio;
 import com.classet.result.entity.ResultInterval;
+import com.classet.result.entity.ResultHolding;
 import com.classet.result.entity.ResultIntervalAsset;
+import com.classet.result.entity.ResultIntervalHolding;
 import com.classet.result.entity.ResultIntervalType;
 import com.classet.result.exception.ResultErrorCode;
 import com.classet.result.repository.ResultAssetRatioRepository;
+import com.classet.result.repository.ResultHoldingRepository;
 import com.classet.result.repository.ResultIntervalAssetRepository;
+import com.classet.result.repository.ResultIntervalHoldingRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
@@ -52,6 +56,8 @@ public class ArchiveService {
     private final ResultIntervalRepository resultIntervalRepository;
     private final ResultIntervalTypeRepository resultIntervalTypeRepository;
     private final ResultIntervalAssetRepository resultIntervalAssetRepository;
+    private final ResultHoldingRepository resultHoldingRepository;
+    private final ResultIntervalHoldingRepository resultIntervalHoldingRepository;
     private final ResultResponseAssembler resultResponseAssembler;
     private final Clock clock;
 
@@ -64,6 +70,8 @@ public class ArchiveService {
             ResultIntervalRepository resultIntervalRepository,
             ResultIntervalTypeRepository resultIntervalTypeRepository,
             ResultIntervalAssetRepository resultIntervalAssetRepository,
+            ResultHoldingRepository resultHoldingRepository,
+            ResultIntervalHoldingRepository resultIntervalHoldingRepository,
             ResultResponseAssembler resultResponseAssembler,
             Clock clock) {
         this.portfolioAccessService = portfolioAccessService;
@@ -74,6 +82,8 @@ public class ArchiveService {
         this.resultIntervalRepository = resultIntervalRepository;
         this.resultIntervalTypeRepository = resultIntervalTypeRepository;
         this.resultIntervalAssetRepository = resultIntervalAssetRepository;
+        this.resultHoldingRepository = resultHoldingRepository;
+        this.resultIntervalHoldingRepository = resultIntervalHoldingRepository;
         this.resultResponseAssembler = resultResponseAssembler;
         this.clock = clock;
     }
@@ -121,12 +131,15 @@ public class ArchiveService {
         List<ResultInterval> intervals = resultIntervalRepository
                 .findByResultIdOrderByStartDateAscIdAsc(result.getId());
         IntervalDetails intervalDetails = findIntervalDetails(intervals);
+        List<ResultHolding> holdings = resultHoldingRepository.findByIdResultIdOrderByIdStockAssetIdAsc(result.getId());
 
         return new ArchiveDetailResponse(
                 toLoadResponse(portfolio, stockAssets),
                 resultResponseAssembler.assembleDetail(result, ratios),
                 resultResponseAssembler.assembleIntervals(
-                        result.getId(), intervals, intervalDetails.types(), intervalDetails.assets()));
+                        result.getId(), intervals, intervalDetails.types(), intervalDetails.assets(),
+                        intervalDetails.holdings(), stockAssets),
+                resultResponseAssembler.assembleHoldings(result.getId(), holdings, stockAssets));
     }
 
     /** 저장 데이터는 유지하고 보관함 노출 상태만 원자적으로 해제한다. */
@@ -209,18 +222,21 @@ public class ArchiveService {
     private IntervalDetails findIntervalDetails(Collection<ResultInterval> intervals) {
         List<Long> intervalIds = intervals.stream().map(ResultInterval::getId).toList();
         if (intervalIds.isEmpty()) {
-            return new IntervalDetails(List.of(), List.of());
+            return new IntervalDetails(List.of(), List.of(), List.of());
         }
         return new IntervalDetails(
                 resultIntervalTypeRepository
                         .findByIdIntervalIdInOrderByIdIntervalIdAscIdTypeAsc(intervalIds),
                 resultIntervalAssetRepository
-                        .findByIdIntervalIdInOrderByIdIntervalIdAscIdAssetTypeAsc(intervalIds));
+                        .findByIdIntervalIdInOrderByIdIntervalIdAscIdAssetTypeAsc(intervalIds),
+                resultIntervalHoldingRepository
+                        .findByIdIntervalIdInOrderByIdIntervalIdAscIdStockAssetIdAsc(intervalIds));
     }
 
     private record IntervalDetails(
             List<ResultIntervalType> types,
-            List<ResultIntervalAsset> assets
+            List<ResultIntervalAsset> assets,
+            List<ResultIntervalHolding> holdings
     ) {
     }
 }

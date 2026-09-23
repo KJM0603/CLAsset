@@ -18,12 +18,16 @@ import com.classet.result.entity.Result;
 import com.classet.result.entity.ResultAssetRatio;
 import com.classet.result.entity.ResultDailyValue;
 import com.classet.result.entity.ResultInterval;
+import com.classet.result.entity.ResultHolding;
 import com.classet.result.entity.ResultIntervalAsset;
+import com.classet.result.entity.ResultIntervalHolding;
 import com.classet.result.entity.ResultIntervalType;
 import com.classet.result.exception.ResultErrorCode;
 import com.classet.result.repository.ResultAssetRatioRepository;
 import com.classet.result.repository.ResultDailyValueRepository;
+import com.classet.result.repository.ResultHoldingRepository;
 import com.classet.result.repository.ResultIntervalAssetRepository;
+import com.classet.result.repository.ResultIntervalHoldingRepository;
 import com.classet.result.repository.ResultIntervalRepository;
 import com.classet.result.repository.ResultIntervalTypeRepository;
 import com.classet.result.repository.ResultRepository;
@@ -57,6 +61,8 @@ public class ResultService {
     private final ResultIntervalRepository resultIntervalRepository;
     private final ResultIntervalTypeRepository resultIntervalTypeRepository;
     private final ResultIntervalAssetRepository resultIntervalAssetRepository;
+    private final ResultHoldingRepository resultHoldingRepository;
+    private final ResultIntervalHoldingRepository resultIntervalHoldingRepository;
     private final ResultResponseAssembler resultResponseAssembler;
     private final ComparisonGraphService comparisonGraphService;
     private final Clock clock;
@@ -71,6 +77,8 @@ public class ResultService {
             ResultIntervalRepository resultIntervalRepository,
             ResultIntervalTypeRepository resultIntervalTypeRepository,
             ResultIntervalAssetRepository resultIntervalAssetRepository,
+            ResultHoldingRepository resultHoldingRepository,
+            ResultIntervalHoldingRepository resultIntervalHoldingRepository,
             ResultResponseAssembler resultResponseAssembler,
             ComparisonGraphService comparisonGraphService,
             Clock clock) {
@@ -83,6 +91,8 @@ public class ResultService {
         this.resultIntervalRepository = resultIntervalRepository;
         this.resultIntervalTypeRepository = resultIntervalTypeRepository;
         this.resultIntervalAssetRepository = resultIntervalAssetRepository;
+        this.resultHoldingRepository = resultHoldingRepository;
+        this.resultIntervalHoldingRepository = resultIntervalHoldingRepository;
         this.resultResponseAssembler = resultResponseAssembler;
         this.comparisonGraphService = comparisonGraphService;
         this.clock = clock;
@@ -98,9 +108,11 @@ public class ResultService {
         List<ResultInterval> intervals = resultIntervalRepository
                 .findByResultIdOrderByStartDateAscIdAsc(result.getId());
         IntervalDetails details = findIntervalDetails(intervals);
+        List<ResultHolding> holdings = resultHoldingRepository.findByIdResultIdOrderByIdStockAssetIdAsc(result.getId());
 
         return resultResponseAssembler.assembleExecution(
-                portfolio, result, stockAssets, ratios, intervals, details.types(), details.assets());
+                portfolio, result, stockAssets, ratios, intervals, details.types(), details.assets(),
+                holdings, findIntervalHoldings(intervals));
     }
 
     /** 원본 실행에 연결된 세 시스템 비교 결과를 일괄 조회해 반환한다. */
@@ -192,6 +204,15 @@ public class ResultService {
     private Result findResult(Long portfolioId) {
         return resultRepository.findByPortfolioId(portfolioId)
                 .orElseThrow(() -> new BusinessException(ResultErrorCode.RESULT_NOT_FOUND));
+    }
+
+    private List<ResultIntervalHolding> findIntervalHoldings(Collection<ResultInterval> intervals) {
+        List<Long> intervalIds = intervals.stream().map(ResultInterval::getId).toList();
+        if (intervalIds.isEmpty()) {
+            return List.of();
+        }
+        return resultIntervalHoldingRepository
+                .findByIdIntervalIdInOrderByIdIntervalIdAscIdStockAssetIdAsc(intervalIds);
     }
 
     private IntervalDetails findIntervalDetails(Collection<ResultInterval> intervals) {

@@ -99,7 +99,43 @@
           "returnRate": 0,
           "contribution": 0
         }
+      ],
+      "holdings": [
+        {
+          "type": "ETF",
+          "code": "069500",
+          "name": "KODEX 200",
+          "ratio": 0.25,
+          "returnRate": -0.34,
+          "contribution": -0.085
+        },
+        {
+          "type": "STOCK",
+          "code": "005930",
+          "name": "삼성전자",
+          "ratio": 0.25,
+          "returnRate": -0.372,
+          "contribution": -0.093
+        }
       ]
+    }
+  ],
+  "holdings": [
+    {
+      "type": "ETF",
+      "code": "069500",
+      "name": "KODEX 200",
+      "ratio": 0.2,
+      "returnRate": 0.45,
+      "contribution": 0.09
+    },
+    {
+      "type": "STOCK",
+      "code": "005930",
+      "name": "삼성전자",
+      "ratio": 0.2,
+      "returnRate": 0.35,
+      "contribution": 0.07
     }
   ]
 }
