@@ -13,7 +13,7 @@
 # 종료 코드
 #   10 preflight 실패      11 계획/SQL 생성 실패    12 dry-run 예산 초과
 #   13 BigQuery export 실패 14 다운로드/검증 실패    15 Spark 실패
-#   16 intake 실패
+#   16 intake 실패          17 HDFS 적재/회수 실패 (SPARK_IO=hdfs)
 
 set -euo pipefail
 
@@ -59,6 +59,23 @@ EXECUTORS="${EXECUTORS:-1}"
 EXECUTOR_CORES="${EXECUTOR_CORES:-2}"
 EXECUTOR_MEMORY="${EXECUTOR_MEMORY:-4g}"
 DRIVER_MEMORY="${DRIVER_MEMORY:-10g}"
+# YARN 에서는 driver 가 수집하는 것이 일별 상위 export·archive 메타·카운터뿐이라
+# 3g 로 충분하다.  10g 를 그대로 두면 NodeManager 8GB 와 합쳐 15.8GB 호스트를 넘는다.
+YARN_DRIVER_MEMORY="${YARN_DRIVER_MEMORY:-3g}"
+# 빈 값을 주면 해당 설정을 넘기지 않는다(워커별 pyspark 메모리 제한 해제).
+EXECUTOR_PYSPARK_MEMORY="${EXECUTOR_PYSPARK_MEMORY-1g}"
+EXECUTOR_MEMORY_OVERHEAD="${EXECUTOR_MEMORY_OVERHEAD:-}"   # 비우면 Spark 기본값
+
+# 2노드 YARN (Infra/docs/08 §11).  기본값은 위 local[4] 경로를 그대로 둔다.
+# 서비스 서버 executor 는 이 서버의 로컬 디스크를 볼 수 없으므로 SPARK_IO=hdfs 로
+# 입력·모집단을 HDFS 에 올려 읽고, 출력도 HDFS 에 쓴 뒤 $BASE/spark-output 으로
+# 받아 온다.  intake export·report 는 driver 로컬 경로 그대로다.
+SPARK_IO="${SPARK_IO:-local}"                        # local | hdfs
+HDFS_MONTH_DIR="${HDFS_MONTH_DIR:-/classet/rehearsal/$MONTH}"    # 달마다 다른 경로 (/classet/ 아래)
+HDFS_URI="${HDFS_URI:-}"                             # 비우면 fs.defaultFS
+HDFS_KEEP="${HDFS_KEEP:-}"                           # 켜면 끝난 뒤 HDFS 사본을 남긴다
+TWO_NODE="${TWO_NODE:-}"                             # 켜면 서비스 executor 가 붙도록 driver 주소·포트를 고정
+DATA_IP="${DATA_IP:-172.26.0.178}"
 
 # GMS 단계는 크레딧을 쓰므로 명시적으로 켠다.
 RUN_GMS="${RUN_GMS:-}"
@@ -138,6 +155,46 @@ print(d.get('statistics',{}).get('totalBytesProcessed') or d.get('totalBytesProc
 
 gcs_has() { gcloud storage ls "$1" >/dev/null 2>&1; }
 
+hdfs_file_count() { hdfs dfs -count "$1" 2>/dev/null | awk '{print $2}'; }
+
+hdfs_stage() { # hdfs_stage <로컬 디렉터리> <HDFS 디렉터리> — *.json.gz 를 한 번의 put 으로 올린다
+  local src="$1" dst="$2" n tmp="$2.staging-$$"
+  n=$(find "$src" -maxdepth 1 -name '*.json.gz' | wc -l)
+  if [[ "$(hdfs_file_count "$dst")" == "$n" ]]; then
+    echo "  $dst 이미 있음 (${n}개) — 건너뜀"; return 0
+  fi
+  # 파일 수가 다르면 중단된 적재로 보고 처음부터 다시 올린다.  파일별 put 은
+  # 수 분이 걸리므로(04 2026-09-15) 한 번에 올리고 스테이징에서 이름만 바꾼다.
+  hdfs dfs -rm -r -f -skipTrash "$dst" "$tmp" >/dev/null 2>&1 || true
+  hdfs dfs -mkdir -p "$tmp" || return 1
+  hdfs dfs -put -t 4 "$src"/*.json.gz "$tmp"/ || { hdfs dfs -rm -r -f -skipTrash "$tmp" >/dev/null 2>&1; return 1; }
+  hdfs dfs -mv "$tmp" "$dst" || return 1
+  echo "  $dst 적재 ${n}개"
+}
+
+stage_inputs() {
+  hdfs_stage "$BASE/input" "$HDFS_MONTH_DIR/input" && hdfs_stage "$BASE/population" "$HDFS_MONTH_DIR/population"
+}
+
+fetch_output() { # HDFS 출력 -> $SPARK_OUT/run_id=$RUN_ID.  받은 뒤에 기존 것과 바꾼다(부분 출력 방지)
+  local src="$HDFS_MONTH_DIR/output/run_id=$RUN_ID" tmp="$SPARK_OUT/.fetch-$$"
+  hdfs dfs -test -d "$src" || { echo "HDFS 출력 없음: $src" >&2; return 1; }
+  mkdir -p "$SPARK_OUT" && rm -rf "$tmp" && mkdir "$tmp" || return 1
+  hdfs dfs -get "$src" "$tmp/" || { rm -rf "$tmp"; return 1; }
+  rm -rf "$SPARK_OUT/run_id=$RUN_ID"
+  mv "$tmp/run_id=$RUN_ID" "$SPARK_OUT/" && rmdir "$tmp"
+}
+
+cleanup_hdfs() {
+  if [[ -n "$HDFS_KEEP" ]]; then echo "HDFS_KEEP — $HDFS_MONTH_DIR 를 남긴다"; return 0; fi
+  # 정리 실패로 끝난 달을 실패 처리하지 않는다. 다음 실행이 다시 지운다
+  if hdfs dfs -rm -r -f -skipTrash "$HDFS_MONTH_DIR" >/dev/null; then
+    echo "HDFS 정리: $HDFS_MONTH_DIR"
+  else
+    echo "경고: HDFS 정리 실패 — $HDFS_MONTH_DIR" >&2
+  fi
+}
+
 # ════════════════════════════════════════════════════════════════════════════
 say "0/9 preflight"
 # ════════════════════════════════════════════════════════════════════════════
@@ -182,6 +239,36 @@ if [[ "$SPARK_MASTER" == yarn ]]; then
   export HADOOP_CONF_DIR="${HADOOP_CONF_DIR:-/opt/hadoop/etc/hadoop}"
   export YARN_CONF_DIR="${YARN_CONF_DIR:-$HADOOP_CONF_DIR}"
   [[ -d "$HADOOP_CONF_DIR" ]] || fail 10 "HADOOP_CONF_DIR 없음: $HADOOP_CONF_DIR"
+fi
+
+case "$SPARK_IO" in local|hdfs) ;; *) fail 10 "SPARK_IO 는 local 또는 hdfs: $SPARK_IO" ;; esac
+if [[ "$SPARK_IO" == hdfs && "$SPARK_MASTER" != yarn ]]; then
+  fail 10 "SPARK_IO=hdfs 는 SPARK_MASTER=yarn 에서만 쓴다"
+fi
+if [[ -n "$TWO_NODE" && "$SPARK_IO" != hdfs ]]; then
+  fail 10 "TWO_NODE 는 SPARK_IO=hdfs 가 필요하다 (서비스 서버 executor 는 이 서버의 파일을 못 읽는다)"
+fi
+RUNNING_NODES=null
+if [[ "$SPARK_IO" == hdfs ]]; then
+  # tmux·cron 의 비로그인 셸에는 hadoop PATH 가 없다
+  if ! command -v hdfs >/dev/null && [[ -r /etc/profile.d/hadoop.sh ]]; then
+    . /etc/profile.d/hadoop.sh
+  fi
+  command -v hdfs >/dev/null || fail 10 "hdfs 명령 없음 (/etc/profile.d/hadoop.sh)"
+  [[ "$HDFS_MONTH_DIR" == /classet/?* ]] || fail 10 "HDFS_MONTH_DIR 는 /classet/ 아래여야 한다: $HDFS_MONTH_DIR"
+  # cluster 모드의 NameNode 는 사설 IP 에만 리슨하므로 localhost 를 하드코딩하지 않는다
+  [[ -n "$HDFS_URI" ]] || HDFS_URI="$(hdfs getconf -confKey fs.defaultFS 2>/dev/null || true)"
+  [[ "$HDFS_URI" == hdfs://* ]] || fail 10 "fs.defaultFS 를 읽지 못했다: '$HDFS_URI'"
+  hdfs dfs -test -d / || fail 10 "HDFS NameNode 에 닿지 않는다: $HDFS_URI"
+  echo "HDFS: $HDFS_URI$HDFS_MONTH_DIR"
+fi
+if [[ -n "$TWO_NODE" ]]; then
+  hdfs dfs -mkdir -p /classet/spark-events || fail 10 "event log 경로를 만들 수 없다"
+  RUNNING_NODES=$(yarn node -list -states RUNNING 2>/dev/null | grep -c RUNNING || true)
+  echo "RUNNING NodeManager: $RUNNING_NODES"
+  # 서비스 NM 이 빠져도 데이터 노드 executor 로 끝까지 돈다(04 2026-09-22 장애 회차).
+  # 느려질 뿐 결과는 같으므로 멈추지 않고 기록만 남긴다.
+  (( RUNNING_NODES >= 2 )) || echo "경고: NodeManager 가 ${RUNNING_NODES}개다. 서비스 서버 executor 없이 돈다."
 fi
 export SPARK_HOME="${SPARK_HOME:-$("$VENV_PY" -c 'import pyspark,os;print(os.path.dirname(pyspark.__file__))')}"
 export PYSPARK_PYTHON="${PYSPARK_PYTHON:-$VENV_PY}"
@@ -347,27 +434,51 @@ if [[ -n "${STOP_AFTER_INPUT:-}" ]]; then
   exit 0
 fi
 
-# ════════════════════════════════════════════════════════════════════════════
-say "8/9 Spark"
-# ════════════════════════════════════════════════════════════════════════════
 SPARK_OUT="$BASE/spark-output"
 INTAKE_EXPORT="$BASE/spark-intake-export"
 SPARK_LOG="$LOGS/spark.log"
 
+# HADOOP_CONF_DIR 이 설정된 YARN 실행에서는 기본 파일시스템이 HDFS 라서 접두사
+# 없는 경로가 HDFS 로 해석된다.  그래서 어느 쪽이든 스킴을 명시한다.
+# 모집단 경로는 *.json.gz 로 끝나야 JSON 으로 읽힌다(parse_filter.load_theme_counts).
+if [[ "$SPARK_IO" == hdfs ]]; then
+  IN_URI="$HDFS_URI$HDFS_MONTH_DIR/input/*.json.gz"
+  POP_URI="$HDFS_URI$HDFS_MONTH_DIR/population/*.json.gz"
+  OUT_URI="$HDFS_URI$HDFS_MONTH_DIR/output"
+else
+  IN_URI="file://$BASE/input/*.json.gz"
+  POP_URI="file://$BASE/population/*.json.gz"
+  OUT_URI="file://$SPARK_OUT"
+fi
+
+if [[ "$SPARK_IO" == hdfs && ! -f "$INTAKE_EXPORT/completion-manifest.json" ]]; then
+  # ══════════════════════════════════════════════════════════════════════════
+  say "7b/9 HDFS 적재 (SPARK_IO=hdfs)"
+  # ══════════════════════════════════════════════════════════════════════════
+  timed hdfs_put stage_inputs || fail 17 "HDFS 적재 실패: $HDFS_MONTH_DIR"
+fi
+
+# ════════════════════════════════════════════════════════════════════════════
+say "8/9 Spark"
+# ════════════════════════════════════════════════════════════════════════════
 if [[ -f "$INTAKE_EXPORT/completion-manifest.json" ]]; then
   echo "intake export 이미 있음 — 건너뜀"
+  # 지난번에 Spark 는 끝났지만 출력 회수나 HDFS 정리가 남은 달을 마저 처리한다
+  if [[ "$SPARK_IO" == hdfs ]] && hdfs dfs -test -d "$HDFS_MONTH_DIR"; then
+    if [[ ! -d "$SPARK_OUT/run_id=$RUN_ID" ]] && hdfs dfs -test -d "$HDFS_MONTH_DIR/output/run_id=$RUN_ID"; then
+      timed hdfs_get fetch_output || fail 17 "HDFS 출력 회수 실패 (HDFS 사본은 남긴다: $HDFS_MONTH_DIR/output)"
+    fi
+    cleanup_hdfs
+  fi
 else
   rm -rf "$INTAKE_EXPORT"          # 부분 산출물은 남기지 않는다
   ARGS=(
-    # HADOOP_CONF_DIR 이 설정된 YARN 실행에서는 기본 파일시스템이 HDFS 라서
-    # 접두사 없는 경로가 hdfs://localhost:9000/... 로 해석된다.  입력·출력은
-    # 서버 로컬 디스크에 있으므로 file:// 를 명시한다.
-    --input "file://$BASE/input/*.json.gz"
+    --input "$IN_URI"
     --input-format bigquery-jsonl
-    --output "file://$SPARK_OUT"
+    --output "$OUT_URI"
     --run-id "$RUN_ID"
     --shuffle-partitions "$SHUFFLE_PARTITIONS"
-    --population-theme-counts "file://$BASE/population/*.json.gz"
+    --population-theme-counts "$POP_URI"
     --gms-per-day-cap "$GMS_PER_DAY_CAP"
     --gms-story-cap "$GMS_STORY_CAP"
     --intake-export "$INTAKE_EXPORT"
@@ -385,16 +496,49 @@ else
   t0=$(date +%s.%N)
   SUBMIT="$(dirname "$VENV_PY")/spark-submit"
   if [[ "$SPARK_MASTER" == yarn ]]; then
-    ( cd "$SPARK_PIPELINE" && PYTHONPATH="$SPARK_PIPELINE" PYSPARK_PYTHON="$VENV_PY" "$SUBMIT"         --master yarn --deploy-mode client         --num-executors "$EXECUTORS" --executor-cores "$EXECUTOR_CORES"         --executor-memory "$EXECUTOR_MEMORY" --driver-memory "$DRIVER_MEMORY"         --conf spark.executor.pyspark.memory=1g "${CONF[@]}"         run_pipeline.py "${ARGS[@]}" ) > "$SPARK_LOG" 2>&1 || true
+    YARN_ARGS=(
+      --master yarn --deploy-mode client
+      --num-executors "$EXECUTORS" --executor-cores "$EXECUTOR_CORES"
+      --executor-memory "$EXECUTOR_MEMORY" --driver-memory "$YARN_DRIVER_MEMORY"
+      --conf spark.dynamicAllocation.enabled=false
+    )
+    [[ -n "$EXECUTOR_PYSPARK_MEMORY" ]]  && YARN_ARGS+=( --conf spark.executor.pyspark.memory="$EXECUTOR_PYSPARK_MEMORY" )
+    [[ -n "$EXECUTOR_MEMORY_OVERHEAD" ]] && YARN_ARGS+=( --conf spark.executor.memoryOverhead="$EXECUTOR_MEMORY_OVERHEAD" )
+    if [[ -n "$TWO_NODE" ]]; then
+      # 서비스 서버 executor 가 driver 에 닿도록 주소·포트를 고정한다. UFW 허용
+      # 목록과 같아야 한다(Infra/docs/08 §4.1·§4.4, Infra/scripts/exp-run.sh).
+      # AM 은 데이터 노드에 둔다(node label data). 입력 블록이 데이터 노드에만
+      # 있어 기본 locality 대기(3초)면 서비스 executor 가 놀기 쉽다.
+      YARN_ARGS+=(
+        --conf spark.driver.host="$DATA_IP" --conf spark.driver.bindAddress="$DATA_IP"
+        --conf spark.driver.port=7078 --conf spark.driver.blockManager.port=7079
+        --conf spark.blockManager.port=7080 --conf spark.port.maxRetries=8
+        --conf spark.yarn.am.nodeLabelExpression=data
+        --conf spark.locality.wait=0s
+        --conf spark.eventLog.enabled=true --conf spark.eventLog.dir="$HDFS_URI/classet/spark-events"
+      )
+    fi
+    ( cd "$SPARK_PIPELINE" && PYTHONPATH="$SPARK_PIPELINE" PYSPARK_PYTHON="$VENV_PY" "$SUBMIT" \
+        "${YARN_ARGS[@]}" "${CONF[@]}" run_pipeline.py "${ARGS[@]}" ) > "$SPARK_LOG" 2>&1 || true
   else
     # local[*] runs the whole job inside the driver, so driver-memory is the
     # only memory that applies and the executor-* settings stay unused.
     ( cd "$SPARK_PIPELINE" && PYTHONPATH="$SPARK_PIPELINE" PYSPARK_PYTHON="$VENV_PY" "$SUBMIT"         --master "$SPARK_MASTER" --driver-memory "$DRIVER_MEMORY" "${CONF[@]}"         run_pipeline.py "${ARGS[@]}" ) > "$SPARK_LOG" 2>&1 || true
   fi
   record spark "$(echo "$(date +%s.%N) - $t0" | bc)"
+  record spark_mode 0 "$(printf '{"master":"%s","io":"%s","twoNode":%s,"runningNodes":%s,"executors":"%s","executorCores":"%s","executorMemory":"%s","pysparkMemory":"%s","memoryOverhead":"%s","driverMemory":"%s"}' \
+    "$SPARK_MASTER" "$SPARK_IO" "$([[ -n "$TWO_NODE" ]] && echo true || echo false)" "$RUNNING_NODES" \
+    "$EXECUTORS" "$EXECUTOR_CORES" "$EXECUTOR_MEMORY" "$EXECUTOR_PYSPARK_MEMORY" "$EXECUTOR_MEMORY_OVERHEAD" \
+    "$([[ "$SPARK_MASTER" == yarn ]] && echo "$YARN_DRIVER_MEMORY" || echo "$DRIVER_MEMORY")")" \
+    || echo "경고: spark_mode 기록 실패 (실행 결과와 무관)" >&2
 
   [[ -f "$INTAKE_EXPORT/completion-manifest.json" ]] \
     || { tail -40 "$SPARK_LOG" >&2; fail 15 "Spark 가 intake export 를 만들지 못했다 (로그: $SPARK_LOG)"; }
+  # 뒤 단계는 parquet 을 읽지 않지만, 로컬 출력은 지금까지의 달과 같은 자리에 둔다
+  if [[ "$SPARK_IO" == hdfs ]]; then
+    timed hdfs_get fetch_output || fail 17 "HDFS 출력 회수 실패 (HDFS 사본은 남긴다: $HDFS_MONTH_DIR/output)"
+    cleanup_hdfs
+  fi
   # 실행 결과 JSON 은 로그 마지막 줄에 나온다.
   grep -o '{"runId".*' "$SPARK_LOG" | tail -1 > "$BASE/spark-run.json" || true
   "$VENV_PY" -c "
