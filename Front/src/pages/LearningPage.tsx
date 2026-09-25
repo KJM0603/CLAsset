@@ -12,6 +12,7 @@ import ChapterCompletionDialog from '@/features/learning/ChapterCompletionDialog
 import {
   answersFromContent,
   emptyChapter1Answers,
+  getAnsweredChapter1BundleIds,
   getChapter1AnswerProgress,
   isQuestionPageCorrect,
 } from '@/features/learning/chapter1Answers';
@@ -279,10 +280,21 @@ export default function LearningPage() {
     return <Navigate to={target(pages.at(-1)!.page.pageId)} replace />;
   const current = pages[complete ? pages.length - 1 : index];
   // 지금까지 본 묶음까지만 눌러서 갈 수 있다. 아직 안 본 묶음은 색과 잠금으로 구분한다.
-  const reachedBundle = Math.max(
-    readReachedBundle(userId),
-    current.bundleIndex + 1,
+  // 이 브라우저 기록이 없어도 저장된 답안이 있는 묶음까지는 연다. 확인 문제가 묶음 끝에
+  // 있고 응답은 정답과 다르므로, 다음 묶음은 정답을 맞혀 들어갈 때 열린다.
+  const answeredBundleIds = getAnsweredChapter1BundleIds(content, answers);
+  const lastAnsweredBundle = content.bundles.reduce(
+    (last, bundle, bundleIndex) =>
+      answeredBundleIds.includes(bundle.bundleId) ? bundleIndex + 1 : last,
+    0,
   );
+  const reachedBundle = chapterCompleted
+    ? content.bundles.length
+    : Math.max(
+        readReachedBundle(userId),
+        current.bundleIndex + 1,
+        lastAnsweredBundle,
+      );
   // 확인 문제가 있는 페이지는 정답을 맞혀야 다음으로 넘어간다. 마지막 페이지의 버튼은
   // 다음 이동이 아니라 수료나 미응답 페이지로의 복귀라서 막지 않는다.
   const blockedByQuestion =
