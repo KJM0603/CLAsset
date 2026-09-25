@@ -441,6 +441,45 @@ describe('Chapter 1 탐색', () => {
       ).disabled,
     ).toBe(true);
   });
+  it('수료했으면 이 브라우저 기록이 없어도 목차의 모든 묶음을 연다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1]));
+    setup('/learning/chapters/1/C1-15');
+    await screen.findByRole('heading', { name: pages[14].title });
+
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: '7. 수익률과 최대 낙폭',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+  });
+  it('수료 전에는 답안이 있는 마지막 묶음까지 목차에서 연다', async () => {
+    const content: typeof mockLearningContent = JSON.parse(
+      JSON.stringify(mockLearningContent),
+    );
+    // 3번 묶음에만 답해 두어, 답한 개수가 아니라 마지막 위치를 기준으로 여는지 본다.
+    for (const bundle of content.bundles.slice(2, 3))
+      for (const element of bundle.pages.flatMap((page) => page.elements)) {
+        if (element.type === 'QUIZ')
+          element.selectedOptionId = element.correctOptionId;
+        if (element.type === 'MATCHING')
+          element.selections = Object.fromEntries(
+            element.answers.map((answer) => [answer.itemId, answer.optionId]),
+          );
+      }
+    vi.mocked(getChapter1Content).mockResolvedValue(content);
+    setup('/learning/chapters/1/C1-01');
+    await screen.findByRole('heading', { name: pages[0].title });
+
+    const tocButton = (name: string) =>
+      screen.getByRole('button', { name }) as HTMLButtonElement;
+    expect(tocButton('2. 금리와 채권').disabled).toBe(false);
+    expect(tocButton('3. 주식·채권·금·현금').disabled).toBe(false);
+    expect(tocButton('4. 투자 전에 정할 질문').disabled).toBe(true);
+  });
   it('묶음 이동과 뒤로·앞으로 이동이 화면과 일치한다', async () => {
     // 4번 묶음까지 본 사용자라 목차에서 바로 갈 수 있다.
     localStorage.setItem('classet.learning.chapter1-reached.1', '4');
