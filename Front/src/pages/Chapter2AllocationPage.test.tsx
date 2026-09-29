@@ -293,6 +293,22 @@ describe('Chapter 2 자산 배분', () => {
     ]);
   });
 
+  it('수료했으면 이 브라우저 기록이 없어도 모든 상황을 고르고 다시 풀기로 표시한다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
+    setup();
+
+    // 코드 없이 들어오면 여는 상황은 그대로 첫 상황이다.
+    expect(
+      await screen.findByRole('heading', { name: '금리가 오른 시장' }),
+    ).toBeTruthy();
+    const picker = screen.getByLabelText('학습 상황 선택') as HTMLSelectElement;
+    expect([...picker.options].map((option) => option.value)).toEqual([
+      'RATE_UP',
+      'SLOWDOWN',
+    ]);
+    expect(screen.getByText('마친 상황 · 다시 풀기')).toBeTruthy();
+  });
+
   it('목록에 없는 상황 코드는 기본 상황으로 되돌린다', async () => {
     setup('/learning/chapters/2/UNKNOWN');
 

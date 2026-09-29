@@ -182,6 +182,21 @@ describe('LearningOverviewPage', () => {
     ).toHaveLength(2);
   });
 
+  it('Chapter 2를 수료했으면 이 브라우저 기록이 없어도 네 상황을 모두 마친 것으로 표시한다', async () => {
+    vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2]));
+    setup();
+
+    for (const name of [
+      /1\. 금리가 오른 시장/,
+      /2\. 경기가 식는 시장/,
+      /3\. 물가가 뛰는 시장/,
+      /4\. 원화가 약해진 시장/,
+    ])
+      expect((await screen.findByRole('link', { name })).textContent).toContain(
+        '✓',
+      );
+  });
+
   it('Chapter 3까지 수료하면 수료 상태와 여왕개미 단계를 보여준다', async () => {
     vi.mocked(getLearningStatus).mockResolvedValue(learningStatusOf([1, 2, 3]));
     setup();

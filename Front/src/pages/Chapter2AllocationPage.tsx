@@ -26,7 +26,11 @@ import {
 } from '@/features/learning/chapter2Stage';
 import ChapterBreadcrumb from '@/features/learning/ChapterBreadcrumb';
 import { useChapterGate } from '@/features/learning/chapterGate';
-import { isChapterUnlocked } from '@/features/learning/learningStatus';
+import { useLearningStatus } from '@/features/learning/LearningStatusProvider';
+import {
+  isChapterCompleted,
+  isChapterUnlocked,
+} from '@/features/learning/learningStatus';
 import type { Chapter2Situation } from '@/features/learning/types';
 
 const reasons = [
@@ -558,6 +562,13 @@ export default function Chapter2AllocationPage() {
     query.status === 'success' &&
     requested === undefined;
   const gate = useChapterGate((status) => isChapterUnlocked(status, 2));
+  const { status } = useLearningStatus();
+  // 상황별 클리어는 이 브라우저에만 남는다. 서버가 수료라고 하면 상황 이동과 다시 풀기 표시는
+  // 네 상황을 모두 마친 것으로 본다. 코드 없이 들어올 때 여는 상황은 위 기록을 그대로 따른다.
+  const menuCleared =
+    status && isChapterCompleted(status, 2)
+      ? query.items.map((item) => item.code)
+      : cleared;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -676,11 +687,11 @@ export default function Chapter2AllocationPage() {
           key={situation.code}
           situation={situation}
           situations={query.items}
-          clearedCodes={cleared}
+          clearedCodes={menuCleared}
           onMove={(code) => void navigate(situationPath(code))}
           totalStages={query.items.length}
           previous={previousSituation(query.items, situation.code)}
-          cleared={cleared.includes(situation.code)}
+          cleared={menuCleared.includes(situation.code)}
           userId={session?.userId}
           onSubmit={(allocation, reasons) =>
             void navigate('/learning/chapters/2/compare', {
