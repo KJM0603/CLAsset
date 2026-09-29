@@ -112,7 +112,7 @@ describe('DiagnosisResultPage', () => {
     },
   );
 
-  it('성향, 여정, 5칸 지식 결과와 학습 안내를 표시한다', () => {
+  it('성향, 여정, 문제 수만큼의 지식 결과 칸과 학습 안내를 표시한다', () => {
     setup(mockTestResult);
 
     expect(
@@ -127,12 +127,26 @@ describe('DiagnosisResultPage', () => {
     }
     expect(screen.getByText('2 / 4개 익숙해요')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
-      '5칸 중 3칸',
+      '4칸 중 2칸',
     );
     expect(document.body.textContent).toContain(
       '실제 투자 적합성 진단이나 상품 추천이 아닙니다.',
     );
   });
+
+  it.each([0, 1, 4])(
+    '%i개를 맞히면 4칸 중 그 개수만큼만 채운다',
+    (correctCount) => {
+      setup(resultFor('MODERATE', correctCount));
+
+      const meter = screen.getByRole('progressbar');
+      expect(meter.getAttribute('aria-valuetext')).toBe(
+        `4칸 중 ${correctCount}칸`,
+      );
+      expect(meter.children).toHaveLength(4);
+      expect(meter.querySelectorAll('.bg-primary')).toHaveLength(correctCount);
+    },
+  );
 
   it('오답이 있으면 회원가입 후 Chapter 1 학습 작업을 전달한다', () => {
     setup(mockTestResult);

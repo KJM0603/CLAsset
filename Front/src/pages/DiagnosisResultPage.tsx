@@ -137,10 +137,8 @@ export default function DiagnosisResultPage() {
   const imagePair = resultImages[result.tendency.type];
   const allCorrect =
     result.knowledge.correctCount === result.knowledge.totalCount;
-  const activeMeterCount = Math.min(
-    5,
-    Math.max(1, result.knowledge.correctCount + 1),
-  );
+  // 옆 문구가 "N / 4개"라서 칸도 문제 수만큼 두고 맞힌 개수만큼 채운다.
+  const { correctCount, totalCount } = result.knowledge;
   const intent: DiagnosisSignupIntent = allCorrect
     ? { action: 'COMPLETE_CHAPTER_1' }
     : { action: 'START_LEARNING' };
@@ -222,17 +220,17 @@ export default function DiagnosisResultPage() {
             role="progressbar"
             aria-label="기초 상식 이해도"
             aria-valuemin={0}
-            aria-valuemax={5}
-            aria-valuenow={activeMeterCount}
-            aria-valuetext={`5칸 중 ${activeMeterCount}칸`}
-            className="grid grid-cols-5 gap-2"
+            aria-valuemax={totalCount}
+            aria-valuenow={correctCount}
+            aria-valuetext={`${totalCount}칸 중 ${correctCount}칸`}
+            className="grid grid-cols-4 gap-2"
           >
-            {Array.from({ length: 5 }, (_, index) => (
+            {Array.from({ length: totalCount }, (_, index) => (
               <span
                 key={index}
                 aria-hidden="true"
                 className={`h-3 rounded-full ${
-                  index < activeMeterCount ? 'bg-primary' : 'bg-surface-2'
+                  index < correctCount ? 'bg-primary' : 'bg-surface-2'
                 }`}
               />
             ))}

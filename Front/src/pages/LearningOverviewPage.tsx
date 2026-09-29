@@ -224,7 +224,10 @@ export default function LearningOverviewPage() {
   const chapter2Completed = isChapterCompleted(status, 2);
   const chapter3Completed = isChapterCompleted(status, 3);
   const completedCount = completedChapterCount(status);
-  const clearedSituations = readClearedSituations(session?.userId);
+  // 상황별 클리어는 이 브라우저에만 남는다. 서버가 수료라고 하면 네 상황을 모두 마친 것으로 본다.
+  const clearedSituations = chapter2Completed
+    ? situations.map((situation) => situation.code)
+    : readClearedSituations(session?.userId);
   const currentCode = currentSituation(situations, clearedSituations)?.code;
   const pages = flattenPages(content);
   const answers = answersFromContent(content);
