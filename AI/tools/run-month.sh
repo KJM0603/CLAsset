@@ -62,10 +62,23 @@ DRIVER_MEMORY="${DRIVER_MEMORY:-10g}"
 
 # GMS 단계는 크레딧을 쓰므로 명시적으로 켠다.
 RUN_GMS="${RUN_GMS:-}"
-# 원 출처가 죽은 과거 기사를 웹 아카이브 사본으로 복구한다.  과거 구간에서는
-# 사실상 필수다: 2020년 후보 200건 중 109건(55%)이 본문 미확보만으로 GMS 에
-# 도달조차 못 했다.
-ARCHIVE_FALLBACK="${ARCHIVE_FALLBACK:-1}"
+# 원 출처가 죽은 과거 기사를 웹 아카이브 사본으로 복구한다.  기본은 끔이다.
+#
+# 켤 이유였던 "2020년 후보 200건 중 109건(55%) 본문 미확보"는 상한을 intake
+# 선정 시점에 매기던 시절의 수치다.  e109bdb 이후 상한은 본문 확보분에만
+# 붙으므로 본문을 못 가져온 기사는 뒤 순위가 그 자리를 가져간다.
+#
+# 2020-01 실측(fallback-probe-2020-01/compare.json, GMS 호출 없이 선정만 비교):
+# 켜나 끄나 20건이 확정됐고 19건이 동일했다.  폴백이 살린 기사는 10건 시도 중
+# 1건뿐이고(ARCHIVE_SNAPSHOT_MISSING 5, PUBLICATION_TIMESTAMP_UNVERIFIED 4),
+# 그 1건(언론사 2곳)이 폴백을 끄면 들어왔을 기사(언론사 8곳)를 밀어냈다.
+# publisherCount 합은 켬 397 / 끔 403 으로 켠 쪽이 오히려 낮다.  풀에는 손대지
+# 않은 후보가 31건 남아 있었다 -- 죽은 기사를 되살리는 것보다 뒤 순위를
+# 끌어오는 편이 잘 되고 더 크다.  대가는 GMS 단계 +240초(420 vs 180)다.
+#
+# 원문 사망률이 가장 높은 달에서 잰 결과이므로 최근 월의 이득은 이보다 작다.
+# 되돌리려면 ARCHIVE_FALLBACK=1 을 준다.
+ARCHIVE_FALLBACK="${ARCHIVE_FALLBACK:-}"
 GMS_REASONING_EFFORT="${GMS_REASONING_EFFORT:-low}"
 GMS_COMPLETION_CAP="${GMS_COMPLETION_CAP:-8000}"
 GMS_MAX_CALLS="${GMS_MAX_CALLS:-300}"
@@ -410,7 +423,7 @@ print('  transform/report ms:', d.get('transformDurationMs'), '/', d.get('report
 fi
 
 # ════════════════════════════════════════════════════════════════════════════
-say "9/9 Python intake"
+say "9/9 GMS 전 최종 선정 (candidate_intake)"
 # ════════════════════════════════════════════════════════════════════════════
 INTAKE_OUT="$BASE/intake"
 if [[ -f "$INTAKE_OUT/candidates.json" ]]; then

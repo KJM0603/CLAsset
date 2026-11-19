@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>Spark 캐시 축출 수정</title>
+<link rel="stylesheet" href="slides.css">
+<style>
+  .timeline { margin-top: 26px; }
+  .timeline .track { height: 58px; border-radius: 18px; gap: 4px; background: transparent; border: none; }
+  .timeline .seg { height: 100%; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .timeline .seg.rep { background: linear-gradient(90deg, #e5484d, #f28b8e); }
+  .timeline .seg.rest { background: #d7dae8; color: #5b6078; }
+  .legend { display: flex; justify-content: space-between; margin-top: 10px; font-size: 19px; color: var(--muted); }
+  .legend b { color: var(--bad); font-size: 22px; }
+</style></head>
+<body class="theme-brand"><div class="slide">
+  <div class="eyebrow">02 · Spark 처리</div>
+  <h1 class="title">캐시 축출 문제 해결</h1>
+  <p class="subtitle">가장 큰 캐시를 디스크로 보내, 같은 원본 파싱을 세 번 반복하던 일을 없앴다</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>72%</b><span>반복 파싱이 쓴 시간</span></div>
+    <div class="kpi"><b>1.85배</b><span>초당 처리 행 수</span></div>
+    <div class="kpi"><b>2% → 47%</b><span>단계별 시간 계측</span></div>
+  </div>
+
+  <div class="body">
+    <div class="card problem">
+      <span class="pill">문제</span>
+      <div class="headline">큰 캐시가 작은 캐시를 밀어내고, 자신도 밀려남</div>
+      <div class="timeline">
+        <div class="bar-label"><span>2020-04 한 달 Spark 실행</span><b>33분 04초</b></div>
+        <div class="track">
+          <div class="seg rep" style="width:22.7%">파싱 7.5분</div>
+          <div class="seg rest" style="width:9.3%"></div>
+          <div class="seg rep" style="width:24.5%">파싱 8.1분</div>
+          <div class="seg rest" style="width:9.3%"></div>
+          <div class="seg rep" style="width:24.7%">파싱 8.2분</div>
+          <div class="seg rest" style="width:9.5%"></div>
+        </div>
+        <div class="legend"><span>같은 원본 파싱 단계가 3번 실행 (셔플 0 · spill 0)</span><span>합계 <b>23.8분</b></span></div>
+      </div>
+      <div class="rows">
+        <div class="row"><div class="num">원본 문자열 캐시</div><div class="desc">가장 큰 캐시, <strong>2.4GB</strong> 메모리를 두고 경쟁</div></div>
+        <div class="row"><div class="num hl">밀려나면 처음부터</div><div class="desc">gzip 해제 + JSON 파싱을 <strong>다시</strong> 실행</div></div>
+      </div>
+    </div>
+
+    <div class="arrow"><svg viewBox="0 0 64 64"><path d="M14 32h32M34 18l14 14-14 14" fill="none" stroke="#3346d3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+    <div class="card solution">
+      <span class="pill">해결</span>
+      <div class="headline">큰 캐시는 디스크에, 채우고 푸는 순서는 고정</div>
+      <div class="rows">
+        <div class="step"><div class="no">1</div><div><div class="t">원본 캐시를 디스크 전용으로</div><div class="d">메모리 자리싸움에서 빠지고, 재사용은 파싱 없이 읽기만</div></div></div>
+        <div class="step"><div class="no">2</div><div><div class="t">만든 직후 한 번에 채우기</div><div class="d">캐시마다 선언 직후 순서대로 계산하고, 그 시간을 기록</div></div></div>
+        <div class="step"><div class="no">3</div><div><div class="t">다 쓴 뒤에만 해제</div><div class="d">파생 결과와 Parquet 쓰기가 끝난 다음에 캐시를 푼다</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result">
+    <span class="tag">결과</span>
+    <div class="metric">
+      <span class="k">초당 처리 행 수</span>
+      <div class="v"><span class="before">190행/초</span><span class="to">→</span><span class="after">352행/초</span></div>
+      <span class="s">반복되던 8분짜리 파싱 단계가 사라짐</span>
+    </div>
+    <div class="metric">
+      <span class="k">한 달 Spark 처리 시간</span>
+      <div class="v"><span class="before">33분 04초</span><span class="to">→</span><span class="after">15분 35초</span></div>
+      <span class="s">2020-04 (37.6만 행) → 2020-05 (32.9만 행)</span>
+    </div>
+  </div>
+  <div class="foot">서버 YARN 1 executor · 2 cores · 4g · shuffle 96 · 입력이 다른 두 달 비교라 초당 처리 행 수로 비교</div>
+</div></body></html>

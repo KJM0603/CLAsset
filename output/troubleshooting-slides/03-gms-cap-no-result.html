@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>GMS 호출 전 후보 상한</title>
+<link rel="stylesheet" href="slides.css"></head>
+<body class="no-result theme-brand"><div class="slide">
+  <div class="eyebrow">03 · GMS 비용</div>
+  <h1 class="title">호출 전 후보 상한</h1>
+  <p class="subtitle">모델을 부르기 전에, 정렬된 후보 중 하루 2건 · 월 20건만 넘긴다</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>1/25</b><span>하루 처리 후보</span></div>
+    <div class="kpi"><b>27.4</b><span>11년 하루 예산 (크레딧)</span></div>
+    <div class="kpi"><b>약 22</b><span>현재 하루 사용 추정</span></div>
+  </div>
+
+  <div class="body">
+    <div class="card problem">
+      <span class="pill">문제</span>
+      <div class="headline">후보가 전부 원문 수집 · GMS 호출로 넘어감</div>
+      <div class="bars">
+        <div>
+          <div class="bar-label"><span>GMS 전체 한도 100,000 크레딧 중 14일 실행 소모</span><b>20,900</b></div>
+          <div class="track"><div class="fill bad" style="width:20.9%"></div></div>
+        </div>
+      </div>
+      <div class="rows">
+        <div class="row"><div class="num hl">2주에 20.9%</div><div class="desc">이 속도면 11년은커녕 <strong>약 10주</strong>에 한도 소진</div></div>
+        <div class="row"><div class="num">하루 약 50건</div><div class="desc">14일 동안 후보 <strong>700건</strong>을 모두 처리</div></div>
+        <div class="row"><div class="num">하루 27.4 크레딧</div><div class="desc">한도 10만 ÷ 11년(3,653일)</div></div>
+      </div>
+    </div>
+
+    <div class="arrow"><svg viewBox="0 0 64 64"><path d="M14 32h32M34 18l14 14-14 14" fill="none" stroke="#3346d3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+    <div class="card solution">
+      <span class="pill">해결</span>
+      <div class="headline">정렬 → 상한 → 예산 차단 순서로 거른다</div>
+      <div class="flow">
+        <span class="chip">하루 후보 1,119행</span><span class="sep">›</span>
+        <span class="chip">한국 관련성 · 보도 규모 정렬</span><span class="sep">›</span>
+        <span class="chip on">하루 2 · 월 20</span><span class="sep">›</span>
+        <span class="chip">GMS</span>
+      </div>
+      <div class="rows">
+        <div class="row"><div class="num hl">원문 수집 전 차단</div><div class="desc">상한 밖 후보는 기사 본문도 가져오지 않음</div></div>
+        <div class="row"><div class="num hl">최악값 먼저 예약</div><div class="desc">호출 전 최대 비용을 잡고, 응답 뒤 정산</div></div>
+        <div class="row"><div class="num hl">캠페인 누적 상한</div><div class="desc">여러 달이 한 예산을 공유, 넘으면 호출 없이 멈춤</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">현재 수치는 추정치이며 gpt-5-nano 전환(토큰 단가 약 1/4~1/8) 효과 포함 · 상한으로 빠지는 큰 사건은 정렬 기준 변경으로 보완 (계엄 기사 321위 → 1·2위)</div>
+</div></body></html>

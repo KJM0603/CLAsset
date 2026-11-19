@@ -16,7 +16,7 @@ GDELT GKG ZIP을 Spark로 분산 파싱하고, 원본 전체를 장기 보관하
 
 `ranked_shortlist`는 `DIRECT_KOREA` 또는 `GLOBAL_TRANSMISSION` 군집만 날짜별로
 `candidateScore` 내림차순 및 고정 tie-breaker로 순위를 매긴다. `CONTEXT_WATCH` 전용
-군집은 감사용으로 남기되 GMS rank를 부여하지 않는다. Python intake는 이 rank를 우선해
+군집은 감사용으로 남기되 GMS rank를 부여하지 않는다. GMS 전 최종 선정 단계(Python)는 이 rank를 우선해
 구간 날짜와 일별 cap을 적용하므로, GMS는 Spark가 미리 정한 상위 기사만 확인한다.
 
 구간 리포트에는 기존 진단용 `topCandidates`(구간 전체 Top-K)와 실제 GMS 입력을 모사하는

@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="Malgun Gothic, 맑은 고딕, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a8985"/>
+    </marker>
+    <marker id="arAqua" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#158a60"/>
+    </marker>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#fcfcfb"/>
+
+  <!-- ── 헤더 ─────────────────────────────────────────────── -->
+  <text x="96" y="86" font-size="46" font-weight="700" fill="#0b0b0b">클라셋 경제 이슈 데이터 파이프라인</text>
+  <text x="96" y="130" font-size="25" fill="#52514e">전 세계 뉴스 <tspan font-weight="700" fill="#0b0b0b">월 1,000만 건</tspan> → 화면에 쓰는 이슈 <tspan font-weight="700" fill="#0b0b0b">월 1~6건</tspan>　·　한 달 처리 14분　·　AI는 마지막 20건만 읽는다</text>
+  <line x1="96" y1="158" x2="1824" y2="158" stroke="#dcdbd6" stroke-width="2"/>
+
+  <!-- ── 오프라인 배치 라벨 ────────────────────────────────── -->
+  <text x="96" y="204" font-size="21" font-weight="700" fill="#52514e" letter-spacing="1.5">오프라인 배치　—　밤에 미리, 한 달 단위</text>
+
+  <!-- ── 단계 박스 ────────────────────────────────────────── -->
+  <rect x="96" y="224" width="255" height="196" rx="10" fill="#f0efec" stroke="#b8b7b2" stroke-width="2"/>
+  <text x="120" y="262" font-size="19" font-weight="700" fill="#8a8985">01</text>
+  <text x="120" y="296" font-size="26" font-weight="700" fill="#0b0b0b">GDELT 원본</text>
+  <text x="120" y="332" font-size="18" fill="#52514e">전 세계 뉴스의 제목·주소·</text>
+  <text x="120" y="358" font-size="18" fill="#52514e">언론사·주제 태그</text>
+  <text x="120" y="396" font-size="17" fill="#8a8985">하루 192개 파일 · 본문 없음</text>
+
+  <rect x="381" y="224" width="255" height="196" rx="10" fill="#e6effa" stroke="#2a78d6" stroke-width="2"/>
+  <text x="405" y="262" font-size="19" font-weight="700" fill="#2a78d6">02</text>
+  <text x="405" y="296" font-size="26" font-weight="700" fill="#0b0b0b">사전 필터</text>
+  <text x="405" y="332" font-size="18" fill="#52514e">경제·한국 신호가 전혀</text>
+  <text x="405" y="358" font-size="18" fill="#52514e">없는 행을 먼저 버림</text>
+  <text x="405" y="396" font-size="17" fill="#8a8985">BigQuery · 3%만 서버로</text>
+
+  <rect x="666" y="224" width="255" height="196" rx="10" fill="#2a78d6" stroke="#1d5ca8" stroke-width="2"/>
+  <text x="690" y="262" font-size="19" font-weight="700" fill="#bcd6f4">03</text>
+  <text x="690" y="296" font-size="26" font-weight="700" fill="#ffffff">관련성 판정</text>
+  <text x="690" y="332" font-size="18" fill="#e6effa">기사마다 한국 경제</text>
+  <text x="690" y="358" font-size="18" fill="#e6effa">관련성 검사 · 급증 탐지</text>
+  <text x="690" y="396" font-size="17" fill="#bcd6f4">Spark</text>
+
+  <rect x="951" y="224" width="255" height="196" rx="10" fill="#2a78d6" stroke="#1d5ca8" stroke-width="2"/>
+  <text x="975" y="262" font-size="19" font-weight="700" fill="#bcd6f4">04</text>
+  <text x="975" y="296" font-size="26" font-weight="700" fill="#ffffff">사건으로 묶기</text>
+  <text x="975" y="332" font-size="18" fill="#e6effa">같은 뉴스 기사를 하나로</text>
+  <text x="975" y="358" font-size="18" fill="#e6effa">묶고 날짜별 순위</text>
+  <text x="975" y="396" font-size="17" fill="#bcd6f4">Spark</text>
+
+  <rect x="1236" y="224" width="255" height="196" rx="10" fill="#f0efec" stroke="#52514e" stroke-width="2.5"/>
+  <text x="1260" y="262" font-size="19" font-weight="700" fill="#52514e">05</text>
+  <text x="1260" y="296" font-size="26" font-weight="700" fill="#0b0b0b">개수 상한</text>
+  <text x="1260" y="332" font-size="18" fill="#52514e">하루 2건 · 한 달 20건</text>
+  <text x="1260" y="358" font-size="18" fill="#52514e">에서 끊는다</text>
+  <text x="1260" y="396" font-size="17" font-weight="700" fill="#b8541f">← 비용이 정해지는 지점</text>
+
+  <rect x="1521" y="224" width="255" height="196" rx="10" fill="#eb6834" stroke="#b8501f" stroke-width="2"/>
+  <text x="1545" y="262" font-size="19" font-weight="700" fill="#fbd9c9">06</text>
+  <text x="1545" y="296" font-size="26" font-weight="700" fill="#ffffff">AI 읽기·정리</text>
+  <text x="1545" y="332" font-size="18" fill="#fdeade">본문을 읽고 한국어 요약</text>
+  <text x="1545" y="358" font-size="18" fill="#fdeade">근거 문장까지 대조 검수</text>
+  <text x="1545" y="396" font-size="17" fill="#fbd9c9">GMS · 건당 과금</text>
+
+  <line x1="355" y1="322" x2="375" y2="322" stroke="#8a8985" stroke-width="3" marker-end="url(#ar)"/>
+  <line x1="640" y1="322" x2="660" y2="322" stroke="#8a8985" stroke-width="3" marker-end="url(#ar)"/>
+  <line x1="925" y1="322" x2="945" y2="322" stroke="#8a8985" stroke-width="3" marker-end="url(#ar)"/>
+  <line x1="1210" y1="322" x2="1230" y2="322" stroke="#8a8985" stroke-width="3" marker-end="url(#ar)"/>
+  <line x1="1495" y1="322" x2="1515" y2="322" stroke="#8a8985" stroke-width="3" marker-end="url(#ar)"/>
+
+  <!-- 분산 처리 브래킷 -->
+  <path d="M666,436 L666,452 L1206,452 L1206,436" fill="none" stroke="#2a78d6" stroke-width="2.5"/>
+  <text x="936" y="480" font-size="20" font-weight="700" fill="#2a78d6" text-anchor="middle">분산 처리 (Spark) — 수백만 건을 조각내 동시 처리</text>
+  <text x="936" y="506" font-size="17" fill="#8a8985" text-anchor="middle">단일 서버 · Hadoop 3.5 · PySpark 4.1 — 노드를 늘리면 그대로 확장된다</text>
+
+  <!-- ── 잔존량 퍼널 ──────────────────────────────────────── -->
+  <text x="96" y="548" font-size="21" font-weight="700" fill="#52514e" letter-spacing="1.5">단계별 잔존량</text>
+  <text x="290" y="548" font-size="17" fill="#8a8985">(막대 높이는 로그 축척 — 실제 비율이 아님)</text>
+
+  <g>
+    <rect x="96" y="574" width="255" height="96" rx="6" fill="#c9c8c3"/>
+    <text x="223" y="620" font-size="32" font-weight="700" fill="#0b0b0b" text-anchor="middle">1,000만</text>
+    <text x="223" y="650" font-size="18" fill="#3d3c3a" text-anchor="middle">기사</text>
+    <rect x="381" y="590" width="255" height="80" rx="6" fill="#9dc2ec"/>
+    <text x="508" y="628" font-size="32" font-weight="700" fill="#0b0b0b" text-anchor="middle">30만</text>
+    <text x="508" y="654" font-size="18" fill="#3d3c3a" text-anchor="middle">기사</text>
+    <rect x="666" y="596" width="255" height="74" rx="6" fill="#6ba3e4"/>
+    <text x="793" y="632" font-size="32" font-weight="700" fill="#0b0b0b" text-anchor="middle">8만</text>
+    <text x="793" y="656" font-size="18" fill="#3d3c3a" text-anchor="middle">기사</text>
+    <rect x="951" y="598" width="255" height="72" rx="6" fill="#4a8ddb"/>
+    <text x="1078" y="633" font-size="32" font-weight="700" fill="#ffffff" text-anchor="middle">5.7만</text>
+    <text x="1078" y="657" font-size="18" fill="#ffffff" text-anchor="middle">사건</text>
+    <rect x="1236" y="632" width="255" height="38" rx="6" fill="#52514e"/>
+    <text x="1363" y="660" font-size="30" font-weight="700" fill="#ffffff" text-anchor="middle">20건</text>
+    <rect x="1521" y="644" width="255" height="26" rx="6" fill="#eb6834"/>
+    <text x="1648" y="666" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">1~6건</text>
+  </g>
+  <line x1="96" y1="670" x2="1824" y2="670" stroke="#b8b7b2" stroke-width="2"/>
+  <text x="96" y="702" font-size="19" font-weight="700" fill="#b8541f">99.99% 를 버리는 것이 설계다 — AI를 최대한 적게 쓰기 위해</text>
+
+  <!-- ── 저장소 ───────────────────────────────────────────── -->
+  <rect x="1521" y="690" width="255" height="86" rx="10" fill="#fcfcfb" stroke="#52514e" stroke-width="2.5"/>
+  <text x="1648" y="726" font-size="24" font-weight="700" fill="#0b0b0b" text-anchor="middle">데이터베이스</text>
+  <text x="1648" y="754" font-size="17" fill="#52514e" text-anchor="middle">99개월 · 231건 적재 완료</text>
+  <line x1="1648" y1="672" x2="1648" y2="686" stroke="#8a8985" stroke-width="3" marker-end="url(#ar)"/>
+
+  <!-- ── 온라인 라인 ──────────────────────────────────────── -->
+  <rect x="96" y="792" width="1380" height="166" rx="12" fill="#e7f6f0" stroke="#1baf7a" stroke-width="2.5"/>
+  <text x="128" y="828" font-size="21" font-weight="700" fill="#158a60" letter-spacing="1.5">온라인 요청　—　사용자가 버튼을 누를 때</text>
+  <rect x="1290" y="804" width="152" height="36" rx="18" fill="#158a60"/>
+  <text x="1366" y="830" font-size="19" font-weight="700" fill="#ffffff" text-anchor="middle">AI 호출 없음</text>
+
+  <rect x="128" y="846" width="272" height="94" rx="8" fill="#fcfcfb" stroke="#7fd3b4" stroke-width="2"/>
+  <text x="264" y="882" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">백테스트 기간</text>
+  <text x="264" y="910" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">설정</text>
+
+  <rect x="440" y="846" width="272" height="94" rx="8" fill="#fcfcfb" stroke="#7fd3b4" stroke-width="2"/>
+  <text x="576" y="882" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">수익률 계산 ·</text>
+  <text x="576" y="910" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">급등락 구간 도출</text>
+
+  <rect x="752" y="846" width="272" height="94" rx="8" fill="#fcfcfb" stroke="#1baf7a" stroke-width="3"/>
+  <text x="888" y="882" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">구간 날짜로</text>
+  <text x="888" y="910" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">이슈 조회</text>
+
+  <rect x="1064" y="846" width="272" height="94" rx="8" fill="#fcfcfb" stroke="#7fd3b4" stroke-width="2"/>
+  <text x="1200" y="900" font-size="22" font-weight="700" fill="#0b0b0b" text-anchor="middle">즉시 화면 표시</text>
+
+  <line x1="404" y1="893" x2="436" y2="893" stroke="#158a60" stroke-width="3" marker-end="url(#arAqua)"/>
+  <line x1="716" y1="893" x2="748" y2="893" stroke="#158a60" stroke-width="3" marker-end="url(#arAqua)"/>
+  <line x1="1028" y1="893" x2="1060" y2="893" stroke="#158a60" stroke-width="3" marker-end="url(#arAqua)"/>
+
+  <path d="M1521,733 L1180,733 L1180,790 L888,790 L888,842" fill="none" stroke="#8a8985" stroke-width="3" stroke-dasharray="9 6" marker-end="url(#ar)"/>
+  <text x="1200" y="772" font-size="17" fill="#8a8985">미리 만들어 둔 것을 날짜로 꺼내 쓴다</text>
+
+  <!-- ── 하단 수치 ────────────────────────────────────────── -->
+  <line x1="96" y1="990" x2="1824" y2="990" stroke="#dcdbd6" stroke-width="2"/>
+  <text x="96"   y="1036" font-size="19" fill="#52514e">처리 기간 <tspan font-size="25" font-weight="700" fill="#0b0b0b">2018-05 ~ 2026-07</tspan> (99개월)</text>
+  <text x="660"  y="1036" font-size="19" fill="#52514e">한 달 소요 <tspan font-size="25" font-weight="700" fill="#0b0b0b">14분</tspan></text>
+  <text x="980"  y="1036" font-size="19" fill="#52514e">발행 이슈 <tspan font-size="25" font-weight="700" fill="#0b0b0b">231건</tspan></text>
+  <text x="1300" y="1036" font-size="19" fill="#52514e">AI 크레딧 <tspan font-size="25" font-weight="700" fill="#0b0b0b">71,840</tspan> / 100,000</text>
+</svg>

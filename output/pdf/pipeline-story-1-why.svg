@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"
+     font-family="Malgun Gothic, 맑은 고딕, Segoe UI, sans-serif">
+<defs>
+  <g id="iFilter" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3.5 4.5h17l-6.6 7.7v6.4l-3.8 2.4v-8.8z"/></g>
+  <g id="iCut" fill="none" stroke-width="1.7" stroke-linecap="round">
+    <circle cx="6" cy="18.4" r="2.7"/><circle cx="18" cy="18.4" r="2.7"/>
+    <path d="M7.9 16.5 18.4 3.6M16.1 16.5 5.6 3.6"/></g>
+  <g id="iQuote" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M4 3.2h16v13.6H9.2L4.6 20.8V16.8H4z"/>
+    <path d="M8 8.2h8M8 11.8h5.4"/></g>
+</defs>
+
+<rect width="1920" height="1080" fill="#fcfcfb"/>
+
+<!-- 제목 -->
+<text x="96" y="96" font-size="48" font-weight="700" fill="#0b0b0b">왜 이렇게 만들었나</text>
+<text x="96" y="142" font-size="24" fill="#8a8985">전 세계 뉴스에서 한국 경제 이슈를 뽑아내는 세 가지 선택</text>
+<line x1="96" y1="176" x2="1824" y2="176" stroke="#dcdbd6" stroke-width="2"/>
+
+<!-- ── 카드 1 ── -->
+<rect x="96" y="222" width="533" height="640" rx="16" fill="#fff" stroke="#dcdbd6" stroke-width="2"/>
+<g transform="translate(362,290) scale(4)"><use href="#iFilter" x="-12" y="0" stroke="#2a78d6"/></g>
+<text x="362" y="470" font-size="40" font-weight="700" fill="#0b0b0b" text-anchor="middle">기계가 먼저 거른다</text>
+<line x1="176" y1="512" x2="549" y2="512" stroke="#e8e7e3" stroke-width="2"/>
+
+<text x="176" y="562" font-size="19" font-weight="700" fill="#8a8985" letter-spacing="2">왜</text>
+<text x="176" y="606" font-size="23" fill="#3d3c3a">한 달에 뉴스가 1,000만 건인데</text>
+<text x="176" y="640" font-size="23" fill="#3d3c3a">AI 는 한 건 읽을 때마다 돈이 든다</text>
+
+<text x="176" y="716" font-size="19" font-weight="700" fill="#2a78d6" letter-spacing="2">효과</text>
+<text x="176" y="760" font-size="23" font-weight="700" fill="#0b0b0b">AI 가 읽는 건 20건뿐.</text>
+<text x="176" y="794" font-size="23" font-weight="700" fill="#0b0b0b">나머지는 공짜로 걸러낸다</text>
+
+<!-- ── 카드 2 ── -->
+<rect x="694" y="222" width="533" height="640" rx="16" fill="#fff" stroke="#dcdbd6" stroke-width="2"/>
+<g transform="translate(960,290) scale(4)"><use href="#iCut" x="-12" y="0" stroke="#eb6834"/></g>
+<text x="960" y="470" font-size="40" font-weight="700" fill="#0b0b0b" text-anchor="middle">하루 2건에서 끊는다</text>
+<line x1="774" y1="512" x2="1147" y2="512" stroke="#e8e7e3" stroke-width="2"/>
+
+<text x="774" y="562" font-size="19" font-weight="700" fill="#8a8985" letter-spacing="2">왜</text>
+<text x="774" y="606" font-size="23" fill="#3d3c3a">화면에 보여줄 자리가</text>
+<text x="774" y="640" font-size="23" fill="#3d3c3a">구간당 3건뿐이다</text>
+
+<text x="774" y="716" font-size="19" font-weight="700" fill="#c2571d" letter-spacing="2">효과</text>
+<text x="774" y="760" font-size="23" font-weight="700" fill="#0b0b0b">돌리기 전에 비용이</text>
+<text x="774" y="794" font-size="23" font-weight="700" fill="#0b0b0b">얼마일지 미리 확정된다</text>
+
+<!-- ── 카드 3 ── -->
+<rect x="1292" y="222" width="532" height="640" rx="16" fill="#fff" stroke="#dcdbd6" stroke-width="2"/>
+<g transform="translate(1558,290) scale(4)"><use href="#iQuote" x="-12" y="0" stroke="#158a60"/></g>
+<text x="1558" y="470" font-size="40" font-weight="700" fill="#0b0b0b" text-anchor="middle">근거 문장을 대조한다</text>
+<line x1="1372" y1="512" x2="1744" y2="512" stroke="#e8e7e3" stroke-width="2"/>
+
+<text x="1372" y="562" font-size="19" font-weight="700" fill="#8a8985" letter-spacing="2">왜</text>
+<text x="1372" y="606" font-size="23" fill="#3d3c3a">AI 는 원문에 없는 말을</text>
+<text x="1372" y="640" font-size="23" fill="#3d3c3a">그럴듯하게 지어내기도 한다</text>
+
+<text x="1372" y="716" font-size="19" font-weight="700" fill="#158a60" letter-spacing="2">효과</text>
+<text x="1372" y="760" font-size="23" font-weight="700" fill="#0b0b0b">지어낸 문장을 사람이 아니라</text>
+<text x="1372" y="794" font-size="23" font-weight="700" fill="#0b0b0b">기계가 자동으로 걸러낸다</text>
+
+<!-- 하단 한 줄 -->
+<text x="96" y="980" font-size="26" fill="#52514e">세 가지 모두 <tspan font-weight="700" fill="#0b0b0b">밤에 미리 돌려둔다.</tspan> 사용자가 누를 때는 AI 가 돌지 않아 즉시 응답하고, 같은 조건이면 언제 눌러도 같은 답이 나온다.</text>
+</svg>

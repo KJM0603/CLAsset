@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"
+     font-family="Malgun Gothic, 맑은 고딕, Segoe UI, sans-serif">
+<defs>
+  <marker id="aDark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#3d3c3a"/></marker>
+</defs>
+
+<rect width="1920" height="1080" fill="#fcfcfb"/>
+
+<!-- ══ 제목 ══ -->
+<text x="120" y="112" font-size="54" font-weight="700" fill="#0b0b0b">뉴스 <tspan fill="#8a8985">1,000만 건</tspan>을 걸러 <tspan fill="#eb6834">2건</tspan>을 남긴다</text>
+<text x="120" y="158" font-size="26" fill="#8a8985">한 달 기준</text>
+
+<!-- ══ 상단 브래킷 ══ -->
+<path d="M140,232 L140,212 L1130,212 L1130,232" fill="none" stroke="#2a78d6" stroke-width="2.5"/>
+<text x="635" y="196" font-size="27" font-weight="700" fill="#2a78d6" text-anchor="middle">기계가 거른다 · 비용 0</text>
+
+<path d="M1152,232 L1152,212 L1470,212 L1470,232" fill="none" stroke="#eb6834" stroke-width="2.5"/>
+<text x="1311" y="196" font-size="27" font-weight="700" fill="#eb6834" text-anchor="middle">AI · 건당 과금</text>
+
+<!-- ══ 퍼널 ══ -->
+<!-- A: 1,000만 -->
+<path d="M140,290 L470,330 L470,670 L140,710 Z" fill="#d6d5d0"/>
+<!-- B: 30만 -->
+<path d="M478,332 L808,368 L808,632 L478,668 Z" fill="#b6cfee"/>
+<!-- C: 5.7만 -->
+<path d="M816,370 L1130,432 L1130,568 L816,630 Z" fill="#6ba3e4"/>
+<!-- D: 20 (AI) -->
+<path d="M1152,436 L1470,472 L1470,528 L1152,564 Z" fill="#eb6834"/>
+<!-- E: 2 -->
+<path d="M1478,470 L1790,478 L1790,522 L1478,530 Z" fill="#3d3c3a"/>
+
+<!-- 숫자 -->
+<text x="305" y="518" font-size="86" font-weight="700" fill="#0b0b0b" text-anchor="middle">1,000만</text>
+<text x="643" y="518" font-size="86" font-weight="700" fill="#0b0b0b" text-anchor="middle">30만</text>
+<text x="973" y="518" font-size="80" font-weight="700" fill="#0b0b0b" text-anchor="middle">5.7만</text>
+<text x="1311" y="522" font-size="62" font-weight="700" fill="#ffffff" text-anchor="middle">20</text>
+<text x="1634" y="515" font-size="44" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+
+<!-- 단계 이름 -->
+<text x="305"  y="776" font-size="27" font-weight="700" fill="#3d3c3a" text-anchor="middle">전 세계 뉴스</text>
+<text x="643"  y="776" font-size="27" font-weight="700" fill="#3d3c3a" text-anchor="middle">경제 · 한국 관련</text>
+<text x="973"  y="776" font-size="27" font-weight="700" fill="#3d3c3a" text-anchor="middle">같은 사건끼리 묶음</text>
+<text x="1311" y="776" font-size="27" font-weight="700" fill="#b8541f" text-anchor="middle">AI 가 읽는다</text>
+<text x="1634" y="776" font-size="27" font-weight="700" fill="#0b0b0b" text-anchor="middle">화면에 표시</text>
+
+<!-- ══ 오프라인 / 온라인 ══ -->
+<rect x="140" y="856" width="790" height="118" rx="14" fill="#f2f7fd" stroke="#2a78d6" stroke-width="2.5"/>
+<text x="535" y="906" font-size="30" font-weight="700" fill="#1d5ca8" text-anchor="middle">밤에 미리 만들어 둔다</text>
+<text x="535" y="946" font-size="23" fill="#52514e" text-anchor="middle">한 달치 14분 · 지금까지 99개월 · 231건</text>
+
+<line x1="946" y1="915" x2="990" y2="915" stroke="#3d3c3a" stroke-width="3" marker-end="url(#aDark)"/>
+
+<rect x="1000" y="856" width="790" height="118" rx="14" fill="#e7f6f0" stroke="#1baf7a" stroke-width="2.5"/>
+<text x="1395" y="906" font-size="30" font-weight="700" fill="#158a60" text-anchor="middle">누를 때는 AI 가 돌지 않는다</text>
+<text x="1395" y="946" font-size="23" fill="#52514e" text-anchor="middle">날짜로 꺼내 쓸 뿐 · 즉시 응답 · 항상 같은 답</text>
+</svg>

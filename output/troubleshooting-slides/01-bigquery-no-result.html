@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>BigQuery 사전 필터</title>
+<link rel="stylesheet" href="slides.css"></head>
+<body class="no-result theme-brand"><div class="slide">
+  <div class="eyebrow">01 · 데이터 수집·저장</div>
+  <h1 class="title">BigQuery 사전 필터</h1>
+  <p class="subtitle">원본을 통째로 받는 대신, 경제·한국 신호가 있는 3%만 골라서 받는다</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>2.89%</b><span>남긴 행 비율</span></div>
+    <div class="kpi"><b>10.5초</b><span>14일치 필터 쿼리</span></div>
+    <div class="kpi"><b>17초</b><span>한 달 결과 전송</span></div>
+  </div>
+
+  <div class="body">
+    <div class="card problem">
+      <span class="pill">문제</span>
+      <div class="headline">원본 ZIP을 전부 받아 HDFS에 저장하는 구조</div>
+      <div class="bars">
+        <div>
+          <div class="bar-label"><span>11년 GDELT 원본 (압축)</span><b>7.01TB</b></div>
+          <div class="track"><div class="fill bad" style="width:100%"></div></div>
+        </div>
+        <div>
+          <div class="bar-label"><span>HDFS 사용 가능 용량</span><b>298GB</b></div>
+          <div class="track"><div class="fill grey" style="width:4.3%"></div></div>
+        </div>
+      </div>
+      <div class="rows">
+        <div class="row"><div class="num hl">23배 초과</div><div class="desc">저장 공간이 원본의 <strong>4%</strong> 수준이라 상시 보관 불가</div></div>
+        <div class="row"><div class="num">약 2.7시간</div><div class="desc">원본 14일치 Spark 처리 (하루 ZIP <strong>192개</strong>)</div></div>
+      </div>
+    </div>
+
+    <div class="arrow"><svg viewBox="0 0 64 64"><path d="M14 32h32M34 18l14 14-14 14" fill="none" stroke="#3346d3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+    <div class="card solution">
+      <span class="pill">해결</span>
+      <div class="headline">GDELT 공개 테이블에서 먼저 거르고 받는다</div>
+      <div class="flow">
+        <span class="chip">GDELT 공개 테이블</span><span class="sep">›</span>
+        <span class="chip on">SQL 사전 필터</span><span class="sep">›</span>
+        <span class="chip">GCS export</span><span class="sep">›</span>
+        <span class="chip">데이터 서버</span>
+      </div>
+      <div class="rows">
+        <div class="row"><div class="num hl">516만 → 14.9만 행</div><div class="desc">14일 실측, <strong>2.89%</strong>만 남김</div></div>
+        <div class="row"><div class="num hl">20분 → 17초</div><div class="desc">페이지 단위 API 조회 대신 <strong>GCS로 직접 export</strong></div></div>
+        <div class="row"><div class="num hl">불일치 0건</div><div class="desc">기존 ZIP 경로와 같은 슬롯 대조, 정책 결과 동일</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">BigQuery 공개 데이터셋 gdeltv2.gkg_partitioned · 14일 실측 2024-12-01~14 · 월 전송은 32만 행 기준</div>
+</div></body></html>

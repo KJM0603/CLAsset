@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"
+     font-family="Malgun Gothic, 맑은 고딕, Segoe UI, sans-serif">
+<defs>
+  <g id="iFork" fill="none" stroke-width="1.7" stroke-linecap="round">
+    <path d="M2.4 12h4.2"/>
+    <path d="M6.6 12c0-3.4 2.4-5 5.2-5h3.8"/>
+    <path d="M6.6 12h9"/>
+    <path d="M6.6 12c0 3.4 2.4 5 5.2 5h3.8"/>
+    <circle cx="18" cy="7" r="2.4"/><circle cx="18" cy="12" r="2.4"/><circle cx="18" cy="17" r="2.4"/></g>
+  <g id="iWatch" fill="none" stroke-width="1.7" stroke-linecap="round">
+    <circle cx="12" cy="13.6" r="7.7"/>
+    <path d="M12 9.6v4l2.7 1.7"/>
+    <path d="M9.5 2.7h5M12 2.7v3.2"/>
+    <path d="M18.8 6.6 20.3 5.1"/></g>
+  <g id="iTarget" fill="none" stroke-width="1.7">
+    <circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.8"/>
+    <circle cx="12" cy="12" r="1.5" stroke="none"/></g>
+</defs>
+
+<rect width="1920" height="1080" fill="#fcfcfb"/>
+
+<!-- 제목 -->
+<text x="96" y="96" font-size="48" font-weight="700" fill="#0b0b0b">어떻게 처리했나</text>
+<text x="96" y="142" font-size="24" fill="#8a8985">수백만 행을 감당한 방법과, 재보고 바꾼 것들</text>
+<line x1="96" y1="176" x2="1824" y2="176" stroke="#dcdbd6" stroke-width="2"/>
+
+<!-- ── 카드 1 ── -->
+<rect x="96" y="222" width="533" height="640" rx="16" fill="#fff" stroke="#dcdbd6" stroke-width="2"/>
+<g transform="translate(362,290) scale(4)"><use href="#iFork" x="-12" y="0" stroke="#2a78d6"/></g>
+<text x="362" y="470" font-size="40" font-weight="700" fill="#0b0b0b" text-anchor="middle">Spark 로 나눠 돌린다</text>
+<line x1="176" y1="512" x2="549" y2="512" stroke="#e8e7e3" stroke-width="2"/>
+
+<text x="176" y="562" font-size="19" font-weight="700" fill="#8a8985" letter-spacing="2">왜</text>
+<text x="176" y="606" font-size="23" fill="#3d3c3a">한 달에 수백만 행을</text>
+<text x="176" y="640" font-size="23" fill="#3d3c3a">한 줄씩 검사해야 한다</text>
+
+<text x="176" y="716" font-size="19" font-weight="700" fill="#2a78d6" letter-spacing="2">효과</text>
+<text x="176" y="760" font-size="23" font-weight="700" fill="#0b0b0b">한 달치를 9분에 훑는다.</text>
+<text x="176" y="794" font-size="23" font-weight="700" fill="#0b0b0b">8년치도 다시 돌릴 수 있다</text>
+
+<!-- ── 카드 2 ── -->
+<rect x="694" y="222" width="533" height="640" rx="16" fill="#fff" stroke="#dcdbd6" stroke-width="2"/>
+<g transform="translate(960,290) scale(4)"><use href="#iWatch" x="-12" y="0" stroke="#158a60"/></g>
+<text x="960" y="470" font-size="40" font-weight="700" fill="#0b0b0b" text-anchor="middle">한 대가 더 빨랐다</text>
+<line x1="774" y1="512" x2="1147" y2="512" stroke="#e8e7e3" stroke-width="2"/>
+
+<text x="774" y="562" font-size="19" font-weight="700" fill="#8a8985" letter-spacing="2">왜</text>
+<text x="774" y="606" font-size="23" fill="#3d3c3a">클러스터로 돌리면 당연히</text>
+<text x="774" y="640" font-size="23" fill="#3d3c3a">빠를 줄 알았는데 아니었다</text>
+
+<text x="774" y="716" font-size="19" font-weight="700" fill="#158a60" letter-spacing="2">효과</text>
+<text x="774" y="760" font-size="23" font-weight="700" fill="#0b0b0b">같은 달 940초 → 562초.</text>
+<text x="774" y="794" font-size="23" font-weight="700" fill="#0b0b0b">실측으로 기본값을 정했다</text>
+
+<!-- ── 카드 3 ── -->
+<rect x="1292" y="222" width="532" height="640" rx="16" fill="#fff" stroke="#dcdbd6" stroke-width="2"/>
+<g transform="translate(1558,290) scale(4)"><use href="#iTarget" x="-12" y="0" stroke="#b8541f" fill="#b8541f"/></g>
+<text x="1558" y="470" font-size="40" font-weight="700" fill="#0b0b0b" text-anchor="middle">321등을 1등으로</text>
+<line x1="1372" y1="512" x2="1744" y2="512" stroke="#e8e7e3" stroke-width="2"/>
+
+<text x="1372" y="562" font-size="19" font-weight="700" fill="#8a8985" letter-spacing="2">왜</text>
+<text x="1372" y="606" font-size="23" fill="#3d3c3a">계엄 선포일을 검증했더니</text>
+<text x="1372" y="640" font-size="23" fill="#3d3c3a">계엄 기사가 321등이었다</text>
+
+<text x="1372" y="716" font-size="19" font-weight="700" fill="#b8541f" letter-spacing="2">효과</text>
+<text x="1372" y="760" font-size="23" font-weight="700" fill="#0b0b0b">순위 기준을 바꾸자</text>
+<text x="1372" y="794" font-size="23" font-weight="700" fill="#0b0b0b">그날 1·2위로 올라왔다</text>
+
+<!-- 하단 한 줄 -->
+<text x="96" y="980" font-size="26" fill="#52514e">다만 중요한 사건을 몇 개나 놓치는지는 <tspan font-weight="700" fill="#0b0b0b">비교할 정답 목록이 없어 아직 재보지 못했다.</tspan> 재기 전까지 주장하지 않는다.</text>
+</svg>

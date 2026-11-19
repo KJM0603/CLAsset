@@ -25,7 +25,7 @@ flowchart TD
         B --> C["Spark: 파싱 · 중복제거<br/>· 일별 집계 · 급증 탐지"]
         C --> D["Spark: 세 그물 후보 선별<br/>· 사건 단위 군집 · 날짜별 순위"]
         D --> E["intake export<br/>JSONL + 체크섬"]
-        E --> F["Python intake<br/>전수 검증 · 필터 · 개수 제한"]
+        E --> F["GMS 전 최종 선정<br/>전수 검증 · 필터 · 개수 제한"]
         F --> G["GMS (LLM)<br/>추출 → 수리 → 검수<br/>→ 번역 → 제목검수"]
         G --> H["delivery 번들<br/>issues.json + SHA-256"]
     end
@@ -533,7 +533,7 @@ sparkRank = row_number() over (
 | 목록 | 의미 | 용도 |
 |---|---|---|
 | `topCandidates` | 구간 전체에서 점수가 높은 후보 Top-K | 군집·점수 품질을 눈으로 비교하는 진단용 |
-| `gmsCandidates` | `sparkRank <= gmsPerDayCap`인 후보 | 실제 Python intake와 GMS가 처리할 대상 |
+| `gmsCandidates` | `sparkRank <= gmsPerDayCap`인 후보 | 실제 최종 선정 단계와 GMS가 처리할 대상 |
 
 따라서 `topCandidates`에 보이지 않는 기사가 GMS 대상이 될 수 있다. 날짜별 순위와 하루 cap을 반영한 `gmsCandidates`가 실제 운영 경로의 기준이고, 기대 사건 검증도 이 목록을 기준으로 `gmsStatus`를 판정한다. 두 목록을 섞지 않아야 “진단용 Top 20”과 “비용이 발생하는 실제 대상”을 정확히 비교할 수 있다.
 
@@ -563,7 +563,7 @@ sparkRank = row_number() over (
 sequenceDiagram
     participant S as Spark (JVM)
     participant F as 파일 (export 폴더)
-    participant P as Python intake
+    participant P as GMS 전 최종 선정
     participant G as GMS (LLM)
 
     S->>F: 사건별 JSONL 작성 (정규형)
@@ -624,7 +624,7 @@ sequenceDiagram
 
 > `cluster.candidateReasons`에는 **합집합**(`candidateReasonsUnion`)이 들어간다. 사건 단위 판단이기 때문이다.
 
-현재 `spark-intake-export.v3`를 기본 계약으로 사용한다. 과거 `spark-intake-export.v2`는 순위 메타데이터가 없으므로 호환 독자로 읽을 수 있지만, 새 v3 산출물은 `rankingPolicyVersion`, `sparkRank`, `scopeRuleVersion`을 반드시 검증한다. 순위 정책이 맞지 않으면 Python intake가 조용히 섞지 않고 중단한다. 기본 export는 날짜별 GMS shortlist 상위 100건만 내보내며, 전체 ranked cluster Parquet는 별도로 보존한다. 이 범위는 `exportPopulation`에 기록된다.
+현재 `spark-intake-export.v3`를 기본 계약으로 사용한다. 과거 `spark-intake-export.v2`는 순위 메타데이터가 없으므로 호환 독자로 읽을 수 있지만, 새 v3 산출물은 `rankingPolicyVersion`, `sparkRank`, `scopeRuleVersion`을 반드시 검증한다. 순위 정책이 맞지 않으면 최종 선정 단계가 조용히 섞지 않고 중단한다. 기본 export는 날짜별 GMS shortlist 상위 100건만 내보내며, 전체 ranked cluster Parquet는 별도로 보존한다. 이 범위는 `exportPopulation`에 기록된다.
 
 ```json
 // completion-manifest.json
@@ -641,7 +641,7 @@ sequenceDiagram
 
 ### ⑧ 최종 선정 — Python이 AI에 보낼 목록을 정하는 법
 
-**무엇을 하는가.** 검증된 export에서 조건에 맞는 것만 남기고, Spark가 정한 순위대로 정렬한 뒤, 개수 상한을 적용한다. 따라서 Python intake는 주 순위 계산기가 아니라 **안전 게이트이자 최종 비용 상한**이다. Spark가 후보를 넓게 보존하고 Python이 기간·출처·기사량·도메인 조건을 마지막으로 확인한다.
+**무엇을 하는가.** 검증된 export에서 조건에 맞는 것만 남기고, Spark가 정한 순위대로 정렬한 뒤, 개수 상한을 적용한다. 따라서 이 단계(`candidate_intake.py`)는 주 순위 계산기가 아니라 **안전 게이트이자 최종 비용 상한**이다. Spark가 후보를 넓게 보존하고 Python이 기간·출처·기사량·도메인 조건을 마지막으로 확인한다.
 
 ```mermaid
 flowchart TD
@@ -1046,7 +1046,7 @@ GDELT가 수집한 시각(`observedAt`)이 아니라 **기사가 실제 발행�
 
 - `rank_clusters_for_gms`는 publishable 군집만 날짜별로 순위화하고, `RANKING_POLICY_VERSION`은 `CANDIDATE_RULE_VERSION`에서 파생된다.
 - 품질 리포트는 `topCandidates`와 실제 GMS 경로인 `gmsCandidates`를 분리하며, 기대 사건 판정도 GMS 목록을 기준으로 한다.
-- 2022년 2월 검증 구간에서는 Spark GMS 후보 14건과 Python intake 최종 후보 14건이 14/14로 일치했다.
+- 2022년 2월 검증 구간에서는 Spark GMS 후보 14건과 최종 선정 결과 14건이 14/14로 일치했다.
 - Python 테스트 179건, Spark 테스트 158건이 통과한 기준선 위에서 문서와 계약을 갱신했다.
 
 **다음 검증·개선 순서**

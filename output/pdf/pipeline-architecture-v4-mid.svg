@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"
+     font-family="Malgun Gothic, 맑은 고딕, Segoe UI, sans-serif">
+<defs>
+  <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#8a8985"/></marker>
+  <marker id="aO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#c2571d"/></marker>
+  <marker id="aQ" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#158a60"/></marker>
+
+  <g id="iGlobe" fill="none" stroke-width="1.9" stroke-linecap="round">
+    <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"/></g>
+  <g id="iFilter" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <path d="M3.5 4.5h17l-6.6 7.7v6.4l-3.8 2.4v-8.8z"/></g>
+  <g id="iSpark" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <path d="M12 2.2l2.7 6.5 6.5 2.7-6.5 2.7-2.7 6.5-2.7-6.5L2.8 11.4l6.5-2.7z"/></g>
+  <g id="iGate" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></g>
+  <g id="iAI" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <rect x="6.5" y="6.5" width="11" height="11" rx="2.4"/>
+    <path d="M10 3.2v3.3M14 3.2v3.3M10 17.5v3.3M14 17.5v3.3M3.2 10h3.3M3.2 14h3.3M17.5 10h3.3M17.5 14h3.3" stroke-linecap="round"/></g>
+  <g id="iDB" fill="none" stroke-width="1.9">
+    <ellipse cx="12" cy="5.6" rx="7.8" ry="3.1"/>
+    <path d="M4.2 5.6v12.8c0 1.7 3.5 3.1 7.8 3.1s7.8-1.4 7.8-3.1V5.6"/>
+    <path d="M4.2 12c0 1.7 3.5 3.1 7.8 3.1s7.8-1.4 7.8-3.1"/></g>
+  <g id="iCal" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <rect x="3.2" y="5" width="17.6" height="16" rx="2"/><path d="M3.2 10h17.6M8 3v4M16 3v4" stroke-linecap="round"/></g>
+  <g id="iChart" fill="none" stroke-width="1.9" stroke-linecap="round">
+    <path d="M3.5 20.5h17"/><path d="M7 20.5v-6M12 20.5v-11M17 20.5v-8"/></g>
+  <g id="iScreen" fill="none" stroke-width="1.9" stroke-linejoin="round">
+    <rect x="2.8" y="4" width="18.4" height="12.4" rx="2"/><path d="M8.5 20.4h7M12 16.4v4" stroke-linecap="round"/></g>
+</defs>
+
+<rect width="1920" height="1080" fill="#fcfcfb"/>
+
+<!-- ══ 헤더 ══ -->
+<text x="60" y="66" font-size="44" font-weight="700" fill="#0b0b0b">Classet 데이터 파이프라인</text>
+<text x="60" y="104" font-size="22" fill="#52514e">한 달 뉴스 <tspan font-weight="700" fill="#0b0b0b">1,000만 건</tspan>을 기계로 걸러 <tspan font-weight="700" fill="#0b0b0b">20건</tspan>만 AI 에게 읽힌다　·　최종 <tspan font-weight="700" fill="#0b0b0b">월 1~6건</tspan></text>
+
+<!-- ══ 오프라인 존 ══ -->
+<rect x="60" y="146" width="1800" height="454" rx="14" fill="#fdf6f1" stroke="#eb6834" stroke-width="2.5"/>
+<text x="88" y="184" font-size="21" font-weight="700" fill="#c2571d">오프라인 배치　—　한 달 단위</text>
+
+<!-- 1 -->
+<rect x="88" y="200" width="328" height="176" rx="10" fill="#fff" stroke="#c9c8c3" stroke-width="1.8"/>
+<g transform="translate(252,222) scale(1.15)"><use href="#iGlobe" x="-12" y="0" stroke="#52514e" fill="none"/></g>
+<text x="252" y="298" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="middle">GDELT 원본</text>
+<text x="252" y="330" font-size="17" fill="#52514e" text-anchor="middle">제목 · 주소 · 언론사만</text>
+<text x="252" y="356" font-size="17" font-weight="700" fill="#8a8985" text-anchor="middle">기사 본문은 없다</text>
+
+<!-- 2 -->
+<rect x="442" y="200" width="328" height="176" rx="10" fill="#fff" stroke="#2a78d6" stroke-width="1.8"/>
+<g transform="translate(606,222) scale(1.15)"><use href="#iFilter" x="-12" y="0" stroke="#2a78d6" fill="none"/></g>
+<text x="606" y="298" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="middle">사전 필터</text>
+<text x="606" y="330" font-size="17" fill="#52514e" text-anchor="middle">경제 · 한국 신호가</text>
+<text x="606" y="356" font-size="17" fill="#52514e" text-anchor="middle">없는 기사를 버린다</text>
+
+<!-- 3 -->
+<rect x="796" y="200" width="328" height="176" rx="10" fill="#e6effa" stroke="#2a78d6" stroke-width="2.2"/>
+<g transform="translate(960,222) scale(1.15)"><use href="#iSpark" x="-12" y="0" stroke="#1d5ca8" fill="none"/></g>
+<rect x="978" y="210" width="134" height="30" rx="15" fill="#2a78d6"/>
+<text x="1045" y="231" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">분산 처리</text>
+<text x="960" y="298" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="middle">판정 · 사건 묶기</text>
+<text x="960" y="330" font-size="17" fill="#52514e" text-anchor="middle">한국 경제 관련성 검사 후</text>
+<text x="960" y="356" font-size="17" fill="#52514e" text-anchor="middle">같은 사건끼리 하나로</text>
+
+<!-- 4 -->
+<rect x="1150" y="200" width="328" height="176" rx="10" fill="#fff" stroke="#3d3c3a" stroke-width="2.6"/>
+<g transform="translate(1314,222) scale(1.15)"><use href="#iGate" x="-12" y="0" stroke="#b8541f" fill="none"/></g>
+<rect x="1332" y="210" width="134" height="30" rx="15" fill="#b8541f"/>
+<text x="1399" y="231" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">비용 결정</text>
+<text x="1314" y="298" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="middle">개수 상한</text>
+<text x="1314" y="330" font-size="17" fill="#52514e" text-anchor="middle">하루 2건 · 한 달 20건</text>
+<text x="1314" y="356" font-size="17" font-weight="700" fill="#b8541f" text-anchor="middle">에서 끊는다</text>
+
+<!-- 5 -->
+<rect x="1504" y="200" width="328" height="176" rx="10" fill="#fdeade" stroke="#b8501f" stroke-width="2.2"/>
+<g transform="translate(1668,222) scale(1.15)"><use href="#iAI" x="-12" y="0" stroke="#b8501f" fill="none"/></g>
+<text x="1668" y="298" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="middle">AI 읽기 · 정리</text>
+<text x="1668" y="330" font-size="17" fill="#7a3a12" text-anchor="middle">한국어 요약 +</text>
+<text x="1668" y="356" font-size="17" fill="#7a3a12" text-anchor="middle">근거 문장 대조 검수</text>
+
+<line x1="420" y1="288" x2="438" y2="288" stroke="#8a8985" stroke-width="3" marker-end="url(#aG)"/>
+<line x1="774" y1="288" x2="792" y2="288" stroke="#8a8985" stroke-width="3" marker-end="url(#aG)"/>
+<line x1="1128" y1="288" x2="1146" y2="288" stroke="#8a8985" stroke-width="3" marker-end="url(#aG)"/>
+<line x1="1482" y1="288" x2="1500" y2="288" stroke="#8a8985" stroke-width="3" marker-end="url(#aG)"/>
+
+<!-- 잔존량 막대 -->
+<text x="88" y="416" font-size="18" font-weight="700" fill="#8a8985">남는 건수　(막대 높이는 로그 축척)</text>
+<rect x="88"   y="468" width="328" height="92" rx="5" fill="#c9c8c3"/>
+<text x="252" y="512" font-size="32" font-weight="700" fill="#0b0b0b" text-anchor="middle">1,000만</text>
+<text x="252" y="542" font-size="16" fill="#3d3c3a" text-anchor="middle">기사</text>
+<rect x="442"  y="486" width="328" height="74" rx="5" fill="#9dc2ec"/>
+<text x="606" y="524" font-size="32" font-weight="700" fill="#0b0b0b" text-anchor="middle">30만</text>
+<text x="606" y="550" font-size="16" fill="#3d3c3a" text-anchor="middle">기사</text>
+<rect x="796"  y="498" width="328" height="62" rx="5" fill="#4a8ddb"/>
+<text x="960" y="532" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">5.7만</text>
+<text x="960" y="554" font-size="16" fill="#fff" text-anchor="middle">사건</text>
+<rect x="1150" y="526" width="328" height="34" rx="5" fill="#3d3c3a"/>
+<text x="1314" y="552" font-size="25" font-weight="700" fill="#fff" text-anchor="middle">20건</text>
+<rect x="1504" y="536" width="328" height="24" rx="5" fill="#eb6834"/>
+<text x="1668" y="555" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">1~6건</text>
+<line x1="88" y1="560" x2="1832" y2="560" stroke="#c9c8c3" stroke-width="2"/>
+
+<!-- ══ 저장소 ══ -->
+<rect x="1504" y="616" width="328" height="56" rx="10" fill="#fff" stroke="#3d3c3a" stroke-width="2.2"/>
+<g transform="translate(1560,626) scale(0.95)"><use href="#iDB" x="-12" y="0" stroke="#3d3c3a" fill="none"/></g>
+<text x="1700" y="652" font-size="21" font-weight="700" fill="#0b0b0b" text-anchor="middle">DB 적재 · 231건</text>
+<line x1="1668" y1="562" x2="1668" y2="612" stroke="#c2571d" stroke-width="3" marker-end="url(#aO)"/>
+<line x1="1668" y1="674" x2="1668" y2="756" stroke="#8a8985" stroke-width="3" stroke-dasharray="9 6" marker-end="url(#aG)"/>
+
+<!-- ══ 온라인 존 ══ -->
+<rect x="60" y="700" width="1800" height="240" rx="14" fill="#e7f6f0" stroke="#1baf7a" stroke-width="2.5"/>
+<text x="88" y="740" font-size="21" font-weight="700" fill="#158a60">온라인 요청　—　사용자가 버튼을 누를 때</text>
+<rect x="640" y="716" width="178" height="34" rx="17" fill="#158a60"/>
+<text x="729" y="740" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">AI 호출 없음</text>
+
+<rect x="88" y="762" width="564" height="150" rx="10" fill="#fcfcfb" stroke="#7fd3b4" stroke-width="2"/>
+<g transform="translate(370,782) scale(1.15)"><use href="#iCal" x="-12" y="0" stroke="#158a60" fill="none"/></g>
+<text x="370" y="858" font-size="25" font-weight="700" fill="#0b0b0b" text-anchor="middle">백테스트 기간 설정</text>
+<text x="370" y="888" font-size="17" fill="#52514e" text-anchor="middle">기간과 자산 비중을 고른다</text>
+
+<rect x="678" y="762" width="564" height="150" rx="10" fill="#fcfcfb" stroke="#7fd3b4" stroke-width="2"/>
+<g transform="translate(960,782) scale(1.15)"><use href="#iChart" x="-12" y="0" stroke="#158a60" fill="none"/></g>
+<text x="960" y="858" font-size="25" font-weight="700" fill="#0b0b0b" text-anchor="middle">수익률 · 구간 계산</text>
+<text x="960" y="888" font-size="17" fill="#52514e" text-anchor="middle">급등락 구간을 뽑아낸다</text>
+
+<rect x="1268" y="762" width="564" height="150" rx="10" fill="#fcfcfb" stroke="#1baf7a" stroke-width="3"/>
+<g transform="translate(1550,782) scale(1.15)"><use href="#iScreen" x="-12" y="0" stroke="#158a60" fill="none"/></g>
+<text x="1550" y="858" font-size="25" font-weight="700" fill="#0b0b0b" text-anchor="middle">날짜로 조회 · 표시</text>
+<text x="1550" y="888" font-size="17" fill="#52514e" text-anchor="middle">구간당 최대 3건</text>
+
+<line x1="656" y1="842" x2="674" y2="842" stroke="#158a60" stroke-width="3" marker-end="url(#aQ)"/>
+<line x1="1246" y1="842" x2="1264" y2="842" stroke="#158a60" stroke-width="3" marker-end="url(#aQ)"/>
+
+<!-- ══ 푸터 ══ -->
+<text x="60"   y="1010" font-size="19" fill="#52514e">처리 기간 <tspan font-size="24" font-weight="700" fill="#0b0b0b">2018-05 ~ 2026-07</tspan> (99개월)</text>
+<text x="700"  y="1010" font-size="19" fill="#52514e">한 달 소요 <tspan font-size="24" font-weight="700" fill="#0b0b0b">14분</tspan></text>
+<text x="1030" y="1010" font-size="19" fill="#52514e">발행 <tspan font-size="24" font-weight="700" fill="#0b0b0b">231건</tspan></text>
+<text x="1300" y="1010" font-size="19" fill="#52514e">AI 크레딧 <tspan font-size="24" font-weight="700" fill="#0b0b0b">월 750~850</tspan></text>
+</svg>

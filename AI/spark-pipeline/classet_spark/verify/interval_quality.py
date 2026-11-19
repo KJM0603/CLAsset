@@ -21,7 +21,7 @@ REPORT_DRIVER_MAX_RECORDS = 20_000
 REPORT_CLUSTER_TITLE_CAP = 10
 RANKING_POLICY = "candidateReasonsUnion_filter_candidateScore_desc_topK"
 # Diagnostic interval-wide Top-K.  This is intentionally separate from the
-# date-scoped operational queue consumed by Python intake below.
+# date-scoped operational queue consumed by the final pre-GMS selection (candidate_intake) below.
 GMS_SHORTLIST_POLICY = "sparkRank_eventDate_candidateScore_desc_per_day_cap"
 DEFAULT_GMS_PER_DAY_CAP = 2
 DEFAULT_GMS_STORY_CAP = 20

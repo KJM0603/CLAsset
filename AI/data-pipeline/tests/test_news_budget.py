@@ -411,10 +411,15 @@ class EffortClient(FakeClient):
         return super().complete_json_with_usage(**kwargs)
 
 
-def run_collect_with_clients(clients, directory, sources, **kwargs):
-    """Like run_collect, but GMSClient(...) returns the given clients in construction order."""
+def run_collect_with_clients(clients, directory, sources, *, finalize_results=None, **kwargs):
+    """Like run_collect, but GMSClient(...) returns the given clients in construction order.
+
+    ``finalize_results`` replaces the always-valid validator with successive (finalized, errors) pairs.
+    """
     patches = patched_collect(clients[0])
     patches[1] = patch("classet_data.news.GMSClient", side_effect=list(clients))
+    if finalize_results is not None:
+        patches[3] = patch("classet_data.news.finalize_and_validate", side_effect=list(finalize_results))
     for item in patches:
         item.start()
     try:
@@ -477,6 +482,25 @@ class ExtractOnlyModeTests(unittest.TestCase):
         self.assertEqual([c["purpose"] for c in result["gmsCalls"]], ["EXTRACT", "REVIEW", "TITLE_TRANSLATE", "TITLE_REVIEW"])
         self.assertEqual(record["decision"], "PUBLISH_CANDIDATE")
         self.assertEqual(record["extractorVersion"], "v2.10-pipeline.1")
+
+    def test_repair_on_a_cache_miss_is_saved_and_decided(self):
+        # A first-pass contract error sends the story through a billed REPAIR call. The
+        # repair record once referenced an undefined name, so every repaired story died
+        # after the call as NameError with no decision (paired run 2026-09-16, 12 of 89).
+        client = EffortClient("low")
+        first_pass = (None, ["EVENT_DATE_MISSING: dateBasis claims a source date but eventStartDate is null"])
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_collect_with_clients([client], directory, [SOURCE_A], reasoning_effort="low", extract_only=True,
+                                              finalize_results=[first_pass, (FINALIZED, [])])
+            sid = "SRC-" + digest(SOURCE_A["url"].encode())[:20]
+            record = json.loads((Path(directory) / "decisions" / (sid + ".json")).read_text(encoding="utf-8"))
+            repairs = list(Path(directory).rglob("repairs/*.json"))
+            self.assertEqual(len(repairs), 1)
+            repair = json.loads(repairs[0].read_text(encoding="utf-8"))
+        self.assertEqual([c["purpose"] for c in result["gmsCalls"]], ["EXTRACT", "REPAIR"])
+        self.assertEqual(result["failures"], [{"sourceId": sid, "code": "EXTRACT_ONLY"}])
+        self.assertEqual((record["decision"], record["repaired"], record["errors"]), ("PUBLISH_CANDIDATE", True, []))
+        self.assertTrue(repair["originalPrediction"].endswith(".json"))
 
 
 class ExtractionRetryPolicyTests(unittest.TestCase):
